@@ -14,8 +14,6 @@ import {
   abs,
   atan,
   cameraPosition,
-  cameraProjectionMatrixInverse,
-  cameraWorldMatrix,
   clamp,
   dot,
   exp,
@@ -486,9 +484,13 @@ class ThreeAdapter implements EngineAdapter {
       base = base.mul(vec4(vec3(mix(float(0.55), float(1), aoPass.getTextureNode().r)), 1));
     }
     // reconstruct the world position of every pixel
-    const viewPos: N = getViewPosition(screenUV, depthTex.r, cameraProjectionMatrixInverse);
-    const worldPos: N = cameraWorldMatrix.mul(vec4(viewPos, 1)).xyz;
-    const ro: N = cameraPosition;
+    // the post pass draws a full-screen quad with its own camera, so the camera built-ins would
+    // describe that quad; bind the scene camera's matrices explicitly (they update in place)
+    const projInv: N = uniform(this.camera.projectionMatrixInverse);
+    const camWorld: N = uniform(this.camera.matrixWorld);
+    const viewPos: N = getViewPosition(screenUV, depthTex.r, projInv);
+    const worldPos: N = camWorld.mul(vec4(viewPos, 1)).xyz;
+    const ro: N = camWorld.mul(vec4(0, 0, 0, 1)).xyz;
     const toP: N = worldPos.sub(ro);
     const dist: N = min(length(toP), float(1600));
     const rd: N = normalize(toP);
@@ -523,7 +525,7 @@ class ThreeAdapter implements EngineAdapter {
         .div(h);
       glowSum.addAssign(u.fogCol.element(i).mul(integ));
     });
-    fogged = fogged.add(glowSum.mul(u.fogDensity.mul(6.0).add(0.02)));
+    fogged = fogged.add(glowSum.mul(u.fogDensity.mul(2.0)));
     let out: N = vec4(fogged, 1);
     if (tier.godrays && this.backend === 'webgpu') {
       const gr: N = godrays(depthTex, this.camera, this.sun);

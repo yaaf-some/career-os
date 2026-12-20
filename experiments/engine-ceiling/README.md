@@ -60,4 +60,131 @@ Chromium, llvmpipe in WebKit). They compare the engines with each other on the s
 say nothing about frame rates on a phone. SwiftShader's WebGPU drops its device on hosted runners,
 so the WebGPU run is a smoke check and WebGPU timings come from real hardware.
 
-RESULTS_PLACEHOLDER
+## Results (Dec 20, 2026)
+
+### Verdict: don't switch. Stay on Three.js and build a thin in-house layer on it.
+
+Weighted the way Yaaf asked: frame-time consistency, smoothness, look and ceiling first, size as a
+tiebreaker unless it hurts load time on a phone.
+
+- **Smoothness.** In WebKit (Safari's engine, the iPhone target) both engines held the same frame
+  pacing on the same scene: p95 within 3 ms of each other in the bay and on the walk, no stutters
+  for either. On the scale flight Three.js was faster (p50 57 ms vs 79 ms software) because it
+  draws the streamed world in about half the draw calls. In Chromium, Babylon compiled shaders and
+  fetched shader chunks the first time each material came into view, which showed as multi-second
+  hitches on the walk and the scale flight until those were cached. Three.js compiles up front.
+- **Look.** Both reach the same Dredge look from the same shaders: banded toon light, painted
+  water with foam lines, height fog with lamps glowing through it, bloom. Neither engine limits the
+  look; the art direction does. Babylon's built-in tools (node material editor, inspector) make the
+  look faster to tune by hand; Three.js r187 has TSL nodes in code and no editor.
+- **Ceiling.** Babylon 9 ships volumetric lighting, clustered lights, a frame graph and Havok in
+  the box, and its WebGPU path is the more mature one today. Three.js r187 has clustered lighting,
+  CSM, GTAO, bloom, god rays and a volumetric lighting example on WebGPU, which covers what the
+  Dredge look needs. On a phone the GPU is the limit long before either engine is.
+- **Download.** Three.js 289 KB gzip at start; Babylon 560 KB at start and **764 KB in 106 files**
+  over a real run, because it lazy-loads shaders. On a phone over mobile data that is a visible
+  extra second or two and the source of the hitches above.
+- **Port cost.** The game is on Three.js already. Switching means rewriting every material, the
+  water, the fog and the asset pipeline glue, for no gain in smoothness.
+
+**Hybrid worth watching: Babylon Lite.** The Lite probe is 74 KB gzip at start (about a quarter of
+the Three.js page) with cascaded shadows, 64 clustered lamps lighting
+volumetric fog and Havok available. It is WebGPU-only today and could not start on the CI software
+renderer, so it is unproven on iPhone. Re-test it when it has a WebGL2 fallback or after it passes
+the iPhone bench.
+
+### Size (Vite production build, tree-shaken)
+
+| Page | What | Files | Raw | gzip | brotli |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Three.js r187 | at start (JS + trawler GLB) | 5 | 1041 KB | 289 KB | 236 KB |
+| Three.js r187 | fetched in a real run | 5 | 1041 KB | 289 KB | 236 KB |
+| Babylon.js 9.40 | at start | 7 | 2321 KB | 560 KB | 428 KB |
+| Babylon.js 9.40 | fetched in a real run | 106 | 3046 KB | 764 KB | 613 KB |
+| Babylon Lite 1.48 probe | at start | 6 | 218 KB | 74 KB | 65 KB |
+
+The Lite row is a probe with fewer features than the other two pages (no custom water, toon or
+post), so it shows Lite's floor, not a like-for-like scene.
+
+### Frame times (CI, software rendering, mid tier, 1280x720)
+
+These are from a GPU-less runner. Compare the two engines with each other; do not read them as
+phone frame rates.
+
+| Browser | Engine | Phase | p50 | p95 | p99 | Stutters | Draws | First frame |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| WebKit | Three.js | bay flythrough | 79 ms | 96 ms | 109 ms | 0 | 201 | 1242 ms |
+| WebKit | Babylon | bay flythrough | 85 ms | 99 ms | 105 ms | 0 | 356 | 967 ms |
+| WebKit | Three.js | deck walk | 86 ms | 100 ms | 106 ms | 0 | 191 | |
+| WebKit | Babylon | deck walk | 84 ms | 96 ms | 105 ms | 0 | 341 | |
+| WebKit | Three.js | scale flight | 57 ms | 92 ms | 99 ms | 1 | 195 | |
+| WebKit | Babylon | scale flight | 79 ms | 98 ms | 107 ms | 0 | 371 | |
+| Chromium WebGL2 | Three.js | bay flythrough | 350 ms | 400 ms | 717 ms | 2 | 201 | 632 ms |
+| Chromium WebGL2 | Babylon | bay flythrough | 917 ms | 967 ms | 1817 ms | 0 | 358 | 632 ms |
+| Chromium WebGL2 | Three.js | scale flight | 300 ms | 517 ms | 950 ms | 5 | 121 | |
+| Chromium WebGL2 | Babylon | scale flight | 933 ms | 2000 ms | 2583 ms | 4 | 273 | |
+
+Babylon's draw count includes its extra depth pass for the fog. Triangle counts are not counted the
+same way by the two engines, so they are left out. Chunk builds stayed under 12 ms for both.
+
+### World size
+
+The scale flight crosses the whole 1.28 km region with three towns, the festival and up to 72
+boats. Streaming kept 37 chunks loaded and chunk builds under 12 ms in both engines, with no load
+hitches from the streaming itself. With Three.js the streamed world cost about 200 draw calls at
+mid tier, against 270 to 370 for Babylon.
+
+Safe starting budget for iPhone Safari, to confirm with the iPhone bench: the **mid** tier
+(chunk radius 3, about 37 chunks of 128 m in view, 32 boats, 8 real lights plus 8 fog lamps,
+1024 shadows, about 200 draw calls and 180k triangles). That is a world several times the size of
+the bay. Three.js leaves more headroom at the same world size because of the lower draw count.
+
+### WebGPU and iPhone
+
+Safari on iOS 26, iPadOS 26 and macOS Tahoe 26 ships WebGPU (web.dev, Nov 25 2025). Both full
+pages use WebGPU when it is there and fall back to WebGL2. CI cannot measure WebGPU (its software
+WebGPU drops the device), so the WebGPU numbers need the Mac Safari and iPhone runs.
+
+### Three.js routes
+
+| Route | Build cost | Ceiling |
+| --- | --- | --- |
+| Plain Three.js | lowest to start; every system (streaming, LOD, physics, input) is hand-wired per feature | high for looks, but the game code grows tangled as the world grows |
+| An engine built on Three.js (Needle Engine, Meta IWSDK) | low for what they cover; Needle brings Unity/Blender export, Rapier and progressive LOD; IWSDK brings ECS and Havok in a worker | tied to their editor or XR focus and their licence terms; hobby engines on the forum are not maintained enough |
+| **Thin in-house layer on Three.js (recommended)** | a few weeks: chunk streaming, LOD, instancing, buoyancy and input, most of which this test already has in `src/shared/` | the same as plain Three.js, with a world that can keep growing |
+
+### Physics for boats
+
+No library builds in buoyancy, so buoyancy is ours whichever we pick: sample the wave height at a
+few hull points and push the hull up, a few KB and the same in any engine. Dredge-style arcade
+boats need nothing more. Add a rigid-body engine only if boats need to collide or stack cargo.
+
+| Library | Size (gzip, measured) | Notes |
+| --- | ---: | --- |
+| Havok (`@babylonjs/havok` 1.3) | ~660 KB | fast, free, works with Three.js too through its own API |
+| Jolt (`jolt-physics` 1.1) | ~870 KB | vehicle controller, soft bodies |
+| Rapier (`@dimforge/rapier3d-compat` 0.21) | ~1.6 MB (1.15 MB brotli) | deterministic, vehicle controller, WASM inlined as base64 |
+
+### Bars used
+
+- Babylon 9.0 headline demos: clustered lighting, volumetric lighting, frame graph and node
+  particles (aka.ms/babylon9CLDemo, aka.ms/babylon9vlDemo, aka.ms/babylon9FGDemo,
+  aka.ms/babylon9NPEDemo).
+- three.js `webgpu_volume_lighting`, the volumetric lighting pass that works with native lights
+  and shadows.
+
+### Sources read
+
+Babylon 9.0 announcement (blogs.windows.com, Mar 26 2026), web.dev on WebGPU in all major
+browsers (Nov 25 2025), Needle Engine and Meta IWSDK docs, the discourse.threejs.org game-engine
+tag, and a 2026 browser engine comparison on cinevva.com. threejsresources.com could not be opened
+from the cloud session or the browser extension, so its engines page was not used.
+
+### Tools and why
+
+- **Vite 8** builds both engines the same way and tree-shakes deep imports.
+- **Playwright** drives WebKit and Chromium in CI for free; WebKit is the closest free stand-in for
+  iPhone Safari.
+- **meshoptimizer's decoder** is bundled for both Babylon builds so nothing is fetched from a CDN.
+- **gzip -9 and brotli q11** in `tools/size.mjs` match what a CDN serves.
+- **Biome** for lint and format, the repo's own linter.

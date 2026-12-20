@@ -82,7 +82,7 @@ export function envAt(tod: number, storm: number): Env {
     skyZenith: zenith,
     skyHorizon: horizon,
     fogColor: fog,
-    fogDensity: 0.022 + 0.02 * storm,
+    fogDensity: 0.009 + 0.012 * storm,
     fogHeight: 9 + 8 * storm,
     ambient: mix3([0.38, 0.42, 0.44], [0.17, 0.2, 0.26], t),
     waterShallow: mix3([0.16, 0.38, 0.36], [0.09, 0.24, 0.25], t),

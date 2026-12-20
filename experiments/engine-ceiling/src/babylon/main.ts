@@ -254,7 +254,7 @@ const FOG: ShaderSpec = {
     F integ = (atan((dist - b) / h) - atan(-b / h)) / h;
     glow = glow + U.fogCol[i].rgb * integ;
   }
-  col = col + glow * (U.fogDensity * 6.0 + 0.02);
+  col = col + glow * (U.fogDensity * 2.0);
   OUT(vec4(col, base.a));
 `,
 };
@@ -704,7 +704,7 @@ class BabylonAdapter implements EngineAdapter {
     pipe.bloomEnabled = true;
     pipe.bloomThreshold = 0.85;
     pipe.bloomWeight = 0.7;
-    pipe.bloomKernel = 64;
+    pipe.bloomKernel = 32;
     pipe.bloomScale = 0.5;
     pipe.imageProcessingEnabled = true;
     pipe.imageProcessing.toneMappingEnabled = true;
