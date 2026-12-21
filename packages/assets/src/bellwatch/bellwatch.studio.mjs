@@ -164,7 +164,8 @@ export default function build() {
       });
     }
     // feet on the berth deck, so the stair stands on something
-    for (const sx of [-1, 1]) town.box(PAL.timber, [sx * 0.27, -0.31, 0.17], [0.07, 0.07, 0.34], { jit: 0.04 });
+    for (const sx of [-1, 1])
+      town.box(PAL.timber, [sx * 0.27, -0.31, 0.17], [0.07, 0.07, 0.34], { jit: 0.04 });
     for (const sx of [-1, 1]) {
       const L = Math.hypot(0.62, DECK - 0.3);
       town.box(PAL.timber, [sx * 0.27, 0, 0.56], [0.05, L, 0.06], {
@@ -315,13 +316,24 @@ export default function build() {
       [3.3, -2.5],
       [3.2, -2.35],
     ].forEach(([x, y], k) => {
-      town.box(k % 2 ? PAL.timber : PAL.trim, [x - OX, y - OY, 0.42 - BZ + (k === 2 ? 0.15 : 0)], [0.17, 0.17, 0.15], {
-        rot: [0, 0, 0.3 * k],
-        jit: 0.08,
-      });
+      town.box(
+        k % 2 ? PAL.timber : PAL.trim,
+        [x - OX, y - OY, 0.42 - BZ + (k === 2 ? 0.15 : 0)],
+        [0.17, 0.17, 0.15],
+        {
+          rot: [0, 0, 0.3 * k],
+          jit: 0.08,
+        },
+      );
     });
-    town.ring(PAL.timber_dark, [2.65 - OX, -2.4 - OY, 0.5 - BZ], 0.17, 0.03, { seg: 12, rot: [Math.PI / 2, 0, 0] });
-    town.cyl(PAL.rope, [2.65 - OX, -2.4 - OY, 0.5 - BZ], 0.13, 0.13, 0.22, { seg: 10, rot: [Math.PI / 2, 0, 0] });
+    town.ring(PAL.timber_dark, [2.65 - OX, -2.4 - OY, 0.5 - BZ], 0.17, 0.03, {
+      seg: 12,
+      rot: [Math.PI / 2, 0, 0],
+    });
+    town.cyl(PAL.rope, [2.65 - OX, -2.4 - OY, 0.5 - BZ], 0.13, 0.13, 0.22, {
+      seg: 10,
+      rot: [Math.PI / 2, 0, 0],
+    });
     town.cyl(PAL.rope, [3.75 - OX, -2.75 - OY, 0.36 - BZ], 0.12, 0.08, 0.06, { seg: 10 });
     // fenders on the berth face
     for (const x of [2.2, 3.0, 3.8])

@@ -5,10 +5,10 @@
   "assets": {
     "bellwatch": {
       "title": "Bellwatch, the stilt village with the bell tower (approved Field Notes plate)",
-      "version": 5,
+      "version": 6,
       "source": {
         "file": "src/bellwatch/bellwatch.studio.mjs",
-        "sha256": "17586b470ae03b2786ab0baf161cbbbf9a782df8fd2ccb0c297721fa92e36fc7"
+        "sha256": "b3392a6f62e278bab775bbd2e2518de11feee6a210047ce4cd04faad3ccffd8f"
       },
       "masters": [],
       "consumers": [
