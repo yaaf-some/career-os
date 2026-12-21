@@ -51,12 +51,13 @@ async function fps(page: Page) {
 test.describe('The Boat', () => {
   test('a sharp joystick turn carries momentum and release coasts to rest', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.clock.install();
+    await page.clock.install({ time: new Date('2026-06-01T12:00:00Z') });
     await page.goto('/?stats&renderer=webgl');
     expect(await settle(page)).toBe(true);
     const stage = page.locator('.wl-stage');
     await expect(stage).toHaveAttribute('data-speed', '0');
-    await page.clock.pauseAt(await page.evaluate(() => new Date(Date.now() + 100)));
+    // Jump once to a fixed virtual instant after boot, even on a slow software renderer.
+    await page.clock.pauseAt(new Date('2026-06-01T13:00:00Z'));
     const box = (await page.locator('.wl-bay-touch').boundingBox())!;
     const x = box.x + box.width * 0.38;
     const y = box.y + box.height * 0.79;
