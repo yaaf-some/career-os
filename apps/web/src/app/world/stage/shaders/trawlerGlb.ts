@@ -92,8 +92,12 @@ export async function swapInGlbTrawler(
   );
   const glowMat = (gain: number) => {
     const m = new MeshBasicNodeMaterial();
-    const glow = u.uLampColor.mul(u.uLampPower).mul(gain).mul(dayLampFade);
-    m.colorNode = mix(attribute('color', 'vec3').mul(0.55), glow, dayLampFade);
+    const glow = u.uLampColor.rgb
+      .mul(vec3(1.0, 0.66, 0.36))
+      .mul(u.uLampPower)
+      .mul(gain * 1.18)
+      .mul(dayLampFade);
+    m.colorNode = mix(attribute('color', 'vec3').mul(0.5), glow, dayLampFade);
     m.mrtNode = mrt({ emissive: glow });
     mats.push(m);
     return m;
@@ -151,7 +155,11 @@ export async function swapInGlbTrawler(
   const puffMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   const softEdge = smoothstep(0.49, 0.04, length(uv().sub(0.5)));
   puffMat.opacityNode = softEdge.mul(softEdge).mul(0.34);
-  puffMat.colorNode = mix(u.uSkyHor.rgb, vec3(0.78, 0.8, 0.8), u.uDay.mul(0.4).add(0.3));
+  puffMat.colorNode = mix(
+    u.uSkyHor.rgb.mul(vec3(0.58, 0.64, 0.68)),
+    vec3(0.5, 0.54, 0.56),
+    u.uDay.mul(0.4).add(0.24),
+  );
   mats.push(puffMat);
   const puffGeo = new PlaneGeometry(1, 1);
   geos.push(puffGeo);

@@ -70,7 +70,7 @@ export function createBayRenderPipeline(
   renderer.shadowMap.enabled = !software;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.94;
 
   const uDread = uniform(0);
 
@@ -106,13 +106,14 @@ export function createBayRenderPipeline(
     const baseUv = uv();
     const centered = baseUv.sub(0.5);
     const rad = length(centered);
-    const vigAmount = smoothstep(float(0.38), float(0.88), rad).mul(float(0.22).add(uDread.mul(0.22)));
+    const vigAmount = smoothstep(float(0.24), float(0.78), rad).mul(float(0.32).add(uDread.mul(0.34)));
+    // Cool and deepen shadows before adding selective bloom so warm lamp cores stay vivid.
+    const shade = float(1).sub(
+      smoothstep(float(0.02), float(0.46), dot(sceneColor.rgb, vec3(0.21, 0.72, 0.07))),
+    );
+    const graded = sceneColor.rgb.mul(vec3(1).sub(vec3(0.22, 0.09, 0.045).mul(shade)));
     const preAa = vec4(
-      clamp(
-        sceneColor.rgb.add(bloomPass.rgb).mul(float(1).sub(pow(vigAmount, float(1.15)))),
-        vec3(0),
-        vec3(4),
-      ),
+      clamp(graded.add(bloomPass.rgb).mul(float(1).sub(pow(vigAmount, float(1.15)))), vec3(0), vec3(4)),
       sceneColor.a,
     );
 

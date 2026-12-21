@@ -13,4 +13,4 @@ The texture is four greyscale channels packed by `packages/assets/studio/wear-at
 
 Also fetched but not packed: Metal064. To rebuild: `WEAR_SRC=<textures folder> WEAR_OUT=apps/web/public/textures/wear.png blender -b --factory-startup -P packages/assets/studio/wear-atlas.py`.
 
-The shader reads two fetches per pixel in object space (so the wear stays on a moving boat), pulls colour 20 per cent toward grey, and keeps moss and a dark stain in the band near the waterline. Pass `worn: false` to `createStylizedMaterial` to keep a surface clean.
+The shader reads two fetches per pixel in dominant-axis object space (vertical rain streaks stay pinned to moving boats and diagonal walls never collapse), pulls colour 32 per cent toward grey with a cool slate tint, adds peeling paint chips with a pale lip on painted surfaces, and applies continuous world-elevation wet darkening, salt crust and moss near the waterline. Pass `worn: false` to `createStylizedMaterial` to keep a surface clean.

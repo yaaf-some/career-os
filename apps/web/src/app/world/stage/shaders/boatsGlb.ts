@@ -1,5 +1,5 @@
 import manifest from '@career-os/assets/manifest.json';
-import { attribute, clamp, float, mix, mrt, type uniform } from 'three/tsl';
+import { attribute, clamp, float, mix, mrt, type uniform, vec3 } from 'three/tsl';
 import {
   BufferAttribute,
   BufferGeometry,
@@ -104,8 +104,12 @@ export async function createTownBoats(scene: Scene, u: Uniforms, url = BOATS_URL
       float(1),
     );
     const glowMat = new MeshBasicNodeMaterial();
-    const glow = u.uLampColor.mul(u.uLampPower).mul(dayLampFade);
-    glowMat.colorNode = mix(attribute('color', 'vec3').mul(0.55), glow, dayLampFade);
+    const glow = u.uLampColor.rgb
+      .mul(vec3(1.0, 0.66, 0.36))
+      .mul(u.uLampPower)
+      .mul(1.18)
+      .mul(dayLampFade);
+    glowMat.colorNode = mix(attribute('color', 'vec3').mul(0.5), glow, dayLampFade);
     glowMat.mrtNode = mrt({ emissive: glow });
 
     const root = new Group();

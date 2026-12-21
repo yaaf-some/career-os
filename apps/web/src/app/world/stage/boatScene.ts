@@ -721,49 +721,36 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     redraw();
   };
 
-  const applySolarColors = (d: number, sw: number, st: boolean): number => {
-    const nightTop = [0.04, 0.09, 0.18];
-    const dayTop = [0.18, 0.42, 0.62];
-    const nightHor = [0.09, 0.19, 0.27];
-    const dayHor = [0.46, 0.66, 0.72];
-    const duskTop = [0.55, 0.085, 0.23];
-    const duskHor = [1.65, 0.32, 0.105];
+  const applySolarColors = (d: number, sw: number, st: boolean, phase: number): number => {
+    // Attenuate twilight by cloud cover before mixing so storm skies stay cold gunmetal-slate
+    // instead of inheriting magenta/coral dusk tint.
+    const twilight = phase * (1 - sw);
+    const overcast = 1 - sw * 0.48;
 
-    const twilight = Math.sin(clamp01(d) * Math.PI) ** 1.45;
-    const topR = lerp(nightTop[0], dayTop[0], d) * (1 - twilight * 0.56) + duskTop[0] * (twilight * 0.56);
-    const topG = lerp(nightTop[1], dayTop[1], d) * (1 - twilight * 0.56) + duskTop[1] * (twilight * 0.56);
-    const topB = lerp(nightTop[2], dayTop[2], d) * (1 - twilight * 0.56) + duskTop[2] * (twilight * 0.56);
-
-    const horR = lerp(nightHor[0], dayHor[0], d) * (1 - twilight * 0.62) + duskHor[0] * (twilight * 0.62);
-    const horG = lerp(nightHor[1], dayHor[1], d) * (1 - twilight * 0.62) + duskHor[1] * (twilight * 0.62);
-    const horB = lerp(nightHor[2], dayHor[2], d) * (1 - twilight * 0.62) + duskHor[2] * (twilight * 0.62);
-
-    const sunset = twilight * (1 - 0.85 * sw);
     uSkyTop.value.setRGB(
-      lerp(topR, duskTop[0], sunset),
-      lerp(topG, duskTop[1], sunset),
-      lerp(topB, duskTop[2], sunset),
+      lerp(lerp(0.014, 0.088, d), 0.095, twilight) * overcast,
+      lerp(lerp(0.032, 0.155, d), 0.098, twilight) * overcast,
+      lerp(lerp(0.056, 0.195, d), 0.135, twilight) * overcast,
     );
-    uSkyHor.value.setRGB(
-      lerp(horR, duskHor[0], sunset),
-      lerp(horG, duskHor[1], sunset),
-      lerp(horB, duskHor[2], sunset),
-    );
-    skyRig.bgColor.setRGB(horR, horG, horB);
-    uFogColor.value.setRGB(horR * 0.55, horG * 0.48, horB * 0.74);
+    const horR = lerp(lerp(0.048, 0.34, d), 0.54, twilight) * overcast;
+    const horG = lerp(lerp(0.088, 0.42, d), 0.25, twilight) * overcast;
+    const horB = lerp(lerp(0.112, 0.44, d), 0.13, twilight) * overcast;
+    uSkyHor.value.setRGB(horR, horG, horB);
+    skyRig.bgColor.copy(uSkyHor.value);
+    uFogColor.value.setRGB(horR * 0.54, horG * 0.62, horB * 0.67);
 
-    // Clear starry post-send nights thin coastal mist; overdue swell thickens low sea fog
+    // Clear starry post-send nights thin coastal mist slightly; overdue swell thickens heavy sea fog
     const clearStarryNight = st && sw < 0.25 && d < 0.55;
     const baseFogDensity =
-      (clearStarryNight ? 0.008 : lerp(0.016, 0.0095, d) + sw * 0.015) * activeTuning.ocean.fogScale;
+      (clearStarryNight ? 0.013 : lerp(0.023, 0.016, d) + sw * 0.021) * activeTuning.ocean.fogScale;
     uFogDensity.value = baseFogDensity;
-    uHeightFogDensity.value = baseFogDensity / 8;
+    uHeightFogDensity.value = baseFogDensity / 5.2;
 
-    uWaterShallow.value.setRGB(lerp(0.05, 0.06, d), lerp(0.2, 0.26, d), lerp(0.2, 0.22, d));
-    uWaterDeep.value.setRGB(lerp(0.014, 0.024, d), lerp(0.07, 0.095, d), lerp(0.1, 0.14, d));
-    uWaterAbyss.value.setRGB(lerp(0.005, 0.006, d), lerp(0.024, 0.038, d), lerp(0.055, 0.095, d));
-    const starBoost = clearStarryNight ? 1.0 : 0.78;
-    uStarAlpha.value = clamp01((1 - d * 1.35) * starBoost);
+    uWaterShallow.value.setRGB(lerp(0.014, 0.038, d), lerp(0.046, 0.105, d), lerp(0.05, 0.088, d));
+    uWaterDeep.value.setRGB(lerp(0.007, 0.014, d), lerp(0.022, 0.046, d), lerp(0.034, 0.056, d));
+    uWaterAbyss.value.setRGB(lerp(0.003, 0.005, d), lerp(0.01, 0.019, d), lerp(0.019, 0.034, d));
+    const starBoost = clearStarryNight ? 1.0 : 0.72;
+    uStarAlpha.value = clamp01((1 - d * 1.4) * starBoost * (1 - sw * 0.85));
 
     const celT = clamp01((d - 0.18) / 0.37);
     const celBlend = celT * celT * (3 - 2 * celT);
@@ -774,20 +761,24 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         lerp(-36, -38, celBlend),
       )
       .normalize();
-    const specR = lerp(0.36, 0.46, d) * (1 - twilight * 0.45) + 0.58 * (twilight * 0.45);
-    const specG = lerp(0.42, 0.46, d) * (1 - twilight * 0.45) + 0.38 * (twilight * 0.45);
-    const specB = lerp(0.46, 0.42, d) * (1 - twilight * 0.45) + 0.24 * (twilight * 0.45);
-    uSunColor.value.setRGB(specR + 1.25 * sunset, specG * (1 - 0.48 * sunset), specB * (1 - 0.82 * sunset));
+    const specR = lerp(0.32, 0.42, d) * (1 - twilight * 0.45) + 0.54 * (twilight * 0.45);
+    const specG = lerp(0.38, 0.44, d) * (1 - twilight * 0.45) + 0.34 * (twilight * 0.45);
+    const specB = lerp(0.42, 0.42, d) * (1 - twilight * 0.45) + 0.2 * (twilight * 0.45);
+    uSunColor.value.setRGB(
+      specR + 0.58 * twilight,
+      specG * (1 - 0.44 * twilight),
+      specB * (1 - 0.78 * twilight),
+    );
 
     sunLight.position.set(-10 + d * 20, 6 + Math.sin(clamp01(d) * Math.PI) * 12, 10 - d * 3);
     sunLight.color.setRGB(
-      lerp(0.75, 1.0, d) * (1 - twilight * 0.35) + 1.0 * (twilight * 0.35),
-      lerp(0.84, 0.96, d) * (1 - twilight * 0.35) + 0.72 * (twilight * 0.35),
-      lerp(0.88, 0.88, d) * (1 - twilight * 0.35) + 0.52 * (twilight * 0.35),
+      lerp(0.68, 0.94, d) * (1 - twilight * 0.35) + 0.92 * (twilight * 0.35),
+      lerp(0.78, 0.92, d) * (1 - twilight * 0.35) + 0.68 * (twilight * 0.35),
+      lerp(0.84, 0.88, d) * (1 - twilight * 0.35) + 0.48 * (twilight * 0.35),
     );
-    sunLight.intensity = lerp(0.68, 1.32, d);
-    hemi.intensity = lerp(0.58, 1.05, d);
-    scene.environmentIntensity = lerp(0.3, 0.68, d);
+    sunLight.intensity = lerp(0.56, 1.15, d) * overcast;
+    hemi.intensity = lerp(0.46, 0.85, d) * (1 - sw * 0.22);
+    scene.environmentIntensity = lerp(0.2, 0.46, d) * (1 - sw * 0.2);
     return twilight;
   };
 
@@ -822,7 +813,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uTime.value = s;
     uSwell.value = clamp01(swell * activeTuning.ocean.waveScale);
     uDay.value = dayMix;
-    const twilightMix = applySolarColors(dayMix, swell, baseStarry);
+    // Keep twilight centered on dawn/dusk so overcast day shots (e.g. millhaven-day at 0.72) stay cold slate
+    const phase = dayMix < 0.82 ? Math.max(0, Math.sin(clamp01(dayMix / 0.82) * Math.PI)) ** 1.8 : 0;
+    const twilightMix = applySolarColors(dayMix, swell, baseStarry, phase);
     skyRig.update(s, frozen ? 0 : dt, dayMix, twilightMix, swell);
     renderPipe.setDread(swell);
 
@@ -866,7 +859,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     lanternPivot.rotation.z = Math.sin(s * 2.4) * 0.08 + boat.bank * 0.4;
     lanternLight.position.set(boat.x, boatY + 0.9, boat.z);
     lanternLight.color.copy(uLampColor.value);
-    lanternLight.intensity = (2.4 + Math.min(1.2, sentCount * 0.15)) * uLampPower.value * (1 - dayMix * 0.88);
+    lanternLight.intensity =
+      (2.7 + Math.min(1.2, sentCount * 0.15)) * uLampPower.value * Math.max(swell * 0.65, 1 - dayMix * 0.86);
 
     // Keep directional shadow frustum centered near the boat so shadows stay crisp across the 52u cove
     sunLight.target.position.set(boat.x, 0, boat.z);
@@ -899,7 +893,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     if (proximity < 7) sight('leviathan');
     if (boat.z >= 37 && Math.abs(boat.x) < 16) sight('breakers');
     // A single gilded fish joins the school only during twilight.
-    gilded.visible = twilightMix > 0.72;
+    gilded.visible = phase > 0.72;
     const arc = s * 1.15;
     gilded.position.set(
       SHOAL.x + Math.cos(arc) * 2.6,
