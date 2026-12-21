@@ -476,10 +476,31 @@ test.describe('The Boat with motion allowed', () => {
     // click stability check on software rendering. Use its keyboard action.
     await spot.press('Enter');
     const ring = page.getByRole('dialog', { name: 'Fishing line' });
-    await expect(ring).toBeVisible({ timeout: SAIL_MS });
 
-    // Take over the clock, then wait for the frame already in flight to land in our
-    // queue (it holds the ring's next step) so that no step is spent on nothing.
+    // The boat sails to the spot on game time too (one capped step per frame), so on a slow software
+    // renderer the wall-clock wait for the ring is what used to time out. Take over the clock right
+    // away and hand out the frames ourselves: the sail takes the same number of steps however slowly
+    // the page draws. Wait for the frame already in flight to land in our queue first, so that no
+    // step is spent on nothing.
+    await page.evaluate(() => (window as unknown as { __take: () => void }).__take());
+    await page.waitForFunction(() => (window as unknown as { __queued: () => number }).__queued() > 0, null, {
+      polling: 50,
+      timeout: SCENE_MS,
+    });
+    const hasRing = () => page.evaluate(() => document.querySelector('.wl-ring-needle') !== null);
+    for (let i = 0; i < 900 && !(await hasRing()); i++) {
+      await page.evaluate(
+        (ms) => (window as unknown as { __step: (ms: number) => unknown }).__step(ms),
+        STEP_MS,
+      );
+    }
+    await expect(ring).toBeVisible({ timeout: SAIL_MS });
+    // A frame must be queued again before the ring is stepped.
+    await page.waitForFunction(() => (window as unknown as { __queued: () => number }).__queued() > 0, null, {
+      polling: 50,
+      timeout: SCENE_MS,
+    });
+
     type Snap = { angle: number | null; label: string | null };
     await page.evaluate(() => (window as unknown as { __take: () => void }).__take());
     await page.waitForFunction(() => (window as unknown as { __queued: () => number }).__queued() > 0, null, {
