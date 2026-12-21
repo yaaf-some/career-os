@@ -319,7 +319,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   scene.add(hemi);
   const sunLight = new DirectionalLight(0xdff1ec, 0.88);
   sunLight.position.set(-8, 14, 10);
-  sunLight.castShadow = true;
+  sunLight.castShadow = !drs.software;
   sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.near = 1;
   sunLight.shadow.camera.far = 42;
@@ -664,7 +664,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   renderer.domElement.setAttribute('aria-hidden', 'true');
 
   // --- 6. Single-Pass MRT RenderPipeline + Half-Res Selective Bloom ---
-  const renderPipe = createBayRenderPipeline(renderer, scene, camera, backend);
+  const renderPipe = createBayRenderPipeline(renderer, scene, camera, backend, drs.software);
 
   // --- Dynamic Simulation State ---
   let width = 1;
