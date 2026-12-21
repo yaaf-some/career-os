@@ -923,7 +923,11 @@ export function createArchipelago(
   // --- The painted landmarks (docs/design/model-style.md) ---
   // Loaded after the scene starts, so the first frames never wait on them. Visual swap only:
   // the island collision field, docks and milestones keep their places.
-  const late: { geos: BufferGeometry[]; mats: { dispose: () => void }[] } = { geos: [], mats: [] };
+  const late: { geos: BufferGeometry[]; mats: { dispose: () => void }[]; groups: Group[] } = {
+    geos: [],
+    mats: [],
+    groups: [],
+  };
   let gone = false;
   void import('./landmarks')
     .then(({ loadLandmarks }) => loadLandmarks())
@@ -1047,11 +1051,49 @@ export function createArchipelago(
       onLandmarksReady?.();
     })
     .catch((err: unknown) => console.warn('Sunken Sun did not load', err));
+  // Last Watch: the lighthouse and keeper's cottage on the rise above Bellwatch. Optional extra,
+  // loaded on its own so a failure leaves the two towns untouched.
+  const rise = BAY_ISLANDS.find((i) => i.id === 'bell-rise');
+  if (rise) {
+    void import('./landmarks')
+      .then(({ loadLastWatch }) => loadLastWatch())
+      .then((lw) => {
+        if (gone) {
+          lw.paint.dispose();
+          lw.glow?.dispose();
+          return;
+        }
+        const mat = createStylizedMaterial({
+          ...stylizedOpts,
+          baseColor: attribute('aPaint', 'vec3'),
+          brushStrength: 0.56,
+          roughness: 0.78,
+          useVertexAo: true,
+        });
+        mat.maskNode = visible;
+        late.mats.push(mat);
+        const group = new Group();
+        group.position.set(rise.x, rise.height, rise.z);
+        const body = new Mesh(lw.paint, mat);
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+        late.geos.push(lw.paint);
+        if (lw.glow) {
+          group.add(new Mesh(lw.glow, winMat));
+          late.geos.push(lw.glow);
+        }
+        scene.add(group);
+        late.groups.push(group);
+      })
+      .catch((err: unknown) => console.warn('Last Watch did not load', err));
+  }
   const disposeLandmarks = () => {
     gone = true;
     sunken.group?.removeFromParent();
     for (const g of sunken.geos) g.dispose();
     sunken.mat?.dispose();
+    for (const g of late.groups) g.removeFromParent();
     for (const g of late.geos) g.dispose();
     for (const m of late.mats) m.dispose();
   };

@@ -63,3 +63,15 @@ describe('Sunken Sun model', () => {
     expect(m.triangles).toBeLessThan(8000);
   });
 });
+
+describe('Last Watch model', () => {
+  it('builds the lighthouse with its lantern glow and beacon anchor', async () => {
+    const { buildLastWatch } = await import('@/app/world/stage/shaders/landmarks');
+    const file = manifest.assets.lastwatch.export.file.split('/').pop() as string;
+    const m = await buildLastWatch(new Uint8Array(readFileSync(resolve(MODELS, file))));
+    expect(m.paint.getAttribute('aPaint')).toBeDefined();
+    expect(m.glow).not.toBeNull();
+    expect(m.beacon).not.toBeNull();
+    expect(m.triangles).toBeLessThan(6000);
+  });
+});

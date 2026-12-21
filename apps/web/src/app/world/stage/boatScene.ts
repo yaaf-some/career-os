@@ -89,6 +89,7 @@ import {
 import { createArchipelago } from './shaders/archipelago';
 import { createBoidsSystem } from './shaders/boidsCompute';
 import { buildDryHullMask } from './shaders/dryHullMask';
+import { createMarsh, type Marsh } from './shaders/marsh';
 import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
 import { createSkyAndBeam } from './shaders/skyAndBeams';
@@ -259,6 +260,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const lookdev = opts.lookdev ?? null;
   const frozen = opts.still || lookdev !== null;
   const frozenTime = lookdev?.timeSec ?? 0;
+  // the model loads below can finish before `draw` exists; they only redraw once it does
+  let drawReady = false;
   let activeTuning: WorldTuning = opts.tuning ?? DEFAULT_WORLD_TUNING;
   bayWorld.boatEntity.set(TuningTrait, activeTuning);
 
@@ -334,7 +337,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     repliedCount,
     // Frozen frames (still pictures and ?lookdev) never loop: draw once more with the new models.
     () => {
-      if (frozen) draw(frozenTime, 0);
+      if (frozen && drawReady) draw(frozenTime, 0);
     },
   );
   geos.push(...arch.geos);
@@ -394,6 +397,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   mats.push(...trawler.mats);
   scene.add(boatGroup);
 
+  // Bell Marsh: reeds and murky shallows at the cove edge, wisps after dark
+  const marsh: Marsh = await createMarsh(scene, { uDay, uSunDir, uSkyHor, brushTex });
+
   const dryMask = buildDryHullMask();
   trackGeo(dryMask.geometry);
   trackMat(dryMask.material);
@@ -418,7 +424,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       glbTrawler = glb;
       host.dataset.trawler = 'v2';
       // Frozen frames (still pictures and ?lookdev) never loop, so draw once more with the new boat.
-      if (frozen) draw(frozenTime, 0);
+      if (frozen && drawReady) draw(frozenTime, 0);
     })
     .catch((err: unknown) => {
       console.warn('trawler GLB failed to load, keeping the procedural boat', err);
@@ -656,7 +662,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     renderer.setSize(w, h, true);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    if (frozen) draw(frozenTime, 0);
+    if (frozen && drawReady) draw(frozenTime, 0);
   };
 
   const applySolarColors = (d: number, sw: number, st: boolean): number => {
@@ -826,6 +832,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       sentCount,
       repliedCount,
     });
+
+    marsh.update(s, dayMix);
 
     // Articulated abyssal Leviathan patrol + eerie sonar silhouette response
     const lSegs = leviathanPose(s, swell, leviathanSegCount);
@@ -1004,6 +1012,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       opts.onShown();
     }
   };
+  drawReady = true;
 
   resize(host.clientWidth, host.clientHeight);
 
@@ -1065,7 +1074,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     resize,
     setLamp: (rgb) => {
       uLampColor.value.setRGB(rgb[0], rgb[1], rgb[2]);
-      if (frozen) draw(frozenTime, 0);
+      if (frozen && drawReady) draw(frozenTime, 0);
     },
     setSolar: (d, sw, st = false) => {
       baseDayMix = clamp01(d);
@@ -1089,7 +1098,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     setTuning: (nextTuning) => {
       activeTuning = nextTuning;
       bayWorld.boatEntity.set(TuningTrait, nextTuning);
-      if (frozen) draw(frozenTime, 0);
+      if (frozen && drawReady) draw(frozenTime, 0);
     },
     applyLookdevPreset: (presetId, timeSec) => {
       const preset = getLookdevPreset(presetId);
@@ -1206,6 +1215,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       envTarget.dispose();
       brushTex.dispose();
       booted.dispose();
+      marsh.dispose();
       arch.disposeLandmarks();
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
