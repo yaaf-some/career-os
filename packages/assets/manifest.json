@@ -61,6 +61,35 @@
         "textures": 0
       }
     },
+    "reeds": {
+      "title": "Marsh reeds",
+      "version": 1,
+      "source": {
+        "file": "src/reeds/reeds.studio.mjs",
+        "sha256": "e4b54811323bc01b70edb4acfbe43fed2f00a46a70f6138ff4162981db054524"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "d695cc4e142fa633f2c36166b71d838c128c843658443b9e1faee3d9ce927865"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/reeds/reeds.8b24364b6c8b.glb",
+        "sha256": "8b24364b6c8b59abede61bbfced5293b77f4b80eb87ce65a09cb45f1c5403f12",
+        "bytes": 4360,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 1,
+        "primitives": 1,
+        "textures": 0
+      }
+    },
     "trawler": {
       "title": "Working steam trawler (approved aft painting and proportion study)",
       "version": 6,
