@@ -94,6 +94,7 @@ import { loadLeviathanParts } from './shaders/leviathanGlb';
 import { createMarsh, type Marsh } from './shaders/marsh';
 import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
+import { createSeaLife } from './shaders/seaLife';
 import type { SeaPropsRig } from './shaders/seaProps';
 import { createSkyAndBeam } from './shaders/skyAndBeams';
 import { createBrushstrokeTexture } from './shaders/stylizedMaterial';
@@ -427,6 +428,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     // The kit is optional: the bay still runs without it.
     console.warn('sea props did not load', err);
   }
+  const seaLife = createSeaLife(scene);
   // Bell Marsh: reeds and murky shallows at the cove edge, wisps after dark
   const marsh: Marsh = await createMarsh(scene, { uDay, uSunDir, uSkyHor, brushTex });
 
@@ -934,6 +936,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       const by = waveHeight(slot.data.x, slot.data.z, s, swell);
       slot.group.position.set(slot.data.x, by, slot.data.z);
       slot.group.rotation.z = Math.sin(s * 1.8 + slot.data.slotIndex) * 0.09;
+      // a slow-blinking beacon light
+      slot.beacon.scale.setScalar(0.65 + 0.7 * Math.max(0, Math.sin(s * 1.4 + slot.data.slotIndex * 2.1)));
       for (let f = 0; f < slot.fish.length; f++) {
         const fm = slot.fish[f];
         if (!fm.visible) continue;
@@ -992,6 +996,13 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     camera.fov = pose.fov;
     camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
     camera.lookAt(pose.targetX, pose.targetY, pose.targetZ);
+    seaLife.update(
+      s,
+      dayMix,
+      swell,
+      camera.position,
+      Math.atan2(camera.position.x - pose.targetX, camera.position.z - pose.targetZ),
+    );
     arch.updatePlumes(s, swell, camera.quaternion);
     glbTrawler?.update(s, swell, camera.quaternion);
     camera.updateProjectionMatrix();
@@ -1261,6 +1272,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       brushTex.dispose();
       booted.dispose();
       seaProps?.dispose();
+      seaLife.dispose();
       marsh.dispose();
       arch.disposeLandmarks();
       for (const g of geos) g.dispose();
