@@ -585,10 +585,19 @@ export function createArchipelago(
   const grain = texture(brushTex, rockUv).x.sub(0.5);
   const stone = attribute('aAo', 'float').mul(0.86).add(grain.mul(1.4));
   const basalt = mix(vec3(0.014, 0.024, 0.044), vec3(0.19, 0.22, 0.25), smoothstep(0.2, 0.88, stone));
+  const east = BAY_ISLANDS.find((island) => island.id === 'stack-e');
+  const coral = mix(vec3(0.19, 0.045, 0.028), vec3(0.67, 0.3, 0.16), smoothstep(0.2, 0.88, stone));
+  const bedrock = east
+    ? mix(
+        basalt,
+        coral,
+        smoothstep(east.radius * 2, east.radius, length(positionWorld.xz.sub(vec2(east.x, east.z)))),
+      )
+    : basalt;
   const turf = attribute('aMoss', 'float').add(slopeUp.mul(0.65)).add(grain.mul(2.5));
   const moss = smoothstep(0.43, 0.74, turf).mul(smoothstep(0.7, 1.8, wy));
   const lichen = mix(vec3(0.09, 0.17, 0.035), vec3(0.29, 0.36, 0.09), slopeUp.add(grain));
-  const rock = mix(mix(basalt, lichen, moss), vec3(0.016, 0.043, 0.065), wetBand);
+  const rock = mix(mix(bedrock, lichen, moss), vec3(0.016, 0.043, 0.065), wetBand);
 
   // Wind carries fine spray east. Both plumes and their broken ribbons live
   // in the opaque rock pass, bounded to the near side of the north ridge.
@@ -928,6 +937,16 @@ export function createArchipelago(
     mats: [],
     groups: [],
   };
+  // All three sites use the same painted vertex format and shader.
+  const townPaint = createStylizedMaterial({
+    ...stylizedOpts,
+    baseColor: attribute('aPaint', 'vec3'),
+    brushStrength: 0.56,
+    roughness: 0.78,
+    useVertexAo: true,
+  });
+  townPaint.maskNode = visible;
+  late.mats.push(townPaint);
   let gone = false;
   void import('./landmarks')
     .then(({ loadLandmarks }) => loadLandmarks())
@@ -943,15 +962,7 @@ export function createArchipelago(
           g?.dispose();
         return;
       }
-      const landmarkMat = createStylizedMaterial({
-        ...stylizedOpts,
-        baseColor: attribute('aPaint', 'vec3'),
-        brushStrength: 0.56,
-        roughness: 0.78,
-        useVertexAo: true,
-      });
-      landmarkMat.maskNode = visible;
-      late.mats.push(landmarkMat);
+      const landmarkMat = townPaint;
       const add = (
         group: Group,
         paint: BufferGeometry,
@@ -1011,11 +1022,7 @@ export function createArchipelago(
       console.error(err);
     });
   // Sunken Sun: the white arched village on the eastern headland. Optional and loaded on its own.
-  const sunken: { group: Group | null; geos: BufferGeometry[]; mat: { dispose: () => void } | null } = {
-    group: null,
-    geos: [],
-    mat: null,
-  };
+
   void import('./sunkenGlb')
     .then(async ({ loadSunken, SUNKEN_SITE }) => {
       const isl = BAY_ISLANDS.find((i) => i.id === SUNKEN_SITE.islandId);
@@ -1026,14 +1033,7 @@ export function createArchipelago(
         model.glow?.dispose();
         return;
       }
-      const mat = createStylizedMaterial({
-        ...stylizedOpts,
-        baseColor: attribute('aPaint', 'vec3'),
-        brushStrength: 0.56,
-        roughness: 0.78,
-        useVertexAo: true,
-      });
-      mat.maskNode = visible;
+      const mat = townPaint;
       const group = new Group();
       group.position.set(isl.x, isl.height, isl.z);
       group.rotation.y = SUNKEN_SITE.yaw;
@@ -1044,10 +1044,9 @@ export function createArchipelago(
       group.add(body);
       if (model.glow) group.add(new Mesh(model.glow, bhWinMat));
       scene.add(group);
-      sunken.group = group;
-      sunken.mat = mat;
-      sunken.geos.push(model.paint);
-      if (model.glow) sunken.geos.push(model.glow);
+      late.groups.push(group);
+      late.geos.push(model.paint);
+      if (model.glow) late.geos.push(model.glow);
       onLandmarksReady?.();
     })
     .catch((err: unknown) => console.warn('Sunken Sun did not load', err));
@@ -1063,15 +1062,7 @@ export function createArchipelago(
           lw.glow?.dispose();
           return;
         }
-        const mat = createStylizedMaterial({
-          ...stylizedOpts,
-          baseColor: attribute('aPaint', 'vec3'),
-          brushStrength: 0.56,
-          roughness: 0.78,
-          useVertexAo: true,
-        });
-        mat.maskNode = visible;
-        late.mats.push(mat);
+        const mat = townPaint;
         const group = new Group();
         group.position.set(rise.x, rise.height, rise.z);
         const body = new Mesh(lw.paint, mat);
@@ -1090,9 +1081,7 @@ export function createArchipelago(
   }
   const disposeLandmarks = () => {
     gone = true;
-    sunken.group?.removeFromParent();
-    for (const g of sunken.geos) g.dispose();
-    sunken.mat?.dispose();
+
     for (const g of late.groups) g.removeFromParent();
     for (const g of late.geos) g.dispose();
     for (const m of late.mats) m.dispose();

@@ -1,5 +1,5 @@
 import manifest from '@career-os/assets/manifest.json';
-import { attribute, type uniform } from 'three/tsl';
+import { attribute, length, smoothstep, type uniform, uv } from 'three/tsl';
 import {
   type BufferGeometry,
   CircleGeometry,
@@ -39,6 +39,8 @@ export function marshSpots(count = 46): MarshSpot[] {
     const r = 8 + hash(i + 9000) * 46;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r - 10;
+    // Confine the marsh to the western shore. The eastern coral stacks stand in clear water.
+    if (x > 0) continue;
     const d = islandSdf(x, z);
     if (d < 0.5 || d > 1.7) continue;
     if (Math.hypot(x - SETTINGS_TOWN.dockX, z - SETTINGS_TOWN.dockZ) < 9) continue;
@@ -92,7 +94,7 @@ export async function createMarsh(scene: Scene, u: Uniforms): Promise<Marsh> {
   const patchGeo = new CircleGeometry(1.5, 14).rotateX(-Math.PI / 2);
   const patchMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
   patchMat.color.setRGB(0.1, 0.2, 0.08);
-  patchMat.opacity = 0.42;
+  patchMat.opacityNode = smoothstep(0.5, 0.04, length(uv().sub(0.5))).mul(0.42);
   geos.push(patchGeo);
   mats.push(patchMat);
   const patches = new InstancedMesh(patchGeo, patchMat, spots.length);
