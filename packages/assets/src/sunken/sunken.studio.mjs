@@ -40,6 +40,38 @@ export default function build() {
     }
     if (name === 'villa') v.box(0x29504b, [0, 0.04, h * 0.6], [w + 0.035, 0.16, 0.21], { jit: 0 });
     if (arch) v.box(PAL.glow, [w * 0.2, -d / 2 - 0.012, h * 0.6], [0.12, 0.03, 0.2], { mat: 'glow', jit: 0 });
+    // A cornice under the eaves and a plinth course, so the walls have edges instead of being cubes.
+    v.box(WHITE_SHADE, [x, y, z + h - 0.04], [w + 0.08, d + 0.08, 0.07], { jit: 0.02 });
+    v.box(0xe3c7a6, [x, y, z + 0.05], [w + 0.05, d + 0.05, 0.1], { jit: 0.03 });
+    if (arch) {
+      // dark arched shutters beside the lit window
+      for (const sx of [-1, 1])
+        v.box(0x29504b, [w * 0.2 + sx * 0.1, -d / 2 - 0.012, h * 0.6], [0.05, 0.03, 0.2], { jit: 0 });
+      v.halfDisc(PAL.glow, [w * 0.2, -d / 2 - 0.012, h * 0.6 + 0.1], 0.06, 0.03, {
+        seg: 3,
+        mat: 'glow',
+        jit: 0,
+      });
+    }
+    if (name === 'villa') {
+      // a low annex with a flat roof and parapet, and a chimney on the tiles
+      v.box(WHITE, [x + w * 0.62, y + 0.1, z + 0.22], [w * 0.5, d * 0.6, 0.44], { jit: 0.03 });
+      v.box(WHITE_SHADE, [x + w * 0.62, y + 0.1, z + 0.46], [w * 0.55, d * 0.65, 0.06], { jit: 0.02 });
+      v.box(0xc77c5c, [x + w * 0.62, y + 0.1, z - 0.4], [w * 0.52, d * 0.6, 0.85], {
+        taper: 0.95,
+        jit: 0.03,
+      });
+      v.box(0x955e4b, [x - w * 0.25, y + d * 0.15, z + h + 0.2], [0.1, 0.1, 0.3], { jit: 0.03 });
+    }
+    if (name === 'high_house') {
+      // a roof terrace with a rail and a small blue dome over a drum, instead of a plain hip
+      v.box(WHITE_SHADE, [x + w * 0.3, y, z + h + 0.3], [0.3, 0.3, 0.3], { jit: 0.02 });
+      v.dome(0x2f6f86, [x + w * 0.3, y, z + h + 0.46], 0.2, 0.2, { seg: 8, rings: 2, jit: 0.02 });
+      v.cyl(OCHRE, [x + w * 0.3, y, z + h + 0.7], 0.015, 0.01, 0.12, { seg: 5, jit: 0 });
+    }
+    if (name === 'distant_house') {
+      v.box(0xe3c7a6, [x + w * 0.3, y - d * 0.2, z + h + 0.2], [0.22, 0.22, 0.18], { jit: 0.03 });
+    }
   };
   villa('villa', 1, 0.8, 0.8);
   villa('high_house', 0.95, 0.8, 1);

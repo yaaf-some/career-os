@@ -92,10 +92,10 @@
     },
     "landscape": {
       "title": "Landscape kit: boulders, sea stacks, drift logs, marsh tufts, shingle",
-      "version": 7,
+      "version": 8,
       "source": {
         "file": "src/landscape/landscape.studio.mjs",
-        "sha256": "4580cfa5f0c105ac318a17f01c184e366b8700ff1ed1e98cd1b6343034af2cc8"
+        "sha256": "87369294eb6cf3939118175ebff301927f4f1c8143cf91c1ef95d39a089ed388"
       },
       "masters": [],
       "consumers": [
@@ -103,13 +103,13 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "9c552425d1e545e0b5b804385db94aba2dcd50453fd42879888b4b390f81e4f9"
+        "rawSha256": "8f4684898f7f4096a5607834d0426adddf90ff55f6ff6e11ec045e330422b138"
       },
       "export": {
         "store": "repo",
-        "file": "exports/landscape/landscape.198beaf0135b.glb",
-        "sha256": "198beaf0135b5b7d6eae6f4d6b53e1e47bfcda9e1f3f246b256e8c2bc72ee375",
-        "bytes": 94316,
+        "file": "exports/landscape/landscape.cafab174f257.glb",
+        "sha256": "cafab174f25708d5470ab3a9aa3703e3e01c2c386e3de07794a8ee27d2febd73",
+        "bytes": 94344,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
@@ -296,10 +296,10 @@
     },
     "sunken": {
       "title": "Sunken Sun village",
-      "version": 16,
+      "version": 17,
       "source": {
         "file": "src/sunken/sunken.studio.mjs",
-        "sha256": "c87af0c5c7c31f1f020420655e4fb353c9c131f424e20d791f3d9bf24474cc65"
+        "sha256": "99e103dc2cfd41df3213922157a21d045dceaab55fde92e973e2424085fa3c7f"
       },
       "masters": [],
       "consumers": [
@@ -307,13 +307,13 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "c31f4544910d338629a3c82f094006a3a794d774bc994e1573aa64e6cc61d77c"
+        "rawSha256": "9e1686bbeda6338ee8c23b024d383c6ecd68547f7602dd640e8af3427b88eb0d"
       },
       "export": {
         "store": "repo",
-        "file": "exports/sunken/sunken.7e68b2a53ece.glb",
-        "sha256": "7e68b2a53ecee9f33f509e5cd92b3ccda73ca484f86d894eb7408605b93a4f5d",
-        "bytes": 57756,
+        "file": "exports/sunken/sunken.c4789d238da5.glb",
+        "sha256": "c4789d238da5ca3cb12382e83112bc63dfd30c3e57216675b47a0fc5a87521ce",
+        "bytes": 63292,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"

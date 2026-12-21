@@ -1,26 +1,110 @@
 {
   "note": "Two small points of interest built only from existing kit pieces: no new modelling. Prefixes name the kit: bw = Bellwatch, mh = Millhaven, ls = landscape. World units (x, y up, z toward the bay); yaw turns about y. The Netters' Camp stands on stilts in the shallows west of stack-nw, doors toward the bay; the Drift Jetty lies off stack-se.",
   "pieces": [
-    { "piece": "bw:stilts_cluster", "at": [-21.4, 0, 5.0] },
-    { "piece": "bw:house_tall", "at": [-21.5, 0.78, 4.8], "yaw": 1.57 },
-    { "piece": "mh:house_small", "at": [-21.4, 0.78, 5.75], "yaw": 1.57 },
-    { "piece": "bw:stilts_berth", "at": [-20.0, 0, 5.0], "yaw": 1.57 },
-    { "piece": "bw:berth_stairs", "at": [-20.2, 0, 4.2], "yaw": 1.57 },
-    { "piece": "mh:crates", "at": [-19.9, 0.33, 5.6], "yaw": 0.4 },
-    { "piece": "mh:barrels", "at": [-19.9, 0.33, 4.95] },
-    { "piece": "mh:lamp", "at": [-19.8, 0.33, 6.0] },
-    { "piece": "ls:rock_a", "at": [-23.0, 0, 3.6], "yaw": 0.8, "scale": 1.1 },
-    { "piece": "ls:rock_b", "at": [-22.9, 0, 6.8], "yaw": 2.1 },
-    { "piece": "ls:rock_c", "at": [-18.8, 0, 3.4], "yaw": 1.3 },
-    { "piece": "ls:driftwood", "at": [-22.4, 0.03, 5.4], "yaw": 1.2 },
-    { "piece": "ls:marsh_tuft", "at": [-22.7, 0.02, 4.4] },
-    { "piece": "ls:marsh_tuft", "at": [-22.6, 0.02, 6.3], "scale": 1.2 },
-    { "piece": "ls:shingle", "at": [-22.9, 0, 5.2], "yaw": 0.5 },
-    { "piece": "bw:stilts_berth", "at": [16.3, 0, 21.4] },
-    { "piece": "mh:lamp", "at": [17.2, 0.33, 21.4] },
-    { "piece": "mh:barrels", "at": [16.6, 0.33, 21.5], "yaw": 0.7 },
-    { "piece": "mh:crates", "at": [15.6, 0.33, 21.3], "yaw": 2.2 },
-    { "piece": "ls:rock_b", "at": [14.6, 0, 22.4], "yaw": 0.3 },
-    { "piece": "ls:driftwood", "at": [17.4, 0.03, 22.1], "yaw": 0.4 }
+    {
+      "piece": "bw:stilts_cluster",
+      "at": [-21.4, 0, 5.0]
+    },
+    {
+      "piece": "bw:house_tall",
+      "at": [-21.5, 0.78, 4.8],
+      "yaw": 1.57
+    },
+    {
+      "piece": "mh:house_small",
+      "at": [-21.4, 0.78, 5.75],
+      "yaw": 1.57
+    },
+    {
+      "piece": "bw:stilts_berth",
+      "at": [-20.0, 0, 5.0],
+      "yaw": 1.57
+    },
+    {
+      "piece": "bw:berth_stairs",
+      "at": [-20.2, 0, 4.2],
+      "yaw": 1.57
+    },
+    {
+      "piece": "mh:crates",
+      "at": [-19.9, 0.33, 5.6],
+      "yaw": 0.4
+    },
+    {
+      "piece": "mh:barrels",
+      "at": [-19.9, 0.33, 4.95]
+    },
+    {
+      "piece": "mh:lamp",
+      "at": [-19.8, 0.33, 6.0]
+    },
+    {
+      "piece": "ls:rock_a",
+      "at": [-23.0, 0, 3.6],
+      "yaw": 0.8,
+      "scale": 1.1
+    },
+    {
+      "piece": "ls:rock_b",
+      "at": [-22.9, 0, 6.8],
+      "yaw": 2.1
+    },
+    {
+      "piece": "ls:rock_c",
+      "at": [-18.8, 0, 3.4],
+      "yaw": 1.3
+    },
+    {
+      "piece": "ls:driftwood",
+      "at": [-22.4, 0.03, 5.4],
+      "yaw": 1.2
+    },
+    {
+      "piece": "ls:marsh_tuft",
+      "at": [-22.7, 0.02, 4.4]
+    },
+    {
+      "piece": "ls:marsh_tuft",
+      "at": [-22.6, 0.02, 6.3],
+      "scale": 1.2
+    },
+    {
+      "piece": "ls:shingle",
+      "at": [-22.9, 0, 5.2],
+      "yaw": 0.5
+    },
+    {
+      "piece": "bw:stilts_berth",
+      "at": [16.3, 0, 21.4]
+    },
+    {
+      "piece": "mh:lamp",
+      "at": [17.2, 0.33, 21.4]
+    },
+    {
+      "piece": "mh:barrels",
+      "at": [16.6, 0.33, 21.5],
+      "yaw": 0.7
+    },
+    {
+      "piece": "mh:crates",
+      "at": [16.15, 0.33, 21.2],
+      "yaw": 2.2
+    },
+    {
+      "piece": "ls:rock_b",
+      "at": [14.6, 0, 22.4],
+      "yaw": 0.3
+    },
+    {
+      "piece": "ls:driftwood",
+      "at": [17.4, 0.03, 22.1],
+      "yaw": 0.4
+    },
+    {
+      "piece": "mh:house_small",
+      "at": [15.55, 0.33, 21.4],
+      "yaw": 0
+    }
   ]
 }
