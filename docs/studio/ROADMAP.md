@@ -69,6 +69,13 @@ the WebGL2 fallback, no new gameplay systems, nothing touches production.
 | S2-01 | Bellwatch entirely on tidal pilings ([#576](https://github.com/yaaf-some/career-os/issues/576)) | cloud | S1-06 | todo | Matched concept and game shots offshore and dockside at play size, phone cost recorded |
 | S2-02 | ⚑ Swap the game trawler for the approved steam trawler with a working chimney ([#554](https://github.com/yaaf-some/career-os/issues/554)); the Blender version read as too CG, so the owner picks the model from side-by-side shots | mac | S2-01 | todo | The owner picks a model; it ships as one optimized GLB with its source and provenance |
 | S2-03 | Millhaven's broad working coast and public berth ([#575](https://github.com/yaaf-some/career-os/issues/575)) | cloud | S2-02 | todo | Real approach and return, collision and hull contact, phone cost recorded |
+| S2-04 | Sea props kit on by default (can buoy, flotsam, markers), replacing the lathe buoy and bottle ([#593](https://github.com/yaaf-some/career-os/pull/593)) | mac | S2-03 | todo | The `?props=sea` flag is gone and the kit shows in every preset |
+| S2-05 | The catch: a fish kit (silver school, gilded fish, a few species) in place of the stretched octahedron | mac | S2-04 | todo | Fish read as fish at play size and the school stays one draw call |
+| S2-06 | The leviathan: a segmented body with a head and fins in place of the octahedron chain | mac | S2-05 | todo | The body keeps its glow and dusk opacity and reads as one creature |
+| S2-07 | Other boats: a rowing skiff, a ferry and a moored fleet for the towns | mac | S2-02 | todo | Three hulls in the towns, one atlas each, under budget |
+| S2-08 | Docks and piers: plank, post and ladder kit replacing the extruded dock | mac | S2-01 | todo | Bellwatch and Millhaven berths use the kit |
+| S2-09 | Millhaven buildings and dressing: houses, sheds, crates, nets and barrels beyond the current kit | mac | S2-03 | todo | No box or cylinder primitives left in `waterfront.ts` |
+| S2-10 | Island dressing: pines, rock clusters and the lighthouse in place of the generated pine and faceted rock geometry | mac | S2-04 | todo | Pines and rocks come from the kit and the cove cliffs keep their silhouette |
 
 ## S3 · Expand the voyage (backlog)
 
