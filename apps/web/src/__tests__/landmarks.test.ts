@@ -52,3 +52,19 @@ describe('landmark models', () => {
     expect(new Set(MILLHAVEN_LAYOUT.map((e) => e.piece)).size).toBeGreaterThanOrEqual(12);
   });
 });
+
+describe('Last Watch model', () => {
+  it('reads the lighthouse with its lantern glow and beacon anchor', async () => {
+    const { readKit } = await import('@/app/world/stage/engine/glbKit');
+    const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js');
+    await MeshoptDecoder.ready;
+    const file = manifest.assets.lastwatch.export.file.split('/').pop() as string;
+    const piece = readKit(new Uint8Array(readFileSync(resolve(MODELS, file))), MeshoptDecoder).get(
+      'lastwatch',
+    );
+    expect(piece?.parts.paint).toBeDefined();
+    expect(piece?.parts.glow).toBeDefined();
+    expect(piece?.anchors.beacon).toBeDefined();
+    expect(piece?.triangles).toBeLessThan(6000);
+  });
+});
