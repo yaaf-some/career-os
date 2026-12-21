@@ -15,9 +15,9 @@ import { CONTENT_TOWN, COVE_WALL_RADIUS, islandSdf, SETTINGS_TOWN, WATER_BANDS }
  *   `512x512` `RGBA8` `DataTexture` (`0.234u` texel spacing, `0.047u` quantization steps across the
  *   `[-1.5, 10.5]` shoreline/shelter window). Replaces the per-fragment `BAY_ISLANDS` SDF loop with
  *   1 hardware bilinear fetch.
- * - `createVoronoiLut`: bakes a seamless tileable `256x256` `8x8`-cell Voronoi field
- *   (`R = f1`, `G = f2 - f1` edge, `B/A = cellVec.xy * 0.5 + 0.5`). Replaces the live 3x3
- *   per-fragment `tslVoronoi()` (36 `sin()` calls/pixel) with 2 scrolling texture fetches.
+ * - `createSeaNoiseLut`: bakes a seamless tileable `256x256` four-octave smooth value-noise field
+ *   (one independent field per channel) that the ocean domain-warps for colour, caustics and foam
+ *   lace. No cell edges, so the sea reads as one continuous surface.
  */
 
 export const SDF_LUT_SIZE = 512;
@@ -28,8 +28,7 @@ export const SDF_LUT_MAX = 10.5;
 export const SDF_LUT_RANGE = SDF_LUT_MAX - SDF_LUT_MIN;
 export const BATHY_RANGE_MAX = Math.max(56, WATER_BANDS.abyss);
 
-export const VORONOI_LUT_SIZE = 256;
-export const VORONOI_CELLS = 8;
+export const SEA_NOISE_LUT_SIZE = 256;
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -63,40 +62,6 @@ export function buildCoveSdfLutData(size = SDF_LUT_SIZE): Uint8Array {
       data[idx + 1] = Math.round(rangeNorm * 255);
       data[idx + 2] = 0;
       data[idx + 3] = 255;
-    }
-  }
-  // Stamp irregular, tilted slabs in small clusters on the two shallow shelves.
-  // The blue channel travels with the existing distance fetch at no extra bandwidth.
-  let seed = 3719;
-  const random = () => {
-    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  const scale = size / SDF_LUT_SPAN_WORLD;
-  for (const town of [SETTINGS_TOWN, CONTENT_TOWN]) {
-    for (let cluster = 0; cluster < 40; cluster++) {
-      const x = town.dockX + random() * 23 - 11.5;
-      const z = town.dockZ + random() * 19 - 6;
-      const angle = random() * Math.PI;
-      const c = Math.cos(angle);
-      const s = Math.sin(angle);
-      for (let rock = 0; rock < 7; rock++) {
-        const cx = (x + random() * 3 - 1.5) * scale + size / 2;
-        const cz = (z + random() * 3 - 1.5) * scale + size / 2;
-        const r = (0.35 + random() * 0.95) * scale;
-        const light = 0.42 + random() * 0.58;
-        for (let j = Math.max(0, Math.floor(cz - r)); j < Math.min(size, cz + r); j++) {
-          for (let i = Math.max(0, Math.floor(cx - r)); i < Math.min(size, cx + r); i++) {
-            const dx = (i + 0.5 - cx) / r;
-            const dz = (j + 0.5 - cz) / r;
-            const a = c * dx + s * dz;
-            const b = c * dz - s * dx;
-            if (Math.abs(a) + Math.abs(b) * 0.65 > 1 || Math.abs(b) > 0.57) continue;
-            const idx = (j * size + i) * 4 + 2;
-            data[idx] = Math.max(data[idx], Math.round(255 * light * (0.73 + 0.26 * a)));
-          }
-        }
-      }
     }
   }
   return data;
@@ -150,80 +115,62 @@ export function createCoveSdfLut(size = SDF_LUT_SIZE): DataTexture {
   return tex;
 }
 
-/**
- * Pure CPU baker for a seamless periodic `cells x cells` cellular Voronoi field.
- * Encodes `R = f1`, `G = edge (f2 - f1)`, `B = cellVec.x * 0.5 + 0.5`, `A = cellVec.y * 0.5 + 0.5`.
- */
-export function buildVoronoiLutData(size = VORONOI_LUT_SIZE, cells = VORONOI_CELLS): Uint8Array {
-  const data = new Uint8Array(size * size * 4);
-  const ptsX = new Float32Array(cells * cells);
-  const ptsY = new Float32Array(cells * cells);
+/** Seamless periodic value noise with a quintic fade: lattice `period` cells across a unit torus. */
+function periodicNoise(lat: Float32Array, period: number, x: number, y: number): number {
+  const gx = x * period;
+  const gy = y * period;
+  const ix = Math.floor(gx);
+  const iy = Math.floor(gy);
+  const fx = gx - ix;
+  const fy = gy - iy;
+  const ux = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+  const uy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+  const at = (cx: number, cy: number) =>
+    lat[(((cy % period) + period) % period) * period + (((cx % period) + period) % period)];
+  const a = at(ix, iy);
+  const b = at(ix + 1, iy);
+  const c = at(ix, iy + 1);
+  const d = at(ix + 1, iy + 1);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
 
-  // Deterministic LCG PRNG for reproducible painterly cellular ripples
-  let seed = 0x2f6e2b1;
-  const nextRand = () => {
+/**
+ * Pure CPU baker for the seamless smooth sea-noise field that replaces the old cellular Voronoi cells.
+ * Four independent fractal fields (4 octaves, periods 3 to 24 across the tile), all smooth, none with
+ * cell edges: `R`, `G` and `B` carry colour/caustic/whitecap variation, `A` carries the domain warp.
+ */
+export function buildSeaNoiseLutData(size = SEA_NOISE_LUT_SIZE): Uint8Array {
+  const data = new Uint8Array(size * size * 4);
+  let seed = 0x51ea7c3;
+  const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-
-  for (let cy = 0; cy < cells; cy++) {
-    for (let cx = 0; cx < cells; cx++) {
-      const idx = cy * cells + cx;
-      ptsX[idx] = 0.14 + nextRand() * 0.72;
-      ptsY[idx] = 0.14 + nextRand() * 0.72;
-    }
-  }
-
+  const octaves = [3, 6, 12, 24];
+  const weights = [0.5, 0.28, 0.15, 0.07];
+  const lattices = Array.from({ length: 4 }, () =>
+    octaves.map((p) => Float32Array.from({ length: p * p }, () => rand())),
+  );
   for (let py = 0; py < size; py++) {
-    const gy = ((py + 0.5) / size) * cells;
-    const iy = Math.floor(gy);
-    const fy = gy - iy;
     for (let px = 0; px < size; px++) {
-      const gx = ((px + 0.5) / size) * cells;
-      const ix = Math.floor(gx);
-      const fx = gx - ix;
-
-      let f1 = 8.0;
-      let f2 = 8.0;
-      let bestRx = 0;
-      let bestRy = 0;
-
-      for (let oy = -1; oy <= 1; oy++) {
-        const ny = (((iy + oy) % cells) + cells) % cells;
-        for (let ox = -1; ox <= 1; ox++) {
-          const nx = (((ix + ox) % cells) + cells) % cells;
-          const cIdx = ny * cells + nx;
-          const rx = ox + ptsX[cIdx] - fx;
-          const ry = oy + ptsY[cIdx] - fy;
-          const d2 = rx * rx + ry * ry;
-          if (d2 < f1) {
-            f2 = f1;
-            f1 = d2;
-            bestRx = rx;
-            bestRy = ry;
-          } else if (d2 < f2) {
-            f2 = d2;
-          }
-        }
-      }
-
-      const d1 = Math.sqrt(f1);
-      const d2 = Math.sqrt(f2);
-      const edge = Math.max(0, d2 - d1);
-
+      const x = (px + 0.5) / size;
+      const y = (py + 0.5) / size;
       const idx = (py * size + px) * 4;
-      data[idx] = Math.round(clamp01(d1) * 255);
-      data[idx + 1] = Math.round(clamp01(edge) * 255);
-      data[idx + 2] = Math.round(clamp01(bestRx * 0.5 + 0.5) * 255);
-      data[idx + 3] = Math.round(clamp01(bestRy * 0.5 + 0.5) * 255);
+      for (let ch = 0; ch < 4; ch++) {
+        let v = 0;
+        for (let o = 0; o < octaves.length; o++)
+          v += weights[o] * periodicNoise(lattices[ch][o], octaves[o], x, y);
+        // fractal value noise clusters near 0.5; stretch it so the shader can threshold it
+        data[idx + ch] = Math.round(clamp01((v - 0.5) * 1.7 + 0.5) * 255);
+      }
     }
   }
   return data;
 }
 
-/** Creates the boot-baked seamless `256x256` cellular Voronoi `DataTexture`. */
-export function createVoronoiLut(size = VORONOI_LUT_SIZE, cells = VORONOI_CELLS): DataTexture {
-  const data = buildVoronoiLutData(size, cells);
+/** Creates the boot-baked seamless `256x256` sea-noise `DataTexture`. */
+export function createSeaNoiseLut(size = SEA_NOISE_LUT_SIZE): DataTexture {
+  const data = buildSeaNoiseLutData(size);
   const tex = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);
   tex.wrapS = RepeatWrapping;
   tex.wrapT = RepeatWrapping;
