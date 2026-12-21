@@ -7,6 +7,7 @@ import { Document, NodeIO } from '@gltf-transform/core';
 import { checkContacts } from '../studio/contact.mjs';
 import { finish, parsePaint } from '../studio/finish.mjs';
 import { PAL, Piece } from '../studio/kit.mjs';
+import { joltScript, VIEWS } from '../studio/preview.mjs';
 
 test('kit writes one Sculta part per material, colour and jitter, applying rotations x, y then z', () => {
   const p = new Piece('t', 1);
@@ -153,4 +154,12 @@ test('contact check flags a spire that hovers above its roof and passes one buil
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('clay preview writes a Jolteon script that imports, frames and renders each view', () => {
+  assert.equal(VIEWS.length, 4);
+  const src = joltScript('/tmp/m.glb', VIEWS[1]);
+  assert.match(src, /import\("\/tmp\/m\.glb", as="hero"\)/);
+  assert.match(src, /frame\(hero, fill=0\.8, az=35, el=25\)/);
+  assert.match(src, /render\(engine="fast"/);
 });
