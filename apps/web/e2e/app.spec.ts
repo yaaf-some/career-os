@@ -7,15 +7,23 @@ import { axeViolations, expect, overflowX, smallTargets, test } from './fixtures
  * the chart with four warm lamp colours, and a pure-opacity Reduce Motion crossfade.
  */
 
+/**
+ * How long the scene may take to start, and the boat to sail to a chart place. Both are paced by the
+ * renderer, which is software GL on CI runners: the checks wait on the real signals (`data-shown`,
+ * the place label), and these only bound how long a slow frame rate may take to produce them.
+ */
+const SCENE_MS = 60_000;
+const SAIL_MS = 45_000;
+
 /** Whether this browser can give the scene a GPU context at all (headless runs may not). */
 const canDraw = (page: Page) => page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
 
 /** Waits until the scene has started (`live`) or, where the browser has no GPU, keeps the fallback. */
 async function settle(page: Page) {
   const stage = page.locator('main.wl');
-  await expect(stage).toBeVisible({ timeout: 20_000 });
+  await expect(stage).toBeVisible({ timeout: SCENE_MS });
   if (await canDraw(page)) {
-    await expect(stage).toHaveAttribute('data-shown', 'live', { timeout: 20_000 });
+    await expect(stage).toHaveAttribute('data-shown', 'live', { timeout: SCENE_MS });
     await expect(stage).not.toHaveAttribute('data-backend', 'none');
     return true;
   }
@@ -158,7 +166,7 @@ test.describe('The Boat', () => {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Not here.');
       await page.getByRole('link', { name: 'Back to the sea' }).click();
-      await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: 15_000 });
+      await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: SAIL_MS });
     }
     await expect(page.locator('a[href="/today"], a[href="/search"], a[href="/session"]')).toHaveCount(0);
   });
@@ -166,7 +174,7 @@ test.describe('The Boat', () => {
   test('the old preview address opens the Boat', async ({ page }) => {
     await page.goto('/next');
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: 15_000 });
+    await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: SAIL_MS });
   });
 
   test('Jobs opens the Logbook by keyboard without a cast', async ({ page }) => {
@@ -247,7 +255,7 @@ test.describe('The Boat', () => {
   test('the chart stays aboard with four warm lamp colours (amber default) and passes axe in each', async ({
     page,
   }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(120_000);
     await page.goto('/');
     await settle(page);
 
@@ -276,7 +284,7 @@ test.describe('The Boat', () => {
     browserName,
   }) => {
     await page.goto('/?stats');
-    await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'still', { timeout: 20_000 });
+    await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'still', { timeout: SCENE_MS });
     await expect(page.locator('main.wl')).toHaveAttribute('data-xfade', 'idle');
     if (!(await settle(page))) return;
     // No loop runs, so no frame rate is ever reported.
@@ -347,9 +355,9 @@ test.describe('The Boat with motion allowed', () => {
   });
 
   test('the scene moves and keeps running without errors or a reload', async ({ page, browserName }) => {
-    test.setTimeout(45_000);
+    test.setTimeout(120_000);
     await page.goto('/?stats');
-    await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: 20_000 });
+    await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: SCENE_MS });
     if (!(await settle(page))) return;
     const marker = await page.evaluate(() => {
       (window as unknown as { __boat: number }).__boat = performance.timeOrigin;
@@ -371,9 +379,9 @@ test.describe('The Boat with motion allowed', () => {
   });
 
   test('tapping a fishing spot opens the Dredge catch ring', async ({ page }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(120_000);
     await page.goto('/');
-    await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: 20_000 });
+    await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: SCENE_MS });
     if (!(await settle(page))) return;
 
     await page.getByRole('button', { name: 'Open your chart' }).click();
@@ -385,13 +393,13 @@ test.describe('The Boat with motion allowed', () => {
     await page.keyboard.press('Escape');
     const spot = page.locator('.wl-fish-spot').first();
     await spot.click({ force: true });
-    await expect(page.locator('.wl-ring-veil')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('.wl-ring-veil')).toBeVisible({ timeout: SAIL_MS });
     await page.getByRole('button', { name: 'Hang back' }).click();
     await expect(page.locator('.wl-ring-veil')).toBeHidden();
   });
 
   test('a live catch advances through a miss, retry, Wet Note and Logbook', async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(120_000);
     // The catch ring runs on game time: one step per animation frame, capped at 0.05 s.
     // A slow software renderer therefore stretches every wall-clock wait. Once the ring
     // is up this test takes over the animation clock and hands out frames itself, so
@@ -468,7 +476,7 @@ test.describe('The Boat with motion allowed', () => {
     // click stability check on software rendering. Use its keyboard action.
     await spot.press('Enter');
     const ring = page.getByRole('dialog', { name: 'Fishing line' });
-    await expect(ring).toBeVisible({ timeout: 12_000 });
+    await expect(ring).toBeVisible({ timeout: SAIL_MS });
 
     // Take over the clock, then wait for the frame already in flight to land in our
     // queue (it holds the ring's next step) so that no step is spent on nothing.
@@ -476,7 +484,7 @@ test.describe('The Boat with motion allowed', () => {
     await page.evaluate(() => (window as unknown as { __take: () => void }).__take());
     await page.waitForFunction(() => (window as unknown as { __queued: () => number }).__queued() > 0, null, {
       polling: 50,
-      timeout: 20_000,
+      timeout: SCENE_MS,
     });
     const commits = () => page.evaluate(() => (window as unknown as { __commits: number }).__commits);
     /** One frame of game time; returns the needle angle and the tap button's label after it. */
@@ -506,7 +514,13 @@ test.describe('The Boat with motion allowed', () => {
     // Allow three times that while telemetry keeps re-rendering the Stage.
     const before = await commits();
     await framesUntil((s) => s.label === 'Tap to catch', 24, 'the retry after a miss');
-    expect(await commits(), 'telemetry kept re-rendering the Stage').toBeGreaterThan(before + 2);
+    // Telemetry arrives on real time, not on our hand-fed frames, so a slow renderer can finish the
+    // frames before it has sent three updates: wait for the commits themselves.
+    await page.waitForFunction(
+      (floor) => (window as unknown as { __commits: number }).__commits > floor,
+      before + 2,
+      { polling: 100, timeout: SAIL_MS },
+    );
 
     // The needle reaches the gold arc about 0.9 s later. A hit flashes "Caught!" for
     // 0.24 s, then the Wet Note replaces the ring.
@@ -537,12 +551,12 @@ test('a chart selection made while models load survives the first rendered frame
       .getByRole('button', { name: /^Bellwatch$/ })
       .click();
     await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'fallback');
-    await expect(page.locator('.w-place')).toHaveText('Bellwatch');
+    await expect(page.locator('.w-place')).toHaveText('Bellwatch', { timeout: SAIL_MS });
   } finally {
     release();
   }
   await settle(page);
-  await expect(page.locator('.w-place')).toHaveText('Bellwatch');
+  await expect(page.locator('.w-place')).toHaveText('Bellwatch', { timeout: SAIL_MS });
 });
 
 test('Open water surfaces drifting & 28-day edge bottles without numbers and handles nudge + let-go in Logbook', async ({
@@ -550,14 +564,14 @@ test('Open water surfaces drifting & 28-day edge bottles without numbers and han
 }) => {
   await page.goto('/');
   await settle(page);
-  await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: 15_000 });
+  await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: SAIL_MS });
 
   await page.getByRole('button', { name: 'Open your chart' }).click();
   const chartDialog = page.getByRole('dialog', { name: 'Your chart' });
   await expect(chartDialog).toBeVisible();
   await chartDialog.getByRole('button', { name: /Open water/ }).click();
 
-  await expect(page.locator('.w-place')).toHaveText('Open water');
+  await expect(page.locator('.w-place')).toHaveText('Open water', { timeout: SAIL_MS });
   await expect(page.locator('.wl-xfade')).toHaveCSS('transition-duration', '0s');
   await expect(page.locator('.wl-stage')).toHaveCSS('transition-property', 'opacity');
   const dueBottle = page.locator('.wl-bottle-tag[data-due="true"]').first();
@@ -600,13 +614,13 @@ test('Bellwatch & Millhaven expose Lighthouse, Signal shed, Boathouse, and Harbo
 }) => {
   await page.goto('/');
   await settle(page);
-  await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: 15_000 });
+  await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: SAIL_MS });
 
   await page.getByRole('button', { name: 'Open your chart' }).click();
   const chartDialog = page.getByRole('dialog', { name: 'Your chart' });
   await chartDialog.getByRole('button', { name: /^Bellwatch$/ }).click();
 
-  await expect(page.locator('.w-place')).toHaveText('Bellwatch');
+  await expect(page.locator('.w-place')).toHaveText('Bellwatch', { timeout: SAIL_MS });
   const lighthouse = page.locator('.wl-bld-tag[data-building="lighthouse"]');
   const signal = page.locator('.wl-bld-tag[data-building="signal"]');
   await expect(lighthouse).toBeVisible();
@@ -640,7 +654,7 @@ test('Bellwatch & Millhaven expose Lighthouse, Signal shed, Boathouse, and Harbo
   const chart2 = page.getByRole('dialog', { name: 'Your chart' });
   await chart2.getByRole('button', { name: /^Millhaven$/ }).click();
 
-  await expect(page.locator('.w-place')).toHaveText('Millhaven');
+  await expect(page.locator('.w-place')).toHaveText('Millhaven', { timeout: SAIL_MS });
   const boathouse = page.locator('.wl-bld-tag[data-building="boathouse"]');
   const office = page.locator('.wl-bld-tag[data-building="office"]');
   await expect(boathouse).toBeVisible();
@@ -674,7 +688,7 @@ test('Bellwatch & Millhaven expose Lighthouse, Signal shed, Boathouse, and Harbo
 test('Living solar light keeps contrast, touch targets, and overflow clean across Dawn, Day, Dusk, and Night', async ({
   page,
 }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   await page.goto('/');
   await settle(page);
 

@@ -6,7 +6,12 @@ import { defineConfig, devices } from '@playwright/test';
 // no Access session and never touches real data.
 const PORT = 4173;
 // Match look-dev on macOS so concurrent Chromium scenes use Metal for WebGL.
-const chromiumLaunch = process.platform === 'darwin' ? { args: ['--use-gl=angle', '--use-angle=metal'] } : {};
+// E2E_SOFTWARE_GL=1 forces SwiftShader on any machine, to reproduce a CI runner's frame rate locally.
+const chromiumLaunch = process.env.E2E_SOFTWARE_GL
+  ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu'] }
+  : process.platform === 'darwin'
+    ? { args: ['--use-gl=angle', '--use-angle=metal'] }
+    : {};
 const VIEWPORT_SMOKE =
   /opens on the Boat|stage covers|fills the stage|iOS PWA viewport|Open water|Harbour|Living solar light/;
 
@@ -16,6 +21,9 @@ export default defineConfig({
   // Cap workers at 2 so parallel Chromium WebGL2 shader compilation does not starve the main thread.
   workers: 2,
   forbidOnly: !!process.env.CI,
+  // Scene starts and sailing are paced by the renderer: software GL on CI is several times slower.
+  timeout: 120_000,
+  expect: { timeout: 10_000 },
   retries: process.env.CI ? 1 : 0,
   reporter: 'list',
   use: {
