@@ -5,17 +5,17 @@
   "assets": {
     "seaprops": {
       "title": "Sea props kit: buoys, nets, rocks and markers (painted atlas, one material)",
-      "version": 6,
+      "version": 7,
       "source": {
         "file": "src/seaprops/seaprops.studio.mjs",
-        "sha256": "d05a10cb373d2bbbfcf8e423a55d06db2ade26a07ea9e9ce138c15503c793911"
+        "sha256": "d7cb339f27857b09b7957b1943ebc4a4f844f6597edd268944de8d2dc13f25e4"
       },
       "masters": [],
       "consumers": [
         "apps/web/public/models/[name]"
       ],
       "built": {
-        "with": "Sculta sculta 0.4.7 + blender-cli atlas texture",
+        "with": "Sculta sculta 0.4.7 + Blender atlas texture",
         "rawSha256": "5558364baca9d98e2884b97d391c4c6140e1ed1ad44ed0a24cea5f363f621e65"
       },
       "export": {

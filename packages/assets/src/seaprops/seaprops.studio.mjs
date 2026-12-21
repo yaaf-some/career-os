@@ -1,6 +1,6 @@
 // WaterLine sea props kit: buoys, nets, rocks and markers for the open water between the towns.
-// Shapes only: Sculta builds them one part per paint region, then texture.py (Blender, through
-// blender-cli) unwraps each region into the painted atlas and bakes the AO. See docs/design/sea-props.md.
+// Shapes only: Sculta builds them one part per paint region, then texture.py (Blender)
+// unwraps each region into the painted atlas and bakes the AO. See docs/design/sea-props.md.
 //
 // Every prop has its origin on the waterline (z = 0 here, y = 0 in the game); a floating prop's
 // ballast hangs below it. Units are game units (the trawler is about 1.6 long).

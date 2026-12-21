@@ -1,6 +1,6 @@
 # Sea props kit and the shared prop look
 
-**Preview, not accepted art · December 20, 2026** · [Art guide](art-style.md) · shapes `packages/assets/src/seaprops/seaprops.studio.mjs` (Sculta), texture `texture.py` (Blender via blender-cli)
+**Preview, not accepted art · December 20, 2026** · [Art guide](art-style.md) · shapes `packages/assets/src/seaprops/seaprops.studio.mjs` (Sculta), texture `texture.py` (Blender)
 
 The buoys, nets, rocks and markers that fill the water between Bellwatch and Millhaven. They show in the default bay. The approved Field Notes plates lead (Signs on the water, Two working shores, Millhaven yard): Dredge-like, painted, never a photoreal ocean.
 

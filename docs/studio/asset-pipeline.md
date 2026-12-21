@@ -45,7 +45,7 @@ Blender stays the fallback: `scripts/assets/build.sh` falls back to the `.py` pa
 
 Sea props kit, built twice on one M-series Mac, same game scene and shots:
 
-| | Sculta + blender-cli (`seaprops.studio.mjs`, `texture.py`) | Kiln (`examples/seaprops.kiln`) |
+| | Sculta + Blender (`seaprops.studio.mjs`, `texture.py`) | Kiln (`examples/seaprops.kiln`) |
 |---|---|---|
 | Source | 543 lines of Python | 94 lines |
 | Build wall time | 14 s (bpy, includes painting the atlas) | 9.7 s (`pnpm assets build`, 1024 px bake) |

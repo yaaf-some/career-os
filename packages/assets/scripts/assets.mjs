@@ -271,7 +271,6 @@ const { positionals, values } = parseArgs({
     title: { type: 'string' },
     raw: { type: 'string' },
     blender: { type: 'string' },
-    'blender-cli': { type: 'string' },
     kiln: { type: 'string' },
     sculta: { type: 'string' },
     hullyeah: { type: 'string' },

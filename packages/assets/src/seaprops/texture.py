@@ -15,7 +15,7 @@ rgb = baked ambient occlusion and wet waterline darkening (grey), a = 1, so the 
 any glTF viewer. Lamp glass uses the material `seaprops_lamp` (same atlas, emissive); the game lights
 those faces after dusk. Atlas alpha cuts the net.
 
-Run (the build does this): blender-cli run texture.py --factory-startup, with SEAPROPS_IN (Sculta
+Run (the build does this): blender -b --factory-startup -P texture.py, with SEAPROPS_IN (Sculta
 parts GLB) and SEAPROPS_OUT set; SEAPROPS_ATLAS_PNG also writes the atlas for review.
 """
 
