@@ -54,16 +54,16 @@ export default function build() {
   {
     const p = piece('sea_stack', 311);
     p.cyl(PAL.wet, [0, 0, -0.05], 0.66, 0.62, 0.3, { seg: 8, jit: 0.07 });
-    p.cyl(PAL.stone_dark, [0, 0, 0.35], 0.62, 0.5, 0.7, { seg: 8, jit: 0.09 });
+    p.cyl(PAL.stone, [0, 0, 0.35], 0.62, 0.5, 0.7, { seg: 8, jit: 0.09 });
     p.cyl(PAL.stone, [0.02, 0, 1.2], 0.5, 0.36, 1.0, { seg: 7, jit: 0.1 });
-    p.cyl(PAL.stone_dark, [0, 0, 2.0], 0.38, 0.26, 0.6, { seg: 7, jit: 0.1 });
+    p.cyl(PAL.stone, [0, 0, 2.0], 0.38, 0.26, 0.6, { seg: 7, jit: 0.1 });
     p.sphere(PAL.moss, [0, 0, 2.3], 0.28, { scale: [1, 1, 0.5], jit: 0.08 });
     p.box(PAL.moss_light, [0.12, 0.05, 2.38], [0.12, 0.12, 0.2], { taper: 0.4, jit: 0.1 });
   }
   {
     const p = piece('sea_stack_lod1', 353);
     p.cyl(PAL.wet, [0, 0, 0.05], 0.64, 0.58, 0.4, { seg: 5, jit: 0.07 });
-    p.cyl(PAL.stone_dark, [0, 0, 1.25], 0.56, 0.28, 2.15, { seg: 5, jit: 0.09 });
+    p.cyl(PAL.stone, [0, 0, 1.25], 0.56, 0.28, 2.15, { seg: 5, jit: 0.09 });
     p.box(PAL.moss, [0, 0, 2.32], [0.46, 0.42, 0.22], { taper: 0.65, jit: 0.08 });
   }
   {

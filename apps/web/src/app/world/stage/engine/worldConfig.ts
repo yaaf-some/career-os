@@ -64,6 +64,8 @@ export type LookdevPresetId =
   | 'sunken-dusk'
   | 'netters-camp'
   | 'lastwatch-dusk'
+  | 'drift-jetty'
+  | 'bell-marsh'
   | 'storm'
   | 'boat-closeup';
 
@@ -141,7 +143,7 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     boatX: -14.4,
     boatZ: -20.5,
     boatYaw: 0.72,
-    orbitYaw: -0.22,
+    orbitYaw: -0.62,
     orbitPitch: 0.39,
     dayMix: 0.34,
     swell: 0.12,
@@ -212,6 +214,32 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     swell: 0.2,
     starry: false,
     defaultTimeSec: 18,
+  },
+  {
+    id: 'drift-jetty',
+    label: 'Drift Jetty',
+    boatX: 9,
+    boatZ: 15,
+    boatYaw: (3 * Math.PI) / 4,
+    orbitYaw: -2.36,
+    orbitPitch: 0.28,
+    dayMix: 0.5,
+    swell: 0.2,
+    starry: false,
+    defaultTimeSec: 16,
+  },
+  {
+    id: 'bell-marsh',
+    label: 'Bell Marsh',
+    boatX: -16,
+    boatZ: 12,
+    boatYaw: -1.25,
+    orbitYaw: 1.25,
+    orbitPitch: 0.3,
+    dayMix: 0.5,
+    swell: 0.15,
+    starry: false,
+    defaultTimeSec: 16,
   },
   {
     id: 'boat-closeup',

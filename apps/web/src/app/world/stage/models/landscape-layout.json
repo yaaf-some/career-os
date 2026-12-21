@@ -689,42 +689,6 @@
       "scale": 1.35
     },
     {
-      "piece": "cliff_face_a",
-      "at": [-18.2, 0, 28.5],
-      "yaw": 0,
-      "scale": 1
-    },
-    {
-      "piece": "cliff_face_b",
-      "at": [-20.4, 0, 25.8],
-      "yaw": -1.57,
-      "scale": 0.95
-    },
-    {
-      "piece": "cliff_corner",
-      "at": [-15.8, 0, 27.6],
-      "yaw": 0.78,
-      "scale": 0.95
-    },
-    {
-      "piece": "cliff_face_a",
-      "at": [21.3, 0, 25.2],
-      "yaw": 1.57,
-      "scale": 0.95
-    },
-    {
-      "piece": "cliff_face_b",
-      "at": [19.2, 0, 27.4],
-      "yaw": 0,
-      "scale": 0.95
-    },
-    {
-      "piece": "cliff_corner",
-      "at": [20.9, 0, 23.2],
-      "yaw": 2.35,
-      "scale": 0.9
-    },
-    {
       "piece": "beach_strip",
       "at": [-26, 0, 3],
       "yaw": 3.14,
@@ -969,6 +933,24 @@
       "at": [11.7, 1.5, -29.2],
       "yaw": 2.6,
       "scale": 1
+    },
+    {
+      "piece": "cliff_face_a",
+      "at": [-18.2, 0, 28.5],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "piece": "cliff_face_b",
+      "at": [-20.4, 0, 25.8],
+      "yaw": -1.57,
+      "scale": 0.95
+    },
+    {
+      "piece": "cliff_corner",
+      "at": [-15.8, 0, 27.6],
+      "yaw": 0.78,
+      "scale": 0.95
     }
   ]
 }

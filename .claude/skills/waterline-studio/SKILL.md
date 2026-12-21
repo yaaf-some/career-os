@@ -19,7 +19,7 @@ Sculta (shapes) → contact check → Hullyeah (weld, LODs, hulls) → `finish.m
 | Shoot, phone portrait | `pnpm lookdev:snap --out <dir> --presets <a,b>` (default viewport is 393 portrait) |
 | Shoot, desktop | `pnpm lookdev:snap --out <dir> --viewport 1920x1080@1 --presets <a,b> --no-build` |
 
-Presets: `cove-day`, `cove-dusk`, `cove-night`, `harbour`, `bellwatch-dusk`, `millhaven-day`, `sunken-dusk`, `netters-camp`, `lastwatch-dusk`, `storm`, `boat-closeup`. Pass `--no-build` only when the web build is already current; a stale build gives frames that ignore your change (this cost an hour once). `errors: []` in `<dir>/manifest.json` means no console errors. Kill the snap server with `pkill -f "vite.*4174"` before a re-run.
+Presets: `cove-day`, `cove-dusk`, `cove-night`, `harbour`, `bellwatch-dusk`, `millhaven-day`, `sunken-dusk`, `netters-camp`, `lastwatch-dusk`, `drift-jetty`, `bell-marsh`, `storm`, `boat-closeup`. Pass `--no-build` only when the web build is already current; a stale build gives frames that ignore your change (this cost an hour once). `errors: []` in `<dir>/manifest.json` means no console errors. Kill the snap server with `pkill -f "vite.*4174"` before a re-run.
 
 ## Work loop
 
