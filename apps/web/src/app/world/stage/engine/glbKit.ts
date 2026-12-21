@@ -1,7 +1,7 @@
 /**
- * A small reader for WaterLine's own landmark GLBs (packages/assets, docs/design/model-style.md).
+ * Shared reader for WaterLine landmark pieces, flat meshes and textured props.
  *
- * Those files are simple on purpose: no textures, no skins, no animation; vertex paint in COLOR_0
+ * Landmark files use vertex paint in COLOR_0
  * (RGB paint, alpha baked AO) and two materials named "paint" and "glow", meshopt-compressed and
  * quantized by the asset pipeline. Reading them here, instead of through three's GLTFLoader,
  * keeps the loader out of the bundle and avoids a second copy of three's core (the addon imports
@@ -263,6 +263,49 @@ function parseContainer(glb: Uint8Array): { json: GltfJson; bin: Uint8Array } {
 
 type Builder = { pos: number[]; nrm: number[]; paint: number[]; ao: number[]; idx: number[] };
 
+type Primitive = GltfJson['meshes'][number]['primitives'][number];
+
+// Both material paths use the same transform, indexing and normalized colour decoding.
+function decodePrimitive(reader: Reader, prim: Primitive, world: Mat4, nm: number[]) {
+  const P = reader.read(prim.attributes.POSITION);
+  const N = prim.attributes.NORMAL !== undefined ? reader.read(prim.attributes.NORMAL) : null;
+
+  const C = prim.attributes.COLOR_0 !== undefined ? reader.read(prim.attributes.COLOR_0) : null;
+  const count = P.count;
+  const position = new Float32Array(count * 3);
+  const normal = new Float32Array(count * 3);
+  for (let v = 0; v < count; v++) {
+    const x = P.values[v * 3];
+    const y = P.values[v * 3 + 1];
+    const z = P.values[v * 3 + 2];
+    position[v * 3] = world[0] * x + world[4] * y + world[8] * z + world[12];
+    position[v * 3 + 1] = world[1] * x + world[5] * y + world[9] * z + world[13];
+    position[v * 3 + 2] = world[2] * x + world[6] * y + world[10] * z + world[14];
+    const a = N?.values[v * 3] ?? 0;
+    const b = N?.values[v * 3 + 1] ?? 0;
+    const c = N?.values[v * 3 + 2] ?? 0;
+    const nx = nm[0] * a + nm[3] * b + nm[6] * c;
+    const ny = nm[1] * a + nm[4] * b + nm[7] * c;
+    const nz = nm[2] * a + nm[5] * b + nm[8] * c;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    normal[v * 3] = nx / l;
+    normal[v * 3 + 1] = ny / l;
+    normal[v * 3 + 2] = nz / l;
+  }
+  let color: Float32Array | null = null;
+  if (C) {
+    color = new Float32Array(count * 4);
+    for (let v = 0; v < count; v++) {
+      for (let c = 0; c < 4; c++) color[v * 4 + c] = c < C.size ? C.values[v * C.size + c] : 1;
+    }
+  }
+  const index =
+    prim.indices !== undefined
+      ? Uint32Array.from(reader.read(prim.indices).values)
+      : Uint32Array.from({ length: count }, (_, k) => k);
+  return { position, normal, color, index, count };
+}
+
 /** Reads every piece of a landmark GLB. */
 export function readKit(glb: Uint8Array, decoder: MeshoptLike | null): Map<string, KitPiece> {
   const { json, bin } = parseContainer(glb);
@@ -292,45 +335,19 @@ export function readKit(glb: Uint8Array, decoder: MeshoptLike | null): Map<strin
           if (!builders[mat]) builders[mat] = { pos: [], nrm: [], paint: [], ao: [], idx: [] };
           const b = builders[mat];
           const base = b.pos.length / 3;
-          const P = reader.read(prim.attributes.POSITION);
-          const N = prim.attributes.NORMAL !== undefined ? reader.read(prim.attributes.NORMAL) : null;
-          const C = prim.attributes.COLOR_0 !== undefined ? reader.read(prim.attributes.COLOR_0) : null;
-          for (let k = 0; k < P.count; k++) {
-            const x = P.values[k * 3];
-            const y = P.values[k * 3 + 1];
-            const z = P.values[k * 3 + 2];
-            b.pos.push(
-              world[0] * x + world[4] * y + world[8] * z + world[12],
-              world[1] * x + world[5] * y + world[9] * z + world[13],
-              world[2] * x + world[6] * y + world[10] * z + world[14],
-            );
-            if (N) {
-              const nx = N.values[k * 3];
-              const ny = N.values[k * 3 + 1];
-              const nz = N.values[k * 3 + 2];
-              const tx = nm[0] * nx + nm[3] * ny + nm[6] * nz;
-              const ty = nm[1] * nx + nm[4] * ny + nm[7] * nz;
-              const tz = nm[2] * nx + nm[5] * ny + nm[8] * nz;
-              const l = Math.hypot(tx, ty, tz) || 1;
-              b.nrm.push(tx / l, ty / l, tz / l);
-            } else b.nrm.push(0, 1, 0);
-            if (C) {
-              const s = C.size;
-              b.paint.push(C.values[k * s], C.values[k * s + 1], C.values[k * s + 2]);
-              b.ao.push(s === 4 ? C.values[k * s + 3] : 1);
-            } else {
-              b.paint.push(1, 1, 1);
-              b.ao.push(1);
-            }
+          const { position, normal, color, index, count } = decodePrimitive(reader, prim, world, nm);
+          for (let k = 0; k < count; k++) {
+            const v = k * 3;
+            b.pos.push(position[v], position[v + 1], position[v + 2]);
+            if (prim.attributes.NORMAL === undefined) b.nrm.push(0, 1, 0);
+            else b.nrm.push(normal[v], normal[v + 1], normal[v + 2]);
+            const c = k * 4;
+            if (color) b.paint.push(color[c], color[c + 1], color[c + 2]);
+            else b.paint.push(1, 1, 1);
+            b.ao.push(color?.[c + 3] ?? 1);
           }
-          if (prim.indices !== undefined) {
-            const I = reader.read(prim.indices);
-            for (let k = 0; k < I.count; k++) b.idx.push(base + I.values[k]);
-            triangles += I.count / 3;
-          } else {
-            for (let k = 0; k < P.count; k++) b.idx.push(base + k);
-            triangles += P.count / 3;
-          }
+          for (const i of index) b.idx.push(base + i);
+          triangles += index.length / 3;
         }
       }
       for (const c of node.children ?? []) visit(c, world);
@@ -464,42 +481,8 @@ export function readPrimitives(glb: Uint8Array, decoder: MeshoptLike | null): Ki
       const nm = normalMatrix(world);
       for (const prim of mesh?.primitives ?? []) {
         if ((prim.mode ?? 4) !== 4) throw new Error('glbKit: only triangle lists');
-        const P = reader.read(prim.attributes.POSITION);
-        const N = prim.attributes.NORMAL !== undefined ? reader.read(prim.attributes.NORMAL) : null;
+        const { position, normal, color, index, count } = decodePrimitive(reader, prim, world, nm);
         const T = prim.attributes.TEXCOORD_0 !== undefined ? reader.read(prim.attributes.TEXCOORD_0) : null;
-        const C = prim.attributes.COLOR_0 !== undefined ? reader.read(prim.attributes.COLOR_0) : null;
-        const count = P.count;
-        const position = new Float32Array(count * 3);
-        const normal = new Float32Array(count * 3);
-        for (let v = 0; v < count; v++) {
-          const x = P.values[v * 3];
-          const y = P.values[v * 3 + 1];
-          const z = P.values[v * 3 + 2];
-          position[v * 3] = world[0] * x + world[4] * y + world[8] * z + world[12];
-          position[v * 3 + 1] = world[1] * x + world[5] * y + world[9] * z + world[13];
-          position[v * 3 + 2] = world[2] * x + world[6] * y + world[10] * z + world[14];
-          const a = N?.values[v * 3] ?? 0;
-          const b = N?.values[v * 3 + 1] ?? 0;
-          const c = N?.values[v * 3 + 2] ?? 0;
-          const nx = nm[0] * a + nm[3] * b + nm[6] * c;
-          const ny = nm[1] * a + nm[4] * b + nm[7] * c;
-          const nz = nm[2] * a + nm[5] * b + nm[8] * c;
-          const l = Math.hypot(nx, ny, nz) || 1;
-          normal[v * 3] = nx / l;
-          normal[v * 3 + 1] = ny / l;
-          normal[v * 3 + 2] = nz / l;
-        }
-        let color: Float32Array | null = null;
-        if (C) {
-          color = new Float32Array(count * 4);
-          for (let v = 0; v < count; v++) {
-            for (let c = 0; c < 4; c++) color[v * 4 + c] = c < C.size ? C.values[v * C.size + c] : 1;
-          }
-        }
-        const index =
-          prim.indices !== undefined
-            ? Uint32Array.from(reader.read(prim.indices).values)
-            : Uint32Array.from({ length: count }, (_, k) => k);
         primitives.push({
           name: node.name ?? mesh?.name ?? `node${ni}`,
           material: prim.material !== undefined ? (json.materials?.[prim.material]?.name ?? '') : '',
