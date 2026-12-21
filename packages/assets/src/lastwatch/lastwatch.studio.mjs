@@ -10,7 +10,6 @@ import { PAL, Piece } from '../../studio/kit.mjs';
 const CHALK = 0xb9b4a4;
 const BAND = 0x7e3326;
 const FRONT = Math.PI;
-const FOOT = -2.6; // the stair columns run down to here, the height of Bellwatch's deck
 
 export default function build() {
   let lw = new Piece('footing', 23);
@@ -64,34 +63,45 @@ export default function build() {
   });
   lw = new Piece('path', 25);
   pieces.push(lw);
-  lw.box(PAL.stone, [0, -0.29, -0.15], [1.1, 2.17, 0.32], { jit: 0.03 });
-  for (const x of [-0.38, 0.38]) lw.box(PAL.timber_dark, [x, -1.14, -2.12], [0.16, 0.18, 3.92]);
-  // a short stone wall and a lamp where the path starts down the stair
-  lw.box(PAL.stone, [-0.5, 0, 0.12], [1.5, 0.12, 0.24], { jit: 0.1 });
-  lw.lamppost(-0.5, -1, 0.0, 0.8);
+  lw.box(PAL.stone, [0, 0, -0.19], [0.88, 1.1, 0.4], { jit: 0.03 });
+  lw.lamppost(-0.32, -0.25, 0, 0.75);
 
-  // --- The stair: one exposed cut-stone flight with an uphill rail ---------------
+  // Inward ends of the treads sit in the rock. The outer edge follows the
+  // widening shoulder, turning back toward the berth below.
+  const offsets = [
+    0, 0.14, 0.31, 0.45, 0.58, 0.74, 0.95, 1.13, 1.24, 1.29, 1.32, 1.36, 1.44, 1.52, 1.55, 1.51,
+  ];
+  const run = 0.217;
+  const fall = 2.6 / 16;
   lw = new Piece('stair', 26);
   pieces.push(lw);
-  const run = 0.29;
-  for (let i = 0; i < 12; i++) {
-    const top = -0.2 * (i + 1);
-    lw.box(i % 2 ? 0xc29e73 : 0xe0c89b, [run * i, 0, (top + FOOT) / 2], [run + 0.02, 0.84, top - FOOT], {
-      jit: 0.012,
+  let previous;
+  for (const [i, offset] of offsets.entries()) {
+    const top = -(i + 1) * fall;
+    const x = run * i;
+    lw.box(i % 2 ? 0xb29a7a : 0xceba96, [x, 0.12 - offset, top - 0.106], [run + 0.01, 1.01, 0.212], {
+      jit: 0.018,
     });
-    if (i % 2 === 0) lw.box(PAL.iron, [run * i, 0.36, top + 0.14], [0.055, 0.055, 0.34]);
+    if (i % 3 === 0) {
+      const end = [x, -offset - 0.32, top + 0.3];
+      lw.box(PAL.iron, [x, end[1], top + 0.14], [0.048, 0.048, 0.34]);
+      if (previous) lw.cylBetween(0x705342, previous, end, 0.027, 0.027, { seg: 4, jit: 0.01 * i });
+      previous = end;
+    }
   }
-  lw.cylBetween(PAL.iron, [0, 0.36, 0.1], [run * 11, 0.36, -2.1], 0.035, 0.035, { seg: 5 });
-  lw.box(PAL.timber_dark, [run * 11, 0.28, -2.12], [0.08, 0.08, 0.62]);
-  lw.box(PAL.glow, [run * 11, 0.28, -1.77], [0.13, 0.13, 0.15], { mat: 'glow' });
   lw = new Piece('ramp', 27);
   pieces.push(lw);
-  for (let i = 0; i < 4; i++)
-    lw.box(PAL.stone, [run * (3 * i + 1), 0, -1.5 - 0.3 * i], [run * 3, 0.84, 2.2 - 0.6 * i]);
+  for (let i = 0; i < 16; i += 2) {
+    lw.box(
+      PAL.stone,
+      [run * (i + 0.5), 0.12 - offsets[i + 1], -(i + 1.5) * fall - 0.17],
+      [run * 2 - 0.003, 1.03, 0.36],
+    );
+  }
   lw = new Piece('landing', 28);
   pieces.push(lw);
-  lw.box(PAL.stone_dark, [0, 0, -0.7], [4.18, 1.45, 1.4], { taper: 0.94, jit: 0.05 });
-  lw.box(PAL.timber, [0, 0, 0], [4.28, 1.52, 0.1]);
+  lw.box(PAL.timber, [0, 0, -0.07], [0.94, 1.12, 0.16]);
+  for (const x of [-0.36, 0.36]) lw.box(PAL.timber_dark, [x, -0.44, -0.76], [0.12, 0.12, 1.42]);
   lw = pieces[0];
   // --- Rocks at the foot of the cliff, and moss where the spray reaches --------------------
   [
