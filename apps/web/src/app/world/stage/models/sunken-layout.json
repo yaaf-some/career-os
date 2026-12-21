@@ -1,0 +1,129 @@
+{
+  "pieces": [
+    {
+      "piece": "coral_base",
+      "at": [0, 0.24, 0],
+      "far": "coral_base"
+    },
+    {
+      "piece": "villa",
+      "at": [-1.64, -0.67, 2.75],
+      "far": "distant_house",
+      "scale": 0.86,
+      "yaw": -0.24
+    },
+    {
+      "piece": "villa",
+      "at": [-0.72, 0.59, 2.14],
+      "far": "distant_house",
+      "scale": 0.94,
+      "yaw": -0.11
+    },
+    {
+      "piece": "villa",
+      "at": [1.42, 0.41, 2.11],
+      "far": "distant_house",
+      "scale": 0.85,
+      "yaw": 0.18
+    },
+    {
+      "piece": "high_house",
+      "at": [-1.12, 0.87, 0.67],
+      "far": "distant_house",
+      "scale": 0.92,
+      "yaw": -0.19
+    },
+    {
+      "piece": "high_house",
+      "at": [0.22, 1.09, 0.98],
+      "far": "distant_house",
+      "scale": 0.98,
+      "yaw": 0.08
+    },
+    {
+      "piece": "villa",
+      "at": [1.78, -0.71, 2.78],
+      "far": "distant_house",
+      "scale": 0.8,
+      "yaw": 0.34
+    },
+    {
+      "piece": "belfry",
+      "at": [0.87, 1.23, -0.57],
+      "far": "belfry"
+    },
+    {
+      "piece": "loggia",
+      "at": [0.23, -1.56, 3.11],
+      "far": "loggia",
+      "scale": 0.84
+    },
+    {
+      "piece": "steps",
+      "at": [-0.95, -1.59, 3.28],
+      "far": null,
+      "scale": 0.9,
+      "yaw": -3.55
+    },
+    {
+      "piece": "villa",
+      "at": [0.11, -0.51, 2.94],
+      "far": "distant_house",
+      "scale": 0.88,
+      "yaw": -0.09
+    },
+    {
+      "piece": "return_wall",
+      "at": [-1.64, -0.67, 2.75],
+      "far": "return_wall",
+      "scale": 0.86,
+      "yaw": -0.24
+    },
+    {
+      "piece": "return_wall",
+      "at": [-0.72, 0.59, 2.14],
+      "far": "return_wall",
+      "scale": 0.94,
+      "yaw": -0.11
+    },
+    {
+      "piece": "return_wall",
+      "at": [1.42, 0.41, 2.11],
+      "far": "return_wall",
+      "scale": 0.85,
+      "yaw": 0.18
+    },
+    {
+      "piece": "return_wall",
+      "at": [1.78, -0.71, 2.78],
+      "far": "return_wall",
+      "scale": 0.8,
+      "yaw": 0.34
+    },
+    {
+      "piece": "return_wall",
+      "at": [0.11, -0.51, 2.94],
+      "far": "return_wall",
+      "scale": 0.88,
+      "yaw": -0.09
+    },
+    {
+      "piece": "return_wall",
+      "at": [-0.45, -1.56, 2.98],
+      "scale": 0.84,
+      "far": "return_wall"
+    },
+    {
+      "piece": "return_wall",
+      "at": [0.49, -1.56, 2.98],
+      "scale": 0.84,
+      "far": "return_wall"
+    },
+    {
+      "piece": "lane",
+      "at": [-1.95, -0.7, 2.28],
+      "yaw": -0.32,
+      "far": null
+    }
+  ]
+}

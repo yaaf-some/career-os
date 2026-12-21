@@ -10,10 +10,10 @@ import { PAL, Piece } from '../../studio/kit.mjs';
 const CHALK = 0xb9b4a4;
 const BAND = 0x7e3326;
 const FRONT = Math.PI;
-const FOOT = -2.6; // the stair columns run down to here, the height of Bellwatch's deck
 
 export default function build() {
-  const lw = new Piece('lastwatch', 23);
+  let lw = new Piece('footing', 23);
+  const pieces = [lw];
 
   // --- A stone footing that ties tower, cottage and stair into one seated mass ---------------
   lw.box(PAL.stone_dark, [-0.3, 0.2, -0.7], [4.4, 2.8, 1.4], { jit: 0.08, taper: 0.94 });
@@ -21,27 +21,29 @@ export default function build() {
   lw.box(PAL.moss, [-1.6, 1.3, -0.02], [1.4, 0.8, 0.08], { jit: 0.1 });
 
   // --- The tower ----------------------------------------------------------------------------
-  const [TX, TY] = [-0.15, 0.3];
-  lw.cyl(CHALK, [TX, TY, 0.45], 0.5, 0.44, 0.9, { seg: 10, jit: 0.03 });
-  lw.cyl(BAND, [TX, TY, 1.2], 0.44, 0.4, 0.62, { seg: 10, jit: 0.03 });
-  lw.cyl(CHALK, [TX, TY, 2.05], 0.4, 0.32, 1.1, { seg: 10, jit: 0.03 });
+  lw = new Piece('lighthouse', 23);
+  pieces.push(lw);
+  const [TX, TY] = [0, 0];
+  lw.cyl(CHALK, [TX, TY, 0.45], 0.5, 0.44, 0.9, { seg: 8, jit: 0.03 });
+  lw.cyl(BAND, [TX, TY, 1.2], 0.44, 0.4, 0.62, { seg: 8, jit: 0.03 });
+  lw.cyl(CHALK, [TX, TY, 2.05], 0.4, 0.32, 1.1, { seg: 8, jit: 0.03 });
   // gallery, rail and the lantern room
-  lw.cyl(PAL.iron, [TX, TY, 2.64], 0.5, 0.5, 0.07, { seg: 10 });
-  lw.ring(PAL.iron, [TX, TY, 2.86], 0.46, 0.02, { seg: 14, tseg: 3 });
+  lw.cyl(PAL.iron, [TX, TY, 2.64], 0.5, 0.5, 0.07, { seg: 8 });
+  lw.ring(PAL.iron, [TX, TY, 2.86], 0.46, 0.02, { seg: 8, tseg: 3 });
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * Math.PI * 2;
     lw.box(PAL.iron, [TX + Math.cos(a) * 0.46, TY + Math.sin(a) * 0.46, 2.75], [0.03, 0.03, 0.22], {
       jit: 0.02,
     });
   }
-  lw.cyl(PAL.glow, [TX, TY, 2.85], 0.24, 0.24, 0.34, { seg: 10, mat: 'glow', jit: 0 });
+  lw.cyl(PAL.glow, [TX, TY, 2.85], 0.24, 0.24, 0.34, { seg: 8, mat: 'glow', jit: 0 });
   for (let k = 0; k < 6; k++) {
     const a = (k / 6) * Math.PI * 2 + 0.3;
     lw.box(PAL.iron, [TX + Math.cos(a) * 0.245, TY + Math.sin(a) * 0.245, 2.85], [0.03, 0.03, 0.36], {
       jit: 0.01,
     });
   }
-  lw.cyl(PAL.copper_dark, [TX, TY, 3.17], 0.3, 0.04, 0.36, { seg: 10, jit: 0.02 });
+  lw.cyl(PAL.copper_dark, [TX, TY, 3.17], 0.3, 0.04, 0.36, { seg: 8, jit: 0.02 });
   lw.box(PAL.iron, [TX, TY, 3.4], [0.03, 0.03, 0.2], { jit: 0.01 });
   lw.anchor('beacon', [TX, TY, 2.85]);
   // door facing the bay, two slit windows up the shaft
@@ -50,49 +52,57 @@ export default function build() {
   lw.window(TX, TY - 0.33, 1.95, 0.09, 0.18, FRONT);
 
   // --- The keeper's cottage -----------------------------------------------------------------
-  lw.house(-1.75, 0.65, 0, 1.3, 1.0, 0.95, {
+  lw = new Piece('keeper', 24);
+  pieces.push(lw);
+  lw.house(0, 0, 0, 1.3, 1.0, 0.95, {
     wall: 'timber',
     roof: 'copper',
     facing: FRONT,
     floors: 1,
     windows: 2,
   });
-  // a short stone wall and a lamp where the path starts down the stair
-  lw.box(PAL.stone, [0.75, -0.85, 0.12], [1.5, 0.12, 0.24], { jit: 0.1 });
-  lw.lamppost(0.55, -0.8, 0.0, 0.8);
+  lw = new Piece('path', 25);
+  pieces.push(lw);
+  lw.box(PAL.stone, [0, 0, -0.19], [0.88, 1.1, 0.4], { jit: 0.03 });
+  lw.lamppost(-0.32, -0.25, 0, 0.75);
 
-  // --- The stair: two cut-stone flights with a landing, a rail on the open side ---------------
-  const rise = 0.2;
-  const run = 0.26;
-  const flight1 = 6;
-  for (let i = 0; i < flight1; i++) {
-    const top = -rise * (i + 1);
-    const h = top - FOOT;
+  // Inward ends of the treads sit in the rock. The outer edge follows the
+  // widening shoulder, turning back toward the berth below.
+  const offsets = [
+    0, 0.14, 0.31, 0.45, 0.58, 0.74, 0.95, 1.13, 1.24, 1.29, 1.32, 1.36, 1.44, 1.52, 1.55, 1.51,
+  ];
+  const run = 0.217;
+  const fall = 2.6 / 16;
+  lw = new Piece('stair', 26);
+  pieces.push(lw);
+  let previous;
+  for (const [i, offset] of offsets.entries()) {
+    const top = -(i + 1) * fall;
+    const x = run * i;
+    lw.box(i % 2 ? 0xb29a7a : 0xceba96, [x, 0.12 - offset, top - 0.106], [run + 0.01, 1.01, 0.212], {
+      jit: 0.018,
+    });
+    if (i % 3 === 0) {
+      const end = [x, -offset - 0.32, top + 0.3];
+      lw.box(PAL.iron, [x, end[1], top + 0.14], [0.048, 0.048, 0.34]);
+      if (previous) lw.cylBetween(0x705342, previous, end, 0.027, 0.027, { seg: 4, jit: 0.01 * i });
+      previous = end;
+    }
+  }
+  lw = new Piece('ramp', 27);
+  pieces.push(lw);
+  for (let i = 0; i < 16; i += 2) {
     lw.box(
-      i % 2 ? PAL.stone : PAL.stone_dark,
-      [1.0 + run * i, -0.35, (top + FOOT) / 2],
-      [run + 0.02, 0.7, h],
-      { jit: 0.04 },
+      PAL.stone,
+      [run * (i + 0.5), 0.12 - offsets[i + 1], -(i + 1.5) * fall - 0.17],
+      [run * 2 - 0.003, 1.03, 0.36],
     );
   }
-  const landTop = -rise * flight1 - 0.1;
-  lw.box(PAL.stone, [2.8, -0.55, (landTop + FOOT) / 2], [0.7, 0.9, landTop - FOOT], { jit: 0.04 });
-  const flight2 = 5;
-  for (let j = 0; j < flight2; j++) {
-    const top = landTop - rise * (j + 1);
-    const h = top - FOOT;
-    lw.box(
-      j % 2 ? PAL.stone : PAL.stone_dark,
-      [2.8, -1.1 - run * j, (top + FOOT) / 2],
-      [0.7, run + 0.02, h],
-      { jit: 0.04 },
-    );
-  }
-  // rails on the outer edges
-  lw.rail([1.0, -0.72], [2.55, -0.72], -0.3, { h: 0.3, posts: 5, color: 'iron' });
-  lw.rail([3.18, -0.1], [3.18, -2.45], landTop - 0.4, { h: 0.3, posts: 6, color: 'iron' });
-  lw.lamppost(3.1, -0.15, landTop, 0.7);
-
+  lw = new Piece('landing', 28);
+  pieces.push(lw);
+  lw.box(PAL.timber, [0, 0, -0.07], [0.94, 1.12, 0.16]);
+  for (const x of [-0.36, 0.36]) lw.box(PAL.timber_dark, [x, -0.44, -0.76], [0.12, 0.12, 1.42]);
+  lw = pieces[0];
   // --- Rocks at the foot of the cliff, and moss where the spray reaches --------------------
   [
     [-2.2, -0.9, -0.5],
@@ -104,6 +114,19 @@ export default function build() {
       jit: 0.12,
     });
   });
-  lw.box(PAL.moss_light, [1.9, -0.3, landTop - 0.02], [0.5, 0.3, 0.05], { jit: 0.1 });
-  return lw;
+  // Distant silhouettes retain the beacon and band without small rails or window frames.
+  lw = new Piece('distant_tower', 29);
+  pieces.push(lw);
+  lw.cyl(CHALK, [0, 0, 0.45], 0.5, 0.44, 0.9, { seg: 6 });
+  lw.cyl(BAND, [0, 0, 1.2], 0.44, 0.4, 0.62, { seg: 6 });
+  lw.cyl(CHALK, [0, 0, 2.05], 0.4, 0.32, 1.1, { seg: 6 });
+  lw.cyl(PAL.iron, [0, 0, 2.64], 0.5, 0.5, 0.09, { seg: 6 });
+  lw.cyl(PAL.glow, [0, 0, 2.85], 0.24, 0.24, 0.36, { seg: 6, mat: 'glow' });
+  lw.cyl(PAL.copper_dark, [0, 0, 3.17], 0.3, 0.04, 0.36, { seg: 6 });
+  lw.anchor('beacon', [0, 0, 2.85]);
+  lw = new Piece('distant_keeper', 30);
+  pieces.push(lw);
+  lw.box(PAL.timber_dark, [0, 0, 0.48], [1.3, 1, 0.96]);
+  lw.prism(PAL.copper_dark, [0, 0, 0.94], 1.48, 0.46, 1.14);
+  return pieces;
 }

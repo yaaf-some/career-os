@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import manifest from '@career-os/assets/manifest.json';
 import { describe, expect, it } from 'vitest';
-import { buildLandmarks, MILLHAVEN_LAYOUT } from '@/app/world/stage/shaders/landmarks';
+import village from '@/app/world/stage/models/sunken-layout.json';
+import { BELLWATCH_LAYOUT, buildLandmarks, MILLHAVEN_LAYOUT } from '@/app/world/stage/shaders/landmarks';
 
 // The painted Bellwatch and Millhaven models (docs/design/model-style.md).
 const MODELS = resolve(__dirname, '../../public/models');
@@ -39,6 +40,20 @@ describe('landmark models', () => {
     expect(m.millhaven.anchors.map((a) => a.key)).toContain('stack:stack_smoke');
   });
 
+  it('still draws props that cross the default instancing threshold', async () => {
+    const layout = BELLWATCH_LAYOUT as (typeof BELLWATCH_LAYOUT)[number][];
+    const original = layout.length;
+    try {
+      layout.push(...Array(24).fill(layout[0]));
+      const { bellwatch } = await buildLandmarks(glb('bellwatch'), glb('millhaven'));
+      expect(((bellwatch.paint.index?.count ?? 0) + (bellwatch.glow?.index?.count ?? 0)) / 3).toBe(
+        bellwatch.triangles,
+      );
+    } finally {
+      layout.length = original;
+    }
+  });
+
   it('keeps every Millhaven layout piece in the kit and near the town', async () => {
     const m = await buildLandmarks(glb('bellwatch'), glb('millhaven'));
     m.millhaven.paint.computeBoundingBox();
@@ -62,7 +77,17 @@ describe('Sunken Sun model', () => {
     const m = await buildSunken(new Uint8Array(readFileSync(resolve(MODELS, file))));
     expect(m.paint.getAttribute('aPaint')).toBeDefined();
     expect(m.glow).not.toBeNull();
-    expect(m.triangles).toBeLessThan(8000);
+    expect(m.triangles).toBeLessThanOrEqual(1748);
+    expect(m.perPiece.villa.count).toBe(5);
+    expect(m.far.perPiece.distant_house.count).toBe(7);
+    expect(m.far.perPiece.steps).toBeUndefined();
+    expect(m.far.perPiece.lane).toBeUndefined();
+    const homes = village.pieces.filter((p) => p.piece === 'villa' || p.piece === 'high_house');
+    const floors = homes.map((p) => p.at[1]);
+    expect(Math.max(...floors) - Math.min(...floors)).toBeGreaterThan(1.5);
+    expect(m.far.triangles).toBeLessThan(m.triangles);
+    expect(m.beacon?.[1]).toBeCloseTo(3.91);
+    expect(m.far.beacon).toEqual(m.beacon);
   });
 });
 
@@ -73,7 +98,14 @@ describe('Last Watch model', () => {
     const m = await buildLastWatch(new Uint8Array(readFileSync(resolve(MODELS, file))));
     expect(m.paint.getAttribute('aPaint')).toBeDefined();
     expect(m.glow).not.toBeNull();
-    expect(m.beacon).not.toBeNull();
-    expect(m.triangles).toBeLessThan(6000);
+    expect(m.beacon?.[1]).toBeCloseTo(3.23);
+    expect(m.far.beacon).toEqual(m.beacon);
+    expect(m.triangles).toBeLessThanOrEqual(1760);
+    expect(m.far.triangles).toBeLessThan(m.triangles);
+    expect(m.far.perPiece.ramp.count).toBe(1);
+    expect(m.far.perPiece.distant_tower.count).toBe(1);
+    for (const level of [m, m.far]) {
+      expect((level.paint.index?.count ?? 0) + (level.glow.index?.count ?? 0)).toBe(level.triangles * 3);
+    }
   });
 });

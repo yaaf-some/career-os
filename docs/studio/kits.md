@@ -20,7 +20,12 @@ A location is a layout file of placed pieces, not a model. A kit GLB holds many 
 - **Millhaven**: 17 pieces, `stage/models/millhaven-layout.json`.
 - **Bellwatch**: 18 pieces (parametric stilt platforms, bell tower, covered bridge, berth stairs, six houses, ladder, gallery rail, berth and deck props), `stage/models/bellwatch-layout.json`. Measured against the single-model build on the same look-dev presets: draws unchanged (78/91 at 1920, 66/87 at 393), landmark triangles 31,534 to 31,408.
 - Each piece is contact-checked on its own, so it must touch the water line: pieces that stand on a deck are built with their floor at local z 0 and placed at deck height in the layout.
-- Last Watch and Sunken Sun are still single pieces.
+- **Last Watch** uses six placements in `lastwatch-layout.json`. Sixteen shallow treads follow the widening face of Bell Rise to a small timber landing. The distant stair follows the same bends in eight steps. **Sunken Sun** uses seven houses from two designs in `sunken-layout.json`. Each has its own floor height and facing. Short masonry walls behind the lower houses meet the hillside, leaving rock visible between terraces. Inspect `bellwatch-dusk` and `sunken-dusk` in portrait.
+- Each placement names its distant piece in `far`. Repeat the name to keep it or use `null` to omit the detail. Both levels are planned at load time and each merges to a paint and a glow draw. Camera distance switches the site to distant pieces beyond 34 units and back inside 30. Each piece gets 800 triangles and each level must fit the previous model total (1,760 for Last Watch and 1,748 for Sunken Sun).
+
+### Building clearance
+
+The layout height is relative to the island origin. The rendered crown can rise above that origin, especially on the eastern stack. Keep foundations seated in the terrain and occupied floors clear of it. `landmarkClearance.test.ts` checks both levels against the rendered island triangles. Inspect the stair landing and the seaward arcade from both sides as well as from the preset cameras.
 
 ## Landscape kit
 
