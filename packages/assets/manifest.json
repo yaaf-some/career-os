@@ -32,6 +32,35 @@
         "textures": 0
       }
     },
+    "fish": {
+      "title": "Fish: tapered body, forked tail, dorsal and pectoral fins",
+      "version": 1,
+      "source": {
+        "file": "src/fish/fish.studio.mjs",
+        "sha256": "54021b96e783a05ec9ea87681dc86eb7e431da2943b6b1b67fef4b38628f80c4"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "0d70d19e85f6663ec2a1f8b44d25158c2293ae867335f39671430dc878bea045"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/fish/fish.2614b87445c4.glb",
+        "sha256": "2614b87445c413bd1c64df38b2e359c883f64ba1309cece8a24ce7c1fda181bf",
+        "bytes": 3324,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 1,
+        "primitives": 1,
+        "textures": 0
+      }
+    },
     "lastwatch": {
       "title": "Last Watch lighthouse",
       "version": 3,
@@ -58,6 +87,35 @@
         ],
         "meshes": 1,
         "primitives": 2,
+        "textures": 0
+      }
+    },
+    "leviathan": {
+      "title": "Deep leviathan: head, ridged body segment and fluked tail",
+      "version": 2,
+      "source": {
+        "file": "src/leviathan/leviathan.studio.mjs",
+        "sha256": "ab255b338ce314de89629aa1ed2e9913d35627f60717fe65d536b215f665a7e1"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "ae1713cd98459e184c2c5aa2ebf0475ba453d4ac4ce59b646c5ba59b09bdd843"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/leviathan/leviathan.6eee0a6cdf59.glb",
+        "sha256": "6eee0a6cdf596740bbf5af0ee30dcb9f5d190cecd0f53a0008020bbd83da6ca8",
+        "bytes": 6952,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 3,
+        "primitives": 3,
         "textures": 0
       }
     },
@@ -117,6 +175,36 @@
         "meshes": 1,
         "primitives": 1,
         "textures": 0
+      }
+    },
+    "seaprops": {
+      "title": "Sea props kit: buoys, nets, rocks and markers (painted atlas, one material)",
+      "version": 7,
+      "source": {
+        "file": "src/seaprops/seaprops.studio.mjs",
+        "sha256": "d7cb339f27857b09b7957b1943ebc4a4f844f6597edd268944de8d2dc13f25e4"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Blender atlas texture",
+        "rawSha256": "d0101bbc786035d40cd45c3e7ab1839a9ee3d750fb65e0b42c478a84a2e9a1aa"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/seaprops/seaprops.3baec97c1ffd.glb",
+        "sha256": "3baec97c1ffddc48680a8d12775d4327791977f8807390133b99d48bb2d1ad39",
+        "bytes": 154756,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 10,
+        "primitives": 13,
+        "textures": 1
       }
     },
     "sunken": {

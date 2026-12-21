@@ -8,6 +8,7 @@ import { checkContacts } from '../studio/contact.mjs';
 import { finish, parsePaint } from '../studio/finish.mjs';
 import { PAL, Piece } from '../studio/kit.mjs';
 import { joltScript, VIEWS } from '../studio/preview.mjs';
+import { RegionPiece } from '../studio/regions.mjs';
 
 test('kit writes one Sculta part per material, colour and jitter, applying rotations x, y then z', () => {
   const p = new Piece('t', 1);
@@ -245,6 +246,17 @@ test('finish paints a field per face and seats a pivot piece on an empty with th
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('region pieces write one Sculta part per paint region, named for the texture step', () => {
+  const p = new RegionPiece('can_buoy');
+  p.band('rust_paint', [0.2, 0], [0.1, 0.4], 9);
+  p.aim('iron', [0, 0, 0], [0, 0, 1], 0.01);
+  p.add('lamp', 'cyl(0.07,0.06,segs=6)', { move: [0, 0, 0.65] });
+  const src = p.sculta();
+  assert.match(src, /^can_buoy__iron_0 = \[cyl\(0\.01,1,segs=4\) \| move\(0,0,0\.5\)\]/m);
+  assert.match(src, /can_buoy__rust_paint_0 = \[cone\(0\.2,0\.1,0\.4,segs=9\) \| move\(0,0,0\.2\)\]/);
+  assert.match(src, /can_buoy__lamp_0 = .*mat\("lamp"/);
 });
 
 test('clay preview writes a Jolteon script that imports, frames and renders each view', () => {

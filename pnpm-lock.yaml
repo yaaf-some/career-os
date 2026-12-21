@@ -209,6 +209,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@career-os/assets':
+        specifier: workspace:*
+        version: link:../../packages/assets
       '@tanstack/react-query':
         specifier: ^5.108.6
         version: 5.108.7(@types/react@19.3.4)(react@19.3.1)
@@ -243,9 +246,6 @@ importers:
       '@axe-core/playwright':
         specifier: ^4.14.1
         version: 4.14.1(playwright-core@1.66.0)
-      '@career-os/assets':
-        specifier: workspace:*
-        version: link:../../packages/assets
       '@cloudflare/vite-plugin':
         specifier: ^2.0.3
         version: 2.0.3(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1))(workerd@1.20261208.1)

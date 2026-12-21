@@ -89,10 +89,13 @@ import {
 import { createArchipelago } from './shaders/archipelago';
 import { createBoidsSystem } from './shaders/boidsCompute';
 import { buildDryHullMask } from './shaders/dryHullMask';
+import { loadFishGeometry } from './shaders/fishGlb';
+import { loadLeviathanParts } from './shaders/leviathanGlb';
 import { createMarsh, type Marsh } from './shaders/marsh';
 import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
 import { createSeaLife } from './shaders/seaLife';
+import type { SeaPropsRig } from './shaders/seaProps';
 import { createSkyAndBeam } from './shaders/skyAndBeams';
 import { createBrushstrokeTexture } from './shaders/stylizedMaterial';
 import { type GlbTrawler, swapInGlbTrawler } from './shaders/trawlerGlb';
@@ -263,6 +266,16 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const frozenTime = lookdev?.timeSec ?? 0;
   // the model loads below can finish before `draw` exists; they only redraw once it does
   let drawReady = false;
+  // A chart selection can change the camera, target and HUD together. Submit one still frame
+  // for that batch so slow GPUs don't block input on a series of intermediate renders.
+  let pendingFrame: number | null = null;
+  const redraw = () => {
+    if (!frozen || !drawReady || pendingFrame !== null) return;
+    pendingFrame = requestAnimationFrame(() => {
+      pendingFrame = null;
+      if (drawReady) draw(frozenTime, 0);
+    });
+  };
   let activeTuning: WorldTuning = opts.tuning ?? DEFAULT_WORLD_TUNING;
   bayWorld.boatEntity.set(TuningTrait, activeTuning);
 
@@ -306,7 +319,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   scene.add(hemi);
   const sunLight = new DirectionalLight(0xdff1ec, 0.88);
   sunLight.position.set(-8, 14, 10);
-  sunLight.castShadow = true;
+  sunLight.castShadow = !drs.software;
   sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.near = 1;
   sunLight.shadow.camera.far = 42;
@@ -338,7 +351,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     repliedCount,
     // Frozen frames (still pictures and ?lookdev) never loop: draw once more with the new models.
     () => {
-      if (frozen && drawReady) draw(frozenTime, 0);
+      redraw();
     },
   );
   geos.push(...arch.geos);
@@ -398,6 +411,23 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   mats.push(...trawler.mats);
   scene.add(boatGroup);
 
+  // --- 4b. Sea props kit, loaded before the first frame so captures are stable ---
+  let seaProps: SeaPropsRig | null = null;
+  try {
+    const { createSeaProps, SEA_PROPS_URL } = await import('./shaders/seaProps');
+    seaProps = await createSeaProps(scene, SEA_PROPS_URL, {
+      uTime,
+      uSwell,
+      uDay,
+      uLampColor,
+      uSunDir,
+      uSkyHor,
+      brushTex,
+    });
+  } catch (err) {
+    // The kit is optional: the bay still runs without it.
+    console.warn('sea props did not load', err);
+  }
   const seaLife = createSeaLife(scene);
   // Bell Marsh: reeds and murky shallows at the cove edge, wisps after dark
   const marsh: Marsh = await createMarsh(scene, { uDay, uSunDir, uSkyHor, brushTex });
@@ -426,7 +456,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       glbTrawler = glb;
       host.dataset.trawler = 'v2';
       // Frozen frames (still pictures and ?lookdev) never loop, so draw once more with the new boat.
-      if (frozen && drawReady) draw(frozenTime, 0);
+      redraw();
     })
     .catch((err: unknown) => {
       console.warn('trawler GLB failed to load, keeping the procedural boat', err);
@@ -443,22 +473,34 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   );
   leviathanMat.emissiveNode = uLeviathanGlow;
   leviathanMat.opacityNode = mix(float(0.42), float(0.95), float(1).sub(uDay));
+  // head, ridged body segments and a fluked tail when the model loaded, else the octahedron chain
+  const leviathanParts = await loadLeviathanParts();
   const segGeo = trackGeo(new OctahedronGeometry(1, 1));
+  if (leviathanParts) for (const g of Object.values(leviathanParts)) trackGeo(g);
   for (let i = 0; i < leviathanSegCount; i++) {
-    const m = new Mesh(segGeo, leviathanMat);
+    const part = !leviathanParts
+      ? segGeo
+      : i === 0
+        ? leviathanParts.head
+        : i === leviathanSegCount - 1
+          ? leviathanParts.tail
+          : leviathanParts.body;
+    const m = new Mesh(part, leviathanMat);
     m.renderOrder = 0;
     scene.add(m);
     leviathanSegs.push(m);
   }
 
   // 320 Bioluminescent Fish / Anomaly Boids (1 draw call, zero CPU readback on WebGPU)
-  const boids = createBoidsSystem(backend);
+  const fishModel = await loadFishGeometry(); // null keeps the octahedron fish
+  const boids = createBoidsSystem(backend, fishModel);
   scene.add(boids.mesh);
 
   // Reusable Buoy + Orbiting Fish Shoal Pool (max 6)
   const buoyGeo = trackGeo(buildBuoyGeometry());
-  const fishGeo = trackGeo(new OctahedronGeometry(0.09, 0));
-  fishGeo.scale(1.65, 0.55, 0.45);
+  const fishGeo = trackGeo(
+    fishModel ? fishModel.clone() : new OctahedronGeometry(0.09, 0).scale(1.65, 0.55, 0.45),
+  );
   // A free-swimming school is independent of the job-backed buoy pool.
   const silver = trackMat(new MeshBasicNodeMaterial({ color: 0xa0f6e2 }));
   const school = new InstancedMesh(fishGeo, silver, 16);
@@ -490,10 +532,11 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const buoyPool: BuoyVisual[] = [];
   for (let i = 0; i < 6; i++) {
     const group = new Group();
-    const cork = new Mesh(buoyGeo, corkMat);
+    // the kit's can buoy when it loaded, else the lathe float
+    const cork = seaProps?.buoy() ?? new Mesh(buoyGeo, corkMat);
     cork.castShadow = true;
     const beacon = new Mesh(trackGeo(new SphereGeometry(0.065, 8, 8)), corkMat);
-    beacon.position.y = 0.27;
+    beacon.position.y = seaProps ? 0.8 : 0.27;
     group.add(cork, beacon);
     const fish: Mesh[] = [];
     for (let f = 0; f < 4; f++) {
@@ -621,7 +664,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   renderer.domElement.setAttribute('aria-hidden', 'true');
 
   // --- 6. Single-Pass MRT RenderPipeline + Half-Res Selective Bloom ---
-  const renderPipe = createBayRenderPipeline(renderer, scene, camera, backend);
+  const renderPipe = createBayRenderPipeline(renderer, scene, camera, backend, drs.software);
 
   // --- Dynamic Simulation State ---
   let width = 1;
@@ -664,7 +707,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     renderer.setSize(w, h, true);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    if (frozen && drawReady) draw(frozenTime, 0);
+    redraw();
   };
 
   const applySolarColors = (d: number, sw: number, st: boolean): number => {
@@ -1085,7 +1128,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     resize,
     setLamp: (rgb) => {
       uLampColor.value.setRGB(rgb[0], rgb[1], rgb[2]);
-      if (frozen && drawReady) draw(frozenTime, 0);
+      redraw();
     },
     setSolar: (d, sw, st = false) => {
       baseDayMix = clamp01(d);
@@ -1094,7 +1137,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       if (frozen) {
         dayMix = overrideDayMix ?? baseDayMix;
         swell = overrideSwell ?? baseSwell;
-        draw(frozenTime, 0);
+        redraw();
       }
     },
     setSolarOverride: (d, sw) => {
@@ -1103,13 +1146,13 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       if (frozen) {
         dayMix = overrideDayMix ?? baseDayMix;
         swell = overrideSwell ?? baseSwell;
-        draw(frozenTime, 0);
+        redraw();
       }
     },
     setTuning: (nextTuning) => {
       activeTuning = nextTuning;
       bayWorld.boatEntity.set(TuningTrait, nextTuning);
-      if (frozen && drawReady) draw(frozenTime, 0);
+      redraw();
     },
     applyLookdevPreset: (presetId, timeSec) => {
       const preset = getLookdevPreset(presetId);
@@ -1149,19 +1192,19 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       arch.dockMilestone.visible = sent >= 1;
       arch.dockPennant.visible = sent >= 3 || replied >= 1;
       pennant.visible = sent >= 1;
-      if (opts.still) draw(0, 0);
+      redraw();
     },
     setHarbourState: (lit) => {
       harbourLitState = lit;
-      if (opts.still) draw(0, 0);
+      redraw();
     },
     setBuoys: (buoys) => {
       applyBuoys(buoys);
-      if (opts.still) draw(0, 0);
+      redraw();
     },
     setBottles: (bottles) => {
       applyBottles(bottles);
-      if (opts.still) draw(0, 0);
+      redraw();
     },
     setJoystick: (next) => {
       const cur = bayWorld.boatEntity.get(InputTrait);
@@ -1183,7 +1226,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
           bayWorld.boatEntity.set(BoatTrait, snapped);
           opts.onBoatUpdate?.(snapped);
         }
-        draw(0, 0);
+        redraw();
       }
     },
     faceDirection: (south) => {
@@ -1191,18 +1234,18 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       orbitPitch = 0.18;
       const cur = bayWorld.boatEntity.get(InputTrait);
       if (cur) bayWorld.boatEntity.set(InputTrait, { ...cur, camYaw: orbitYaw });
-      if (opts.still) draw(0, 0);
+      redraw();
     },
     setOrbit: (yd, pd) => {
       orbitYaw = (orbitYaw + yd) % (2 * Math.PI);
       orbitPitch = Math.max(0.16, Math.min(0.75, orbitPitch + pd));
       const cur = bayWorld.boatEntity.get(InputTrait);
       if (cur) bayWorld.boatEntity.set(InputTrait, { ...cur, camYaw: orbitYaw });
-      if (opts.still) draw(0, 0);
+      redraw();
     },
     setCastLine: (id) => {
       castBuoyId = id;
-      if (opts.still) draw(0, 0);
+      redraw();
     },
     triggerPulse: (force = false) => {
       if (opts.still) return;
@@ -1215,6 +1258,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     },
     dispose: () => {
       sceneDisposed = true;
+      drawReady = false;
+      if (pendingFrame !== null) cancelAnimationFrame(pendingFrame);
       unsubVis();
       telemetryBridge.reset();
       school.dispose();
@@ -1226,6 +1271,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       envTarget.dispose();
       brushTex.dispose();
       booted.dispose();
+      seaProps?.dispose();
       seaLife.dispose();
       marsh.dispose();
       arch.disposeLandmarks();

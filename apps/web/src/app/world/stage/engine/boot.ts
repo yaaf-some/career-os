@@ -58,8 +58,6 @@ export async function bootRenderer(opts: BootOptions): Promise<BootedRenderer> {
   });
 
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  const drs = new ThermalDrsController(dpr);
-  renderer.setPixelRatio(drs.currentDpr);
 
   renderer.onDeviceLost = () => {
     renderer.setAnimationLoop(null);
@@ -68,6 +66,17 @@ export async function bootRenderer(opts: BootOptions): Promise<BootedRenderer> {
 
   await renderer.init();
   const backend: Backend = 'isWebGPUBackend' in renderer.backend ? 'webgpu' : 'webgl2';
+
+  // Use the actual active WebGL context. Without a renderer hint retain hardware defaults.
+  const gl = backend === 'webgl2' ? renderer.domElement.getContext('webgl2') : null;
+  const info = gl?.getExtension('WEBGL_debug_renderer_info');
+  const software = !!(
+    info &&
+    gl &&
+    /swiftshader|llvmpipe|softpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+  );
+  const drs = new ThermalDrsController(dpr, software);
+  renderer.setPixelRatio(drs.currentDpr);
 
   const timer = new Timer();
   if (typeof document !== 'undefined') {

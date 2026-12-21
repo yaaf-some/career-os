@@ -3,7 +3,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkContacts } from './contact.mjs';
 import { finish } from './finish.mjs';
@@ -84,6 +84,25 @@ export async function buildWithStudio(source, rawPath, work, id, values = {}) {
       ' ' +
       (/hulls?:? ?(.*)/.exec(out)?.[0] ?? '');
     hy = `${hullyeah.version}; ${hy.trim()}`;
+  }
+
+  if (mod.texture) {
+    // an atlas-textured model: a Blender script unwraps each paint region into the atlas and bakes the AO
+    const script = resolve(dirname(resolve(source)), mod.texture);
+    const blender = process.env.BLENDER ?? values.blender ?? 'blender';
+    const env = { ...process.env, SEAPROPS_IN: resolve(partsPath), SEAPROPS_OUT: resolve(rawPath) };
+    const r = spawnSync(blender, ['-b', '--factory-startup', '-P', script], {
+      encoding: 'utf8',
+      env,
+      maxBuffer: 1 << 28,
+    });
+    if (r.status !== 0 || !existsSync(rawPath)) {
+      throw new Error(`texture step failed (is Blender installed? set BLENDER):\n${r.stdout}\n${r.stderr}`);
+    }
+    console.log(
+      `${id}: Sculta ${parts} parts, ${contact.primitives} primitives all touching, textured by ${basename(script)} (Blender)`,
+    );
+    return `Sculta ${sculta.version} + Blender atlas texture`;
   }
 
   const stats = await finish(partsPath, rawPath, {
