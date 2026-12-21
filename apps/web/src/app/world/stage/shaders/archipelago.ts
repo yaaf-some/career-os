@@ -534,7 +534,7 @@ export type ArchipelagoRig = {
   }) => void;
   geos: BufferGeometry[];
   mats: { dispose: () => void }[];
-  /** Frees what the `?landmarks=1` preview loaded after the scene started. */
+  /** Frees what the painted landmarks loaded after the scene started. */
   disposeLandmarks: () => void;
 };
 
@@ -550,7 +550,6 @@ export function createArchipelago(
   brushTex: Texture,
   sentCount: number,
   repliedCount = 0,
-  landmarks = false,
   /** Called once the painted models are in, so a frozen frame can draw again with them. */
   onLandmarksReady?: () => void,
 ): ArchipelagoRig {
@@ -921,95 +920,92 @@ export function createArchipelago(
   dockPennant.visible = sentCount >= 3 || repliedCount >= 1;
   contentGroup.add(dockPennant);
 
-  // --- Preview: the painted Blender landmarks (`?landmarks=1`, docs/design/model-style.md) ---
-  // Loaded after the scene starts, so the default game never fetches them. Visual swap only:
+  // --- The painted landmarks (docs/design/model-style.md) ---
+  // Loaded after the scene starts, so the first frames never wait on them. Visual swap only:
   // the island collision field, docks and milestones keep their places.
   const late: { geos: BufferGeometry[]; mats: { dispose: () => void }[] } = { geos: [], mats: [] };
   let gone = false;
-  if (landmarks) {
-    void import('./landmarks')
-      .then(({ loadLandmarks }) => loadLandmarks())
-      .then((models) => {
-        if (gone) {
-          for (const g of [
-            models.bellwatch.paint,
-            models.bellwatch.glow,
-            models.millhaven.paint,
-            models.millhaven.glow,
-            models.millhaven.wheel,
-          ])
-            g?.dispose();
-          return;
-        }
-        const landmarkMat = createStylizedMaterial({
-          ...stylizedOpts,
-          baseColor: attribute('aPaint', 'vec3'),
-          brushStrength: 0.56,
-          roughness: 0.78,
-          useVertexAo: true,
-        });
-        landmarkMat.maskNode = visible;
-        late.mats.push(landmarkMat);
-        const add = (
-          group: Group,
-          paint: BufferGeometry,
-          glow: BufferGeometry | null,
-          glowMat: MeshBasicNodeMaterial,
-        ) => {
-          late.geos.push(paint);
-          const body = new Mesh(paint, landmarkMat);
-          body.castShadow = true;
-          body.receiveShadow = true;
-          group.add(body);
-          if (glow) {
-            late.geos.push(glow);
-            group.add(new Mesh(glow, glowMat));
-          }
-        };
-
-        // Bellwatch stands on its own stilts; Millhaven's yard sits on piers and footings.
-        for (const id of ['settings-main', 'settings-spur', 'content-main', 'content-spur']) {
-          const m = islandMeshes.get(id);
-          if (m) m.visible = false;
-        }
-        const town = rimPines.length;
-        for (let i = town; i < town + 6; i++) pineInstances.setMatrixAt(i, mat4.makeScale(0, 0, 0));
-        pineInstances.instanceMatrix.needsUpdate = true;
-        for (const m of [...settingsStreet, ...contentStreet, sDock, sPosts, cDock, cPosts])
-          m.visible = false;
-
-        add(settingsGroup, models.bellwatch.paint, models.bellwatch.glow, winMat);
-        add(contentGroup, models.millhaven.paint, models.millhaven.glow, bhWinMat);
-
-        late.geos.push(models.millhaven.wheel);
-        wheel.geometry = models.millhaven.wheel;
-        wheel.material = landmarkMat;
-        wheel.position.set(
-          models.millhaven.wheelAt[0],
-          models.millhaven.wheelAt[1],
-          models.millhaven.wheelAt[2],
-        );
-
-        const bw = new Map(models.bellwatch.anchors.map((a) => [a.key, a.at]));
-        const mh = new Map(models.millhaven.anchors.map((a) => [a.key, a.at]));
-        const beacon = bw.get('beacon');
-        if (beacon) lighthouseBeamPivot.position.set(...beacon);
-        const hearth = bw.get('chimney_0');
-        if (hearth) sources[0] = [SETTINGS_TOWN.x + hearth[0], hearth[1], SETTINGS_TOWN.z + hearth[2]];
-        const stack = mh.get('stack:stack_smoke');
-        if (stack) sources[1] = [CONTENT_TOWN.x + stack[0], stack[1], CONTENT_TOWN.z + stack[2]];
-
-        onLandmarksReady?.();
-        document.documentElement.dataset.landmarks = 'ready';
-        document.documentElement.dataset.landmarksTris = String(
-          models.bellwatch.triangles + models.millhaven.triangles,
-        );
-      })
-      .catch((err: unknown) => {
-        document.documentElement.dataset.landmarks = 'failed';
-        console.error(err);
+  void import('./landmarks')
+    .then(({ loadLandmarks }) => loadLandmarks())
+    .then((models) => {
+      if (gone) {
+        for (const g of [
+          models.bellwatch.paint,
+          models.bellwatch.glow,
+          models.millhaven.paint,
+          models.millhaven.glow,
+          models.millhaven.wheel,
+        ])
+          g?.dispose();
+        return;
+      }
+      const landmarkMat = createStylizedMaterial({
+        ...stylizedOpts,
+        baseColor: attribute('aPaint', 'vec3'),
+        brushStrength: 0.56,
+        roughness: 0.78,
+        useVertexAo: true,
       });
-  }
+      landmarkMat.maskNode = visible;
+      late.mats.push(landmarkMat);
+      const add = (
+        group: Group,
+        paint: BufferGeometry,
+        glow: BufferGeometry | null,
+        glowMat: MeshBasicNodeMaterial,
+      ) => {
+        late.geos.push(paint);
+        const body = new Mesh(paint, landmarkMat);
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+        if (glow) {
+          late.geos.push(glow);
+          group.add(new Mesh(glow, glowMat));
+        }
+      };
+
+      // Bellwatch stands on its own stilts; Millhaven's yard sits on piers and footings.
+      for (const id of ['settings-main', 'settings-spur', 'content-main', 'content-spur']) {
+        const m = islandMeshes.get(id);
+        if (m) m.visible = false;
+      }
+      const town = rimPines.length;
+      for (let i = town; i < town + 6; i++) pineInstances.setMatrixAt(i, mat4.makeScale(0, 0, 0));
+      pineInstances.instanceMatrix.needsUpdate = true;
+      for (const m of [...settingsStreet, ...contentStreet, sDock, sPosts, cDock, cPosts]) m.visible = false;
+
+      add(settingsGroup, models.bellwatch.paint, models.bellwatch.glow, winMat);
+      add(contentGroup, models.millhaven.paint, models.millhaven.glow, bhWinMat);
+
+      late.geos.push(models.millhaven.wheel);
+      wheel.geometry = models.millhaven.wheel;
+      wheel.material = landmarkMat;
+      wheel.position.set(
+        models.millhaven.wheelAt[0],
+        models.millhaven.wheelAt[1],
+        models.millhaven.wheelAt[2],
+      );
+
+      const bw = new Map(models.bellwatch.anchors.map((a) => [a.key, a.at]));
+      const mh = new Map(models.millhaven.anchors.map((a) => [a.key, a.at]));
+      const beacon = bw.get('beacon');
+      if (beacon) lighthouseBeamPivot.position.set(...beacon);
+      const hearth = bw.get('chimney_0');
+      if (hearth) sources[0] = [SETTINGS_TOWN.x + hearth[0], hearth[1], SETTINGS_TOWN.z + hearth[2]];
+      const stack = mh.get('stack:stack_smoke');
+      if (stack) sources[1] = [CONTENT_TOWN.x + stack[0], stack[1], CONTENT_TOWN.z + stack[2]];
+
+      onLandmarksReady?.();
+      document.documentElement.dataset.landmarks = 'ready';
+      document.documentElement.dataset.landmarksTris = String(
+        models.bellwatch.triangles + models.millhaven.triangles,
+      );
+    })
+    .catch((err: unknown) => {
+      document.documentElement.dataset.landmarks = 'failed';
+      console.error(err);
+    });
   const disposeLandmarks = () => {
     gone = true;
     for (const g of late.geos) g.dispose();

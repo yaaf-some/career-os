@@ -12,7 +12,7 @@
  *   pnpm lookdev:snap --port 5173 --no-server
  *   pnpm lookdev:snap --landmarks --viewport 1440x900@1 --presets bellwatch-dusk,millhaven-day
  *
- * --format jpeg writes smaller JPEGs (quality 80). --landmarks adds ?landmarks=1 (the painted Blender towns) and waits until they are in.
+ * --format jpeg writes smaller JPEGs (quality 80). The painted towns load in every preset, so the snap always waits until they are in; --landmarks is accepted and ignored.
  */
 
 import { spawn } from 'node:child_process';
@@ -47,7 +47,7 @@ function parseArgs(argv) {
     renderer: 'webgl',
     timeSec: 12,
     hud: false,
-    landmarks: false,
+    landmarks: true,
     viewport: VIEWPORT,
     format: 'png',
   };
@@ -146,7 +146,6 @@ async function main() {
       });
       if (opts.renderer === 'webgl') qs.set('renderer', 'webgl');
       if (opts.hud) qs.set('hud', '1');
-      if (opts.landmarks) qs.set('landmarks', '1');
 
       const targetUrl = `${baseUrl}/?${qs.toString()}`;
       await page.goto(targetUrl, { waitUntil: 'networkidle' });

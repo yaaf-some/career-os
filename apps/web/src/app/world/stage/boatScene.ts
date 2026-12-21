@@ -119,8 +119,6 @@ export type SceneOptions = {
   still: boolean;
   forceWebGL: boolean;
   lookdev?: LookdevConfig | null;
-  /** `?landmarks=1`: preview the painted Bellwatch and Millhaven models (shaders/landmarks.ts). */
-  landmarks?: boolean;
   tuning?: WorldTuning;
   lamp?: readonly [number, number, number];
   dayMix?: number;
@@ -331,7 +329,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     brushTex,
     sentCount,
     repliedCount,
-    opts.landmarks ?? false,
     // Frozen frames (still pictures and ?lookdev) never loop: draw once more with the new models.
     () => {
       if (frozen) draw(frozenTime, 0);

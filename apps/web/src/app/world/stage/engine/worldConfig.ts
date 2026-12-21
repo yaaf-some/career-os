@@ -217,15 +217,6 @@ export function parseLookdevParams(search: string): LookdevConfig | null {
   return { preset, timeSec, hideHud };
 }
 
-/**
- * `?landmarks=1` previews the painted Blender towns (Bellwatch, Millhaven) in place of the
- * procedural ones. Off by default until the owner approves the look.
- */
-export function landmarksRequested(search: string): boolean {
-  const v = new URLSearchParams(search).get('landmarks');
-  return v !== null && v !== '0' && v !== 'off';
-}
-
 export type WorldTuningPatch = {
   boat?: Partial<BoatTuning>;
   ocean?: Partial<OceanTuning>;

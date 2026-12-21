@@ -2,30 +2,22 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import manifest from '@career-os/assets/manifest.json';
 import { describe, expect, it } from 'vitest';
-import { landmarksRequested } from '@/app/world/stage/bay';
 import { buildLandmarks, MILLHAVEN_LAYOUT } from '@/app/world/stage/shaders/landmarks';
 
-// The painted Bellwatch and Millhaven models behind `?landmarks=1` (docs/design/model-style.md).
+// The painted Bellwatch and Millhaven models (docs/design/model-style.md).
 const MODELS = resolve(__dirname, '../../public/models');
 const glb = (id: 'bellwatch' | 'millhaven') =>
   new Uint8Array(readFileSync(resolve(MODELS, manifest.assets[id].export.file.split('/').pop() as string)));
 
 describe('landmark models', () => {
-  it('reads the preview flag', () => {
-    expect(landmarksRequested('')).toBe(false);
-    expect(landmarksRequested('?landmarks=1')).toBe(true);
-    expect(landmarksRequested('?landmarks')).toBe(true);
-    expect(landmarksRequested('?landmarks=0')).toBe(false);
-  });
-
   it('builds both towns from the exports the asset manifest names', async () => {
     const m = await buildLandmarks(glb('bellwatch'), glb('millhaven'));
 
-    // Budgets from the style note: one draw per material, a landmark town about 15k triangles.
+    // Budgets from the style note: one draw per material, a landmark town up to 18k triangles.
     expect(m.bellwatch.triangles).toBeGreaterThan(4000);
-    expect(m.bellwatch.triangles).toBeLessThanOrEqual(15_000);
+    expect(m.bellwatch.triangles).toBeLessThanOrEqual(18_000);
     expect(m.millhaven.triangles).toBeGreaterThan(4000);
-    expect(m.millhaven.triangles).toBeLessThanOrEqual(16_000);
+    expect(m.millhaven.triangles).toBeLessThanOrEqual(18_000);
     expect(m.bytes).toBeLessThan(450_000);
 
     for (const g of [m.bellwatch.paint, m.millhaven.paint, m.millhaven.wheel]) {

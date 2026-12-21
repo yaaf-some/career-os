@@ -5,24 +5,24 @@
   "assets": {
     "bellwatch": {
       "title": "Bellwatch, the stilt village with the bell tower (approved Field Notes plate)",
-      "version": 1,
+      "version": 2,
       "source": {
-        "file": "src/bellwatch/bellwatch.py",
-        "sha256": "ae6594e6c2707d111757a1b21594d27ae8182082466ef171de07520c3030ae60"
+        "file": "src/bellwatch/bellwatch.studio.mjs",
+        "sha256": "ff600b786697d2c663d6df04db60604be6a3ea2b98c695c940880f6ee45eaae2"
       },
       "masters": [],
       "consumers": [
         "apps/web/public/models/[name]"
       ],
       "built": {
-        "with": "Blender 5.3.1",
-        "rawSha256": "0bc2eee32954112dc6ae73146316ce2030bf85201a9219c46c18146a10880730"
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "0d2fb5bbc4c9651f30a7ae73e4361e329e75a795481e79e30cd5dc4d689529ec"
       },
       "export": {
         "store": "repo",
-        "file": "exports/bellwatch/bellwatch.65b895f85f0f.glb",
-        "sha256": "65b895f85f0fb9523bfed631f215db45dc525ed65680d77d89503fc262c0f1d0",
-        "bytes": 186056,
+        "file": "exports/bellwatch/bellwatch.630bd2a865b0.glb",
+        "sha256": "630bd2a865b0b2a584838b56ba77bcaaa1e57b7971f553f2b606b9cb9f0c4aaf",
+        "bytes": 207616,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
@@ -34,24 +34,24 @@
     },
     "millhaven": {
       "title": "Millhaven working shore kit: deck tiles, boatshed, crane, mill wheel, stacks, houses (approved Field Notes plate)",
-      "version": 1,
+      "version": 4,
       "source": {
-        "file": "src/millhaven/millhaven.py",
-        "sha256": "eb9bc4b776e8194199c25200fdec6d8ebd31f36907596a31cebf03a5248d3ba4"
+        "file": "src/millhaven/millhaven.studio.mjs",
+        "sha256": "172588b918b964f7c65fab124ffd446aded8d963345550ac07122db3a6a0bc22"
       },
       "masters": [],
       "consumers": [
         "apps/web/public/models/[name]"
       ],
       "built": {
-        "with": "Blender 5.3.1",
-        "rawSha256": "9cc3f977df016179b32b0781579c4b56c2d4e626160249e32ac2ee6dc3bbed1a"
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "da6fe04c9a72dcdb5235c62450b7bc78044b3a49bc134fee4100d423e7fa81be"
       },
       "export": {
         "store": "repo",
-        "file": "exports/millhaven/millhaven.9f9cd469472f.glb",
-        "sha256": "9f9cd469472faa7be8e7d3ef10c166e05333205c9477d67ef363d6d42c5bb83a",
-        "bytes": 182392,
+        "file": "exports/millhaven/millhaven.c286284d85c8.glb",
+        "sha256": "c286284d85c8ec100e246e24949a402a44df317bf9d634da0e9b8d3437254d3d",
+        "bytes": 203252,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
