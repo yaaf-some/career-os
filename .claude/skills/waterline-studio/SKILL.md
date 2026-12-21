@@ -61,7 +61,7 @@ Sonnet is the default. Haiku for searches, screenshot capture and listings. Code
 
 ## Don't
 
-- Don't re-trial tools: Baku (refuses vertex-colour bake), blender-cli (byte-identical to plain Blender), Zender (no image textures), bonedry (no animation produced) are dropped. Kiln: kept only as a block-out tool, never the final look; ask before removing it.
+- Don't re-trial tools: Baku (refuses vertex-colour bake), blender-cli (byte-identical to plain Blender), Zender (no image textures), bonedry (no animation produced) are dropped. Kiln: removed 2026-12-21 (no brush strokes, worse rocks and net).
 - Don't read lockfiles, `node_modules`, `.cloudflare/`, `dist*/`, whole `boatScene.ts` (1,300 lines) or `archipelago.ts` (1,000+): grep for the symbol, then read 40 lines around it.
 - Don't run long commands in the foreground (builds, snaps over a minute): background them and poll once.
 - Don't claim a look without opening a screenshot; don't claim a gate passed without running it.
