@@ -90,6 +90,35 @@
         "textures": 0
       }
     },
+    "landscape": {
+      "title": "Landscape kit: boulders, sea stacks, drift logs, marsh tufts, shingle",
+      "version": 1,
+      "source": {
+        "file": "src/landscape/landscape.studio.mjs",
+        "sha256": "9cb15055ca812caec153c506ab701b52a23fb631a4c8d8eae7564239a3bf4805"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "4fab1171d8e16ddbab46ea21cbcdc1d1235f0821ab6a5230e53ed0453776ead9"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/landscape/landscape.80de67e260b2.glb",
+        "sha256": "80de67e260b2feab53d579f52d7df15ed991e49198cfca5ec405ba0f437d2b6d",
+        "bytes": 51524,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 8,
+        "primitives": 8,
+        "textures": 0
+      }
+    },
     "lastwatch": {
       "title": "Last Watch lighthouse",
       "version": 3,
