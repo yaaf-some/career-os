@@ -95,7 +95,10 @@ export type LastWatchModel = {
 
 /** The lighthouse, keeper's cottage and stair above Bellwatch (Last Watch board). Optional. */
 export async function loadLastWatch(): Promise<LastWatchModel> {
-  const bytes = await fetchGlb(manifest.assets.lastwatch.export.file);
+  return buildLastWatch(await fetchGlb(manifest.assets.lastwatch.export.file));
+}
+
+export async function buildLastWatch(bytes: Uint8Array): Promise<LastWatchModel> {
   await MeshoptDecoder.ready;
   const piece = readKit(bytes, MeshoptDecoder).get('lastwatch');
   if (!piece?.parts.paint) throw new Error('lastwatch: model has no paint mesh');

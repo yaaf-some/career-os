@@ -54,17 +54,13 @@ describe('landmark models', () => {
 });
 
 describe('Last Watch model', () => {
-  it('reads the lighthouse with its lantern glow and beacon anchor', async () => {
-    const { readKit } = await import('@/app/world/stage/engine/glbKit');
-    const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js');
-    await MeshoptDecoder.ready;
+  it('builds the lighthouse with its lantern glow and beacon anchor', async () => {
+    const { buildLastWatch } = await import('@/app/world/stage/shaders/landmarks');
     const file = manifest.assets.lastwatch.export.file.split('/').pop() as string;
-    const piece = readKit(new Uint8Array(readFileSync(resolve(MODELS, file))), MeshoptDecoder).get(
-      'lastwatch',
-    );
-    expect(piece?.parts.paint).toBeDefined();
-    expect(piece?.parts.glow).toBeDefined();
-    expect(piece?.anchors.beacon).toBeDefined();
-    expect(piece?.triangles).toBeLessThan(6000);
+    const m = await buildLastWatch(new Uint8Array(readFileSync(resolve(MODELS, file))));
+    expect(m.paint.getAttribute('aPaint')).toBeDefined();
+    expect(m.glow).not.toBeNull();
+    expect(m.beacon).not.toBeNull();
+    expect(m.triangles).toBeLessThan(6000);
   });
 });
