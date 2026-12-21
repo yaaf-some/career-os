@@ -674,10 +674,10 @@ describe('Look-dev presets and live world tuning contract', () => {
     expect(heavyBoat.speed / heavyStart).toBeGreaterThan(fastBoat.speed / fastStart);
   });
 
-  it('uses boot-baked Voronoi/SDF LUT ocean, zero-copy 2D wake compute, TBDR-friendly MSAA/FXAA pipeline (no RGB ink pass), sculpted cliffs with aAo, narrow lighthouse beam, and stylizedMaterial (#543)', () => {
+  it('uses boot-baked sea-noise/SDF LUT ocean, zero-copy 2D wake compute, TBDR-friendly MSAA/FXAA pipeline (no RGB ink pass), sculpted cliffs with aAo, narrow lighthouse beam, and stylizedMaterial (#543)', () => {
     const oceanSrc = readFileSync(join(STAGE, 'shaders/oceanMaterial.ts'), 'utf8');
     expect(oceanSrc).toContain('createCoveSdfLut');
-    expect(oceanSrc).toContain('createVoronoiLut');
+    expect(oceanSrc).toContain('createSeaNoiseLut');
     expect(oceanSrc).toContain('FrontSide');
     expect(oceanSrc).not.toContain('tslWaterFbm');
     expect(oceanSrc).not.toContain('tslVoronoi(');
