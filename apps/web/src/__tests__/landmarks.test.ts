@@ -81,7 +81,7 @@ describe('Sunken Sun model', () => {
     expect(m.far.perPiece.distant_house.count).toBe(6);
     expect(m.far.perPiece.steps).toBeUndefined();
     expect(m.far.triangles).toBeLessThan(m.triangles);
-    expect(m.beacon?.[1]).toBeCloseTo(2.68);
+    expect(m.beacon?.[1]).toBeCloseTo(3.91);
     expect(m.far.beacon).toEqual(m.beacon);
   });
 });
@@ -93,7 +93,7 @@ describe('Last Watch model', () => {
     const m = await buildLastWatch(new Uint8Array(readFileSync(resolve(MODELS, file))));
     expect(m.paint.getAttribute('aPaint')).toBeDefined();
     expect(m.glow).not.toBeNull();
-    expect(m.beacon?.[1]).toBeCloseTo(2.85);
+    expect(m.beacon?.[1]).toBeCloseTo(3.23);
     expect(m.far.beacon).toEqual(m.beacon);
     expect(m.triangles).toBeLessThanOrEqual(1760);
     expect(m.far.triangles).toBeLessThan(m.triangles);

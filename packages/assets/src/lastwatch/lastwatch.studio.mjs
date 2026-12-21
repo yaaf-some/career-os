@@ -64,7 +64,8 @@ export default function build() {
   });
   lw = new Piece('path', 25);
   pieces.push(lw);
-  lw.box(PAL.stone, [0, 0, -0.15], [1.1, 2.7, 0.32], { jit: 0.03 });
+  lw.box(PAL.stone, [0, -0.29, -0.15], [1.1, 2.17, 0.32], { jit: 0.03 });
+  for (const x of [-0.38, 0.38]) lw.box(PAL.timber_dark, [x, -1.14, -2.12], [0.16, 0.18, 3.92]);
   // a short stone wall and a lamp where the path starts down the stair
   lw.box(PAL.stone, [-0.5, 0, 0.12], [1.5, 0.12, 0.24], { jit: 0.1 });
   lw.lamppost(-0.5, -1, 0.0, 0.8);
@@ -89,7 +90,7 @@ export default function build() {
     lw.box(PAL.stone, [run * (3 * i + 1), 0, -1.5 - 0.3 * i], [run * 3, 0.84, 2.2 - 0.6 * i]);
   lw = new Piece('landing', 28);
   pieces.push(lw);
-  lw.box(PAL.stone_dark, [0, 0, -0.43], [4.18, 1.45, 0.86], { taper: 0.94, jit: 0.05 });
+  lw.box(PAL.stone_dark, [0, 0, -0.7], [4.18, 1.45, 1.4], { taper: 0.94, jit: 0.05 });
   lw.box(PAL.timber, [0, 0, 0], [4.28, 1.52, 0.1]);
   lw = pieces[0];
   // --- Rocks at the foot of the cliff, and moss where the spray reaches --------------------
@@ -117,5 +118,5 @@ export default function build() {
   pieces.push(lw);
   lw.box(PAL.timber_dark, [0, 0, 0.48], [1.3, 1, 0.96]);
   lw.prism(PAL.copper_dark, [0, 0, 0.94], 1.48, 0.46, 1.14);
-  return [...pieces];
+  return pieces;
 }

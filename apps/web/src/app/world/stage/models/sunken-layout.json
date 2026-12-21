@@ -2,54 +2,54 @@
   "pieces": [
     {
       "piece": "coral_base",
-      "at": [0, 0, 0],
+      "at": [0, 1.18, 0],
       "far": "coral_base"
     },
     {
       "piece": "villa",
-      "at": [-1.5, 0.2, 1.55],
+      "at": [-1.5, 1.38, 1.55],
       "far": "distant_house"
     },
     {
       "piece": "villa",
-      "at": [-0.3, 0.15, 1.75],
+      "at": [-0.3, 1.33, 1.75],
       "far": "distant_house",
       "scale": 0.91
     },
     {
       "piece": "villa",
-      "at": [0.9, 0.3, 1.55],
+      "at": [0.9, 1.48, 1.55],
       "far": "distant_house"
     },
     {
       "piece": "high_house",
-      "at": [-1.1, 0.45, -0.55],
+      "at": [-1.1, 1.63, -0.55],
       "far": "distant_house"
     },
     {
       "piece": "high_house",
-      "at": [0.3, 0.45, -0.55],
+      "at": [0.3, 1.63, -0.55],
       "far": "distant_house"
     },
     {
       "piece": "villa",
-      "at": [1.6, 0.32, 1.05],
+      "at": [1.89, 1.43, 1.4],
       "far": "distant_house",
       "scale": 0.8
     },
     {
       "piece": "belfry",
-      "at": [1.75, 0, -0.2],
+      "at": [1.49, 1.23, -0.79],
       "far": "belfry"
     },
     {
       "piece": "loggia",
-      "at": [0.58, 0, 2.75],
+      "at": [0.58, 1.18, 2.75],
       "far": "loggia"
     },
     {
       "piece": "steps",
-      "at": [-1.6, 0.03, 2.86],
+      "at": [-1.77, 1.2, 2.65],
       "far": null
     }
   ]

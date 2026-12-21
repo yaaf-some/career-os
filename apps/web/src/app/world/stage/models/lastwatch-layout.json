@@ -2,32 +2,32 @@
   "pieces": [
     {
       "piece": "footing",
-      "at": [0, 0, 0],
+      "at": [0.2, 0.38, 1.65],
       "far": "footing"
     },
     {
       "piece": "lighthouse",
-      "at": [-0.15, 0, -0.3],
+      "at": [1.04, 0.38, 1.43],
       "far": "distant_tower"
     },
     {
       "piece": "keeper",
-      "at": [-1.75, 0, 0.56],
+      "at": [-0.98, 0.38, 1.8],
       "far": "distant_keeper"
     },
     {
       "piece": "path",
-      "at": [-1.97, 0, 2.05],
+      "at": [-1.82, 0.38, 3.03],
       "far": "path"
     },
     {
       "piece": "landing",
-      "at": [-0.14, -2.6, 3.45],
+      "at": [0, -2.22, 4.43],
       "far": "landing"
     },
     {
       "piece": "stair",
-      "at": [-1.97, 0, 3.59],
+      "at": [-1.82, 0.38, 4.55],
       "far": "ramp"
     }
   ]

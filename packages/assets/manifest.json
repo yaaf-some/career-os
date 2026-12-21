@@ -121,10 +121,10 @@
     },
     "lastwatch": {
       "title": "Last Watch lighthouse",
-      "version": 8,
+      "version": 10,
       "source": {
         "file": "src/lastwatch/lastwatch.studio.mjs",
-        "sha256": "495622b1fc1dabde4d6e234860458cf4eb03a19dc0add9570c31bcc4f9040721"
+        "sha256": "2956c7b6baa77e76634800336e681af00af69cddd4702310b65bff517b354925"
       },
       "masters": [],
       "consumers": [
@@ -132,13 +132,13 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "e9344190f8be6d182465953a1955d23724090014a111c7ec1ab8d12f6f6e4502"
+        "rawSha256": "0094ffcd17258a05b2350a8748cd891f404e9e412fbfc166b09cac751b1b0d11"
       },
       "export": {
         "store": "repo",
-        "file": "exports/lastwatch/lastwatch.0ad7487a6053.glb",
-        "sha256": "0ad7487a6053fef51ef676429f91a9c8ddfa8bd2c7c7689c8947a1a275564075",
-        "bytes": 49920,
+        "file": "exports/lastwatch/lastwatch.e60e46926875.glb",
+        "sha256": "e60e469268755e3f966734e242f257cecaf48afc33a16ec75887ddef6b225175",
+        "bytes": 50324,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
@@ -296,10 +296,10 @@
     },
     "sunken": {
       "title": "Sunken Sun village",
-      "version": 6,
+      "version": 9,
       "source": {
         "file": "src/sunken/sunken.studio.mjs",
-        "sha256": "d66e24f98161e6eb71c9da59ac058fc05c93aae2f6ff2814a72f99dddd720341"
+        "sha256": "56dac209556853880c26d9adea823a8c38e8938ad38c2c21dc429d652d635ef3"
       },
       "masters": [],
       "consumers": [
@@ -307,13 +307,13 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "b0aac65d22b54d977b39888c8fccf1eb307d19e33710a09c62ccd1d2c870e3c9"
+        "rawSha256": "c559c6b557ab0fe4e597d95624e8cc6a16f9b6523beb5a297ac7546ea6d55c2d"
       },
       "export": {
         "store": "repo",
-        "file": "exports/sunken/sunken.cde6ac32200d.glb",
-        "sha256": "cde6ac32200d6bcc02d54d751121fc4b3a1fe97bd6cc3350fed5159a7bca5bc5",
-        "bytes": 41908,
+        "file": "exports/sunken/sunken.7b0fdbb73e73.glb",
+        "sha256": "7b0fdbb73e73683b3f38f574d13d938009b77124d536266a64db5e96ffc9c4fd",
+        "bytes": 41948,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"

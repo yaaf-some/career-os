@@ -22,6 +22,10 @@ A location is a layout file of placed pieces, not a model. A kit GLB holds many 
 - **Last Watch** uses six placements in `lastwatch-layout.json`. The stair faces the bay above its landing. **Sunken Sun** uses ten placements in `sunken-layout.json`, including six houses from two designs. Inspect `bellwatch-dusk` and `sunken-dusk` in portrait.
 - Each placement names its distant piece in `far`. Repeat the name to keep it or use `null` to omit the detail. Both levels are planned at load time and each merges to a paint and a glow draw. Camera distance switches the site to distant pieces beyond 34 units and back inside 30. Each piece gets 800 triangles and each level must fit the previous model total (1,760 for Last Watch and 1,748 for Sunken Sun).
 
+### Building clearance
+
+The layout height is relative to the island origin. The rendered crown can rise above that origin, especially on the eastern stack. Keep foundations seated in the terrain and occupied floors clear of it. `landmarkClearance.test.ts` checks both levels against the rendered island triangles. Inspect the stair landing and the seaward arcade from both sides as well as from the preset cameras.
+
 ## Landscape kit
 
 `packages/assets/src/landscape` holds boulders (three variants), two sea stacks, drift logs, marsh tufts and shingle. `stage/models/landscape-layout.json` places 107 of them around the non-town islands (`cell: 48` chunks). Boulders are placed 18 to 26 times each, so the planner instances the two or three most common; the rest merge into culled chunks. It uses `LANDSCAPE_BUDGET` (24 chunks, 24,000 placed triangles). `landscape.test.ts` also checks that no boulder or stack sits on an island. Measured on the look-dev presets the kit adds about 8 draws in a full-bay view (cove-day 91 to 99 at 1920, 87 to 95 at 393). More landscape pieces (cliff faces, beach strips, pines) follow the same path: model a piece, add layout entries.
