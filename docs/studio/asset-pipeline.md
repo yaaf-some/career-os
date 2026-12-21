@@ -12,6 +12,7 @@ The source file registered for `<id>` picks the path. Both paths end in the same
 | Source | Path | Tools |
 |---|---|---|
 | `src/<id>/<id>.kiln` | Kiln models, auto-UVs an atlas, bakes procedural PBR and AO, then `split-emissive` moves lamp glass onto `<id>_lamp`, then the optimizer | Kiln 0.1.5, Node |
+| `src/<id>/<id>.studio.mjs` | **The studio path for painted landmark models.** A JS builder (`packages/assets/studio/kit.mjs` helpers) writes Sculta-Pipe; Sculta builds watertight parts; the contact check fails the build if anything floats; Hullyeah welds and writes the LOD chain and collision hulls; `finish.mjs` paints `COLOR_0` and bakes AO; then the optimizer | Sculta 0.4.7, Hullyeah 0.4.0, Node |
 | `src/<id>/<id>.py` | Blender builder script, then the optimizer | Blender 5.x |
 | `--raw file.glb` | any other producer (Sculta, Hullyeah, SolidCraft): import the raw GLB, then the optimizer | see below |
 
@@ -64,3 +65,39 @@ Trawler v2 with a Sculta-built wheelhouse swapped in: 6,725 to 7,061 triangles, 
 - Kiln does not paint brush strokes. Giving `pbr(color=...)` a low-frequency palette-aware variation, or baking a painted atlas through Hullyeah, is the next step for the Dredge look.
 - `scripts/assets/build.sh` does not yet run Hullyeah or Jolteon; they are manual steps in the table above.
 - TextureCraft's failed paint was Sculta's per-part UV overlap, not a TextureCraft bug. Repack with Hullyeah first.
+
+## The studio path (Sculta + Hullyeah), proven on Bellwatch
+
+Why it exists: the painted landmarks (Bellwatch, Millhaven, the trawler) are boxes, cylinders and domes with a painted palette, not textured models. `kit.mjs` is the same helper set as the Blender builder (`waterline_kit.py`: `box`, `cyl`, `house`, `piling`, `deck`, `rail`, `lantern`, `window`...), so a source reads the same, but it writes text and needs no Blender.
+
+```sh
+pnpm assets add bellwatch --source packages/assets/src/bellwatch/bellwatch.studio.mjs
+scripts/assets/build.sh bellwatch                    # Sculta, contact check, Hullyeah, finish, optimize, verify
+pnpm assets build bellwatch --allow-floating         # only when a gap is meant
+```
+
+Stages and what each one is for:
+
+| Stage | Tool | What it does here |
+|---|---|---|
+| Geometry | Sculta | One part per (material, colour, jitter). 689 primitives build in 30 ms. |
+| Contact check | `studio/contact.mjs` | Fails the build when any primitive does not touch the rest of the model or the water line. Reports where, and how far from the nearest part. |
+| Conditioning | Hullyeah | `weld`, LOD chain (LOD1 6,050 and LOD2 3,024 triangles for Bellwatch), collision hulls. Runs in 0.2 s. |
+| Paint and AO | `studio/finish.mjs` | Per-face paint with the Blender builder's jitter, flat shading, ray-cast AO into `COLOR_0` alpha, the two contract materials, anchors as named empties. |
+| Optimize | glTF Transform | The same optimizer every other asset uses. |
+
+**The contact check exists because of a real miss:** Bellwatch's turret spire hovered above the house ridge, held up only by a chimney touching its underside. The check now fails on a spire that hovers 8 cm above a slab (a test), and it found five more real gaps in the first Bellwatch port: the footbridge canopy and its three lanterns, the stair handrails, the ladder, and the door lanterns. A bridge held up by one thin part still passes, so look at the shots as well.
+
+### Measured against Blender (Bellwatch, one model)
+
+| | Blender builder | Sculta studio path |
+|---|---|---|
+| Source to raw GLB, wall time | 2.2 s (Blender 5.3 start included) | about 3 s (node start, contact check, Hullyeah, finish) |
+| Triangles | 10,244 | 12,458 (Sculta boxes keep all 12 triangles) |
+| Shipped KB | 186 | 207 (budget 350) |
+| Draw calls in game (bellwatch-dusk, WebGL2) | 83 | 83 |
+| Look in game at 1440x900 | approved | indistinguishable at that size |
+| Needs a 1 GB app | yes | no (two static binaries and Node) |
+| Catches floating parts | no | yes |
+
+Honest limits: Hullyeah's own AO bake (`bake_maps`) did not finish in 17 minutes on 42 parts at 2048 px, so AO is ray-cast in `finish.mjs`; Hullyeah's decomposition of a stilt village gives 8 hulls at 77% concavity, so collision stays as the game defines it; the LOD chain is generated but the game does not load it yet.

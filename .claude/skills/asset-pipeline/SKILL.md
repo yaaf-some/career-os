@@ -19,6 +19,10 @@ The source registered for `<id>` picks the path: `src/<id>/<id>.kiln` runs Kiln 
 
 New asset: `pnpm assets add <id> --source <file.kiln|file.py>` first. Any other producer (Sculta, Hullyeah, SolidCraft): build a raw GLB and run `pnpm assets build <id> --raw <file.glb>`.
 
+## Painted landmarks: the studio path
+
+For Bellwatch, Millhaven and the trawler: write `src/<id>/<id>.studio.mjs` (default export builds a `Piece` from `packages/assets/studio/kit.mjs`), register it with `pnpm assets add <id> --source ...`, and build. The build fails when any part floats; fix the placement, do not pass `--allow-floating` unless the gap is meant. See the studio section of the doc.
+
 ## Steps an agent should follow
 
 1. Read the model's brief and the style note: `docs/design/art-style.md`, the concept boards in `docs/design/art-references/`.
