@@ -3,7 +3,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkContacts } from './contact.mjs';
 import { finish } from './finish.mjs';
@@ -84,6 +84,28 @@ export async function buildWithStudio(source, rawPath, work, id, values = {}) {
       ' ' +
       (/hulls?:? ?(.*)/.exec(out)?.[0] ?? '');
     hy = `${hullyeah.version}; ${hy.trim()}`;
+  }
+
+  if (mod.texture) {
+    // an atlas-textured model: a Blender script unwraps each paint region into the atlas and bakes the AO
+    const script = resolve(dirname(resolve(source)), mod.texture);
+    const cli = process.env.BLENDER_CLI ?? values['blender-cli'];
+    const blender = process.env.BLENDER ?? values.blender;
+    const env = { ...process.env, SEAPROPS_IN: resolve(partsPath), SEAPROPS_OUT: resolve(rawPath) };
+    const r = cli
+      ? spawnSync(cli, ['run', script, '--factory-startup'], { encoding: 'utf8', env, maxBuffer: 1 << 28 })
+      : spawnSync(blender ?? 'blender', ['-b', '--factory-startup', '-P', script], {
+          encoding: 'utf8',
+          env,
+          maxBuffer: 1 << 28,
+        });
+    if (r.status !== 0 || !existsSync(rawPath)) {
+      throw new Error(`texture step failed (set BLENDER_CLI or BLENDER):\n${r.stdout}\n${r.stderr}`);
+    }
+    console.log(
+      `${id}: Sculta ${parts} parts, ${contact.primitives} primitives all touching, textured by ${basename(script)} (${cli ? 'blender-cli' : 'Blender'})`,
+    );
+    return `Sculta ${sculta.version} + ${cli ? 'blender-cli' : 'Blender'} atlas texture`;
   }
 
   const stats = await finish(partsPath, rawPath, {

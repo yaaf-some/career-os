@@ -10,6 +10,7 @@
  *   pnpm lookdev:snap
  *   pnpm lookdev:snap --out /tmp/my-shots --presets cove-night,harbour --no-build
  *   pnpm lookdev:snap --port 5173 --no-server
+ *   pnpm lookdev:snap --size 1920x1080 --dpr 1 --suffix -desktop
  */
 
 import { spawn } from 'node:child_process';
@@ -37,6 +38,10 @@ function parseArgs(argv) {
     renderer: 'webgl',
     timeSec: 12,
     hud: false,
+    query: '',
+    viewport: VIEWPORT,
+    dpr: 2,
+    suffix: '',
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -53,6 +58,12 @@ function parseArgs(argv) {
     else if (arg === '--renderer' && argv[i + 1]) opts.renderer = argv[++i];
     else if (arg === '--t' && argv[i + 1]) opts.timeSec = Number(argv[++i]) || 12;
     else if (arg === '--hud') opts.hud = true;
+    else if (arg === '--query' && argv[i + 1]) opts.query = argv[++i];
+    else if (arg === '--size' && argv[i + 1]) {
+      const [w, h] = argv[++i].split('x').map(Number);
+      if (w > 0 && h > 0) opts.viewport = { width: w, height: h };
+    } else if (arg === '--dpr' && argv[i + 1]) opts.dpr = Number(argv[++i]) || 2;
+    else if (arg === '--suffix' && argv[i + 1]) opts.suffix = argv[++i];
   }
   return opts;
 }
@@ -110,8 +121,8 @@ async function main() {
 
     const browser = await chromium.launch({ headless: true, args: launchArgs });
     const context = await browser.newContext({
-      viewport: VIEWPORT,
-      deviceScaleFactor: 2,
+      viewport: opts.viewport,
+      deviceScaleFactor: opts.dpr,
       reducedMotion: 'no-preference',
     });
 
@@ -130,6 +141,7 @@ async function main() {
       });
       if (opts.renderer === 'webgl') qs.set('renderer', 'webgl');
       if (opts.hud) qs.set('hud', '1');
+      for (const [k, v] of new URLSearchParams(opts.query)) qs.set(k, v);
 
       const targetUrl = `${baseUrl}/?${qs.toString()}`;
       await page.goto(targetUrl, { waitUntil: 'networkidle' });
@@ -137,7 +149,7 @@ async function main() {
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
       const backend = await page.getAttribute('main.wl', 'data-backend');
-      const outPath = resolve(opts.outDir, `${preset}.png`);
+      const outPath = resolve(opts.outDir, `${preset}${opts.suffix}.png`);
       await page.screenshot({ path: outPath });
       await page.close();
 
@@ -152,7 +164,8 @@ async function main() {
     const manifest = {
       capturedAt: new Date().toISOString(),
       platform: platform(),
-      viewport: VIEWPORT,
+      viewport: opts.viewport,
+      query: opts.query,
       renderer: opts.renderer,
       timeSec: opts.timeSec,
       results,

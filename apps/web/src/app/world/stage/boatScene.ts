@@ -388,6 +388,24 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   mats.push(...trawler.mats);
   scene.add(boatGroup);
 
+  // --- 4b. Sea props kit, loaded before the first frame so captures are stable ---
+  let seaProps: { dispose: () => void } | null = null;
+  try {
+    const { createSeaProps, SEA_PROPS_URL } = await import('./shaders/seaProps');
+    seaProps = await createSeaProps(scene, SEA_PROPS_URL, {
+      uTime,
+      uSwell,
+      uDay,
+      uLampColor,
+      uSunDir,
+      uSkyHor,
+      brushTex,
+    });
+  } catch (err) {
+    // The kit is optional: the bay still runs without it.
+    console.warn('sea props did not load', err);
+  }
+
   const dryMask = buildDryHullMask();
   trackGeo(dryMask.geometry);
   trackMat(dryMask.material);
@@ -397,29 +415,27 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   // the fallback: if the file fails to load, the boat is left as it was.
   let glbTrawler: GlbTrawler | null = null;
   let sceneDisposed = false;
-  {
-    host.dataset.trawler = 'loading';
-    swapInGlbTrawler(trawler, scene, { uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex }, [
-      dryMask.mesh,
-    ])
-      .then((glb) => {
-        geos.push(...glb.geos);
-        mats.push(...glb.mats);
-        if (sceneDisposed) {
-          for (const g of glb.geos) g.dispose();
-          for (const m of glb.mats) m.dispose();
-          return;
-        }
-        glbTrawler = glb;
-        host.dataset.trawler = 'v2';
-        // Frozen frames (still pictures and ?lookdev) never loop, so draw once more with the new boat.
-        if (frozen) draw(frozenTime, 0);
-      })
-      .catch((err: unknown) => {
-        console.warn('trawler GLB failed to load, keeping the procedural boat', err);
-        host.dataset.trawler = 'fallback';
-      });
-  }
+  host.dataset.trawler = 'loading';
+  swapInGlbTrawler(trawler, scene, { uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex }, [
+    dryMask.mesh,
+  ])
+    .then((glb) => {
+      geos.push(...glb.geos);
+      mats.push(...glb.mats);
+      if (sceneDisposed) {
+        for (const g of glb.geos) g.dispose();
+        for (const m of glb.mats) m.dispose();
+        return;
+      }
+      glbTrawler = glb;
+      host.dataset.trawler = 'v2';
+      // Frozen frames (still pictures and ?lookdev) never loop, so draw once more with the new boat.
+      if (frozen) draw(frozenTime, 0);
+    })
+    .catch((err: unknown) => {
+      console.warn('trawler GLB failed to load, keeping the procedural boat', err);
+      host.dataset.trawler = 'fallback';
+    });
 
   // --- 5. Articulated Deep Abyssal Leviathan Patrol ---
   // Articulated 10-segment deep abyssal Leviathan (`leviathanPose`) with sonar silhouette shimmer
@@ -1200,6 +1216,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       envTarget.dispose();
       brushTex.dispose();
       booted.dispose();
+      seaProps?.dispose();
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
     },

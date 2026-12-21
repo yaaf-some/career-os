@@ -209,6 +209,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@career-os/assets':
+        specifier: workspace:*
+        version: link:../../packages/assets
       '@tanstack/react-query':
         specifier: ^5.108.6
         version: 5.108.7(@types/react@19.3.4)(react@19.3.1)
