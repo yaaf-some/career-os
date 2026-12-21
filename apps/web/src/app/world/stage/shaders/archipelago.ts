@@ -1121,6 +1121,18 @@ export function createArchipelago(
       })
       .catch((err: unknown) => console.warn('Last Watch did not load', err));
   }
+  // Landscape kit: boulders, sea stacks, tufts, drift logs and shingle around the islands, from its layout.
+  void Promise.all([import('./landscapeGlb'), import('./kitMeshes')])
+    .then(async ([{ loadLandscape }, { buildKitGroup }]) => {
+      const plan = await loadLandscape();
+      if (gone) return;
+      const { group, geos } = buildKitGroup(plan, { paint: townPaint, glow: null });
+      scene.add(group);
+      late.groups.push(group);
+      late.geos.push(...geos);
+      document.documentElement.dataset.landscapeTris = String(plan.triangles);
+    })
+    .catch((err: unknown) => console.warn('Landscape kit did not load', err));
   const disposeLandmarks = () => {
     gone = true;
 

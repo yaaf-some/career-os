@@ -1,0 +1,648 @@
+{
+  "note": "Landscape kit layout: boulders, sea stacks, tufts, drift logs and shingle around the non-town islands. World units (x, y up, z toward the bay); pieces come from landscape.glb (packages/assets/src/landscape). Boulders are placed often enough to be instanced.",
+  "cell": 48,
+  "pieces": [
+    {
+      "piece": "rock_b",
+      "at": [-29.65, 0, 7.05],
+      "yaw": 0.96,
+      "scale": 1.36
+    },
+    {
+      "piece": "rock_c",
+      "at": [-25.26, 0, 10.13],
+      "yaw": 0.27,
+      "scale": 1.06
+    },
+    {
+      "piece": "rock_b",
+      "at": [-22.16, 0, 7.71],
+      "yaw": 1.13,
+      "scale": 0.9
+    },
+    {
+      "piece": "rock_c",
+      "at": [-27.9, 0, 9.41],
+      "yaw": 0.01,
+      "scale": 1.31
+    },
+    {
+      "piece": "rock_c",
+      "at": [-24.94, 0, 9.55],
+      "yaw": 5.92,
+      "scale": 1.66
+    },
+    {
+      "piece": "rock_a",
+      "at": [-25.65, 0, 2.32],
+      "yaw": 1.8,
+      "scale": 1.17
+    },
+    {
+      "piece": "rock_a",
+      "at": [-28.27, 0, 2.23],
+      "yaw": 0.51,
+      "scale": 1.63
+    },
+    {
+      "piece": "rock_c",
+      "at": [-22.32, 0, 6.96],
+      "yaw": 2.48,
+      "scale": 1.47
+    },
+    {
+      "piece": "rock_b",
+      "at": [-21.89, 0, 5.14],
+      "yaw": 0.2,
+      "scale": 1.13
+    },
+    {
+      "piece": "marsh_tuft",
+      "at": [-23.1, 0.02, 5.87],
+      "yaw": 6.07,
+      "scale": 0.99
+    },
+    {
+      "piece": "marsh_tuft",
+      "at": [-24.59, 0.02, 3.47],
+      "yaw": 3.1,
+      "scale": 1.04
+    },
+    {
+      "piece": "driftwood",
+      "at": [-24.77, 0.03, 8.51],
+      "yaw": 6.13,
+      "scale": 1
+    },
+    {
+      "piece": "shingle",
+      "at": [-28.34, 0, 4.29],
+      "yaw": 4.82,
+      "scale": 1.72
+    },
+    {
+      "piece": "sea_stack_low",
+      "at": [-30.79, 0, 2.55],
+      "yaw": 4.82,
+      "scale": 1.29
+    },
+    {
+      "piece": "rock_c",
+      "at": [-21.55, 0, 24.16],
+      "yaw": 0.08,
+      "scale": 1.14
+    },
+    {
+      "piece": "rock_c",
+      "at": [-16.57, 0, 28.97],
+      "yaw": 1.09,
+      "scale": 1.63
+    },
+    {
+      "piece": "rock_b",
+      "at": [-16.18, 0, 29.33],
+      "yaw": 5.96,
+      "scale": 1.06
+    },
+    {
+      "piece": "rock_c",
+      "at": [-15.42, 0, 24.1],
+      "yaw": 5.56,
+      "scale": 1.36
+    },
+    {
+      "piece": "rock_b",
+      "at": [-17.61, 0, 29.88],
+      "yaw": 5.72,
+      "scale": 0.82
+    },
+    {
+      "piece": "rock_c",
+      "at": [-15.08, 0, 22.71],
+      "yaw": 5.99,
+      "scale": 0.82
+    },
+    {
+      "piece": "rock_b",
+      "at": [-14.5, 0, 24.51],
+      "yaw": 1.52,
+      "scale": 0.8
+    },
+    {
+      "piece": "rock_b",
+      "at": [-15.97, 0, 22.21],
+      "yaw": 0.61,
+      "scale": 0.97
+    },
+    {
+      "piece": "rock_c",
+      "at": [-22.4, 0, 26.09],
+      "yaw": 2.02,
+      "scale": 1
+    },
+    {
+      "piece": "marsh_tuft",
+      "at": [-18.65, 0.02, 23.38],
+      "yaw": 1.22,
+      "scale": 1.33
+    },
+    {
+      "piece": "marsh_tuft",
+      "at": [-20.16, 0.02, 24.38],
+      "yaw": 0.31,
+      "scale": 1.37
+    },
+    {
+      "piece": "driftwood",
+      "at": [-20.46, 0.03, 25.17],
+      "yaw": 0.82,
+      "scale": 1
+    },
+    {
+      "piece": "shingle",
+      "at": [-19.88, 0, 24.06],
+      "yaw": 1.28,
+      "scale": 1.56
+    },
+    {
+      "piece": "sea_stack",
+      "at": [-17.23, 0, 31.55],
+      "yaw": 2.3,
+      "scale": 1.35
+    },
+    {
+      "piece": "rock_b",
+      "at": [-4.96, 0, -25.99],
+      "yaw": 5.26,
+      "scale": 1.62
+    },
+    {
+      "piece": "rock_b",
+      "at": [-15.75, 0, -25.6],
+      "yaw": 0.35,
+      "scale": 1.01
+    },
+    {
+      "piece": "rock_a",
+      "at": [-5.56, 0, -23.49],
+      "yaw": 6.18,
+      "scale": 1.53
+    },
+    {
+      "piece": "rock_a",
+      "at": [-6.6, 0, -23.94],
+      "yaw": 5.69,
+      "scale": 1.08
+    },
+    {
+      "piece": "rock_a",
+      "at": [-5.74, 0, -24.64],
+      "yaw": 3.63,
+      "scale": 1.33
+    },
+    {
+      "piece": "marsh_tuft",
+      "at": [-6.81, 0.02, -29.29],
+      "yaw": 3.23,
+      "scale": 1.08
+    },
+    {
+      "piece": "driftwood",
+      "at": [-17.52, 0.03, -37.36],
+      "yaw": 5.5,
+      "scale": 1
+    },
+    {
+      "piece": "rock_c",
+      "at": [-24.61, 0, -26.83],
+      "yaw": 2.11,
+      "scale": 0.92
+    },
+    {
+      "piece": "rock_a",
+      "at": [-25.85, 0, -27.35],
+      "yaw": 2.17,
+      "scale": 0.95
+    },
+    {
+      "piece": "rock_b",
+      "at": [-4.8, 0, -26.22],
+      "yaw": 1.37,
+      "scale": 0.95
+    },
+    {
+      "piece": "rock_c",
+      "at": [-17.55, 0, -25.62],
+      "yaw": 0.68,
+      "scale": 1.08
+    },
+    {
+      "piece": "rock_c",
+      "at": [-15.48, 0, -24.45],
+      "yaw": 4.46,
+      "scale": 1.6
+    },
+    {
+      "piece": "rock_b",
+      "at": [-11.82, 0, -22.64],
+      "yaw": 3.52,
+      "scale": 1.69
+    },
+    {
+      "piece": "rock_b",
+      "at": [-19.49, 0, -25.67],
+      "yaw": 3.27,
+      "scale": 1.19
+    },
+    {
+      "piece": "rock_a",
+      "at": [-15.52, 0, -38.33],
+      "yaw": 0.94,
+      "scale": 1.68
+    },
+    {
+      "piece": "rock_a",
+      "at": [-6.01, 0, -24.16],
+      "yaw": 0.08,
+      "scale": 0.92
+    },
+    {
+      "piece": "marsh_tuft",
+      "at": [-18.82, 0.02, -27.24],
+      "yaw": 4.25,
+      "scale": 0.91
+    },
+    {
+      "piece": "marsh_tuft",
+      "at": [-24.34, 0.02, -28.12],
+      "yaw": 3.7,
+      "scale": 0.93
+    },
+    {
+      "piece": "driftwood",
+      "at": [-5.95, 0.03, -27.59],
+      "yaw": 2.38,
+      "scale": 1
+    },
+    {
+      "piece": "shingle",
+      "at": [-6.01, 0, -25.84],
+      "yaw": 2.12,
+      "scale": 1.45
+    },
+    {
+      "piece": "rock_a",
+      "at": [-30.45, 0, -29.93],
+      "yaw": 5.01,
+      "scale": 1.47
+    },
+    {
+      "piece": "rock_a",
+      "at": [-21.01, 0, -42.64],
+      "yaw": 4.63,
+      "scale": 1.47
+    },
+    {
+      "piece": "rock_c",
+      "at": [-11.55, 0, -22],
+      "yaw": 0.78,
+      "scale": 1.25
+    },
+    {
+      "piece": "rock_b",
+      "at": [-12.35, 0, -36.08],
+      "yaw": 3.7,
+      "scale": 1.27
+    },
+    {
+      "piece": "rock_c",
+      "at": [-30.31, 0, -29.92],
+      "yaw": 0.09,
+      "scale": 1.59
+    },
+    {
+      "piece": "rock_a",
+      "at": [-11.5, 0, -35.04],
+      "yaw": 5.86,
+      "scale": 1.08
+    },
+    {
+      "piece": "marsh_tuft",
+      "at": [-18.72, 0.02, -39.44],
+      "yaw": 5.77,
+      "scale": 1.37
+    },
+    {
+      "piece": "marsh_tuft",
+      "at": [-24.46, 0.02, -28.12],
+      "yaw": 4.36,
+      "scale": 1.08
+    },
+    {
+      "piece": "driftwood",
+      "at": [-16.79, 0.03, -26.96],
+      "yaw": 2.2,
+      "scale": 1
+    },
+    {
+      "piece": "sea_stack",
+      "at": [-36.41, 0, -28.52],
+      "yaw": 4.28,
+      "scale": 0.99
+    },
+    {
+      "piece": "rock_a",
+      "at": [-31.12, 0, -29.85],
+      "yaw": 0.83,
+      "scale": 1.25
+    },
+    {
+      "piece": "rock_b",
+      "at": [-20.07, 0, -41.73],
+      "yaw": 5.88,
+      "scale": 1.67
+    },
+    {
+      "piece": "rock_c",
+      "at": [-25.41, 0, -43.21],
+      "yaw": 5.93,
+      "scale": 1.68
+    },
+    {
+      "piece": "rock_b",
+      "at": [-11.53, 0, -33.8],
+      "yaw": 0.69,
+      "scale": 1
+    },
+    {
+      "piece": "driftwood",
+      "at": [-37.28, 0.03, -33.25],
+      "yaw": 3.71,
+      "scale": 1
+    },
+    {
+      "piece": "shingle",
+      "at": [-28.05, 0, -29.36],
+      "yaw": 3.73,
+      "scale": 1.29
+    },
+    {
+      "piece": "rock_b",
+      "at": [13.7, 0, -33.56],
+      "yaw": 1.76,
+      "scale": 1.63
+    },
+    {
+      "piece": "rock_b",
+      "at": [6.35, 0, -23.8],
+      "yaw": 3.93,
+      "scale": 0.97
+    },
+    {
+      "piece": "rock_a",
+      "at": [7.23, 0, -23.68],
+      "yaw": 3.21,
+      "scale": 1.29
+    },
+    {
+      "piece": "rock_c",
+      "at": [10.3, 0, -22.55],
+      "yaw": 4.9,
+      "scale": 1.39
+    },
+    {
+      "piece": "rock_b",
+      "at": [18.03, 0, -27.33],
+      "yaw": 0.68,
+      "scale": 0.97
+    },
+    {
+      "piece": "rock_c",
+      "at": [4.21, 0, -26.69],
+      "yaw": 0.52,
+      "scale": 1.24
+    },
+    {
+      "piece": "marsh_tuft",
+      "at": [12.81, 0.02, -32.94],
+      "yaw": 5.56,
+      "scale": 1.27
+    },
+    {
+      "piece": "marsh_tuft",
+      "at": [11.25, 0.02, -33.07],
+      "yaw": 4.69,
+      "scale": 1.32
+    },
+    {
+      "piece": "driftwood",
+      "at": [13.85, 0.03, -25.83],
+      "yaw": 1.28,
+      "scale": 1
+    },
+    {
+      "piece": "shingle",
+      "at": [12.59, 0, -23.98],
+      "yaw": 4.29,
+      "scale": 1.29
+    },
+    {
+      "piece": "rock_b",
+      "at": [17.24, 0, -29.4],
+      "yaw": 2.73,
+      "scale": 1.25
+    },
+    {
+      "piece": "rock_b",
+      "at": [18.19, 0, -26.76],
+      "yaw": 2.69,
+      "scale": 1.16
+    },
+    {
+      "piece": "rock_a",
+      "at": [17.7, 0, -28.78],
+      "yaw": 5.53,
+      "scale": 1.67
+    },
+    {
+      "piece": "marsh_tuft",
+      "at": [13.75, 0.02, -32.5],
+      "yaw": 4.57,
+      "scale": 1.28
+    },
+    {
+      "piece": "driftwood",
+      "at": [13.5, 0.03, -25.7],
+      "yaw": 6.26,
+      "scale": 1
+    },
+    {
+      "piece": "rock_b",
+      "at": [30.54, 0, 11.41],
+      "yaw": 4.72,
+      "scale": 1.56
+    },
+    {
+      "piece": "rock_a",
+      "at": [26.91, 0, 4.31],
+      "yaw": 2.62,
+      "scale": 1.16
+    },
+    {
+      "piece": "rock_c",
+      "at": [26.08, 0, 11.68],
+      "yaw": 3.11,
+      "scale": 0.89
+    },
+    {
+      "piece": "rock_a",
+      "at": [27.9, 0, 12.55],
+      "yaw": 0.27,
+      "scale": 1.13
+    },
+    {
+      "piece": "rock_a",
+      "at": [31.28, 0, 9.81],
+      "yaw": 5.41,
+      "scale": 1.46
+    },
+    {
+      "piece": "rock_c",
+      "at": [31.5, 0, 11.06],
+      "yaw": 2.45,
+      "scale": 0.86
+    },
+    {
+      "piece": "rock_c",
+      "at": [31.42, 0, 9.27],
+      "yaw": 4.67,
+      "scale": 1.44
+    },
+    {
+      "piece": "rock_a",
+      "at": [32.05, 0, 10.48],
+      "yaw": 2.91,
+      "scale": 0.82
+    },
+    {
+      "piece": "rock_b",
+      "at": [28.17, 0, 3.35],
+      "yaw": 5.35,
+      "scale": 1.22
+    },
+    {
+      "piece": "marsh_tuft",
+      "at": [25.44, 0.02, 9.46],
+      "yaw": 2.64,
+      "scale": 1.28
+    },
+    {
+      "piece": "marsh_tuft",
+      "at": [30.31, 0.02, 6.16],
+      "yaw": 2.38,
+      "scale": 1.19
+    },
+    {
+      "piece": "driftwood",
+      "at": [30.55, 0.03, 9.48],
+      "yaw": 4.04,
+      "scale": 1
+    },
+    {
+      "piece": "shingle",
+      "at": [30.32, 0, 6.02],
+      "yaw": 3.27,
+      "scale": 1.44
+    },
+    {
+      "piece": "sea_stack",
+      "at": [32.65, 0, 4.29],
+      "yaw": 2.39,
+      "scale": 1.32
+    },
+    {
+      "piece": "rock_b",
+      "at": [21.08, 0, 27.23],
+      "yaw": 4.49,
+      "scale": 0.81
+    },
+    {
+      "piece": "rock_c",
+      "at": [19.94, 0, 29.04],
+      "yaw": 4.6,
+      "scale": 1.63
+    },
+    {
+      "piece": "rock_c",
+      "at": [17.81, 0, 28.34],
+      "yaw": 4.98,
+      "scale": 1.32
+    },
+    {
+      "piece": "rock_c",
+      "at": [16.98, 0, 28.74],
+      "yaw": 2.42,
+      "scale": 1
+    },
+    {
+      "piece": "rock_c",
+      "at": [17.53, 0, 28.99],
+      "yaw": 1.94,
+      "scale": 1.07
+    },
+    {
+      "piece": "rock_c",
+      "at": [22.55, 0, 27.34],
+      "yaw": 1.73,
+      "scale": 1.07
+    },
+    {
+      "piece": "rock_b",
+      "at": [20.41, 0, 28.37],
+      "yaw": 2.54,
+      "scale": 1.12
+    },
+    {
+      "piece": "rock_c",
+      "at": [16.02, 0, 26.53],
+      "yaw": 2.53,
+      "scale": 1.26
+    },
+    {
+      "piece": "rock_b",
+      "at": [16.85, 0, 27.44],
+      "yaw": 3.72,
+      "scale": 1.46
+    },
+    {
+      "piece": "marsh_tuft",
+      "at": [21.31, 0.02, 23.92],
+      "yaw": 3.34,
+      "scale": 1.35
+    },
+    {
+      "piece": "marsh_tuft",
+      "at": [20.5, 0.02, 27.06],
+      "yaw": 1.35,
+      "scale": 1.18
+    },
+    {
+      "piece": "driftwood",
+      "at": [21.25, 0.03, 26.2],
+      "yaw": 5.95,
+      "scale": 1
+    },
+    {
+      "piece": "shingle",
+      "at": [21.42, 0, 26.07],
+      "yaw": 1.23,
+      "scale": 1.45
+    },
+    {
+      "piece": "sea_stack",
+      "at": [23.11, 0, 21.74],
+      "yaw": 4.64,
+      "scale": 1.35
+    }
+  ]
+}

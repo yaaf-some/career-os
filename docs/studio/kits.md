@@ -20,3 +20,7 @@ A location is a layout file of placed pieces, not a model. A kit GLB holds many 
 - **Bellwatch**: 18 pieces (parametric stilt platforms, bell tower, covered bridge, berth stairs, six houses, ladder, gallery rail, berth and deck props), `stage/models/bellwatch-layout.json`. Measured against the single-model build on the same look-dev presets: draws unchanged (78/91 at 1920, 66/87 at 393), landmark triangles 31,534 to 31,408.
 - Each piece is contact-checked on its own, so it must touch the water line: pieces that stand on a deck are built with their floor at local z 0 and placed at deck height in the layout.
 - Last Watch and Sunken Sun are still single pieces.
+
+## Landscape kit
+
+`packages/assets/src/landscape` holds boulders (three variants), two sea stacks, drift logs, marsh tufts and shingle. `stage/models/landscape-layout.json` places 107 of them around the non-town islands (`cell: 48` chunks). Boulders are placed 18 to 26 times each, so the planner instances the two or three most common; the rest merge into culled chunks. It uses `LANDSCAPE_BUDGET` (24 chunks, 24,000 placed triangles). `landscape.test.ts` also checks that no boulder or stack sits on an island. Measured on the look-dev presets the kit adds about 8 draws in a full-bay view (cove-day 91 to 99 at 1920, 87 to 95 at 393). More landscape pieces (cliff faces, beach strips, pines) follow the same path: model a piece, add layout entries.

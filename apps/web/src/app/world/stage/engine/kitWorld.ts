@@ -192,3 +192,11 @@ export function checkKitBudget(plan: KitPlan, budget: KitBudget = TOWN_BUDGET): 
   }
   return problems;
 }
+
+/** Landscape kits cover the whole bay, so they get more (culled) chunks than a town. */
+export const LANDSCAPE_BUDGET: KitBudget = {
+  maxPieceTriangles: 1_500,
+  maxTownTriangles: 24_000,
+  maxChunks: 24,
+  maxInstancedTypes: 6,
+};
