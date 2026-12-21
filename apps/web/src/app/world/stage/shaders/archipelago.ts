@@ -28,6 +28,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
+  type Node,
   OctahedronGeometry,
   PlaneGeometry,
   Quaternion,
@@ -587,9 +588,9 @@ export function createArchipelago(
   const rockUv = positionWorld.xz.mul(0.126).add(vec2(wy.mul(0.013), wy.mul(-0.026)));
   const grain = texture(brushTex, rockUv).x.sub(0.5);
   const stone = attribute('aAo', 'float').mul(0.86).add(grain.mul(1.4));
-  const basalt = mix(vec3(0.014, 0.024, 0.044), vec3(0.19, 0.22, 0.25), smoothstep(0.2, 0.88, stone));
+  const basalt = mix(vec3(0.01, 0.018, 0.032), vec3(0.14, 0.165, 0.19), smoothstep(0.2, 0.88, stone));
   const east = BAY_ISLANDS.find((island) => island.id === 'stack-e');
-  const coral = mix(vec3(0.19, 0.045, 0.028), vec3(0.67, 0.3, 0.16), smoothstep(0.2, 0.88, stone));
+  const coral = mix(vec3(0.14, 0.038, 0.024), vec3(0.48, 0.22, 0.12), smoothstep(0.2, 0.88, stone));
   const bedrock = east
     ? mix(
         basalt,
@@ -599,7 +600,7 @@ export function createArchipelago(
     : basalt;
   const turf = attribute('aMoss', 'float').add(slopeUp.mul(0.65)).add(grain.mul(2.5));
   const moss = smoothstep(0.43, 0.74, turf).mul(smoothstep(0.7, 1.8, wy));
-  const lichen = mix(vec3(0.09, 0.17, 0.035), vec3(0.29, 0.36, 0.09), slopeUp.add(grain));
+  const lichen = mix(vec3(0.036, 0.068, 0.024), vec3(0.145, 0.185, 0.072), slopeUp.add(grain));
   // The high-tide moss follows the fractures and stays put between swells.
   const fringe = smoothstep(0.18, 0.45, wy)
     .mul(float(1).sub(smoothstep(0.58, 1.26, wy.add(grain.mul(3)))))
@@ -627,17 +628,17 @@ export function createArchipelago(
     .mul(fan)
     .mul(billows);
   const cascade = clamp(flow.add(spray), 0, 1).mul(north);
-  const falls = mix(rock, vec3(0.72, 0.84, 0.92), cascade);
+  const falls = mix(rock, vec3(0.52, 0.62, 0.68), cascade);
 
-  // Paint low banks of spray on opaque rock, avoiding transparent fog planes.
+  // Paint low banks of cold spray on opaque rock, avoiding transparent fog planes.
   const range = length(cameraPosition.sub(positionWorld));
   const bank = wy.sub(sin(x.mul(0.34).add(z.mul(0.28))).mul(1.3));
-  const veil = smoothstep(6.5, 0.4, bank)
-    .mul(0.56)
-    .add(smoothstep(2.1, 0, abs(bank.sub(6.5))).mul(0.19))
-    .add(smoothstep(58, 88, radius).mul(0.73));
-  const mist = clamp(veil.mul(smoothstep(4, 36, range)), 0, 0.9);
-  const cliffColorNode = mix(falls, uSkyHor.rgb.mul(vec3(0.64, 0.77, 0.93)), mist);
+  const veil = smoothstep(7.8, 0.4, bank)
+    .mul(0.62)
+    .add(smoothstep(2.4, 0, abs(bank.sub(7.2))).mul(0.2))
+    .add(smoothstep(56, 86, radius).mul(0.78));
+  const mist = clamp(veil.mul(smoothstep(4, 34, range)), 0, 0.92);
+  const cliffColorNode = mix(falls, uSkyHor.rgb.mul(vec3(0.44, 0.52, 0.58)), mist);
   const cliffRoughnessNode = mix(float(0.88), float(0.2), wetBand);
 
   const cliffMat = trackMat(
@@ -674,15 +675,15 @@ export function createArchipelago(
   const pineGeo = trackGeo(buildPineGeometry());
   const pineMat = trackMat(
     createStylizedMaterial({
-      baseColor: 0x17322d,
-      roughness: 0.88,
+      baseColor: 0x102220,
+      roughness: 0.9,
       brushTex,
       brushScale: 0.75,
       brushStrength: 0.16,
       uSunDir,
       uSkyHor,
       uDay,
-      rimStrength: 0.22,
+      rimStrength: 0.18,
       useVertexAo: true,
     }),
   );
@@ -749,7 +750,7 @@ export function createArchipelago(
     uDay,
     rimStrength: 0.22,
   };
-  const dockMat = trackMat(createStylizedMaterial({ baseColor: 0x5c4734, roughness: 0.88, ...stylizedOpts }));
+  const dockMat = trackMat(createStylizedMaterial({ baseColor: 0x443528, roughness: 0.9, ...stylizedOpts }));
   const waterfrontMat = trackMat(
     createStylizedMaterial({
       ...stylizedOpts,
@@ -771,8 +772,11 @@ export function createArchipelago(
       float(0),
       float(1),
     );
-    const warmGlow = uLampColor.mul(uStrength).mul(dayFade.mul(1.22));
-    const glassDay = vec3(0.15, 0.25, 0.29);
+    const warmGlow = uLampColor.rgb
+      .mul(vec3(1.0, 0.64, 0.34))
+      .mul(uStrength)
+      .mul(dayFade.mul(1.38));
+    const glassDay = vec3(0.1, 0.15, 0.18);
     m.colorNode = mix(glassDay, warmGlow, dayFade);
     m.mrtNode = mrt({ emissive: warmGlow });
     return m;
@@ -885,7 +889,11 @@ export function createArchipelago(
   const puffMat = trackMat(new MeshBasicNodeMaterial({ transparent: true, depthWrite: false }));
   const softEdge = smoothstep(0.49, 0.04, length(uv().sub(0.5)));
   puffMat.opacityNode = softEdge.mul(softEdge).mul(0.28);
-  puffMat.colorNode = mix(uSkyHor.rgb, vec3(0.72, 0.8, 0.82), uDay.mul(0.45).add(0.25));
+  puffMat.colorNode = mix(
+    uSkyHor.rgb.mul(vec3(0.58, 0.64, 0.68)),
+    vec3(0.48, 0.54, 0.56),
+    uDay.mul(0.4).add(0.2),
+  );
   const count = 10;
   const banks = [
     [-16, -22],
@@ -950,7 +958,7 @@ export function createArchipelago(
   const mast = new Mesh(trackGeo(new CylinderGeometry(0.028, 0.034, 0.84, 6)), dockMat);
   mast.position.y = 0.42;
   const pennantMat = trackMat(
-    createStylizedMaterial({ baseColor: 0xd98a36, roughness: 0.72, ...stylizedOpts }),
+    createStylizedMaterial({ baseColor: 0x9d6028, roughness: 0.78, ...stylizedOpts }),
   );
   for (const material of [
     cliffMat,
@@ -1093,10 +1101,11 @@ export function createArchipelago(
         roughness: 0.84,
         useVertexAo: true,
       });
-      // Warm reflected light on the limewash and coral. Keep dark openings dark.
+      // Warm reflected light on the limewash and coral, multiplied by the weathered color so grime
+      // and salt crust stay readable while dark openings remain dark.
       mat.emissiveNode = paint
-        .mul(paint)
-        .mul(vec3(0.15, 0.14, 0.125))
+        .mul(mat.colorNode as Node<'vec3'>)
+        .mul(vec3(0.095, 0.092, 0.088))
         .mul(mix(float(0.04), float(1), smoothstep(float(0.05), float(0.3), uDay)));
       mat.maskNode = visible;
       late.mats.push(mat);

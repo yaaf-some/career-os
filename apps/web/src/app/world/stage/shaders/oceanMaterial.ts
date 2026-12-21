@@ -196,7 +196,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const sonarWave = wakeSample.y.mul(wakeEdge);
 
   // One continuous sea: smooth domain-warped noise at several scales (no cell edges). A slow warp
-  // field bends the sample positions, then two rotated layers at unrelated periods (48 and 29 world
+  // field bends the sample positions, then two rotated layers at unrelated periods (48 and 11 world
   // units) are read from the same boot-baked noise LUT, so no tile or disc ever repeats in view.
   const fragShelter = float(0.32).add(smoothstep(float(0), float(8.5), fragSdf).mul(0.68));
   const warpUv = fragXZ.mul(1 / 71).add(vec2(u.uTime.mul(0.0031), u.uTime.mul(-0.0024)));
@@ -209,20 +209,30 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     .mul(1 / 48)
     .add(vec2(u.uTime.mul(0.0042), u.uTime.mul(0.0057)));
   const noiseUvB = vec2(warped.x.mul(0.6).add(warped.y.mul(0.8)), warped.x.mul(-0.8).add(warped.y.mul(0.6)))
-    .mul(1 / 29)
+    .mul(1 / 11)
     .add(vec2(u.uTime.mul(-0.0071), u.uTime.mul(0.0049)));
   const nA = texture(seaNoise, noiseUvA);
   const nB = texture(seaNoise, noiseUvB);
+  // Organic cross-wind ripples sampled in warped, rotated space so no grid or stripe pattern repeats.
+  const rotChop = vec2(
+    warped.x.mul(0.88).sub(warped.y.mul(0.47)),
+    warped.x.mul(0.47).add(warped.y.mul(0.88)),
+  );
+  const chopUV = rotChop
+    .mul(vec2(1 / 17, 1 / 13))
+    .add(vec2(nA.z.mul(0.28).add(u.uTime.mul(0.011)), nB.w.mul(0.32).sub(u.uTime.mul(0.014))));
+  const rippleNoise = texture(seaNoise, chopUV);
+  const fleck = smoothstep(float(0.42), float(0.78), rippleNoise.r).mul(nB.g).mul(fragShelter);
   // Broad wind patches: smooth, stretched by the warp, never round.
   const wind = smoothstep(float(0.4), float(0.72), nB.x.mul(0.6).add(nA.y.mul(0.4)));
   // Caustic / lace lines: iso-contours of the smooth field, so they curve and loop, never meet at hexagons.
   const vorEdge = abs(nA.x.mul(0.55).add(nB.y.mul(0.45)).sub(0.5)).mul(0.62);
   const vorCellVec = vec2(nA.z.sub(0.5), nB.w.sub(0.5)).mul(0.8);
 
-  // Subtle fine-scale facet normal perturbation for live sun/moon glints (no sharp shard mosaic)
-  const facetStrength = float(0.014).mul(fragShelter);
-  const ripX = vorCellVec.x.mul(facetStrength);
-  const ripZ = vorCellVec.y.mul(facetStrength);
+  // Subtle balanced ripple normal perturbation for broken nautical glints without corduroy striping
+  const facetStrength = float(0.028).mul(fragShelter);
+  const ripX = vorCellVec.x.add(rippleNoise.r.sub(0.5).mul(1.2)).mul(facetStrength);
+  const ripZ = vorCellVec.y.add(rippleNoise.g.sub(0.5).mul(1.4)).mul(facetStrength);
   const nW = normalize(macroNormal.add(vec3(ripX, float(0), ripZ)));
 
   // Sharp Shallow -> Deep -> Abyss bathymetry ramp + subtle wave-crest subsurface teal
@@ -237,16 +247,16 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const ridge = max(abs(bed.x.sub(0.5)), abs(bed.y.sub(0.5)).mul(0.8));
   const stones = smoothstep(0.035, 0.27, ridge).mul(shelf).mul(0.72);
   const inlet = float(1).sub(smoothstep(2, 9, length(fragXZ.sub(vec2(-13, -21))).add(nB.y.mul(3))));
-  const shallowCaustic = smoothstep(0.075, 0.008, vorEdge).mul(shelf).mul(u.uDay.mul(0.24).add(0.04));
+  const shallowCaustic = smoothstep(0.075, 0.008, vorEdge).mul(shelf).mul(u.uDay.mul(0.12).add(0.02));
   const deepMix = mix(u.uWaterShallow, u.uWaterDeep, shallowToDeep);
-  const shoals = mix(deepMix, vec3(0.055, 0.128, 0.044), inlet.mul(0.78));
-  const rockBed = mix(shoals, vec3(0.009, 0.078, 0.084), stones.mul(0.76));
-  // Coral in the eastern shallows falls away to violet at the lip of the shelf.
+  const shoals = mix(deepMix, vec3(0.032, 0.068, 0.032), inlet.mul(0.78));
+  const rockBed = mix(shoals, vec3(0.008, 0.032, 0.036), stones.mul(0.76));
+  // Coral in the eastern shallows falls away to muted slate-violet at the lip of the shelf.
   const site = BAY_ISLANDS.find((i) => i.id === 'stack-e');
   const delta = fragXZ.sub(vec2(site?.x ?? 28, site?.z ?? 8));
   const cove = float(1).sub(smoothstep(20, 145, dot(delta, delta).add(nB.y.mul(14))));
-  const coral = mix(vec3(0.32, 0.084, 0.052), vec3(0.086, 0.046, 0.12), shallowToDeep);
-  const rockTint = mix(rockBed, coral, cove.mul(0.68).mul(float(1).sub(stones.mul(0.55))));
+  const coral = mix(vec3(0.24, 0.072, 0.048), vec3(0.065, 0.042, 0.085), shallowToDeep);
+  const rockTint = mix(rockBed, coral, cove.mul(0.58).mul(float(1).sub(stones.mul(0.55))));
   const baseWater = mix(rockTint, u.uWaterAbyss, deepToAbyss).add(
     u.uWaterShallow.mul(crestSubsurface.add(shallowCaustic)),
   );
@@ -257,11 +267,11 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     smoothstep(float(-0.2), float(0.08), fragSdf),
   );
   const shoreFoam = smoothstep(
-    float(0.32),
-    float(0.42),
+    float(0.28),
+    float(0.62),
     shoreMask
-      .mul(float(0.65).add(sin(fragSdf.mul(5.2).sub(u.uTime.mul(2.0))).mul(0.22)))
-      .mul(float(0.45).add(foamLace.mul(0.85))),
+      .mul(float(0.62).add(sin(fragSdf.mul(5.2).sub(u.uTime.mul(2.0))).mul(0.22)))
+      .mul(float(0.42).add(foamLace.mul(0.85))),
   );
 
   // Tight lacy hull waterline foam collar + stepped V-wake ribbon (zero circular halo)
@@ -302,30 +312,31 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     breaking
       .add(rings)
       .add(wash)
-      .add(shoreFoam.mul(0.82))
+      .add(shoreFoam.mul(rippleNoise.g.mul(0.68).add(0.2)).mul(nB.x.mul(0.45).add(0.55)))
       .add(hullRing.mul(0.36))
-      .add(wakeStepped.mul(0.88))
-      .add(stormCrest.mul(0.55)),
+      .add(wakeStepped.mul(0.82))
+      .add(stormCrest.mul(0.58)),
     float(0),
-    float(0.92),
+    float(0.88),
   );
-  const foamColor = vec3(0.86, 0.94, 0.92);
+  // Dirty sea-foam green-grey instead of crisp cutout white
+  const foamColor = vec3(0.42, 0.49, 0.46).mul(nB.z.mul(0.55).add(0.55)).mul(u.uDay.mul(0.52).add(0.48));
 
-  // Schlick Fresnel reflection against analytic sky gradient
+  // Restrained Schlick Fresnel reflection against analytic sky gradient (kills glossy plastic sheet)
   const viewDir = normalize(cameraPosition.sub(positionWorld));
   const ndotv = clamp(abs(dot(nW, viewDir)), float(0), float(1));
-  const fresnel = float(0.04)
-    .add(float(0.52).mul(pow(float(1).sub(ndotv), float(4.2))))
-    .mul(float(1).sub(u.uSwell.mul(0.6)));
+  const fresnel = float(0.022)
+    .add(float(0.34).mul(pow(float(1).sub(ndotv), float(4.4))))
+    .mul(float(1).sub(u.uSwell.mul(0.58)));
   const skyRefl = mix(u.uSkyHor, u.uSkyTop, clamp(viewDir.y.mul(0.65), float(0), float(0.55)));
 
-  // Crisp refined live sun/moon specular glints (no polygonal blotches)
+  // Tight, rippled sun/moon specular glints (kills broad airbrushed highlight blotch)
   const lightDir = normalize(u.uSunDir);
   const halfVec = normalize(lightDir.add(viewDir));
   const ndoth = clamp(dot(nW, halfVec), float(0), float(1));
-  const specCore = pow(ndoth, float(120)).mul(mix(float(0.4), float(0.6), u.uDay));
-  const specSheen = pow(ndoth, float(24))
-    .mul(mix(float(0.07), float(0.14), u.uDay))
+  const specCore = pow(ndoth, float(180)).mul(mix(float(0.12), float(0.28), u.uDay));
+  const specSheen = pow(ndoth, float(32))
+    .mul(mix(float(0.018), float(0.04), u.uDay))
     .mul(float(1).sub(u.uSwell.mul(0.85)));
   // A broken vertical path of warm light along the solar bearing.
   const alignment = abs(viewDir.x.mul(lightDir.z).sub(viewDir.z.mul(lightDir.x)));
@@ -336,7 +347,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     .mul(sin(u.uDay.mul(Math.PI)))
     .mul(float(1).sub(u.uSwell.mul(0.9)));
   const specLight = u.uSunColor
-    .mul(specCore.add(specSheen).add(streak.mul(0.8)))
+    .mul(specCore.add(specSheen).add(streak.mul(0.48)))
     .mul(mix(float(1), float(0.16), deepToAbyss));
 
   // Warm swinging boat lantern light pool caught smoothly across Gerstner wave slopes
@@ -361,16 +372,21 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     .mul(smoothstep(0, 0.55, viewDir.z))
     .mul(float(1).sub(u.uDay))
     .mul(wind);
-  const waterLit = mix(baseWater, skyRefl, fresnel)
-    .add(u.uLampColor.mul(lampPath.mul(0.72)))
-    .add(specLight)
-    .add(u.uLampColor.mul(lAtten.mul(lWrap).mul(0.36)))
+  // Break broad reflections and lantern pools with wind silt and soft warped ripples.
+  const turbidity = nB.z.mul(0.4).add(nA.w.mul(0.24)).add(rippleNoise.r.mul(0.34)).add(0.38);
+  const lampChop = rippleNoise.r.mul(0.65).add(0.55);
+  const waterLit = mix(baseWater.mul(turbidity), skyRefl, fresnel)
+    .add(u.uWaterShallow.mul(wind).mul(0.11))
+    .add(u.uSkyHor.mul(fleck).mul(0.075))
+    .add(u.uLampColor.mul(lampPath.mul(0.76).mul(lampChop)))
+    .add(specLight.mul(rippleNoise.r.mul(0.85).add(0.4)))
+    .add(u.uLampColor.mul(lAtten.mul(lWrap).mul(0.22).mul(lampChop)))
     .add(sonarColor);
 
   const wallLight = smoothstep(0.45, 2.6, positionWorld.y);
-  material.colorNode = mix(waterLit.add(vec3(0.018, 0.18, 0.19).mul(wallLight)), foamColor, foamAmt);
-  // Shallow shores stay translucent emerald/teal while deep & abyssal zones turn rich opaque ink navy
-  const depthOpacity = mix(float(0.76), float(0.98), shallowToDeep);
+  material.colorNode = mix(waterLit.add(vec3(0.012, 0.068, 0.072).mul(wallLight)), foamColor, foamAmt);
+  // Dense murky shallows darkening smoothly into opaque ink navy abyss
+  const depthOpacity = mix(float(0.88), float(0.99), shallowToDeep);
   material.opacityNode = clamp(
     depthOpacity.add(foamAmt.mul(0.22)).add(sonarWave.mul(0.15)),
     float(0.4),

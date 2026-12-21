@@ -90,11 +90,11 @@ export async function createMarsh(scene: Scene, u: Uniforms): Promise<Marsh> {
   const q = new Quaternion();
   const up = new Vector3(0, 1, 0);
 
-  // murky green shallows under each clump
+  // murky olive shallows under each clump
   const patchGeo = new CircleGeometry(1.5, 14).rotateX(-Math.PI / 2);
   const patchMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
-  patchMat.color.setRGB(0.1, 0.2, 0.08);
-  patchMat.opacityNode = smoothstep(0.5, 0.04, length(uv().sub(0.5))).mul(0.42);
+  patchMat.color.setRGB(0.055, 0.11, 0.048);
+  patchMat.opacityNode = smoothstep(0.5, 0.04, length(uv().sub(0.5))).mul(0.48);
   geos.push(patchGeo);
   mats.push(patchMat);
   const patches = new InstancedMesh(patchGeo, patchMat, spots.length);

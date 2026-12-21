@@ -221,16 +221,17 @@ export function createSkyAndBeam(
       uCloudPhase.value = cloudPhase;
       uCloudSwell.value = sw;
 
-      // Tint clouds: night slate -> warm dusk/dawn amber-rose -> crisp day ivory
-      const cR = (0.19 + (0.94 - 0.19) * d) * (1 - tw * 0.55) + 0.96 * (tw * 0.55);
-      const cG = (0.29 + (0.96 - 0.29) * d) * (1 - tw * 0.55) + 0.71 * (tw * 0.55);
-      const cB = (0.36 + (0.95 - 0.36) * d) * (1 - tw * 0.55) + 0.54 * (tw * 0.55);
-      uCloudColor.value.setRGB(cR, cG, cB);
+      // Tint clouds: cold night slate -> brooding copper-dusk -> overcast pearl, darkening under squalls
+      const cR = (0.14 + (0.72 - 0.14) * d) * (1 - tw * 0.55) + 0.72 * (tw * 0.55);
+      const cG = (0.21 + (0.76 - 0.21) * d) * (1 - tw * 0.55) + 0.44 * (tw * 0.55);
+      const cB = (0.26 + (0.78 - 0.26) * d) * (1 - tw * 0.55) + 0.28 * (tw * 0.55);
+      const light = 0.72 - sw * 0.56;
+      uCloudColor.value.setRGB(cR * light, cG * light, cB * light);
 
-      sunMesh.visible = d > 0.14;
+      sunMesh.visible = d > 0.14 && sw < 0.78;
       sunMesh.position.set(-10 + d * 32, 14 + d * 22, -68);
-      sunMat.color.setRGB(1.6, 0.95 - tw * 0.55, 0.72 - tw * 0.62);
-      moonMesh.visible = d < 0.72;
+      sunMat.color.setRGB(1.25, 0.72 - tw * 0.34, 0.42 - tw * 0.34);
+      moonMesh.visible = d < 0.72 && sw < 0.78;
     },
     geos,
     mats,

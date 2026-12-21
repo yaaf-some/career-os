@@ -147,7 +147,7 @@ export type StylizedMaterialOptions = {
  */
 export function createStylizedMaterial(opts: StylizedMaterialOptions): MeshStandardNodeMaterial {
   const mat = new MeshStandardNodeMaterial({
-    roughness: opts.roughness ?? 0.84,
+    roughness: opts.roughness ?? 0.9,
     metalness: opts.metalness ?? 0.04,
     side: opts.side ?? FrontSide,
   });
@@ -175,51 +175,68 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions): MeshStand
   const ndotl = dot(nW, normalize(opts.uSunDir));
   const keyWarm = smoothstep(float(-0.15), float(0.65), ndotl);
   const shadowCool = smoothstep(float(0.18), float(-0.75), ndotl);
-  const splitTint = mix(vec3(1.0, 1.0, 1.0), vec3(1.08, 1.03, 0.94), keyWarm.mul(0.75)).mul(
-    mix(vec3(1.0, 1.0, 1.0), vec3(0.72, 0.84, 0.96), shadowCool.mul(0.7)),
+  const splitTint = mix(vec3(1.0, 1.0, 1.0), vec3(1.04, 1.0, 0.94), keyWarm.mul(0.72)).mul(
+    mix(vec3(1.0, 1.0, 1.0), vec3(0.62, 0.74, 0.88), shadowCool.mul(0.78)),
   );
 
   let shaded = baseNode.mul(float(1).add(brushDelta)).mul(splitTint);
 
-  // Worn Dredge surface: weathered grain, grime, rust bleed and moss on the lower hull, all from one
-  // shared CC0 texture sampled in object space (stays on the model as it moves), two fetches per pixel.
+  // One shared CC0 wear atlas, two fetches per pixel. Project vertical faces along the dominant
+  // axis so diagonal walls never collapse onto one texel, and stretch rain streaks downward.
   const wearTex = opts.worn === false ? null : getWearTexture();
   if (wearTex) {
     const nL = normalize(normalLocal);
     const top = smoothstep(float(0.35), float(0.75), abs(nL.y));
-    const uvTop = positionLocal.xz.mul(0.42);
-    const uvSide = vec2(positionLocal.x.add(positionLocal.z), positionLocal.y).mul(0.42);
-    const w = mix(texture(wearTex, uvSide), texture(wearTex, uvTop), top);
+    const side = mix(
+      positionLocal.x,
+      positionLocal.z,
+      smoothstep(float(-0.04), float(0.04), abs(nL.x).sub(abs(nL.z))),
+    );
+    const sideUV = vec2(side.mul(0.56), positionLocal.y.mul(0.24));
+    const w = mix(texture(wearTex, sideUV), texture(wearTex, positionLocal.xz.mul(0.36)), top);
     const lum = dot(shaded, vec3(0.299, 0.587, 0.114));
-    // murkier grade: pull colour toward grey and down a little
-    shaded = mix(shaded, vec3(lum, lum, lum), float(0.2)).mul(0.94);
-    // weathered grain and grime, strongest on the faint lows of the texture
-    shaded = shaded.mul(float(1).add(w.g.sub(0.5).mul(0.34)));
-    shaded = shaded.mul(float(1).sub(smoothstep(float(0.5), float(0.95), w.a).mul(0.42)));
-    // rust bleed
-    const rust = smoothstep(float(0.62), float(0.9), w.r).mul(0.5);
-    shaded = mix(shaded, vec3(0.34, 0.15, 0.07).mul(lum.add(0.35)), rust);
-    // moss and a dark water stain hug the waterline, thicker on upward faces
-    const band = smoothstep(float(0.55), float(0.0), positionLocal.y);
-    const moss = smoothstep(float(0.35), float(0.7), w.b)
-      .mul(band)
-      .mul(float(0.45).add(nL.y.max(0).mul(0.55)));
-    shaded = mix(shaded, vec3(0.2, 0.27, 0.09).mul(lum.add(0.4)), moss.mul(0.85));
-    shaded = shaded.mul(float(1).sub(band.mul(0.22)));
+    const grime = smoothstep(float(0.26), float(0.82), w.a);
+    const grain = w.g.sub(0.5);
+    // Darker, colder, desaturated base grade with vertical rain grime and weathered grain
+    shaded = mix(shaded, vec3(lum, lum, lum), float(0.32))
+      .mul(vec3(0.84, 0.89, 0.92))
+      .mul(float(1).add(grain.mul(0.58)).sub(grime.mul(0.48)));
+
+    // Peeling paint chips expose dark aged timber/iron with a pale chalky edge lip;
+    // weight by value so dark rigging, hull bellies and pine needles never sprout white flecks.
+    const edge = w.a.add(grain.mul(0.3));
+    const chips = smoothstep(float(0.72), float(0.8), edge);
+    const lip = smoothstep(float(0.62), float(0.72), edge).sub(chips);
+    const painted = smoothstep(float(0.1), float(0.48), lum);
+    const rust = smoothstep(float(0.6), float(0.9), w.r).mul(grime.mul(0.45).add(0.18));
+    const exposed = vec3(0.28, 0.145, 0.07).mul(lum.add(0.09));
+    shaded = mix(shaded, exposed, rust.max(chips.mul(painted))).add(lip.mul(painted).mul(0.13));
+
+    // World elevation keeps the tide line, wet darkening, salt crust and moss continuous across
+    // scaled kit pieces; texture coordinates stay local so grain travels with moving hulls.
+    const height = positionWorld.y.add(w.b.sub(0.5).mul(0.32)).add(grain.mul(0.16));
+    const wet = float(1).sub(smoothstep(float(0.06), float(0.58), height));
+    const salt = float(1).sub(smoothstep(float(0.02), float(0.16), abs(height.sub(0.48))));
+    const moss = smoothstep(float(0.36), float(0.76), w.b)
+      .mul(float(1).sub(smoothstep(float(0.26), float(0.96), height)))
+      .mul(float(0.55).add(nL.y.max(0).mul(0.45)));
+    shaded = mix(shaded, vec3(0.09, 0.14, 0.046).mul(lum.add(0.24)), moss.mul(0.86))
+      .mul(float(1).sub(wet.mul(0.52)))
+      .add(vec3(0.19, 0.21, 0.18).mul(salt).mul(w.g));
   }
 
-  // Baked vertex AO (`aAo`) darkens crevices & waterline overhangs toward cool deep slate
+  // Baked vertex AO (`aAo`) darkens crevices & waterline overhangs toward cold deep slate
   if (opts.useVertexAo) {
     const ao = clamp(attribute('aAo', 'float'), float(0.22), float(1.0));
-    const coolCrevice = shaded.mul(vec3(0.42, 0.5, 0.6));
+    const coolCrevice = shaded.mul(vec3(0.24, 0.32, 0.4));
     shaded = mix(coolCrevice, shaded, ao);
   }
 
-  // Crisp Fresnel rim highlight in `colorNode` (keeps silhouettes readable without triggering HDR bloom)
-  const uRimStrength = uniform(opts.rimStrength ?? 0.22);
+  // Restrained Fresnel rim highlight in `colorNode` (keeps silhouettes readable without plastic shine)
+  const uRimStrength = uniform(opts.rimStrength ?? 0.2);
   const viewDir = normalize(cameraPosition.sub(positionWorld));
-  const fresnel = pow(float(1).sub(clamp(abs(dot(nW, viewDir)), float(0), float(1))), float(3.2));
-  const rimTint = opts.uSkyHor.mul(fresnel.mul(uRimStrength).mul(mix(float(0.45), float(0.8), opts.uDay)));
+  const fresnel = pow(float(1).sub(clamp(abs(dot(nW, viewDir)), float(0), float(1))), float(3.4));
+  const rimTint = opts.uSkyHor.mul(fresnel.mul(uRimStrength).mul(mix(float(0.24), float(0.44), opts.uDay)));
   shaded = shaded.add(rimTint);
 
   mat.colorNode = clamp(shaded, vec3(0), vec3(2.5));
