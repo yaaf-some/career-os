@@ -7,6 +7,7 @@ import { Document, NodeIO } from '@gltf-transform/core';
 import { checkContacts } from '../studio/contact.mjs';
 import { finish, parsePaint } from '../studio/finish.mjs';
 import { PAL, Piece } from '../studio/kit.mjs';
+import { joltScript, VIEWS } from '../studio/preview.mjs';
 import { RegionPiece } from '../studio/regions.mjs';
 
 test('kit writes one Sculta part per material, colour and jitter, applying rotations x, y then z', () => {
@@ -256,4 +257,12 @@ test('region pieces write one Sculta part per paint region, named for the textur
   assert.match(src, /^can_buoy__iron_0 = \[cyl\(0\.01,1,segs=4\) \| move\(0,0,0\.5\)\]/m);
   assert.match(src, /can_buoy__rust_paint_0 = \[cone\(0\.2,0\.1,0\.4,segs=9\) \| move\(0,0,0\.2\)\]/);
   assert.match(src, /can_buoy__lamp_0 = .*mat\("lamp"/);
+});
+
+test('clay preview writes a Jolteon script that imports, frames and renders each view', () => {
+  assert.equal(VIEWS.length, 4);
+  const src = joltScript('/tmp/m.glb', VIEWS[1]);
+  assert.match(src, /import\("\/tmp\/m\.glb", as="hero"\)/);
+  assert.match(src, /frame\(hero, fill=0\.8, az=35, el=25\)/);
+  assert.match(src, /render\(engine="fast"/);
 });
