@@ -372,6 +372,8 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     swell: 0.1,
     starry: false,
     defaultTimeSec: 12,
+  },
+  {
     id: 'saltworks-cannery-day',
     label: 'Saltworks Cannery Day',
     boatX: 22.0,
