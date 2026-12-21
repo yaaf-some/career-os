@@ -8,7 +8,7 @@
 
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { loadPrimitives } from './contact.mjs';
+import { loadPrimitives, pieceOf } from './contact.mjs';
 import { mulberry32 } from './kit.mjs';
 
 const srgbToLin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -131,22 +131,12 @@ const norm = (a) => {
   return [a[0] / l, a[1] / l, a[2] / l];
 };
 
-/**
- * @param {string} inPath Sculta GLB (Y up, one node per part)
- * @param {{name:string, anchors?:Record<string,number[]>, seed?:number, aoSamples?:number, aoDist?:number}} opt
- * anchors are Z-up source coordinates.
- */
-export async function finish(
-  inPath,
-  outPath,
-  { name, anchors = {}, seed = 1, aoSamples = 18, aoDist = 0.9 },
-) {
-  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+function paintPiece(comps, { seed, aoSamples, aoDist }) {
   // a "face" is the triangles of one primitive that share a plane normal (a box side is two triangles):
   // they take one paint jitter and one set of corner positions for the AO, as the quad did in Blender
   const rng = mulberry32(seed * 7919 + 1);
-  const faces = []; // {tris: [[a,b,c]], n, mat, rgb}
-  for (const comp of await loadPrimitives(inPath)) {
+  const faces = [];
+  for (const comp of comps) {
     const { mat, rgb, jit } = parsePaint(comp.material);
     const byNormal = new Map();
     for (const t of comp.tris) {
@@ -162,7 +152,7 @@ export async function finish(
     }
   }
 
-  // ambient occlusion: the model itself plus the water plane (y = 0) as a soft occluder
+  // ambient occlusion: the piece itself plus the water plane (y = 0) as a soft occluder
   const allTris = faces.flatMap((f) => f.tris);
   const tris = new Float32Array(allTris.length * 9);
   for (let i = 0; i < allTris.length; i++) for (let k = 0; k < 3; k++) tris.set(allTris[i][k], i * 9 + k * 3);
@@ -177,10 +167,8 @@ export async function finish(
     dirs.push([r * Math.cos(t), r * Math.sin(t), Math.sqrt(Math.max(0, 1 - u))]);
   }
 
-  const out = {
-    paint: { pos: [], nrm: [], col: [], idx: [], map: new Map() },
-    glow: { pos: [], nrm: [], col: [], idx: [], map: new Map() },
-  };
+  const mk = () => ({ pos: [], nrm: [], col: [], idx: [], map: new Map() });
+  const out = { paint: mk(), glow: mk() };
   for (const f of faces) {
     const n = f.n;
     const up = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
@@ -223,10 +211,25 @@ export async function finish(
       }
     }
   }
+  return { out, tris: allTris.length };
+}
 
+/**
+ * @param {string} inPath Sculta GLB (Y up, one node per part)
+ * @param {{name?:string, anchors?:Record<string,number[]>, seed?:number, pieces?:{name:string,seed?:number,anchors?:Record<string,number[]>}[], aoSamples?:number, aoDist?:number}} opt
+ * One node per piece, each with its own mesh (paint and glow primitives) and anchor children.
+ * Anchors are Z-up source coordinates. A single-piece model may use name/anchors/seed directly.
+ */
+export async function finish(
+  inPath,
+  outPath,
+  { name, anchors = {}, seed = 1, pieces, aoSamples = 18, aoDist = 0.9 },
+) {
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+  const list = pieces ?? [{ name, anchors, seed }];
+  const comps = await loadPrimitives(inPath);
   const doc = new Document();
   const buf = doc.createBuffer();
-  const mesh = doc.createMesh(name);
   const mats = {
     paint: doc
       .createMaterial('paint')
@@ -242,40 +245,49 @@ export async function finish(
       .setMetallicFactor(0)
       .setDoubleSided(true),
   };
-  for (const key of ['paint', 'glow']) {
-    const o = out[key];
-    if (!o.pos.length) continue;
-    const prim = doc
-      .createPrimitive()
-      .setMaterial(mats[key])
-      .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(o.idx)).setBuffer(buf))
-      .setAttribute(
-        'POSITION',
-        doc.createAccessor().setType('VEC3').setArray(new Float32Array(o.pos)).setBuffer(buf),
-      )
-      .setAttribute(
-        'NORMAL',
-        doc.createAccessor().setType('VEC3').setArray(new Float32Array(o.nrm)).setBuffer(buf),
-      )
-      .setAttribute(
-        'COLOR_0',
-        doc.createAccessor().setType('VEC4').setArray(new Float32Array(o.col)).setBuffer(buf),
+  const scene = doc.createScene(list[0].name);
+  const total = { tris: 0, paint: 0, glow: 0, vertices: 0, pieces: {} };
+  for (const piece of list) {
+    const mine = comps.filter((c) => (list.length === 1 ? true : pieceOf(c.part) === piece.name));
+    if (!mine.length) throw new Error(`finish: no parts for piece ${piece.name}`);
+    const { out, tris } = paintPiece(mine, { seed: piece.seed ?? 1, aoSamples, aoDist });
+    const mesh = doc.createMesh(piece.name);
+    for (const key of ['paint', 'glow']) {
+      const o = out[key];
+      if (!o.pos.length) continue;
+      mesh.addPrimitive(
+        doc
+          .createPrimitive()
+          .setMaterial(mats[key])
+          .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(o.idx)).setBuffer(buf))
+          .setAttribute(
+            'POSITION',
+            doc.createAccessor().setType('VEC3').setArray(new Float32Array(o.pos)).setBuffer(buf),
+          )
+          .setAttribute(
+            'NORMAL',
+            doc.createAccessor().setType('VEC3').setArray(new Float32Array(o.nrm)).setBuffer(buf),
+          )
+          .setAttribute(
+            'COLOR_0',
+            doc.createAccessor().setType('VEC4').setArray(new Float32Array(o.col)).setBuffer(buf),
+          ),
       );
-    mesh.addPrimitive(prim);
+    }
+    const root = doc.createNode(piece.name).setMesh(mesh);
+    for (const [aname, [x, y, z]] of Object.entries(piece.anchors ?? {})) {
+      // Z-up source to glTF Y-up
+      root.addChild(doc.createNode(aname).setTranslation([x, z, -y]).setExtras({ waterline_anchor: 1 }));
+    }
+    scene.addChild(root);
+    total.tris += tris;
+    total.paint += out.paint.idx.length / 3;
+    total.glow += out.glow.idx.length / 3;
+    total.vertices += (out.paint.pos.length + out.glow.pos.length) / 3;
+    total.pieces[piece.name] = tris;
   }
-  const root = doc.createNode(name).setMesh(mesh);
-  for (const [aname, [x, y, z]] of Object.entries(anchors)) {
-    // Z-up source to glTF Y-up
-    root.addChild(doc.createNode(aname).setTranslation([x, z, -y]).setExtras({ waterline_anchor: 1 }));
-  }
-  doc.createScene(name).addChild(root);
   await io.write(outPath, doc);
-  return {
-    tris: allTris.length,
-    paint: out.paint.idx.length / 3,
-    glow: out.glow.idx.length / 3,
-    vertices: (out.paint.pos.length + out.glow.pos.length) / 3,
-  };
+  return total;
 }
 
 if (process.argv[1]?.endsWith('finish.mjs')) {

@@ -54,6 +54,7 @@ const hex6 = (c) => c.toString(16).padStart(6, '0');
 export class Piece {
   constructor(name, seed = 1) {
     this.name = name;
+    this.seed = seed;
     this.rng = mulberry32(seed);
     this.parts = new Map(); // key -> string[] of shape expressions
     this.anchors = {};
@@ -77,10 +78,18 @@ export class Piece {
     this.parts.get(key).push(s);
   }
 
-  box(color, center, size, { rot = [0, 0, 0], mat = 'paint', jit = 0.05, lean = 0 } = {}) {
+  box(color, center, size, { rot = [0, 0, 0], mat = 'paint', jit = 0.05, lean = 0, taper = 1 } = {}) {
     let r = rot;
     if (lean) r = [rot[0] + this.uniform(-lean, lean), rot[1] + this.uniform(-lean, lean), rot[2]];
-    this._add(`box(${f(size[0])},${f(size[1])},${f(size[2])})`, { color, mat, jit, rot: r, center });
+    const [sx, sy, sz] = size;
+    const sq = (w, d) =>
+      `(${f(-w / 2)},${f(-d / 2)}),(${f(w / 2)},${f(-d / 2)}),(${f(w / 2)},${f(d / 2)}),(${f(-w / 2)},${f(d / 2)})`;
+    // taper narrows the top: a loft from the full footprint to the scaled one
+    const expr =
+      taper === 1
+        ? `box(${f(sx)},${f(sy)},${f(sz)})`
+        : `loft([(${f(-sz / 2)},[${sq(sx, sy)}]),(${f(sz / 2)},[${sq(sx * taper, sy * taper)}])])`;
+    this._add(expr, { color, mat, jit, rot: r, center });
   }
 
   cyl(color, center, r1, r2, h, { seg = 8, rot = [0, 0, 0], mat = 'paint', jit = 0.05 } = {}) {
@@ -421,7 +430,7 @@ export class Piece {
       for (let i = 0; i < shapes.length; i += CHUNK) {
         const chunk = shapes.slice(i, i + CHUNK);
         lines.push(
-          `p_${key}_${i / CHUNK} = [${chunk.join(', ')}] | mat("${key}", color=(${rgb.join(',')})) | flat()`,
+          `${this.name}__${key}_${i / CHUNK} = [${chunk.join(', ')}] | mat("${key}", color=(${rgb.join(',')})) | flat()`,
         );
       }
     }

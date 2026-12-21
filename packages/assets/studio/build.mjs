@@ -28,21 +28,28 @@ export async function buildWithStudio(source, rawPath, work, id, values = {}) {
   mkdirSync(work, { recursive: true });
   const sculta = findTool('sculta', values.sculta, 'SCULTA');
   const mod = await import(`${pathToFileURL(resolve(source)).href}?t=${Date.now()}`);
-  const piece = mod.default();
+  const made = mod.default();
+  const pieces = Array.isArray(made) ? made : [made];
   const scriptPath = join(work, `${id}.sculta`);
   const partsPath = join(work, `${id}.parts.glb`);
-  writeFileSync(scriptPath, piece.sculta());
+  writeFileSync(scriptPath, pieces.map((p) => p.sculta()).join('\n'));
   const log = run(sculta, ['eval', '--scene', '--no-strict', '-o', partsPath, scriptPath], 'Sculta');
   if (!existsSync(partsPath)) throw new Error(`Sculta wrote nothing for ${id}`);
   const parts = /parts=(\d+)/.exec(log)?.[1];
 
   // nothing may float: every primitive has to touch the rest of the model or the water line
-  const contact = await checkContacts(partsPath);
+  // (each piece of a kit is checked on its own: pieces are placed apart in the game)
+  const contact = { primitives: 0, floating: [] };
+  for (const p of pieces) {
+    const r = await checkContacts(partsPath, { piece: p.name });
+    contact.primitives += r.primitives;
+    contact.floating.push(...r.floating.map((f) => ({ ...f, piece: p.name })));
+  }
   if (contact.floating.length && !values['allow-floating']) {
     const list = contact.floating
       .map(
         (f) =>
-          `  ${f.primitives} primitive(s) of ${f.part} at (${f.center.join(', ')}), ${f.nearest} from the nearest part, near (${(f.near ?? []).join(', ')})`,
+          `  ${f.piece}: ${f.primitives} primitive(s) of ${f.part} at (${f.center.join(', ')}), ${f.nearest} from the nearest part, near (${(f.near ?? []).join(', ')})`,
       )
       .join('\n');
     throw new Error(
@@ -79,7 +86,10 @@ export async function buildWithStudio(source, rawPath, work, id, values = {}) {
     hy = `${hullyeah.version}; ${hy.trim()}`;
   }
 
-  const stats = await finish(partsPath, rawPath, { name: id, anchors: piece.anchors, seed: piece.seed ?? 1 });
+  const stats = await finish(partsPath, rawPath, {
+    name: id,
+    pieces: pieces.map((p) => ({ name: p.name, seed: p.seed, anchors: p.anchors })),
+  });
   console.log(
     `${id}: Sculta ${parts} parts, ${contact.primitives} primitives all touching, ${stats.tris} tris (${stats.glow} glow); ${hy || 'no Hullyeah'}`,
   );

@@ -64,6 +64,11 @@ function segTri(p, q, a, b, c) {
   return t >= 0 && t <= 1;
 }
 
+/** The piece a Sculta part belongs to: parts are named <piece>__<material>_<rrggbb>_j<n>_<chunk>. */
+export function pieceOf(part) {
+  return part.includes('__') ? part.slice(0, part.indexOf('__')) : '';
+}
+
 /** Load the parts GLB into primitives: {tris: [[a,b,c]...], min, max, part}. Y up, world space. */
 export async function loadPrimitives(path) {
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
@@ -165,8 +170,8 @@ function gap(A, B) {
  * @returns {{primitives:number, floating:{part:string, center:number[], size:number[], nearest:number, near:number[]}[]}}
  * Y-up world coordinates; the ground is the water plane y = 0.
  */
-export async function checkContacts(path, { tol = 0.015, nearMiss = 0.05 } = {}) {
-  const prims = await loadPrimitives(path);
+export async function checkContacts(path, { tol = 0.015, nearMiss = 0.05, piece = null } = {}) {
+  const prims = (await loadPrimitives(path)).filter((p) => piece === null || pieceOf(p.part) === piece);
   const n = prims.length;
   const parent = Array.from({ length: n }, (_, i) => i);
   const find = (i) => {

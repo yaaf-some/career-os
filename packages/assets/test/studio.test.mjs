@@ -15,7 +15,7 @@ test('kit writes one Sculta part per material, colour and jitter, applying rotat
   const src = p.sculta();
   assert.match(
     src,
-    /p_paint_5e3b2a_j5_0 = \[box\(0\.1,0\.2,0\.3\) \| rot\(90,0,0\) \| rot\(0,0,180\) \| move\(1,2,3\)\]/,
+    /t__paint_5e3b2a_j5_0 = \[box\(0\.1,0\.2,0\.3\) \| rot\(90,0,0\) \| rot\(0,0,180\) \| move\(1,2,3\)\]/,
   );
   assert.match(src, /mat\("glow_f3a73c_j0", color=/);
 });
@@ -27,7 +27,7 @@ test('kit chunks parts under the Sculta list limit', () => {
     p
       .sculta()
       .split('\n')
-      .filter((l) => l.startsWith('p_paint')).length,
+      .filter((l) => l.startsWith('t__paint')).length,
     3,
   );
 });
