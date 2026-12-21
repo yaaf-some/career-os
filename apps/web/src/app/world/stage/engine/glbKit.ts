@@ -1,7 +1,7 @@
 /**
- * A small reader for WaterLine's own landmark GLBs (packages/assets, docs/design/model-style.md).
+ * Shared reader for WaterLine landmark pieces, flat meshes and textured props.
  *
- * Those files are simple on purpose: no textures, no skins, no animation; vertex paint in COLOR_0
+ * Landmark files use vertex paint in COLOR_0
  * (RGB paint, alpha baked AO) and two materials named "paint" and "glow", meshopt-compressed and
  * quantized by the asset pipeline. Reading them here, instead of through three's GLTFLoader,
  * keeps the loader out of the bundle and avoids a second copy of three's core (the addon imports
@@ -55,9 +55,12 @@ type GltfJson = {
     extras?: Record<string, unknown>;
   }[];
   meshes: {
+    name?: string;
     primitives: { attributes: Record<string, number>; indices?: number; material?: number; mode?: number }[];
   }[];
   materials?: { name?: string }[];
+  images?: { bufferView?: number; mimeType?: string }[];
+  extensionsRequired?: string[];
   accessors: {
     bufferView?: number;
     byteOffset?: number;
@@ -171,6 +174,11 @@ class Reader {
     private decoder: MeshoptLike | null,
   ) {}
 
+  /** The decoded bytes of one buffer view (an embedded image, say). */
+  raw(i: number): Uint8Array {
+    return this.view(i).data;
+  }
+
   private view(i: number): { data: Uint8Array; stride: number } {
     const bv = this.json.bufferViews[i];
     const ext = bv.extensions?.EXT_meshopt_compression;
@@ -255,6 +263,49 @@ function parseContainer(glb: Uint8Array): { json: GltfJson; bin: Uint8Array } {
 
 type Builder = { pos: number[]; nrm: number[]; paint: number[]; ao: number[]; idx: number[] };
 
+type Primitive = GltfJson['meshes'][number]['primitives'][number];
+
+// Both material paths use the same transform, indexing and normalized colour decoding.
+function decodePrimitive(reader: Reader, prim: Primitive, world: Mat4, nm: number[]) {
+  const P = reader.read(prim.attributes.POSITION);
+  const N = prim.attributes.NORMAL !== undefined ? reader.read(prim.attributes.NORMAL) : null;
+
+  const C = prim.attributes.COLOR_0 !== undefined ? reader.read(prim.attributes.COLOR_0) : null;
+  const count = P.count;
+  const position = new Float32Array(count * 3);
+  const normal = new Float32Array(count * 3);
+  for (let v = 0; v < count; v++) {
+    const x = P.values[v * 3];
+    const y = P.values[v * 3 + 1];
+    const z = P.values[v * 3 + 2];
+    position[v * 3] = world[0] * x + world[4] * y + world[8] * z + world[12];
+    position[v * 3 + 1] = world[1] * x + world[5] * y + world[9] * z + world[13];
+    position[v * 3 + 2] = world[2] * x + world[6] * y + world[10] * z + world[14];
+    const a = N?.values[v * 3] ?? 0;
+    const b = N?.values[v * 3 + 1] ?? 0;
+    const c = N?.values[v * 3 + 2] ?? 0;
+    const nx = nm[0] * a + nm[3] * b + nm[6] * c;
+    const ny = nm[1] * a + nm[4] * b + nm[7] * c;
+    const nz = nm[2] * a + nm[5] * b + nm[8] * c;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    normal[v * 3] = nx / l;
+    normal[v * 3 + 1] = ny / l;
+    normal[v * 3 + 2] = nz / l;
+  }
+  let color: Float32Array | null = null;
+  if (C) {
+    color = new Float32Array(count * 4);
+    for (let v = 0; v < count; v++) {
+      for (let c = 0; c < 4; c++) color[v * 4 + c] = c < C.size ? C.values[v * C.size + c] : 1;
+    }
+  }
+  const index =
+    prim.indices !== undefined
+      ? Uint32Array.from(reader.read(prim.indices).values)
+      : Uint32Array.from({ length: count }, (_, k) => k);
+  return { position, normal, color, index, count };
+}
+
 /** Reads every piece of a landmark GLB. */
 export function readKit(glb: Uint8Array, decoder: MeshoptLike | null): Map<string, KitPiece> {
   const { json, bin } = parseContainer(glb);
@@ -284,45 +335,19 @@ export function readKit(glb: Uint8Array, decoder: MeshoptLike | null): Map<strin
           if (!builders[mat]) builders[mat] = { pos: [], nrm: [], paint: [], ao: [], idx: [] };
           const b = builders[mat];
           const base = b.pos.length / 3;
-          const P = reader.read(prim.attributes.POSITION);
-          const N = prim.attributes.NORMAL !== undefined ? reader.read(prim.attributes.NORMAL) : null;
-          const C = prim.attributes.COLOR_0 !== undefined ? reader.read(prim.attributes.COLOR_0) : null;
-          for (let k = 0; k < P.count; k++) {
-            const x = P.values[k * 3];
-            const y = P.values[k * 3 + 1];
-            const z = P.values[k * 3 + 2];
-            b.pos.push(
-              world[0] * x + world[4] * y + world[8] * z + world[12],
-              world[1] * x + world[5] * y + world[9] * z + world[13],
-              world[2] * x + world[6] * y + world[10] * z + world[14],
-            );
-            if (N) {
-              const nx = N.values[k * 3];
-              const ny = N.values[k * 3 + 1];
-              const nz = N.values[k * 3 + 2];
-              const tx = nm[0] * nx + nm[3] * ny + nm[6] * nz;
-              const ty = nm[1] * nx + nm[4] * ny + nm[7] * nz;
-              const tz = nm[2] * nx + nm[5] * ny + nm[8] * nz;
-              const l = Math.hypot(tx, ty, tz) || 1;
-              b.nrm.push(tx / l, ty / l, tz / l);
-            } else b.nrm.push(0, 1, 0);
-            if (C) {
-              const s = C.size;
-              b.paint.push(C.values[k * s], C.values[k * s + 1], C.values[k * s + 2]);
-              b.ao.push(s === 4 ? C.values[k * s + 3] : 1);
-            } else {
-              b.paint.push(1, 1, 1);
-              b.ao.push(1);
-            }
+          const { position, normal, color, index, count } = decodePrimitive(reader, prim, world, nm);
+          for (let k = 0; k < count; k++) {
+            const v = k * 3;
+            b.pos.push(position[v], position[v + 1], position[v + 2]);
+            if (prim.attributes.NORMAL === undefined) b.nrm.push(0, 1, 0);
+            else b.nrm.push(normal[v], normal[v + 1], normal[v + 2]);
+            const c = k * 4;
+            if (color) b.paint.push(color[c], color[c + 1], color[c + 2]);
+            else b.paint.push(1, 1, 1);
+            b.ao.push(color?.[c + 3] ?? 1);
           }
-          if (prim.indices !== undefined) {
-            const I = reader.read(prim.indices);
-            for (let k = 0; k < I.count; k++) b.idx.push(base + I.values[k]);
-            triangles += I.count / 3;
-          } else {
-            for (let k = 0; k < P.count; k++) b.idx.push(base + k);
-            triangles += P.count / 3;
-          }
+          for (const i of index) b.idx.push(base + i);
+          triangles += index.length / 3;
         }
       }
       for (const c of node.children ?? []) visit(c, world);
@@ -407,4 +432,76 @@ export function mergeKit(
     };
   }
   return { parts, anchors, triangles };
+}
+
+/** One triangle list from a pipeline GLB, in world space of its node chain, with UVs and RGBA paint. */
+export type KitPrimitive = {
+  /** Node name from Blender, e.g. `sp_can_buoy`. A node with two materials gives two primitives. */
+  name: string;
+  /** Material name, e.g. `seaprops` or `seaprops_lamp`. */
+  material: string;
+  /** Float32 xyz, already in the node's space (dequantized and node TRS applied). */
+  position: Float32Array;
+  normal: Float32Array;
+  uv: Float32Array;
+  /** rgba 0..1 (COLOR_0), or null when the primitive has none. */
+  color: Float32Array | null;
+  index: Uint32Array;
+};
+
+export type KitImage = { mimeType: string; bytes: Uint8Array };
+
+export type Kit = { primitives: KitPrimitive[]; image: KitImage | null };
+
+const SUPPORTED_EXTENSIONS = new Set([
+  'EXT_meshopt_compression',
+  'KHR_mesh_quantization',
+  'EXT_texture_webp',
+]);
+
+/**
+ * Reads a pipeline GLB as separate primitives plus its first embedded image, for models that keep
+ * their own materials and texture atlas (the sea props kit). Same container, accessor and meshopt
+ * code as `readKit`; fails loudly on a required extension it does not know.
+ */
+export function readPrimitives(glb: Uint8Array, decoder: MeshoptLike | null): Kit {
+  const { json, bin } = parseContainer(glb);
+  for (const ext of json.extensionsRequired ?? []) {
+    if (!SUPPORTED_EXTENSIONS.has(ext)) throw new Error(`glbKit: unsupported required extension ${ext}`);
+  }
+  const reader = new Reader(json, bin, decoder);
+  const primitives: KitPrimitive[] = [];
+
+  const walk = (ni: number, parent: Mat4) => {
+    const node = json.nodes[ni];
+    if (!node) return;
+    const world = multiply(parent, nodeMatrix(node));
+    if (node.mesh !== undefined) {
+      const mesh = json.meshes[node.mesh];
+      const nm = normalMatrix(world);
+      for (const prim of mesh?.primitives ?? []) {
+        if ((prim.mode ?? 4) !== 4) throw new Error('glbKit: only triangle lists');
+        const { position, normal, color, index, count } = decodePrimitive(reader, prim, world, nm);
+        const T = prim.attributes.TEXCOORD_0 !== undefined ? reader.read(prim.attributes.TEXCOORD_0) : null;
+        primitives.push({
+          name: node.name ?? mesh?.name ?? `node${ni}`,
+          material: prim.material !== undefined ? (json.materials?.[prim.material]?.name ?? '') : '',
+          position,
+          normal,
+          uv: T?.values ?? new Float32Array(count * 2),
+          color,
+          index,
+        });
+      }
+    }
+    for (const child of node.children ?? []) walk(child, world);
+  };
+  for (const root of json.scenes[json.scene ?? 0]?.nodes ?? []) walk(root, identity());
+
+  const img = json.images?.[0];
+  const image =
+    img?.bufferView !== undefined
+      ? { mimeType: img.mimeType ?? 'image/png', bytes: reader.raw(img.bufferView).slice() }
+      : null;
+  return { primitives, image };
 }
