@@ -63,6 +63,7 @@ import {
   type LookdevConfig,
   type LookdevPresetId,
   leviathanPose,
+  nextQueueSearch,
   OPEN_WATER_ANCHOR,
   SETTINGS_TOWN,
   SHOAL,
@@ -1118,7 +1119,13 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
           viewport: `${window.innerWidth}x${window.innerHeight}@${window.devicePixelRatio}`,
         };
         document.documentElement.dataset.perf = JSON.stringify(report);
-        void fetch('/__perf', { method: 'POST', body: JSON.stringify(report) }).catch(() => {});
+        // Report first, then move this same tab to the next queued preset (`queue=b,c`).
+        const next = nextQueueSearch(window.location.search);
+        void fetch('/__perf', { method: 'POST', body: JSON.stringify(report) })
+          .catch(() => {})
+          .then(() => {
+            if (next) window.location.replace(`${window.location.pathname}${next}`);
+          });
       },
     };
   })();

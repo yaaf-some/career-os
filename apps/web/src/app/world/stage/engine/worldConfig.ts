@@ -522,6 +522,26 @@ export function parseLookdevParams(search: string): LookdevConfig | null {
   return { preset: tuned, timeSec, hideHud, live, scale, fogOff };
 }
 
+/**
+ * One-tab device timing: `?lookdev=a&live=1&queue=b,c` times `a`, then the page replaces itself with
+ * `?lookdev=b&live=1&queue=c` (every other param carried over), so a whole run never opens a second
+ * tab. Returns the next search string, or null when the queue is empty or the page is not live.
+ */
+export function nextQueueSearch(search: string): string | null {
+  const params = new URLSearchParams(search);
+  if (params.get('live') !== '1') return null;
+  const rest = (params.get('queue') ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter((id) => id !== '' && Boolean(getLookdevPreset(id)));
+  const next = rest.shift();
+  if (next === undefined) return null;
+  params.set('lookdev', next);
+  if (rest.length > 0) params.set('queue', rest.join(','));
+  else params.delete('queue');
+  return `?${params.toString()}`;
+}
+
 export type WorldTuningPatch = {
   boat?: Partial<BoatTuning>;
   ocean?: Partial<OceanTuning>;
