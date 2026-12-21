@@ -151,11 +151,19 @@ async function main() {
       await page.goto(targetUrl, { waitUntil: 'networkidle' });
       await page.waitForSelector('main.wl[data-shown="live"]', { timeout: 20_000 });
       if (opts.landmarks) {
-        await page.waitForFunction(() => document.documentElement.dataset.landmarks, null, {
-          timeout: 20_000,
-        });
-        const state = await page.evaluate(() => document.documentElement.dataset.landmarks);
-        if (state !== 'ready') errors.push(`landmarks ${state}`);
+        await page.waitForFunction(
+          () => document.documentElement.dataset.landmarks && document.documentElement.dataset.pois,
+          null,
+          {
+            timeout: 20_000,
+          },
+        );
+        const state = await page.evaluate(() => ({
+          landmarks: document.documentElement.dataset.landmarks,
+          pois: document.documentElement.dataset.pois,
+        }));
+        if (state.landmarks !== 'ready') errors.push(`landmarks ${state.landmarks}`);
+        if (state.pois !== 'ready') errors.push(`pois ${state.pois}`);
       }
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 

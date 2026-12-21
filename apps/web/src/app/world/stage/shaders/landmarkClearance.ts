@@ -1,11 +1,13 @@
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { Box3, Triangle, Vector3 } from 'three/webgpu';
 import { type KitPlacement, mergeKit, readKit } from '@/app/world/stage/engine/glbKit';
+import { POI_LANDMARKS } from '@/app/world/stage/engine/pois';
 import { BAY_ISLANDS, SETTINGS_TOWN } from '@/app/world/stage/engine/sdf';
 import town from '@/app/world/stage/models/bellwatch-layout.json';
 import watch from '@/app/world/stage/models/lastwatch-layout.json';
 import village from '@/app/world/stage/models/sunken-layout.json';
 import { buildSculptedIslandGeometry } from '@/app/world/stage/shaders/archipelago';
+import { POI_LAYOUTS, type PoiKitPrefix } from '@/app/world/stage/shaders/poiGlb';
 import { SUNKEN_SITE } from '@/app/world/stage/shaders/sunkenGlb';
 
 function island(id: string) {
@@ -96,4 +98,81 @@ export async function villagePaths(bytes: Uint8Array, distant: boolean) {
     }
   }
   return { doors, paths };
+}
+
+/** Checks that every piece in every kit-built POI stays clear of all rendered BAY_ISLANDS faces. */
+export async function checkPoiClearance(bytes: Record<PoiKitPrefix, Uint8Array>) {
+  await MeshoptDecoder.ready;
+  const terrain: Triangle[] = [];
+  for (const isl of BAY_ISLANDS) {
+    const geo = buildSculptedIslandGeometry(isl);
+    const pos = geo.getAttribute('position');
+    const pt = (i: number) => new Vector3(pos.getX(i), pos.getY(i), pos.getZ(i));
+    for (let i = 0; i < pos.count; i += 3) terrain.push(new Triangle(pt(i), pt(i + 1), pt(i + 2)));
+    geo.dispose();
+  }
+  const decoded = new Map(
+    (Object.keys(bytes) as PoiKitPrefix[]).map((p) => [p, readKit(bytes[p], MeshoptDecoder)]),
+  );
+  const problems: string[] = [];
+  for (const landmark of POI_LANDMARKS) {
+    for (const placement of POI_LAYOUTS[landmark.id].pieces) {
+      const [prefix, name] = placement.piece.split(':') as [PoiKitPrefix, string];
+      const kit = decoded.get(prefix);
+      if (!kit) throw new Error(`missing kit ${prefix}`);
+      const { parts } = mergeKit(kit, [{ ...placement, piece: name }]);
+      const bounds = new Box3();
+      for (const part of Object.values(parts)) {
+        const p = part.position;
+        for (let i = 0; i < p.length; i += 3) bounds.expandByPoint(new Vector3(p[i], p[i + 1], p[i + 2]));
+      }
+      if (terrain.some((face) => bounds.intersectsTriangle(face))) {
+        problems.push(`${landmark.id}:${placement.piece} at ${placement.at.join(',')}`);
+      }
+    }
+  }
+  return problems;
+}
+
+const GROUND_PREFIX =
+  /^(bw:stilts_|mh:pier|mh:footing|mh:pontoon|lw:footing|lw:landing|ls:cliff_|ls:sea_stack|ls:beach_strip|ls:rock_|ls:shingle)/;
+const DECK_SUPPORTED_PREFIX =
+  /^(bw:house_|bw:berth_props|bw:gallery_rail|mh:boatshed|mh:workshop|mh:house_|mh:stack|mh:awning|mh:crane|mh:crates|mh:barrels|mh:lamp|lw:keeper|lw:path|ss:return_wall)/;
+
+/** Verifies every POI foundation touches the waterline and deck-supported pieces sit on decks. */
+export async function checkPoiSeating(bytes: Record<PoiKitPrefix, Uint8Array>) {
+  await MeshoptDecoder.ready;
+  const decoded = new Map(
+    (Object.keys(bytes) as PoiKitPrefix[]).map((p) => [p, readKit(bytes[p], MeshoptDecoder)]),
+  );
+  const problems: string[] = [];
+  for (const landmark of POI_LANDMARKS) {
+    for (const placement of POI_LAYOUTS[landmark.id].pieces) {
+      const [prefix, name] = placement.piece.split(':') as [PoiKitPrefix, string];
+      const kit = decoded.get(prefix);
+      if (!kit) throw new Error(`missing kit ${prefix}`);
+      const { parts } = mergeKit(kit, [{ ...placement, piece: name }]);
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const part of Object.values(parts)) {
+        for (let i = 1; i < part.position.length; i += 3) {
+          minY = Math.min(minY, part.position[i]);
+          maxY = Math.max(maxY, part.position[i]);
+        }
+      }
+      if (GROUND_PREFIX.test(placement.piece)) {
+        if (minY > 0.05) {
+          problems.push(`${landmark.id}:${placement.piece} floats above waterline (${minY.toFixed(2)})`);
+        }
+        if (maxY <= 0.05) {
+          problems.push(`${landmark.id}:${placement.piece} submerged below waterline (${maxY.toFixed(2)})`);
+        }
+      } else if (DECK_SUPPORTED_PREFIX.test(placement.piece)) {
+        if (placement.at[1] < 0.3 || placement.at[1] > 1.05) {
+          problems.push(`${landmark.id}:${placement.piece} off deck height (${placement.at[1]})`);
+        }
+      }
+    }
+  }
+  return problems;
 }
