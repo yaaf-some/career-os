@@ -1133,6 +1133,17 @@ export function createArchipelago(
       document.documentElement.dataset.landscapeTris = String(plan.triangles);
     })
     .catch((err: unknown) => console.warn('Landscape kit did not load', err));
+  // Points of interest placed from kit pieces alone (outposts-layout.json).
+  void Promise.all([import('./outpostGlb'), import('./kitMeshes')])
+    .then(async ([{ loadOutposts }, { buildKitGroup }]) => {
+      const plan = await loadOutposts();
+      if (gone) return;
+      const { group, geos } = buildKitGroup(plan, { paint: townPaint, glow: winMat });
+      scene.add(group);
+      late.groups.push(group);
+      late.geos.push(...geos);
+    })
+    .catch((err: unknown) => console.warn('Outposts did not load', err));
   const disposeLandmarks = () => {
     gone = true;
 

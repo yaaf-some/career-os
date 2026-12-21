@@ -62,6 +62,7 @@ export type LookdevPresetId =
   | 'bellwatch-dusk'
   | 'millhaven-day'
   | 'sunken-dusk'
+  | 'netters-camp'
   | 'storm'
   | 'boat-closeup';
 
@@ -184,6 +185,19 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     swell: 0.2,
     starry: false,
     defaultTimeSec: 18,
+  },
+  {
+    id: 'netters-camp',
+    label: "Netters' Camp",
+    boatX: -12,
+    boatZ: 5,
+    boatYaw: -Math.PI / 2,
+    orbitYaw: Math.atan2(12, 1),
+    orbitPitch: 0.26,
+    dayMix: 0.6,
+    swell: 0.2,
+    starry: false,
+    defaultTimeSec: 14,
   },
   {
     id: 'boat-closeup',
