@@ -20,20 +20,16 @@ export default function build() {
   let v = new Piece('coral_base', 41);
   const pieces = [v];
 
-  // --- The headland the village is built into ------------------------------------------------
-  v.box(CORAL_DARK, [0, 0, -1.1], [3.9, 3.6, 2.2], { taper: 0.9, jit: 0.08 });
-  v.box(CORAL, [-0.2, 0.3, -0.2], [4.2, 2.8, 0.5], { jit: 0.08 });
-
-  // Staggered masonry under the promenade.
-  for (const [x, y, h, w] of [
-    [-1.47, -1.99, 1.32, 1.1],
-    [-0.55, -2.18, 0.96, 0.96],
-    [0.3, -2.3, 1.26, 0.98],
-    [1.23, -2.08, 1.68, 1.18],
-  ]) {
-    v.box(CORAL_DARK, [x, y, -h / 2], [w, 1.64, h], { jit: 0.1, taper: 0.85 });
-    v.box(CORAL, [x, y, -0.15], [w + 0.06, 1.68, 0.31], { jit: 0.05 });
+  // A splayed masonry collar follows the crown. The seaward arcade stands on
+  // its own piers, leaving daylight underneath the projecting promenade.
+  v.cyl(0x864937, [0, -0.25, -1.07], 1.88, 2.76, 1.88, { seg: 10, jit: 0.03 });
+  v.cyl(CORAL, [0, -0.25, -0.115], 2.76, 2.86, 0.31, { seg: 10, jit: 0.018 });
+  v.box(CORAL_DARK, [0, -2.54, -0.12], [3.92, 1.06, 0.29], { jit: 0.02 });
+  for (const x of [-1.64, -0.58, 0.48, 1.54]) {
+    v.box(0x704336, [x, -2.62, -2.76], [0.34, 0.54, 5.36], { taper: 0.72, jit: 0.025 });
+    v.box(CORAL_DARK, [x, -2.62, -0.45], [0.68, 0.76, 0.52], { jit: 0.025 });
   }
+  v.box(PAL.timber_dark, [0, -2.91, -1.14], [3.7, 0.14, 0.16]);
   // --- A house: white block, hipped terracotta roof, arched door and lit windows --------------
   const villa = (name, w, d, h, arch = true) => {
     v = new Piece(name, 42);
@@ -80,7 +76,7 @@ export default function build() {
   pieces.push(v);
   // --- White stairs between the terraces ------------------------------------------------------
   for (let i = 0; i < 6; i++)
-    v.box(i % 2 ? WHITE : WHITE_SHADE, [i * 0.12, i * 0.22, i * 0.12], [0.5, 0.26, 0.2], {
+    v.box(i % 2 ? WHITE : WHITE_SHADE, [i * 0.185, 0, i * 0.053], [0.21, 0.45, 0.15 + i * 0.106], {
       jit: 0.03,
     });
 
