@@ -19,6 +19,8 @@ The 52-unit cliff radius ends at the two headlands. The SDF opens between them. 
 
 For physical testing, start the 10-minute capture under `?debug` in a moving scene, hide the inspector, sail from each town to the breakers and return, then reopen it. Compare automatic selection with `?debug&renderer=webgl`. Record the actual backend, cold time to steering, first and last minute p50/p95 intervals, estimated missed 30 fps frames and resume latency. Background time is excluded. These are animation callbacks, not GPU presentation times. Target p95 ≤33.4 ms on iPhone 17, iPhone 16 Pro, iPad Pro M1, Pixel 10 and Mac M2. Include installed mode on iOS and both tablet orientations. Desktop screenshots do not establish device performance.
 
+Manual steering applies thrust along the turning hull. A stick deflection within about 40° of directly astern commands weaker reverse thrust. Release coasts to rest. Wake stamps on both backends follow planar velocity and decay in world space.
+
 ## Read Scope
 - `docs/design/redesign-plan.md`, `docs/design/waterline-grill.md`, `docs/adr/ADR-044-three-js-renderer.md`, `docs/adr/ADR-050-waterline-v2-cove-and-assets.md`
 - `docs/ui-contract.md` (full-bleed phone viewport, touch & a11y rules)

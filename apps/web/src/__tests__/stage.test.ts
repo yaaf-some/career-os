@@ -323,8 +323,11 @@ describe('sonar pulse & wake fallback field', () => {
     expect(bay.boatEntity.get(SonarTrait)?.active).toBe(true);
 
     const field = new CpuWakeField(0, 0);
-    const boat = { ...createBoatState(), x: 0, z: 0, speed: 3.6 };
+    const boat = { ...createBoatState(), x: 0, z: 0, vx: 3.6, speed: 3.6 };
+    const turned = new CpuWakeField(0, 0);
+    turned.step({ ...boat, yaw: boat.yaw + Math.PI / 2 }, s0, 1 / 30);
     field.step(boat, s0, 1 / 30);
+    expect(field.data).toEqual(turned.data);
 
     let maxR = 0;
     let maxG = 0;

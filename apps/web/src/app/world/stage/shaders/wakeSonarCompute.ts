@@ -207,7 +207,7 @@ export function createWakeSonarSystem(backend: Backend, initX: number, initZ: nu
       uOrigin.value.set(originX, originZ);
       uShift.value.set(shiftX, shiftZ);
       uBoat.value.set(boat.x, boat.z);
-      uBoatHeading.value.set(Math.cos(boat.yaw), -Math.sin(boat.yaw));
+      uBoatHeading.value.set(boat.vx, boat.vz).normalize();
       uBoatSpeed.value = boat.speed;
       uSonarOrigin.value.set(sonar.originX, sonar.originZ);
       uSonarRadius.value = sonar.active ? sonar.radius : -99;
