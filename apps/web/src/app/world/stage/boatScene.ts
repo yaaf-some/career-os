@@ -10,6 +10,8 @@ import {
   exponentialHeightFogFactor,
   float,
   fog,
+  fract,
+  length,
   max,
   mix,
   mrt,
@@ -17,6 +19,7 @@ import {
   positionLocal,
   smoothstep,
   uniform,
+  vec2,
   vec3,
 } from 'three/tsl';
 import {
@@ -535,11 +538,70 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const fishMat = trackMat(new MeshStandardNodeMaterial({ color: 0x6baeb0, roughness: 0.6 }));
   const buoyHotMat = trackMat(new MeshBasicNodeMaterial({ color: 0xf3a73c }));
   buoyHotMat.colorNode = uLampColor;
-  buoyHotMat.mrtNode = mrt({ emissive: uLampColor.mul(1.1) });
+  buoyHotMat.mrtNode = mrt({ emissive: uLampColor.mul(0.65) });
+
+  // Subtle in-world water ripple + soft light glint disc per fishing spot (#646).
+  // Reads uTime directly so Reduce Motion (frozen s) keeps the cue completely static.
+  const cueGeo = trackGeo(new PlaneGeometry(2.6, 2.6));
+  cueGeo.rotateX(-Math.PI / 2);
+  const makeSpotCueMat = (hot: boolean) => {
+    const mat = trackMat(
+      new MeshBasicNodeMaterial({
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      }),
+    );
+    const r = length(vec2(positionLocal.x, positionLocal.z));
+    const edgeFade = smoothstep(float(1.26), float(0.76), r);
+    const p1 = fract(uTime.mul(0.22).add(hot ? 0.15 : 0.42));
+    const p2 = fract(p1.add(0.5));
+    const ring = (phase: Node<'float'>) => {
+      const radius = float(0.24).add(phase.mul(0.86));
+      const band = smoothstep(float(0.115), float(0.015), r.sub(radius).abs());
+      const env = smoothstep(float(0), float(0.16), phase).mul(smoothstep(float(1), float(0.24), phase));
+      return band.mul(env);
+    };
+    const ripples = max(ring(p1), ring(p2).mul(0.7));
+    const glint = smoothstep(float(0.58), float(0.06), r);
+    const glintBreath = float(0.8).add(
+      float(0.2).mul(smoothstep(float(0), float(1), fract(uTime.mul(0.32)).mul(2).clamp(0, 1))),
+    );
+    const baseRgb = hot ? mix(vec3(0.48, 0.56, 0.54), uLampColor, float(0.62)) : vec3(0.56, 0.66, 0.64);
+    const glintRgb = hot ? uLampColor : vec3(0.68, 0.78, 0.76);
+    const nightBoost = mix(float(1.08), float(0.78), uDay);
+    mat.colorNode = mix(baseRgb, glintRgb, glint.mul(0.55));
+    mat.opacityNode = clamp(
+      ripples
+        .mul(hot ? 0.3 : 0.22)
+        .add(glint.mul(glintBreath).mul(hot ? 0.18 : 0.08))
+        .mul(edgeFade)
+        .mul(nightBoost),
+      0,
+      0.46,
+    );
+    if (hot) {
+      mat.mrtNode = mrt({
+        emissive: uLampColor.mul(
+          glint
+            .mul(0.28)
+            .add(ripples.mul(0.14))
+            .mul(edgeFade)
+            .mul(mix(float(0.85), float(0.24), uDay)),
+        ),
+      });
+    }
+    return mat;
+  };
+  const spotCueCalmMat = makeSpotCueMat(false);
+  const spotCueHotMat = makeSpotCueMat(true);
 
   type BuoyVisual = {
     group: Group;
     beacon: Mesh;
+    cue: Mesh;
     fish: Mesh[];
     data: BayBuoy | null;
   };
@@ -551,7 +613,10 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     cork.castShadow = true;
     const beacon = new Mesh(trackGeo(new SphereGeometry(0.065, 8, 8)), corkMat);
     beacon.position.y = seaProps ? 0.8 : 0.27;
-    group.add(cork, beacon);
+    const cue = new Mesh(cueGeo, spotCueCalmMat);
+    cue.position.y = 0.08;
+    cue.renderOrder = 2;
+    group.add(cue, cork, beacon);
     const fish: Mesh[] = [];
     for (let f = 0; f < 4; f++) {
       const fm = new Mesh(fishGeo, fishMat);
@@ -561,7 +626,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     group.visible = false;
     group.renderOrder = 3;
     scene.add(group);
-    buoyPool.push({ group, beacon, fish, data: null });
+    buoyPool.push({ group, beacon, cue, fish, data: null });
   }
 
   function applyBuoys(list: readonly BayBuoy[]) {
@@ -573,6 +638,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       slot.group.visible = item !== null;
       if (item) {
         slot.beacon.material = item.highFit ? buoyHotMat : corkMat;
+        slot.cue.material = item.highFit ? spotCueHotMat : spotCueCalmMat;
         const fishCount = item.highFit ? 4 : 2;
         for (let f = 0; f < slot.fish.length; f++) slot.fish[f].visible = f < fishCount;
       }
