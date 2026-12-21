@@ -92,14 +92,17 @@ import { createBoidsSystem } from './shaders/boidsCompute';
 import { buildDryHullMask } from './shaders/dryHullMask';
 import { loadFishGeometry } from './shaders/fishGlb';
 import { loadLeviathanParts } from './shaders/leviathanGlb';
+import { createMarsh, type Marsh } from './shaders/marsh';
 import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
+import { createSeaLife } from './shaders/seaLife';
 import type { SeaPropsRig } from './shaders/seaProps';
 import { createSkyAndBeam } from './shaders/skyAndBeams';
 import { createBrushstrokeTexture } from './shaders/stylizedMaterial';
 import { type GlbTrawler, swapInGlbTrawler } from './shaders/trawlerGlb';
 import { createTrawlerRig } from './shaders/trawlerMesh';
 import { createWakeSonarSystem } from './shaders/wakeSonarCompute';
+import { loadWearTexture } from './shaders/wearTexture';
 
 export type { Backend, SceneTelemetry };
 
@@ -264,6 +267,16 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const frozenTime = lookdev?.timeSec ?? 0;
   // the model loads below can finish before `draw` exists; they only redraw once it does
   let drawReady = false;
+  // A chart selection can change the camera, target and HUD together. Submit one still frame
+  // for that batch so slow GPUs don't block input on a series of intermediate renders.
+  let pendingFrame: number | null = null;
+  const redraw = () => {
+    if (!frozen || !drawReady || pendingFrame !== null) return;
+    pendingFrame = requestAnimationFrame(() => {
+      pendingFrame = null;
+      if (drawReady) draw(frozenTime, 0);
+    });
+  };
   let activeTuning: WorldTuning = opts.tuning ?? DEFAULT_WORLD_TUNING;
   bayWorld.boatEntity.set(TuningTrait, activeTuning);
 
@@ -307,7 +320,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   scene.add(hemi);
   const sunLight = new DirectionalLight(0xdff1ec, 0.88);
   sunLight.position.set(-8, 14, 10);
-  sunLight.castShadow = true;
+  sunLight.castShadow = !drs.software;
   sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.near = 1;
   sunLight.shadow.camera.far = 42;
@@ -323,6 +336,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   scene.add(lanternLight);
 
   // --- 2. Painterly Brushstroke Texture, Archipelago, Sky & Selective Bloom ---
+  await loadWearTexture(); // before any painted material is built
   const brushTex = createBrushstrokeTexture();
   const arch = createArchipelago(
     scene,
@@ -338,7 +352,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     repliedCount,
     // Frozen frames (still pictures and ?lookdev) never loop: draw once more with the new models.
     () => {
-      if (frozen && drawReady) draw(frozenTime, 0);
+      redraw();
     },
   );
   geos.push(...arch.geos);
@@ -415,6 +429,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     // The kit is optional: the bay still runs without it.
     console.warn('sea props did not load', err);
   }
+  const seaLife = createSeaLife(scene);
+  // Bell Marsh: reeds and murky shallows at the cove edge, wisps after dark
+  const marsh: Marsh = await createMarsh(scene, { uDay, uSunDir, uSkyHor, brushTex });
 
   // The skiff, dory and ferry lying at the two docks; the docks stay bare if the file fails.
   const townBoats: TownBoats | null = await createTownBoats(scene, {
@@ -450,7 +467,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       glbTrawler = glb;
       host.dataset.trawler = 'v2';
       // Frozen frames (still pictures and ?lookdev) never loop, so draw once more with the new boat.
-      if (frozen && drawReady) draw(frozenTime, 0);
+      redraw();
     })
     .catch((err: unknown) => {
       console.warn('trawler GLB failed to load, keeping the procedural boat', err);
@@ -658,7 +675,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   renderer.domElement.setAttribute('aria-hidden', 'true');
 
   // --- 6. Single-Pass MRT RenderPipeline + Half-Res Selective Bloom ---
-  const renderPipe = createBayRenderPipeline(renderer, scene, camera, backend);
+  const renderPipe = createBayRenderPipeline(renderer, scene, camera, backend, drs.software);
 
   // --- Dynamic Simulation State ---
   let width = 1;
@@ -701,7 +718,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     renderer.setSize(w, h, true);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    if (frozen) draw(frozenTime, 0);
+    redraw();
   };
 
   const applySolarColors = (d: number, sw: number, st: boolean): number => {
@@ -738,12 +755,12 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     // Clear starry post-send nights thin coastal mist; overdue swell thickens low sea fog
     const clearStarryNight = st && sw < 0.25 && d < 0.55;
     const baseFogDensity =
-      (clearStarryNight ? 0.007 : lerp(0.013, 0.0075, d) + sw * 0.013) * activeTuning.ocean.fogScale;
+      (clearStarryNight ? 0.008 : lerp(0.016, 0.0095, d) + sw * 0.015) * activeTuning.ocean.fogScale;
     uFogDensity.value = baseFogDensity;
     uHeightFogDensity.value = baseFogDensity / 8;
 
-    uWaterShallow.value.setRGB(lerp(0.05, 0.04, d), lerp(0.26, 0.36, d), lerp(0.28, 0.33, d));
-    uWaterDeep.value.setRGB(lerp(0.015, 0.018, d), lerp(0.085, 0.125, d), lerp(0.15, 0.23, d));
+    uWaterShallow.value.setRGB(lerp(0.05, 0.06, d), lerp(0.2, 0.26, d), lerp(0.2, 0.22, d));
+    uWaterDeep.value.setRGB(lerp(0.014, 0.024, d), lerp(0.07, 0.095, d), lerp(0.1, 0.14, d));
     uWaterAbyss.value.setRGB(lerp(0.005, 0.006, d), lerp(0.024, 0.038, d), lerp(0.055, 0.095, d));
     const starBoost = clearStarryNight ? 1.0 : 0.78;
     uStarAlpha.value = clamp01((1 - d * 1.35) * starBoost);
@@ -872,6 +889,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       repliedCount,
     });
 
+    marsh.update(s, dayMix);
     townBoats?.update(s, swell);
 
     // Articulated abyssal Leviathan patrol + eerie sonar silhouette response
@@ -930,6 +948,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       const by = waveHeight(slot.data.x, slot.data.z, s, swell);
       slot.group.position.set(slot.data.x, by, slot.data.z);
       slot.group.rotation.z = Math.sin(s * 1.8 + slot.data.slotIndex) * 0.09;
+      // a slow-blinking beacon light
+      slot.beacon.scale.setScalar(0.65 + 0.7 * Math.max(0, Math.sin(s * 1.4 + slot.data.slotIndex * 2.1)));
       for (let f = 0; f < slot.fish.length; f++) {
         const fm = slot.fish[f];
         if (!fm.visible) continue;
@@ -988,6 +1008,13 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     camera.fov = pose.fov;
     camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
     camera.lookAt(pose.targetX, pose.targetY, pose.targetZ);
+    seaLife.update(
+      s,
+      dayMix,
+      swell,
+      camera.position,
+      Math.atan2(camera.position.x - pose.targetX, camera.position.z - pose.targetZ),
+    );
     arch.updatePlumes(s, swell, camera.quaternion);
     glbTrawler?.update(s, swell, camera.quaternion);
     camera.updateProjectionMatrix();
@@ -1113,7 +1140,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     resize,
     setLamp: (rgb) => {
       uLampColor.value.setRGB(rgb[0], rgb[1], rgb[2]);
-      if (frozen && drawReady) draw(frozenTime, 0);
+      redraw();
     },
     setSolar: (d, sw, st = false) => {
       baseDayMix = clamp01(d);
@@ -1122,7 +1149,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       if (frozen) {
         dayMix = overrideDayMix ?? baseDayMix;
         swell = overrideSwell ?? baseSwell;
-        draw(frozenTime, 0);
+        redraw();
       }
     },
     setSolarOverride: (d, sw) => {
@@ -1131,13 +1158,13 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       if (frozen) {
         dayMix = overrideDayMix ?? baseDayMix;
         swell = overrideSwell ?? baseSwell;
-        draw(frozenTime, 0);
+        redraw();
       }
     },
     setTuning: (nextTuning) => {
       activeTuning = nextTuning;
       bayWorld.boatEntity.set(TuningTrait, nextTuning);
-      if (frozen && drawReady) draw(frozenTime, 0);
+      redraw();
     },
     applyLookdevPreset: (presetId, timeSec) => {
       const preset = getLookdevPreset(presetId);
@@ -1177,19 +1204,19 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       arch.dockMilestone.visible = sent >= 1;
       arch.dockPennant.visible = sent >= 3 || replied >= 1;
       pennant.visible = sent >= 1;
-      if (opts.still) draw(0, 0);
+      redraw();
     },
     setHarbourState: (lit) => {
       harbourLitState = lit;
-      if (opts.still) draw(0, 0);
+      redraw();
     },
     setBuoys: (buoys) => {
       applyBuoys(buoys);
-      if (opts.still) draw(0, 0);
+      redraw();
     },
     setBottles: (bottles) => {
       applyBottles(bottles);
-      if (opts.still) draw(0, 0);
+      redraw();
     },
     setJoystick: (next) => {
       const cur = bayWorld.boatEntity.get(InputTrait);
@@ -1211,7 +1238,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
           bayWorld.boatEntity.set(BoatTrait, snapped);
           opts.onBoatUpdate?.(snapped);
         }
-        draw(0, 0);
+        redraw();
       }
     },
     faceDirection: (south) => {
@@ -1219,18 +1246,18 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       orbitPitch = 0.18;
       const cur = bayWorld.boatEntity.get(InputTrait);
       if (cur) bayWorld.boatEntity.set(InputTrait, { ...cur, camYaw: orbitYaw });
-      if (opts.still) draw(0, 0);
+      redraw();
     },
     setOrbit: (yd, pd) => {
       orbitYaw = (orbitYaw + yd) % (2 * Math.PI);
       orbitPitch = Math.max(0.16, Math.min(0.75, orbitPitch + pd));
       const cur = bayWorld.boatEntity.get(InputTrait);
       if (cur) bayWorld.boatEntity.set(InputTrait, { ...cur, camYaw: orbitYaw });
-      if (opts.still) draw(0, 0);
+      redraw();
     },
     setCastLine: (id) => {
       castBuoyId = id;
-      if (opts.still) draw(0, 0);
+      redraw();
     },
     triggerPulse: (force = false) => {
       if (opts.still) return;
@@ -1243,6 +1270,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     },
     dispose: () => {
       sceneDisposed = true;
+      drawReady = false;
+      if (pendingFrame !== null) cancelAnimationFrame(pendingFrame);
       unsubVis();
       telemetryBridge.reset();
       school.dispose();
@@ -1255,6 +1284,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       brushTex.dispose();
       booted.dispose();
       seaProps?.dispose();
+      seaLife.dispose();
+      marsh.dispose();
       townBoats?.dispose();
       arch.disposeLandmarks();
       for (const g of geos) g.dispose();

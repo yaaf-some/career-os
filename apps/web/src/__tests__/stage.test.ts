@@ -158,6 +158,15 @@ describe('ocean wave math, 2D SDF archipelago, and boat physics', () => {
 });
 
 describe('Thermal DRS, koota ECS world, and telemetry bridge', () => {
+  it('bounds software raster work from the first frame, even on Retina screens', () => {
+    const drs = new ThermalDrsController(3, true);
+    expect(drs.currentDpr).toBe(0.75);
+    for (let i = 0; i < 60; i++) drs.recordFrame(80);
+    expect(drs.currentDpr).toBe(0.5);
+    for (let i = 0; i < 400; i++) drs.recordFrame(8);
+    expect(drs.currentDpr).toBe(0.75);
+  });
+
   it('steps DPR down from 2.0 -> 1.5 -> 1.25 -> 1.0 when rolling average exceeds 17.5ms', () => {
     const drs = new ThermalDrsController(2.0);
     expect(drs.currentDpr).toBe(2.0);
@@ -674,10 +683,10 @@ describe('Look-dev presets and live world tuning contract', () => {
     expect(heavyBoat.speed / heavyStart).toBeGreaterThan(fastBoat.speed / fastStart);
   });
 
-  it('uses boot-baked Voronoi/SDF LUT ocean, zero-copy 2D wake compute, TBDR-friendly MSAA/FXAA pipeline (no RGB ink pass), sculpted cliffs with aAo, narrow lighthouse beam, and stylizedMaterial (#543)', () => {
+  it('uses boot-baked sea-noise/SDF LUT ocean, zero-copy 2D wake compute, TBDR-friendly MSAA/FXAA pipeline (no RGB ink pass), sculpted cliffs with aAo, narrow lighthouse beam, and stylizedMaterial (#543)', () => {
     const oceanSrc = readFileSync(join(STAGE, 'shaders/oceanMaterial.ts'), 'utf8');
     expect(oceanSrc).toContain('createCoveSdfLut');
-    expect(oceanSrc).toContain('createVoronoiLut');
+    expect(oceanSrc).toContain('createSeaNoiseLut');
     expect(oceanSrc).toContain('FrontSide');
     expect(oceanSrc).not.toContain('tslWaterFbm');
     expect(oceanSrc).not.toContain('tslVoronoi(');

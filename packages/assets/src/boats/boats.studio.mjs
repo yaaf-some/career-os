@@ -52,7 +52,11 @@ function skiff() {
   for (const x of [-0.18, 0.12]) p.box(C.seat, [x, 0, 0.1], [0.07, 0.34, 0.025], { jit: 0.02 });
   // two oars, shipped across the thwarts
   for (const side of [-1, 1]) {
-    p.cyl(C.oar, [-0.03, side * 0.27, 0.1], 0.012, 0.012, 0.62, { seg: 5, rot: [Math.PI / 2, 0, 0.35 * side], jit: 0.01 });
+    p.cyl(C.oar, [-0.03, side * 0.27, 0.1], 0.012, 0.012, 0.62, {
+      seg: 5,
+      rot: [Math.PI / 2, 0, 0.35 * side],
+      jit: 0.01,
+    });
     p.box(C.oar, [-0.03, side * 0.52, 0.1], [0.12, 0.05, 0.012], { jit: 0.01 });
   }
   return p;
