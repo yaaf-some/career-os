@@ -298,7 +298,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const lightDir = normalize(u.uSunDir);
   const halfVec = normalize(lightDir.add(viewDir));
   const ndoth = clamp(dot(nW, halfVec), float(0), float(1));
-  const specCore = pow(ndoth, float(120)).mul(mix(float(0.5), float(0.85), u.uDay));
+  const specCore = pow(ndoth, float(120)).mul(mix(float(0.4), float(0.6), u.uDay));
   const specSheen = pow(ndoth, float(24))
     .mul(mix(float(0.07), float(0.14), u.uDay))
     .mul(float(1).sub(u.uSwell.mul(0.85)));
