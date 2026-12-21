@@ -71,3 +71,29 @@ export async function checkLandmarkClearance(
   check('bellwatch', town.pieces, { ...SETTINGS_TOWN, height: 0 });
   return problems;
 }
+/** Endpoints in the village frame, decoded from the shipped kit. */
+export async function villagePaths(bytes: Uint8Array, distant: boolean) {
+  await MeshoptDecoder.ready;
+  const kit = readKit(bytes, MeshoptDecoder);
+  const doors: Vector3[] = [];
+  const paths: { start: Vector3; end: Vector3; halfWidth: number }[] = [];
+  for (const entry of village.pieces) {
+    const piece = distant ? entry.far : entry.piece;
+    if (!piece) continue;
+    const { anchors } = mergeKit(kit, [{ ...entry, piece }], [piece]);
+    const points = new Map(anchors.map(({ key, at }) => [key, new Vector3(...at)]));
+    const door = points.get(`${piece}:door`);
+    if (door) doors.push(door);
+    const start = points.get(`${piece}:start`);
+    const end = points.get(`${piece}:end`);
+    if (start && end) {
+      const paving = kit.get(piece)?.parts.paint;
+      if (!paving) throw new Error(piece);
+      let halfWidth = 0;
+      for (let i = 2; i < paving.position.length; i += 3)
+        halfWidth = Math.max(halfWidth, Math.abs(paving.position[i]));
+      paths.push({ start, end, halfWidth: halfWidth * (entry.scale ?? 1) });
+    }
+  }
+  return { doors, paths };
+}

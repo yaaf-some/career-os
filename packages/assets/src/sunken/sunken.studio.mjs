@@ -30,13 +30,13 @@ export default function build() {
       y = 0,
       z = 0;
     // Stepped footings key back into the slope below each front door.
-    v.box(0xba674d, [0, 0.085, -0.66], [w + 0.06, d - 0.11, 0.78], { taper: 0.96, jit: 0.025 });
-    v.box(WHITE_SHADE, [0, 0, -0.18], [w + 0.05, d + 0.06, 0.45], { jit: 0.018 });
+    v.box(0xc77c5c, [0, 0.08, -0.49], [w + 0.05, d - 0.1, 1.02], { taper: 0.95, jit: 0.03 });
     v.box(WHITE, [x, y, z + h / 2], [w, d, h], { jit: 0.03 });
     v.prism(TILE, [x, y, z + h], w + 0.14, 0.26, d + 0.14, { jit: 0.03 });
+    v.anchor('door', [-w * 0.22, -d / 2, 0]);
     if (arch) {
       v.box(DARK, [x - w * 0.22, y - d / 2 - 0.005, z + 0.2], [0.2, 0.02, 0.4], { jit: 0 });
-      v.halfDisc(DARK, [x - w * 0.22, y - d / 2 - 0.005, z + 0.4], 0.1, 0.02, { seg: 5, jit: 0 });
+      v.halfDisc(DARK, [x - w * 0.22, y - d / 2 - 0.005, z + 0.4], 0.1, 0.02, { seg: 3, jit: 0 });
     }
     if (name === 'villa') v.box(0x29504b, [0, 0.04, h * 0.6], [w + 0.035, 0.16, 0.21], { jit: 0 });
     if (arch) v.box(PAL.glow, [w * 0.2, -d / 2 - 0.012, h * 0.6], [0.12, 0.03, 0.2], { mat: 'glow', jit: 0 });
@@ -53,39 +53,94 @@ export default function build() {
   v.box(WHITE_SHADE, [0, 0, 2.45], [0.82, 0.82, 0.1], { jit: 0.02 });
   v.box(PAL.glow, [0, 0, 2.68], [0.4, 0.4, 0.4], { mat: 'glow', jit: 0 });
   v.prism(TILE, [0, 0, 2.86], 0.62, 0.3, 0.62, { jit: 0.02 });
+  v.anchor('door', [0, -0.36, 0]);
   v.anchor('beacon', [0, 0, 2.68]);
   v.box(DARK, [0, -0.36, 0.5], [0.24, 0.02, 0.5], { jit: 0 });
-  v.halfDisc(DARK, [0, -0.36, 0.75], 0.12, 0.02, { seg: 5, jit: 0 });
+  v.halfDisc(DARK, [0, -0.36, 0.75], 0.12, 0.02, { seg: 3, jit: 0 });
 
   v = new Piece('loggia', 44);
   pieces.push(v);
   // --- A low loggia of arches along the water -------------------------------------------------
+  v.anchor('door', [0, -0.26, 0]);
   v.box(0x814e40, [0, 0.06, -0.32], [2.48, 0.51, 0.67], { taper: 0.96 });
   v.box(CORAL, [0, 0, -0.1], [2.52, 0.65, 0.22]);
   v.box(WHITE, [0, 0, 0.25], [2.4, 0.5, 0.6], { jit: 0.03 });
   for (let k = 0; k < 4; k++) {
     const ax = -0.93 + k * 0.62;
     v.box(DARK, [ax, -0.26, 0.18], [0.3, 0.02, 0.36], { jit: 0 });
-    v.halfDisc(DARK, [ax, -0.26, 0.36], 0.15, 0.02, { seg: 5, jit: 0 });
+    v.halfDisc(DARK, [ax, -0.26, 0.36], 0.15, 0.02, { seg: 3, jit: 0 });
   }
   v.box(WHITE_SHADE, [0, 0, 0.58], [2.5, 0.6, 0.08], { jit: 0.02 });
 
-  v = new Piece('steps', 45);
-  pieces.push(v);
-  // --- White stairs between the terraces ------------------------------------------------------
-  for (let i = 0; i < 6; i++)
-    v.box(i % 2 ? WHITE : WHITE_SHADE, [i * 0.185, 0, i * 0.065], [0.21, 0.45, 0.15 + i * 0.13], {
-      jit: 0.03,
-    });
+  // Lane origins are the centre of the walking surface at the start of the run.
+  // Let paving overlap at elbows so angled segments meet without open seams.
+  for (const [name, run, rise = 0] of [
+    ['incline', 1.49, 0.16],
+    ['street', 1.6],
+    ['alley', 0.93],
+    ['landing', 0.48],
+  ]) {
+    v = new Piece(name, 45);
+    pieces.push(v);
+    v.extrude(
+      0xd79e70,
+      [
+        [-0.065, -0.15],
+        [run + 0.065, rise - 0.15],
+        [run + 0.065, rise],
+        [-0.065, 0],
+      ],
+      -0.235,
+      0.235,
+      { rot: [Math.PI / 2, 0, 0], jit: 0.018 },
+    );
+    v.anchor('start', [0, 0, 0]);
+    v.anchor('end', [run, 0, rise]);
+  }
 
-  // The next flight turns inland from the left-hand cottage.
-  v = new Piece('lane', 47);
-  pieces.push(v);
-  for (let i = 0; i < 8; i++)
-    v.box(i % 2 ? WHITE_SHADE : 0xc5845e, [0, i * 0.165, -0.21 + i * 0.081], [0.42, 0.19, 0.54 + i * 0.162], {
-      jit: 0.01,
-    });
+  // A single sawtooth profile shares risers. Keep the landings in the same
+  // place when the distant silhouette replaces the individual treads.
+  for (const [name, n, run, rise] of [
+    ['quay_stairs', 7, 1.23, 0.84],
+    ['turn_stairs', 4, 0.76, 0.47],
+    ['flight', 4, 0.76, 0.55],
+  ]) {
+    for (const far of [false, true]) {
+      v = new Piece(far ? `${name}_slope` : name, 46);
+      pieces.push(v);
+      const profile = [
+        [0, -0.22],
+        [run, rise - 0.22],
+        [run, rise],
+      ];
+      if (far) profile.push([0, 0]);
+      else
+        for (let k = n - 1; k >= 0; k--) {
+          profile.push([(run * k) / n, (rise * (k + 1)) / n]);
+          if (k > 0) profile.push([(run * k) / n, (rise * k) / n]);
+        }
+      v.extrude(0xf0c694, profile, -0.215, 0.215, { rot: [Math.PI / 2, 0, 0], jit: 0.03 });
+      v.anchor('start', [0, 0, 0]);
+      v.anchor('end', [run, 0, rise]);
+    }
+  }
   // Each outlying terrace has a short return into the hillside under its floor.
+  v = new Piece('brace', 48);
+  pieces.push(v);
+  v.extrude(
+    0x885340,
+    [
+      [-1.04, -1.1],
+      [0.13, -0.11],
+      [-1.04, -0.11],
+    ],
+    -0.13,
+    0.13,
+    { rot: [Math.PI / 2, 0, 0] },
+  );
+  v = new Piece('parapet', 49);
+  pieces.push(v);
+  v.box(0xb97454, [0, 0, 0.027], [0.93, 0.095, 0.25], { jit: 0.04 });
   v = new Piece('return_wall', 46);
   pieces.push(v);
   v.box(0x955e4b, [0, 0.55, -0.75], [1.04, 1.29, 1.26], { taper: 0.96, jit: 0.055 });

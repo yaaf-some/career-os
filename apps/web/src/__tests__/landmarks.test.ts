@@ -80,13 +80,15 @@ describe('Sunken Sun model', () => {
     expect(m.triangles).toBeLessThanOrEqual(1748);
     expect(m.perPiece.villa.count).toBe(5);
     expect(m.far.perPiece.distant_house.count).toBe(7);
-    expect(m.far.perPiece.steps).toBeUndefined();
-    expect(m.far.perPiece.lane).toBeUndefined();
+    expect(m.perPiece.turn_stairs.count).toBe(2);
+    expect(m.far.perPiece.turn_stairs_slope.count).toBe(2);
+    expect(m.far.perPiece.flight_slope.count).toBe(1);
+    expect(m.far.perPiece.quay_stairs_slope.count).toBe(1);
     const homes = village.pieces.filter((p) => p.piece === 'villa' || p.piece === 'high_house');
     const floors = homes.map((p) => p.at[1]);
     expect(Math.max(...floors) - Math.min(...floors)).toBeGreaterThan(1.5);
     expect(m.far.triangles).toBeLessThan(m.triangles);
-    expect(m.beacon?.[1]).toBeCloseTo(3.91);
+    expect(m.beacon?.[1]).toBeCloseTo(3.95);
     expect(m.far.beacon).toEqual(m.beacon);
   });
 });
