@@ -5,10 +5,10 @@
   "assets": {
     "bellwatch": {
       "title": "Bellwatch, the stilt village with the bell tower (approved Field Notes plate)",
-      "version": 3,
+      "version": 4,
       "source": {
         "file": "src/bellwatch/bellwatch.studio.mjs",
-        "sha256": "7fccc3e94353cb3d0082b9b6e9a32fbde3af9358418d3f761c6e5937ba9e384c"
+        "sha256": "73f6409e36d32c6055ef22ba8c862a0fb55ec5c228e854d08422cfb98b28b5fe"
       },
       "masters": [],
       "consumers": [
@@ -16,13 +16,13 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "14f474c744a040dc9db27d21a187add2e64525fad43baf5a4efab24b8b5a4dbd"
+        "rawSha256": "e4c6bfe3a5f7a2c3c8d8fa4d6853e10bdd6f47819c3954193c6baba20f6986e6"
       },
       "export": {
         "store": "repo",
-        "file": "exports/bellwatch/bellwatch.9a3ac0787b3b.glb",
-        "sha256": "9a3ac0787b3be5182e0d7dee9361dd6605b285ae840bd0a7cb9850306b491148",
-        "bytes": 230084,
+        "file": "exports/bellwatch/bellwatch.dbc6416d04af.glb",
+        "sha256": "dbc6416d04af4fcaa76cae1c7082f6aba875b436f175de13be9ec33ad7450024",
+        "bytes": 232808,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
@@ -34,10 +34,10 @@
     },
     "millhaven": {
       "title": "Millhaven working shore kit: deck tiles, boatshed, crane, mill wheel, stacks, houses (approved Field Notes plate)",
-      "version": 4,
+      "version": 7,
       "source": {
         "file": "src/millhaven/millhaven.studio.mjs",
-        "sha256": "172588b918b964f7c65fab124ffd446aded8d963345550ac07122db3a6a0bc22"
+        "sha256": "adf9bbf5218a1a9eddac3fb609b88fd21151d70fbd867b7d426a54ce7784e8fb"
       },
       "masters": [],
       "consumers": [
@@ -45,13 +45,13 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "da6fe04c9a72dcdb5235c62450b7bc78044b3a49bc134fee4100d423e7fa81be"
+        "rawSha256": "bd71f29cbee54edf02f2c0fc4e0bee613bd437461530660c13484b33dc2520b2"
       },
       "export": {
         "store": "repo",
-        "file": "exports/millhaven/millhaven.c286284d85c8.glb",
-        "sha256": "c286284d85c8ec100e246e24949a402a44df317bf9d634da0e9b8d3437254d3d",
-        "bytes": 203252,
+        "file": "exports/millhaven/millhaven.16b7838dc4a7.glb",
+        "sha256": "16b7838dc4a7c1b4c426e091fa2ddd085af25059c863e8ee13a467f84fc88ba5",
+        "bytes": 203336,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"

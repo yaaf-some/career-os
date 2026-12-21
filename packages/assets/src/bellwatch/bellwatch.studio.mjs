@@ -175,6 +175,18 @@ export default function build() {
     for (let k = 0; k < 4; k++)
       town.box(PAL.timber, [-1.1 + k * 0.4, y, BZ + 0.455], [0.05, 0.05, 0.91], { lean: 0.02, jit: 0.05 });
   }
+  // Pale knee braces reveal each arch against the dark covered span.
+  for (const y of [-1.68, -1.28]) {
+    for (let k = 0; k < 3; k++) {
+      const x = -1.1 + k * 0.4;
+      for (const side of [-1, 1]) {
+        town.box(PAL.trim, [x + 0.2 + side * 0.12, y, BZ + 0.76], [0.26, 0.06, 0.044], {
+          rot: [0, (side * Math.PI) / 4, 0],
+        });
+      }
+    }
+    town.box(PAL.trim, [-0.5, y, BZ + 0.85], [1.4, 0.068, 0.06]);
+  }
   // arched bents carrying a copper roof
   for (const side of [-1, 1])
     town.box(PAL.copper, [-0.5, -1.48 + side * 0.15, BZ + 0.93], [1.5, 0.36, 0.05], {
