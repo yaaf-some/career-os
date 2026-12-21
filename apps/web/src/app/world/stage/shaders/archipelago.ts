@@ -597,7 +597,11 @@ export function createArchipelago(
   const turf = attribute('aMoss', 'float').add(slopeUp.mul(0.65)).add(grain.mul(2.5));
   const moss = smoothstep(0.43, 0.74, turf).mul(smoothstep(0.7, 1.8, wy));
   const lichen = mix(vec3(0.09, 0.17, 0.035), vec3(0.29, 0.36, 0.09), slopeUp.add(grain));
-  const rock = mix(mix(bedrock, lichen, moss), vec3(0.016, 0.043, 0.065), wetBand);
+  // The high-tide moss follows the fractures and stays put between swells.
+  const fringe = smoothstep(0.18, 0.45, wy)
+    .mul(float(1).sub(smoothstep(0.58, 1.26, wy.add(grain.mul(3)))))
+    .mul(smoothstep(-0.07, 0.06, grain));
+  const rock = mix(mix(bedrock, lichen, moss.max(fringe)), vec3(0.016, 0.043, 0.065), wetBand);
 
   // Wind carries fine spray east. Both plumes and their broken ribbons live
   // in the opaque rock pass, bounded to the near side of the north ridge.
@@ -865,7 +869,17 @@ export function createArchipelago(
   puffMat.opacityNode = softEdge.mul(softEdge).mul(0.28);
   puffMat.colorNode = mix(uSkyHor.rgb, vec3(0.72, 0.8, 0.82), uDay.mul(0.45).add(0.25));
   const count = 10;
-  const puffs = new InstancedMesh(trackGeo(new PlaneGeometry(1, 1)), puffMat, count * sources.length);
+  const banks = [
+    [-16, -22],
+    [-11, -19],
+    [-4, -31],
+    [14, -21],
+  ];
+  const puffs = new InstancedMesh(
+    trackGeo(new PlaneGeometry(1, 1)),
+    puffMat,
+    count * (sources.length + banks.length),
+  );
   puffs.frustumCulled = false;
   mats.push(puffs);
   scene.add(puffs);
@@ -885,6 +899,18 @@ export function createArchipelago(
         );
         scl.set(size * (spray ? 1.4 : 1), size, 1);
         puffs.setMatrixAt(i * count + j, mat4.compose(pos, facing, scl));
+      }
+    }
+    // Broad, low billows share the spray draw. Keep the channel between the docks clear.
+    for (let i = 0; i < banks.length; i++) {
+      const [x, z] = banks[i];
+      for (let j = 0; j < count; j++) {
+        const age = (seconds * (0.029 + wind * 0.018) + j / count + i * 0.27) % 1;
+        const fade = Math.sin(age * Math.PI);
+        const curl = Math.sin(j * 13 + seconds * 0.23);
+        pos.set(x + (age - 0.5) * 12, 0.32 + 0.24 * curl, z + 1.5 * Math.cos(j * 7));
+        scl.set(10 * fade, (1.35 + 0.46 * curl) * fade, 1);
+        puffs.setMatrixAt((sources.length + i) * count + j, mat4.compose(pos, facing, scl));
       }
     }
     puffs.instanceMatrix.needsUpdate = true;
