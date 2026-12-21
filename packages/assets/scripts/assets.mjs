@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { buildWithStudio } from '../studio/build.mjs';
 import { syncConsumers } from './consumers.mjs';
 import {
   exportKey,
@@ -97,7 +98,7 @@ function cmdAdd(manifest, id, values) {
     masters: [],
     consumers: ['apps/web/public/models/[name]'],
   };
-  if (src.endsWith('.py') || src.endsWith('.kiln')) {
+  if (src.endsWith('.py') || src.endsWith('.kiln') || src.endsWith('.studio.mjs')) {
     const rel = `src/${id}/${basename(src)}`;
     mkdirSync(join(PKG_DIR, 'src', id), { recursive: true });
     copyFileSync(src, join(PKG_DIR, rel));
@@ -179,7 +180,10 @@ async function cmdBuild(manifest, id, values) {
 
   let rawPath = values.raw ? resolve(values.raw) : join(work, 'raw.glb');
   let builtWith = 'imported raw GLB';
-  if (!values.raw && source.endsWith('.kiln')) {
+  if (!values.raw && source.endsWith('.studio.mjs')) {
+    rawPath = join(work, 'raw.glb');
+    builtWith = await buildWithStudio(source, rawPath, work, id, values);
+  } else if (!values.raw && source.endsWith('.kiln')) {
     rawPath = join(work, 'raw.glb');
     builtWith = await buildWithKiln(source, rawPath, work, id, values);
   } else if (!values.raw) {
@@ -268,6 +272,10 @@ const { positionals, values } = parseArgs({
     raw: { type: 'string' },
     blender: { type: 'string' },
     kiln: { type: 'string' },
+    sculta: { type: 'string' },
+    hullyeah: { type: 'string' },
+    'no-hullyeah': { type: 'boolean' },
+    'allow-floating': { type: 'boolean' },
     res: { type: 'string' },
     'save-blend': { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },

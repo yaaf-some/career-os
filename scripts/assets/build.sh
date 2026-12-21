@@ -6,6 +6,7 @@
 #
 # The source registered for <id> decides the path (see docs/studio/asset-pipeline.md):
 #   src/<id>/<id>.kiln  Kiln model + atlas bake -> split lamp glass -> optimize
+#   src/<id>/<id>.studio.mjs  Sculta + contact check + Hullyeah + paint/AO (set SCULTA, HULLYEAH) -> optimize
 #   src/<id>/<id>.py    Blender (bpy) builder    -> optimize
 # Both end in the same glTF Transform stage, manifest entry and consumer sync (`pnpm assets`).
 set -eu

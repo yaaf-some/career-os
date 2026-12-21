@@ -1,0 +1,87 @@
+// Studio build: <id>.studio.mjs -> Sculta geometry -> Hullyeah conditioning (weld, LOD chain, collision
+// hulls) -> finish (flat paint, baked AO, anchors) -> raw GLB for the optimizer.
+
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { checkContacts } from './contact.mjs';
+import { finish } from './finish.mjs';
+
+function findTool(name, flag, env) {
+  for (const c of [flag, process.env[env], name].filter(Boolean)) {
+    const r = spawnSync(c, ['--version'], { encoding: 'utf8' });
+    if (r.status === 0) return { bin: c, version: (r.stdout || r.stderr).trim().split('\n')[0] };
+  }
+  throw new Error(
+    `${name} not found: install it from its GitHub release (check the sha256), then set ${env} or pass --${name}`,
+  );
+}
+
+function run(tool, args, what) {
+  const r = spawnSync(tool.bin, args, { encoding: 'utf8', maxBuffer: 1 << 28 });
+  if (r.status !== 0) throw new Error(`${what} failed:\n${r.stdout}\n${r.stderr}`);
+  return r.stdout + r.stderr;
+}
+
+export async function buildWithStudio(source, rawPath, work, id, values = {}) {
+  mkdirSync(work, { recursive: true });
+  const sculta = findTool('sculta', values.sculta, 'SCULTA');
+  const mod = await import(`${pathToFileURL(resolve(source)).href}?t=${Date.now()}`);
+  const piece = mod.default();
+  const scriptPath = join(work, `${id}.sculta`);
+  const partsPath = join(work, `${id}.parts.glb`);
+  writeFileSync(scriptPath, piece.sculta());
+  const log = run(sculta, ['eval', '--scene', '--no-strict', '-o', partsPath, scriptPath], 'Sculta');
+  if (!existsSync(partsPath)) throw new Error(`Sculta wrote nothing for ${id}`);
+  const parts = /parts=(\d+)/.exec(log)?.[1];
+
+  // nothing may float: every primitive has to touch the rest of the model or the water line
+  const contact = await checkContacts(partsPath);
+  if (contact.floating.length && !values['allow-floating']) {
+    const list = contact.floating
+      .map(
+        (f) =>
+          `  ${f.primitives} primitive(s) of ${f.part} at (${f.center.join(', ')}), ${f.nearest} from the nearest part, near (${(f.near ?? []).join(', ')})`,
+      )
+      .join('\n');
+    throw new Error(
+      `${id}: ${contact.floating.length} floating group(s) (game units, Y up):\n${list}\nSeat them, or pass --allow-floating if the gap is meant.`,
+    );
+  }
+
+  let hy = '';
+  if (!values['no-hullyeah']) {
+    // Hullyeah: weld check, LOD chain and collision hulls on the same parts. Sidecars stay in the work dir.
+    const hullyeah = findTool('hullyeah', values.hullyeah, 'HULLYEAH');
+    const lodPath = join(work, `${id}.lod.glb`);
+    const out = run(
+      hullyeah,
+      [
+        'eval',
+        '--in',
+        partsPath,
+        '-e',
+        'm = load("' +
+          partsPath +
+          '") | weld(preserve_parts=true) | lod(0.5, 0.25) | decompose(max_hulls=8, per_part=false)',
+        '--glb',
+        lodPath,
+      ],
+      'Hullyeah',
+    );
+    hy =
+      (/(WT=\S+).*?\n/.exec(out)?.[1] ?? '') +
+      ' ' +
+      (/lods: (.*)/.exec(out)?.[1] ?? '') +
+      ' ' +
+      (/hulls?:? ?(.*)/.exec(out)?.[0] ?? '');
+    hy = `${hullyeah.version}; ${hy.trim()}`;
+  }
+
+  const stats = await finish(partsPath, rawPath, { name: id, anchors: piece.anchors, seed: piece.seed ?? 1 });
+  console.log(
+    `${id}: Sculta ${parts} parts, ${contact.primitives} primitives all touching, ${stats.tris} tris (${stats.glow} glow); ${hy || 'no Hullyeah'}`,
+  );
+  return `Sculta ${sculta.version}${hy ? ` + Hullyeah` : ''} + studio finish`;
+}
