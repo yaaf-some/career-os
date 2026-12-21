@@ -25,7 +25,7 @@ import {
 } from 'three/webgpu';
 import { SEA_PROPS, type SeaPropPlacement, seaPropBob } from '../engine/seaPropsLayout';
 import { WAVE_COMPONENTS } from '../engine/swells';
-import { type Kit, type KitPrimitive, readKit } from '../glbKit';
+import { type Kit, type KitPrimitive, readKit } from '../pipelineGlb';
 import { createStylizedMaterial } from './stylizedMaterial';
 
 /**

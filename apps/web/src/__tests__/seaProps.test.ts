@@ -12,7 +12,7 @@ import {
   SEA_PROPS,
   seaPropBob,
 } from '@/app/world/stage/engine/seaPropsLayout';
-import { readKit } from '@/app/world/stage/glbKit';
+import { readKit } from '@/app/world/stage/pipelineGlb';
 import { bakeSeaProps } from '@/app/world/stage/shaders/seaProps';
 
 const glbPath = resolve(

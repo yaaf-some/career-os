@@ -43,4 +43,4 @@ All free and open source, run in the cloud with no GPU:
 
 - Blender's Python module (`bpy` wheel, run headless) builds the meshes, paints the atlas with NumPy and bakes AO by ray casts. `pnpm assets build seaprops` runs it like any other Blender source.
 - glTF Transform (meshopt compression, quantization, WebP through sharp) makes the one web file, as for every asset ([pipeline](../../packages/assets/README.md)).
-- In the game, a small GLB reader (`stage/glbKit.ts`) and the meshopt decoder that ships with Three.js load it, so no second copy of Three.js comes with `GLTFLoader`.
+- In the game, a small GLB reader (`stage/pipelineGlb.ts`) and the meshopt decoder that ships with Three.js load it, so no second copy of Three.js comes with `GLTFLoader`.

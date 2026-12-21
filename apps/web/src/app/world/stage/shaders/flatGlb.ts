@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry } from 'three/webgpu';
-import { readKit } from '../glbKit';
+import { readKit } from '../pipelineGlb';
 
 /**
  * Loads a pipeline GLB that ships no normals or textures as flat-shaded geometries, one per node name

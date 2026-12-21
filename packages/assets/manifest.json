@@ -91,6 +91,64 @@
         "textures": 1
       }
     },
+    "bellwatch": {
+      "title": "Bellwatch, the stilt village with the bell tower (approved Field Notes plate)",
+      "version": 2,
+      "source": {
+        "file": "src/bellwatch/bellwatch.studio.mjs",
+        "sha256": "ff600b786697d2c663d6df04db60604be6a3ea2b98c695c940880f6ee45eaae2"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "0d2fb5bbc4c9651f30a7ae73e4361e329e75a795481e79e30cd5dc4d689529ec"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/bellwatch/bellwatch.630bd2a865b0.glb",
+        "sha256": "630bd2a865b0b2a584838b56ba77bcaaa1e57b7971f553f2b606b9cb9f0c4aaf",
+        "bytes": 207616,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 1,
+        "primitives": 2,
+        "textures": 0
+      }
+    },
+    "millhaven": {
+      "title": "Millhaven working shore kit: deck tiles, boatshed, crane, mill wheel, stacks, houses (approved Field Notes plate)",
+      "version": 4,
+      "source": {
+        "file": "src/millhaven/millhaven.studio.mjs",
+        "sha256": "172588b918b964f7c65fab124ffd446aded8d963345550ac07122db3a6a0bc22"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "da6fe04c9a72dcdb5235c62450b7bc78044b3a49bc134fee4100d423e7fa81be"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/millhaven/millhaven.c286284d85c8.glb",
+        "sha256": "c286284d85c8ec100e246e24949a402a44df317bf9d634da0e9b8d3437254d3d",
+        "bytes": 203252,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 16,
+        "primitives": 23,
+        "textures": 0
+      }
+    },
     "trawler": {
       "title": "Working steam trawler (approved aft painting and proportion study)",
       "version": 6,
