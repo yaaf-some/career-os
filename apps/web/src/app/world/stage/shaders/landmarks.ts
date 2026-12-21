@@ -7,9 +7,11 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { BufferAttribute, BufferGeometry } from 'three/webgpu';
 import { type KitPart, type KitPlacement, readKit } from '../engine/glbKit';
 import { checkKitBudget, planKitWorld } from '../engine/kitWorld';
+import bellwatchLayout from '../models/bellwatch-layout.json';
 import layout from '../models/millhaven-layout.json';
 
 export const MILLHAVEN_LAYOUT: readonly KitPlacement[] = layout.pieces;
+export const BELLWATCH_LAYOUT: readonly KitPlacement[] = bellwatchLayout.pieces;
 
 export function kitGeometry(part: KitPart): BufferGeometry {
   const g = new BufferGeometry();
@@ -35,6 +37,8 @@ export type LandmarkModels = {
     triangles: number;
   };
   bytes: number;
+  /** Budget problems found by checkKitBudget for either town; empty when both fit. */
+  problems: string[];
 };
 
 const url = (file: string) => `/models/${file.split('/').pop()}`;
@@ -57,13 +61,17 @@ export async function loadLandmarks(): Promise<LandmarkModels> {
 /** Bellwatch as one model; Millhaven placed from its layout, merged to one mesh per material. */
 export async function buildLandmarks(bw: Uint8Array, mh: Uint8Array): Promise<LandmarkModels> {
   await MeshoptDecoder.ready;
-  const town = readKit(bw, MeshoptDecoder).get('bellwatch');
-  if (!town?.parts.paint) throw new Error('landmarks: bellwatch.glb has no paint mesh');
+  const bwPlan = planKitWorld(readKit(bw, MeshoptDecoder), { pieces: BELLWATCH_LAYOUT });
+  const bwOver = checkKitBudget(bwPlan);
+  if (bwOver.length) console.warn('bellwatch kit is over budget:', bwOver.join('; '));
+  const bwParts = bwPlan.chunks[0]?.parts ?? {};
+  if (!bwParts.paint) throw new Error('landmarks: bellwatch.glb has no paint mesh');
   const bellwatch = {
-    paint: kitGeometry(town.parts.paint),
-    glow: town.parts.glow ? kitGeometry(town.parts.glow) : null,
-    anchors: Object.entries(town.anchors).map(([key, at]) => ({ key, at })),
-    triangles: town.triangles,
+    paint: kitGeometry(bwParts.paint),
+    glow: bwParts.glow ? kitGeometry(bwParts.glow) : null,
+    // 'bell_tower:beacon' is named 'beacon' for the game, 'house_turret:chimney_0' 'chimney_0'
+    anchors: bwPlan.anchors.map((a) => ({ key: a.key.split(':').pop() as string, at: a.at })),
+    triangles: bwPlan.triangles,
   };
 
   const kit = readKit(mh, MeshoptDecoder);
@@ -87,6 +95,7 @@ export async function buildLandmarks(bw: Uint8Array, mh: Uint8Array): Promise<La
       triangles: merged.triangles + wheelPiece.triangles,
     },
     bytes: bw.byteLength + mh.byteLength,
+    problems: [...bwOver.map((p) => `bellwatch: ${p}`), ...over.map((p) => `millhaven: ${p}`)],
   };
 }
 

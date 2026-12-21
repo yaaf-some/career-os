@@ -13,3 +13,10 @@ A location is a layout file of placed pieces, not a model. A kit GLB holds many 
 - `skip` lists anchor-only pieces or ones drawn by their own code (the mill wheel).
 
 `kitMeshes.ts` turns a plan into Meshes and InstancedMeshes. `checkKitBudget` replaces the old single-file cap: per piece 3,500 triangles, per town 18,000 placed triangles, at most 6 chunks and 6 instanced types (`TOWN_BUDGET`). A new location is a layout file plus, only where needed, new pieces.
+
+## Towns on the kit system
+
+- **Millhaven**: 17 pieces, `stage/models/millhaven-layout.json`.
+- **Bellwatch**: 18 pieces (parametric stilt platforms, bell tower, covered bridge, berth stairs, six houses, ladder, gallery rail, berth and deck props), `stage/models/bellwatch-layout.json`. Measured against the single-model build on the same look-dev presets: draws unchanged (78/91 at 1920, 66/87 at 393), landmark triangles 31,534 to 31,408.
+- Each piece is contact-checked on its own, so it must touch the water line: pieces that stand on a deck are built with their floor at local z 0 and placed at deck height in the layout.
+- Last Watch and Sunken Sun are still single pieces.

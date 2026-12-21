@@ -5,10 +5,10 @@
   "assets": {
     "bellwatch": {
       "title": "Bellwatch, the stilt village with the bell tower (approved Field Notes plate)",
-      "version": 4,
+      "version": 5,
       "source": {
         "file": "src/bellwatch/bellwatch.studio.mjs",
-        "sha256": "73f6409e36d32c6055ef22ba8c862a0fb55ec5c228e854d08422cfb98b28b5fe"
+        "sha256": "17586b470ae03b2786ab0baf161cbbbf9a782df8fd2ccb0c297721fa92e36fc7"
       },
       "masters": [],
       "consumers": [
@@ -16,19 +16,19 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "e4c6bfe3a5f7a2c3c8d8fa4d6853e10bdd6f47819c3954193c6baba20f6986e6"
+        "rawSha256": "f531d43bb292edfb2d596e8636a14ac22ef1111a4bb7633ebb905d3d624afc33"
       },
       "export": {
         "store": "repo",
-        "file": "exports/bellwatch/bellwatch.dbc6416d04af.glb",
-        "sha256": "dbc6416d04af4fcaa76cae1c7082f6aba875b436f175de13be9ec33ad7450024",
-        "bytes": 232808,
+        "file": "exports/bellwatch/bellwatch.59058319cf1f.glb",
+        "sha256": "59058319cf1fa803143443e6a18ab8df188f26a2e9794c2fa65af6ee7af2aa40",
+        "bytes": 281220,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
         ],
-        "meshes": 1,
-        "primitives": 2,
+        "meshes": 18,
+        "primitives": 28,
         "textures": 0
       }
     },
