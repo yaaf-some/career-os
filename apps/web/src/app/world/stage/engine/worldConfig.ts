@@ -73,6 +73,9 @@ export type LookdevPresetId =
   | 'bell-marsh-day'
   | 'bell-marsh-night'
   | 'bell-marsh-storm'
+  | 'bellwatch-day'
+  | 'lastwatch-day'
+  | 'sunken-day'
   | 'saltworks-cannery-day'
   | 'saltworks-cannery-dusk'
   | 'galewatch-wreck-day'
@@ -330,6 +333,45 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     swell: 1,
     starry: false,
     defaultTimeSec: 24,
+  },
+  {
+    id: 'bellwatch-day',
+    label: 'Bellwatch Day',
+    boatX: -14.4,
+    boatZ: -20.5,
+    boatYaw: 0.72,
+    orbitYaw: -0.62,
+    orbitPitch: 0.39,
+    dayMix: 1,
+    swell: 0.1,
+    starry: false,
+    defaultTimeSec: 12,
+  },
+  {
+    id: 'lastwatch-day',
+    label: 'Last Watch Day',
+    boatX: -11,
+    boatZ: -19,
+    boatYaw: -0.2,
+    orbitYaw: 0.1,
+    orbitPitch: 0.3,
+    dayMix: 1,
+    swell: 0.1,
+    starry: false,
+    defaultTimeSec: 12,
+  },
+  {
+    id: 'sunken-day',
+    label: 'Sunken Sun Day',
+    boatX: 20,
+    boatZ: 9,
+    boatYaw: Math.PI / 2,
+    orbitYaw: Math.atan2(-12, 1),
+    orbitPitch: 0.26,
+    dayMix: 1,
+    swell: 0.1,
+    starry: false,
+    defaultTimeSec: 12,
   },
   {
     id: 'saltworks-cannery-day',
