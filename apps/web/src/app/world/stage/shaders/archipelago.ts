@@ -1172,6 +1172,28 @@ export function createArchipelago(
       onLandmarksReady?.();
     })
     .catch((err: unknown) => console.warn('Outposts did not load', err));
+  // Additional points of interest built from existing kits (saltworks-cannery, galewatch-wreck, cindercliff-hamlet).
+  void Promise.all([import('./poiGlb'), import('./kitMeshes')])
+    .then(async ([{ loadPois }, { buildKitGroup }]) => {
+      const built = await loadPois();
+      if (gone) return;
+      let totalTris = 0;
+      for (const { landmark, plan } of built) {
+        const { group, geos } = buildKitGroup(plan, { paint: townPaint, glow: winMat });
+        group.name = `poi:${landmark.id}`;
+        scene.add(group);
+        late.groups.push(group);
+        late.geos.push(...geos);
+        totalTris += plan.triangles;
+      }
+      document.documentElement.dataset.pois = 'ready';
+      document.documentElement.dataset.poisTris = String(totalTris);
+      onLandmarksReady?.();
+    })
+    .catch((err: unknown) => {
+      document.documentElement.dataset.pois = 'failed';
+      console.warn('POIs did not load', err);
+    });
   const disposeLandmarks = () => {
     gone = true;
 

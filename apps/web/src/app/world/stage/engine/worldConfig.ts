@@ -76,6 +76,12 @@ export type LookdevPresetId =
   | 'bellwatch-day'
   | 'lastwatch-day'
   | 'sunken-day'
+  | 'saltworks-cannery-day'
+  | 'saltworks-cannery-dusk'
+  | 'galewatch-wreck-day'
+  | 'galewatch-wreck-dusk'
+  | 'cindercliff-hamlet-day'
+  | 'cindercliff-hamlet-dusk'
   | 'boat-closeup';
 
 export type LookdevPreset = {
@@ -366,6 +372,82 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     swell: 0.1,
     starry: false,
     defaultTimeSec: 12,
+    id: 'saltworks-cannery-day',
+    label: 'Saltworks Cannery Day',
+    boatX: 22.0,
+    boatZ: -10.5,
+    boatYaw: Math.atan2(8.5, -4.0),
+    orbitYaw: Math.atan2(-8.5, 4.0),
+    orbitPitch: 0.26,
+    dayMix: 1,
+    swell: 0.12,
+    starry: false,
+    defaultTimeSec: 12,
+  },
+  {
+    id: 'saltworks-cannery-dusk',
+    label: 'Saltworks Cannery Dusk',
+    boatX: 22.0,
+    boatZ: -10.5,
+    boatYaw: Math.atan2(8.5, -4.0),
+    orbitYaw: Math.atan2(-8.5, 4.0),
+    orbitPitch: 0.26,
+    dayMix: 0.3,
+    swell: 0.22,
+    starry: false,
+    defaultTimeSec: 18,
+  },
+  {
+    id: 'galewatch-wreck-day',
+    label: 'Galewatch Wreck Day',
+    boatX: -25.0,
+    boatZ: -10.0,
+    boatYaw: Math.atan2(-8.5, -3.5),
+    orbitYaw: Math.atan2(8.5, 3.5),
+    orbitPitch: 0.26,
+    dayMix: 1,
+    swell: 0.12,
+    starry: false,
+    defaultTimeSec: 12,
+  },
+  {
+    id: 'galewatch-wreck-dusk',
+    label: 'Galewatch Wreck Dusk',
+    boatX: -25.0,
+    boatZ: -10.0,
+    boatYaw: Math.atan2(-8.5, -3.5),
+    orbitYaw: Math.atan2(8.5, 3.5),
+    orbitPitch: 0.26,
+    dayMix: 0.3,
+    swell: 0.22,
+    starry: false,
+    defaultTimeSec: 18,
+  },
+  {
+    id: 'cindercliff-hamlet-day',
+    label: 'Cindercliff Hamlet Day',
+    boatX: -21.0,
+    boatZ: 17.5,
+    boatYaw: Math.atan2(-8.5, 4.5),
+    orbitYaw: Math.atan2(8.5, -4.5),
+    orbitPitch: 0.26,
+    dayMix: 1,
+    swell: 0.12,
+    starry: false,
+    defaultTimeSec: 12,
+  },
+  {
+    id: 'cindercliff-hamlet-dusk',
+    label: 'Cindercliff Hamlet Dusk',
+    boatX: -21.0,
+    boatZ: 17.5,
+    boatYaw: Math.atan2(-8.5, 4.5),
+    orbitYaw: Math.atan2(8.5, -4.5),
+    orbitPitch: 0.26,
+    dayMix: 0.3,
+    swell: 0.22,
+    starry: false,
+    defaultTimeSec: 18,
   },
   {
     id: 'boat-closeup',
