@@ -264,15 +264,15 @@ export class Piece {
    * its piers and cliffs. `along` is the edge's axis ('x' or 'y'); strips root at z and hang `drop` down,
    * narrow at the tip. Each strip overlaps the deck edge a little so the contact check sees it seated.
    */
-  moss(a, b, edge, z, { along = 'x', drop = 0.75, gap = 0.1, side = 1 } = {}) {
+  moss(a, b, edge, z, { along = 'x', drop = 0.7, gap = 0.2, side = 1 } = {}) {
     const rng = this.rng;
     for (let t = a + gap / 2; t < b; t += gap * (0.7 + rng() * 0.8)) {
       const w = 0.04 + rng() * 0.07;
       const h = drop * (0.35 + rng() * 0.9);
       const col = rng() < 0.35 ? PAL.moss_light : PAL.moss;
-      const off = side * 0.012;
-      const c = along === 'x' ? [t, edge + off, z - h / 2 + 0.02] : [edge + off, t, z - h / 2 + 0.02];
-      const size = along === 'x' ? [w, 0.03, h] : [0.03, w, h];
+      const off = side * 0.004;
+      const c = along === 'x' ? [t, edge + off, z - h / 2 + 0.045] : [edge + off, t, z - h / 2 + 0.045];
+      const size = along === 'x' ? [w, 0.05, h] : [0.05, w, h];
       this.box(col, c, size, { taper: 0.5, rot: [Math.PI, 0, 0], jit: 0.07 });
     }
   }

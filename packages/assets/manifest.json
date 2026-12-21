@@ -16,13 +16,13 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "386ff45d058a5669055bdcf6a1bff9bf3539e2b50dfef937af6d5b14aca4f732"
+        "rawSha256": "14f474c744a040dc9db27d21a187add2e64525fad43baf5a4efab24b8b5a4dbd"
       },
       "export": {
         "store": "repo",
-        "file": "exports/bellwatch/bellwatch.a42da73cff40.glb",
-        "sha256": "a42da73cff40b77b35c2ee77fc63a014a855b65d55e249240a983b81b4e12fca",
-        "bytes": 253544,
+        "file": "exports/bellwatch/bellwatch.9a3ac0787b3b.glb",
+        "sha256": "9a3ac0787b3be5182e0d7dee9361dd6605b285ae840bd0a7cb9850306b491148",
+        "bytes": 230084,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
