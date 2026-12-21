@@ -67,6 +67,12 @@ export type LookdevPresetId =
   | 'drift-jetty'
   | 'bell-marsh'
   | 'storm'
+  | 'drift-jetty-day'
+  | 'drift-jetty-night'
+  | 'drift-jetty-storm'
+  | 'bell-marsh-day'
+  | 'bell-marsh-night'
+  | 'bell-marsh-storm'
   | 'boat-closeup';
 
 export type LookdevPreset = {
@@ -240,6 +246,84 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     swell: 0.15,
     starry: false,
     defaultTimeSec: 16,
+  },
+  {
+    id: 'drift-jetty-day',
+    label: 'Drift Jetty Day',
+    boatX: 9,
+    boatZ: 15,
+    boatYaw: (3 * Math.PI) / 4,
+    orbitYaw: -2.36,
+    orbitPitch: 0.28,
+    dayMix: 1,
+    swell: 0.1,
+    starry: false,
+    defaultTimeSec: 12,
+  },
+  {
+    id: 'drift-jetty-night',
+    label: 'Drift Jetty Night',
+    boatX: 9,
+    boatZ: 15,
+    boatYaw: (3 * Math.PI) / 4,
+    orbitYaw: -2.36,
+    orbitPitch: 0.28,
+    dayMix: 0,
+    swell: 0.15,
+    starry: true,
+    defaultTimeSec: 12,
+  },
+  {
+    id: 'drift-jetty-storm',
+    label: 'Drift Jetty Storm',
+    boatX: 9,
+    boatZ: 15,
+    boatYaw: (3 * Math.PI) / 4,
+    orbitYaw: -2.36,
+    orbitPitch: 0.28,
+    dayMix: 0.22,
+    swell: 1,
+    starry: false,
+    defaultTimeSec: 24,
+  },
+  {
+    id: 'bell-marsh-day',
+    label: 'Bell Marsh Day',
+    boatX: -16,
+    boatZ: 12,
+    boatYaw: -1.25,
+    orbitYaw: 1.25,
+    orbitPitch: 0.3,
+    dayMix: 1,
+    swell: 0.1,
+    starry: false,
+    defaultTimeSec: 12,
+  },
+  {
+    id: 'bell-marsh-night',
+    label: 'Bell Marsh Night',
+    boatX: -16,
+    boatZ: 12,
+    boatYaw: -1.25,
+    orbitYaw: 1.25,
+    orbitPitch: 0.3,
+    dayMix: 0,
+    swell: 0.15,
+    starry: true,
+    defaultTimeSec: 12,
+  },
+  {
+    id: 'bell-marsh-storm',
+    label: 'Bell Marsh Storm',
+    boatX: -16,
+    boatZ: 12,
+    boatYaw: -1.25,
+    orbitYaw: 1.25,
+    orbitPitch: 0.3,
+    dayMix: 0.22,
+    swell: 1,
+    starry: false,
+    defaultTimeSec: 24,
   },
   {
     id: 'boat-closeup',
