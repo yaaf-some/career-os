@@ -1096,7 +1096,7 @@ export function createArchipelago(
       // Warm reflected light on the limewash and coral. Keep dark openings dark.
       mat.emissiveNode = paint
         .mul(paint)
-        .mul(vec3(0.32, 0.3, 0.275))
+        .mul(vec3(0.15, 0.14, 0.125))
         .mul(mix(float(0.04), float(1), smoothstep(float(0.05), float(0.3), uDay)));
       mat.maskNode = visible;
       late.mats.push(mat);
