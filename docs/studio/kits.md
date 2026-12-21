@@ -24,3 +24,7 @@ A location is a layout file of placed pieces, not a model. A kit GLB holds many 
 ## Landscape kit
 
 `packages/assets/src/landscape` holds boulders (three variants), two sea stacks, drift logs, marsh tufts and shingle. `stage/models/landscape-layout.json` places 107 of them around the non-town islands (`cell: 48` chunks). Boulders are placed 18 to 26 times each, so the planner instances the two or three most common; the rest merge into culled chunks. It uses `LANDSCAPE_BUDGET` (24 chunks, 24,000 placed triangles). `landscape.test.ts` also checks that no boulder or stack sits on an island. Measured on the look-dev presets the kit adds about 8 draws in a full-bay view (cove-day 91 to 99 at 1920, 87 to 95 at 393). More landscape pieces (cliff faces, beach strips, pines) follow the same path: model a piece, add layout entries.
+
+## Points of interest from kits alone
+
+`stage/models/outposts-layout.json` places two small points of interest with no new modelling, mixing pieces from three kits (`bw:`, `mh:`, `ls:` prefixes, loaded by `shaders/outpostGlb.ts`): the **Netters' Camp** (a stilt house, a Millhaven cottage, a stair, berth with crates, barrels and a lamp, boulders, tufts, shingle, drift log) in the shallows west of stack-nw, and the **Drift Jetty** off stack-se. Together about 7,000 triangles and 21 placements, in one merged chunk; in a full-bay view they cost about 3 draws (cove-day 99 to 102 at 1920, 95 to 98 at 393). The look-dev preset `netters-camp` frames the camp. A third location is a handful of lines in that file.
