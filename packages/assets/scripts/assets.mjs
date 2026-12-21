@@ -6,6 +6,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { buildWithStudio } from '../studio/build.mjs';
+import { previewGlb } from '../studio/preview.mjs';
 import { syncConsumers } from './consumers.mjs';
 import {
   exportKey,
@@ -183,6 +184,15 @@ async function cmdBuild(manifest, id, values) {
   if (!values.raw && source.endsWith('.studio.mjs')) {
     rawPath = join(work, 'raw.glb');
     builtWith = await buildWithStudio(source, rawPath, work, id, values);
+    if (!values['no-preview']) {
+      // clay views of the raw model (Jolteon, optional): silhouette and framing before the game sees it
+      const shots = previewGlb(rawPath, join(work, 'preview'));
+      console.log(
+        shots
+          ? `${id}: clay preview\n  ${shots.join('\n  ')}`
+          : `${id}: no Jolteon, skipped the clay preview`,
+      );
+    }
   } else if (!values.raw && source.endsWith('.kiln')) {
     rawPath = join(work, 'raw.glb');
     builtWith = await buildWithKiln(source, rawPath, work, id, values);
@@ -276,6 +286,7 @@ const { positionals, values } = parseArgs({
     hullyeah: { type: 'string' },
     'no-hullyeah': { type: 'boolean' },
     'allow-floating': { type: 'boolean' },
+    'no-preview': { type: 'boolean' },
     res: { type: 'string' },
     'save-blend': { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
