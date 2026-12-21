@@ -17,6 +17,26 @@ import {
 import { BAY_ISLANDS, waterDepth } from '../app/world/stage/engine/sdf';
 
 describe('Bay at Dusk', () => {
+  it('brakes through zero into weaker reverse thrust with the bow steady', () => {
+    let boat = { ...createBoatState(), yaw: 0, vx: 3, speed: 3 };
+    const reverse = { active: true, dx: -1, dy: 0 };
+    boat = stepBoat(boat, reverse, null, 0, 1 / 60, 0, 0);
+    expect(boat.vx).toBeGreaterThan(2);
+    for (let i = 1; i < 150; i++) boat = stepBoat(boat, reverse, null, 0, 1 / 60, i / 60, 0);
+    expect(boat.vx).toBeLessThan(-1);
+    expect(boat.speed).toBeLessThan(1.6);
+    expect(boat.yaw).toBeCloseTo(0);
+  });
+
+  it('settles at the Bellwatch berth after a short approach', () => {
+    let boat: BoatState = { ...createBoatState(), x: SETTINGS_ANCHOR.x, z: SETTINGS_ANCHOR.z + 6 };
+    for (let i = 0; i < 900; i++) {
+      boat = stepBoat(boat, { active: false, dx: 0, dy: 0 }, SETTINGS_ANCHOR, 0, 1 / 60, i / 60, 0);
+    }
+    expect(Math.hypot(boat.x - SETTINGS_ANCHOR.x, boat.z - SETTINGS_ANCHOR.z)).toBeLessThan(0.16);
+    expect(boat.speed).toBe(0);
+  });
+
   it.each([SETTINGS_ANCHOR, CONTENT_ANCHOR])('sails out and back from $x without a false shelf', (dock) => {
     let boat: BoatState = { ...createBoatState(), ...dock };
     let previous = 0;

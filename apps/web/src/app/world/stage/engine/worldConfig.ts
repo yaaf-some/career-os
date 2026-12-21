@@ -41,7 +41,7 @@ export type WorldTuning = {
 export const DEFAULT_WORLD_TUNING: WorldTuning = {
   boat: {
     topSpeed: 3.6,
-    accel: 2.3,
+    accel: 2.0,
     drag: 1.05,
     turnRate: 2.75,
     bankAmount: 0.34,

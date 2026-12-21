@@ -49,6 +49,48 @@ async function fps(page: Page) {
 }
 
 test.describe('The Boat', () => {
+  test('a sharp joystick turn carries momentum and release coasts to rest', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.clock.install({ time: new Date('2026-06-01T12:00:00Z') });
+    await page.goto('/?stats&renderer=webgl');
+    expect(await settle(page)).toBe(true);
+    const stage = page.locator('.wl-stage');
+    await expect(stage).toHaveAttribute('data-speed', '0');
+    // Jump once to a fixed virtual instant after boot, even on a slow software renderer.
+    await page.clock.pauseAt(new Date('2026-06-01T13:00:00Z'));
+    const box = (await page.locator('.wl-bay-touch').boundingBox())!;
+    const x = box.x + box.width * 0.38;
+    const y = box.y + box.height * 0.79;
+    const sample = async (frames: number) => {
+      for (let i = 0; i < frames; i++) await page.clock.fastForward(48);
+      return stage.evaluate((el) => ({
+        yaw: Number(el.getAttribute('data-heading')),
+        speed: Number(el.getAttribute('data-speed')),
+      }));
+    };
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 46, y);
+    const departure = await sample(5);
+    const cruise = await sample(28);
+    expect(departure.speed).toBeGreaterThan(0.4);
+    expect(cruise.speed).toBeGreaterThan(departure.speed + 1);
+    await page.mouse.move(x, y - 46);
+    const entering = await sample(4);
+    const leaving = await sample(24);
+    expect(entering.yaw - cruise.yaw).toBeGreaterThan(0.2);
+    expect(entering.yaw - cruise.yaw).toBeLessThan(0.9);
+    expect(leaving.yaw - cruise.yaw).toBeGreaterThan(1.35);
+    expect(entering.speed).toBeGreaterThan(cruise.speed * 0.75);
+    await page.mouse.up();
+    const coast = await sample(12);
+    expect(coast.speed / leaving.speed).toBeGreaterThan(0.45);
+    expect(coast.speed / leaving.speed).toBeLessThan(0.7);
+    const stopped = await sample(100);
+    expect(stopped.speed).toBe(0);
+    expect(stopped.yaw).toBeCloseTo(leaving.yaw, 4);
+  });
+
   test('opens on the Boat with floats, hidden place list and passes axe', async ({ page }) => {
     await page.goto('/');
     await settle(page);

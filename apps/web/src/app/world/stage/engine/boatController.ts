@@ -116,7 +116,9 @@ export function stepBoat(
     const dist = Math.hypot(dx, dz);
     if (dist > 0.16) {
       wantMove = true;
-      const topSpeed = Math.min(tuning.topSpeed, Math.max(1.2, dist * 1.85));
+      // Keep the approach overdamped so release inside the arrival radius
+      // leaves less than one arrival radius of coasting distance.
+      const topSpeed = Math.min(tuning.topSpeed, dist * Math.min(tuning.accel / 4, tuning.drag));
       wantVx = (dx / dist) * topSpeed;
       wantVz = (dz / dist) * topSpeed;
     }
@@ -134,19 +136,28 @@ export function stepBoat(
 
   if (wantMove) {
     const wantYaw = Math.atan2(-wantVz, wantVx);
-    const diff = angleDiff(wantYaw, yaw);
+    const bearing = angleDiff(wantYaw, yaw);
+    const manual = joy.active && !returning;
+    const reverse = manual && Math.abs(bearing) > Math.PI * 0.78;
+    const diff = reverse ? angleDiff(wantYaw + Math.PI, yaw) : bearing;
     const speedFactor = 0.55 + 0.45 * Math.min(1, Math.hypot(vx, vz) / Math.max(0.5, tuning.topSpeed));
     const turn = diff * Math.min(1, clampDt * tuning.turnRate * speedFactor);
     yaw += turn;
     const targetBank = Math.max(-0.24, Math.min(0.24, diff * tuning.bankAmount));
     bank += (targetBank - bank) * Math.min(1, clampDt * 6);
-    const accel = Math.min(1, clampDt * (returning ? 4 : tuning.accel));
+    if (manual) {
+      const thrust = Math.hypot(wantVx, wantVz) * (reverse ? -0.42 : 1);
+      wantVx = Math.cos(yaw) * thrust;
+      wantVz = -Math.sin(yaw) * thrust;
+    }
+    const accel = 1 - Math.exp(-clampDt * (returning ? 4 : tuning.accel));
     vx += (wantVx - vx) * accel;
     vz += (wantVz - vz) * accel;
   } else {
     const drag = Math.exp(-clampDt * tuning.drag);
     vx *= drag;
     vz *= drag;
+    if (Math.hypot(vx, vz) < 0.025) vx = vz = 0;
     bank *= Math.exp(-clampDt * 5.5);
   }
 
