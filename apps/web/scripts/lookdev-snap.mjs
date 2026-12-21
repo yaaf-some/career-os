@@ -10,6 +10,9 @@
  *   pnpm lookdev:snap
  *   pnpm lookdev:snap --out /tmp/my-shots --presets cove-night,harbour --no-build
  *   pnpm lookdev:snap --port 5173 --no-server
+ *   pnpm lookdev:snap --landmarks --viewport 1440x900@1 --presets bellwatch-dusk,millhaven-day
+ *
+ * --format jpeg writes smaller JPEGs (quality 80). The painted towns load in every preset, so the snap always waits until they are in; --landmarks is accepted and ignored.
  */
 
 import { spawn } from 'node:child_process';
@@ -24,7 +27,14 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = resolve(__dirname, '..');
 const DEFAULT_PRESETS = ['cove-night', 'cove-day', 'cove-dusk', 'harbour', 'storm', 'boat-closeup'];
 const DEFAULT_PORT = 4174;
-const VIEWPORT = { width: 393, height: 852 };
+const VIEWPORT = { width: 393, height: 852, dpr: 2 };
+
+/** `390x844@3` -> { width: 390, height: 844, dpr: 3 } (dpr defaults to 1). */
+function parseViewport(raw) {
+  const m = /^(\d+)x(\d+)(?:@(\d+(?:\.\d+)?))?$/.exec(raw);
+  if (!m) throw new Error(`--viewport wants WxH or WxH@dpr, got "${raw}"`);
+  return { width: Number(m[1]), height: Number(m[2]), dpr: m[3] ? Number(m[3]) : 1 };
+}
 
 function parseArgs(argv) {
   const opts = {
@@ -37,6 +47,9 @@ function parseArgs(argv) {
     renderer: 'webgl',
     timeSec: 12,
     hud: false,
+    landmarks: true,
+    viewport: VIEWPORT,
+    format: 'png',
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -53,6 +66,9 @@ function parseArgs(argv) {
     else if (arg === '--renderer' && argv[i + 1]) opts.renderer = argv[++i];
     else if (arg === '--t' && argv[i + 1]) opts.timeSec = Number(argv[++i]) || 12;
     else if (arg === '--hud') opts.hud = true;
+    else if (arg === '--landmarks') opts.landmarks = true;
+    else if (arg === '--format' && argv[i + 1]) opts.format = argv[++i] === 'jpeg' ? 'jpeg' : 'png';
+    else if (arg === '--viewport' && argv[i + 1]) opts.viewport = parseViewport(argv[++i]);
   }
   return opts;
 }
@@ -110,8 +126,8 @@ async function main() {
 
     const browser = await chromium.launch({ headless: true, args: launchArgs });
     const context = await browser.newContext({
-      viewport: VIEWPORT,
-      deviceScaleFactor: 2,
+      viewport: { width: opts.viewport.width, height: opts.viewport.height },
+      deviceScaleFactor: opts.viewport.dpr,
       reducedMotion: 'no-preference',
     });
 
@@ -134,16 +150,28 @@ async function main() {
       const targetUrl = `${baseUrl}/?${qs.toString()}`;
       await page.goto(targetUrl, { waitUntil: 'networkidle' });
       await page.waitForSelector('main.wl[data-shown="live"]', { timeout: 20_000 });
+      if (opts.landmarks) {
+        await page.waitForFunction(() => document.documentElement.dataset.landmarks, null, {
+          timeout: 20_000,
+        });
+        const state = await page.evaluate(() => document.documentElement.dataset.landmarks);
+        if (state !== 'ready') errors.push(`landmarks ${state}`);
+      }
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
       const backend = await page.getAttribute('main.wl', 'data-backend');
-      const outPath = resolve(opts.outDir, `${preset}.png`);
-      await page.screenshot({ path: outPath });
+      const { drawCalls, landmarkTris } = await page.evaluate(() => ({
+        drawCalls: Number(document.documentElement.dataset.drawCalls ?? 0),
+        landmarkTris: Number(document.documentElement.dataset.landmarksTris ?? 0),
+      }));
+      const jpeg = opts.format === 'jpeg';
+      const outPath = resolve(opts.outDir, `${preset}.${jpeg ? 'jpg' : 'png'}`);
+      await page.screenshot(jpeg ? { path: outPath, type: 'jpeg', quality: 80 } : { path: outPath });
       await page.close();
 
-      results.push({ preset, backend, file: outPath, errors });
+      results.push({ preset, backend, drawCalls, landmarkTris, file: outPath, errors });
       console.log(
-        `Captured ${preset} (${backend}) -> ${outPath}${errors.length ? ` [${errors.length} errors]` : ''}`,
+        `Captured ${preset} (${backend}, ${drawCalls} draws) -> ${outPath}${errors.length ? ` [${errors.length} errors]` : ''}`,
       );
     }
 
@@ -152,7 +180,8 @@ async function main() {
     const manifest = {
       capturedAt: new Date().toISOString(),
       platform: platform(),
-      viewport: VIEWPORT,
+      viewport: opts.viewport,
+      landmarks: opts.landmarks,
       renderer: opts.renderer,
       timeSec: opts.timeSec,
       results,

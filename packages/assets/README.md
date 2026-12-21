@@ -53,6 +53,14 @@ One file per model, built for the Three.js game: deduplicated, welded, pruned, r
 them, become WebP at up to 2048 px. Named empties survive pruning (`keepLeaves`): they are the
 attachment points the game reads. The trawler (v2) goes from about 550 KB raw to 115 KB.
 
+Pruning keeps nodes that carry extras, so a model can mark spots the game needs (a lamp, a chimney top,
+a wheel axle) with an empty that has the custom property `waterline_anchor`; `blender/waterline_kit.py`
+does this for its `anchor()` calls. Shared helpers and the palette for painted models live in
+`blender/waterline_kit.py`; the look rules are in `docs/design/model-style.md`. A kit (like
+`millhaven`) exports one top-level node per piece, and the game places pieces from a layout file.
+
+If another engine is ever chosen, it gets a one-off decompress step then; the raw Blender export stays
+plain glTF.
 ### Trawler v2 (S2-02, #554)
 
 `src/trawler/trawler.studio.mjs` models the approved steam trawler painting

@@ -330,6 +330,10 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     brushTex,
     sentCount,
     repliedCount,
+    // Frozen frames (still pictures and ?lookdev) never loop: draw once more with the new models.
+    () => {
+      if (frozen) draw(frozenTime, 0);
+    },
   );
   geos.push(...arch.geos);
   mats.push(...arch.mats);
@@ -948,6 +952,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     renderPipe.render();
 
     const drawCalls = renderer.info?.render?.drawCalls ?? 0;
+    // Look-dev captures read this to compare draw calls between builds (lookdev-snap.mjs).
+    if (lookdev) document.documentElement.dataset.drawCalls = String(drawCalls);
     const snap: SceneTelemetry = {
       backend,
       fps: currentFps,
@@ -1200,6 +1206,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       envTarget.dispose();
       brushTex.dispose();
       booted.dispose();
+      arch.disposeLandmarks();
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
     },
