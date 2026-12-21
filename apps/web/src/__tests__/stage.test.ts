@@ -608,6 +608,17 @@ describe('Look-dev presets and live world tuning contract', () => {
     expect(explicit?.hideHud).toBe(false);
     expect(LOOKDEV_PRESETS.length).toBeGreaterThanOrEqual(6);
 
+    // Device timing: `live=1` runs the real loop; `day` and `swell` override the preset's light and sea.
+    expect(explicit?.live).toBe(false);
+    const live = parseLookdevParams('?lookdev=cove-day&live=1&day=0.22&swell=1');
+    expect(live?.live).toBe(true);
+    expect(live?.preset.id).toBe('cove-day');
+    expect(live?.preset.dayMix).toBe(0.22);
+    expect(live?.preset.swell).toBe(1);
+    const clamped = parseLookdevParams('?lookdev=cove-day&day=9&swell=nope');
+    expect(clamped?.preset.dayMix).toBe(1);
+    expect(clamped?.preset.swell).toBe(LOOKDEV_PRESETS.find((p) => p.id === 'cove-day')?.swell);
+
     const closeup = parseLookdevParams('?lookdev=boat-closeup');
     expect(closeup?.preset.id).toBe('boat-closeup');
     expect(closeup?.preset.camDistScale).toBeLessThan(0.5);

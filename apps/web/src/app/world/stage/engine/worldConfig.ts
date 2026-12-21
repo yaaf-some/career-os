@@ -345,6 +345,8 @@ export type LookdevConfig = {
   preset: LookdevPreset;
   timeSec: number;
   hideHud: boolean;
+  /** Run the real render loop (device timing) instead of one frozen frame. */
+  live: boolean;
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -368,7 +370,23 @@ export function parseLookdevParams(search: string): LookdevConfig | null {
   const parsedT = rawT !== null && rawT !== '' ? Number(rawT) : Number.NaN;
   const timeSec = Number.isFinite(parsedT) && parsedT >= 0 ? parsedT : preset.defaultTimeSec;
   const hideHud = params.get('hud') !== '1';
-  return { preset, timeSec, hideHud };
+  // `?live=1` keeps the preset's camera and boat but runs the real render loop, so a device can be
+  // timed (frozen look-dev frames never loop). `day` and `swell` (0..1) override the preset's light
+  // and sea, e.g. `day=0.22&swell=1` for the storm grade at any place.
+  const live = params.get('live') === '1';
+  const num01 = (key: string): number | null => {
+    const raw = params.get(key);
+    if (raw === null || raw === '') return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? clamp(n, 0, 1) : null;
+  };
+  const day = num01('day');
+  const sea = num01('swell');
+  const tuned =
+    day === null && sea === null
+      ? preset
+      : { ...preset, dayMix: day ?? preset.dayMix, swell: sea ?? preset.swell };
+  return { preset: tuned, timeSec, hideHud, live };
 }
 
 export type WorldTuningPatch = {

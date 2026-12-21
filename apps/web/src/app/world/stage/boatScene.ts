@@ -263,7 +263,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
 
   // --- Shared Reactive State & Uniforms ---
   const lookdev = opts.lookdev ?? null;
-  const frozen = opts.still || lookdev !== null;
+  const frozen = opts.still || (lookdev !== null && !lookdev.live);
   const frozenTime = lookdev?.timeSec ?? 0;
   // the model loads below can finish before `draw` exists; they only redraw once it does
   let drawReady = false;
@@ -1087,6 +1087,45 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   let frames = 0;
   let since = performance.now();
 
+  // `?lookdev=<preset>&live=1` times the real loop on a device: it skips a warm-up, collects frame
+  // times for a few seconds, then POSTs the summary to the page's own origin (`/__perf`), where a
+  // local capture server listens. Without a listener the POST just fails and nothing else changes.
+  const perf = (() => {
+    const WARM = 90;
+    const KEEP = 360;
+    const samples: number[] = [];
+    let seen = 0;
+    let done = false;
+    return {
+      sample(ms: number) {
+        if (done || ms <= 0) return;
+        if (++seen <= WARM) return;
+        samples.push(ms);
+        if (samples.length < KEEP) return;
+        done = true;
+        const sorted = [...samples].sort((a, b) => a - b);
+        const sum = samples.reduce((a, b) => a + b, 0);
+        const info = renderer.info?.render;
+        const report = {
+          preset: lookdev?.preset.id ?? '',
+          dayMix: lookdev?.preset.dayMix ?? 0,
+          swell: lookdev?.preset.swell ?? 0,
+          backend,
+          frames: samples.length,
+          avgMs: sum / samples.length,
+          p95Ms: sorted[Math.floor(sorted.length * 0.95)] ?? 0,
+          worstMs: sorted[sorted.length - 1] ?? 0,
+          dpr: drs.currentDpr,
+          drawCalls: info?.drawCalls ?? 0,
+          triangles: info?.triangles ?? 0,
+          viewport: `${window.innerWidth}x${window.innerHeight}@${window.devicePixelRatio}`,
+        };
+        document.documentElement.dataset.perf = JSON.stringify(report);
+        void fetch('/__perf', { method: 'POST', body: JSON.stringify(report) }).catch(() => {});
+      },
+    };
+  })();
+
   const unsubVis = booted.onVisibility((isHidden) => {
     hidden = isHidden;
     if (!isHidden) skipDrsFrames = 3;
@@ -1125,6 +1164,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       }
 
       draw(timer.getElapsed(), dt);
+      if (lookdev?.live) perf.sample(rawMs);
 
       frames++;
       const perfNow = performance.now();
