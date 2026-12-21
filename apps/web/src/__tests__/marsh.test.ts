@@ -8,6 +8,7 @@ describe('bell marsh', () => {
     expect(a.length).toBeGreaterThanOrEqual(20);
     expect(marshSpots()).toEqual(a);
     for (const s of a) {
+      expect(s.x).toBeLessThanOrEqual(0);
       const d = islandSdf(s.x, s.z);
       expect(d).toBeGreaterThanOrEqual(0.5);
       expect(d).toBeLessThanOrEqual(1.7);

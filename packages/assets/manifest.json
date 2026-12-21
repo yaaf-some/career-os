@@ -119,6 +119,35 @@
         "textures": 0
       }
     },
+    "sunken": {
+      "title": "Sunken Sun village",
+      "version": 3,
+      "source": {
+        "file": "src/sunken/sunken.studio.mjs",
+        "sha256": "583b47fc5f31780d7e21edf5820e5e5d75099e6d77d084af16b6ef3f9fdf5c7d"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "f10316396899bdc383ec4752ef96125f6fbdc0f600c1fd10bed78e58a37ed089"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/sunken/sunken.98df20163baf.glb",
+        "sha256": "98df20163baf7f8186e87f4d0d336e104e470443e981b05b5eef8cb104f7978f",
+        "bytes": 38988,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 1,
+        "primitives": 2,
+        "textures": 0
+      }
+    },
     "trawler": {
       "title": "Working steam trawler (approved aft painting and proportion study)",
       "version": 6,
