@@ -734,3 +734,14 @@ describe('WaterLine v2 Phase 4 zero default cards & fishing-only (#538)', () => 
     }
   });
 });
+
+describe('steam trawler GLB preview (S2-02)', () => {
+  it('points at the export the asset manifest records, and that file ships', () => {
+    const src = readFileSync(join(STAGE, 'shaders/trawlerGlb.ts'), 'utf8');
+    const url = /TRAWLER_GLB_URL = '([^']+)'/.exec(src)?.[1];
+    const manifest = JSON.parse(readFileSync(resolve(SRC, '../../../packages/assets/manifest.json'), 'utf8'));
+    const file: string = manifest.assets.trawler.export.file;
+    expect(url).toBe(`/models/${file.split('/').pop()}`);
+    expect(existsSync(resolve(SRC, '../public', `.${url}`))).toBe(true);
+  });
+});

@@ -88,7 +88,15 @@ export async function buildWithStudio(source, rawPath, work, id, values = {}) {
 
   const stats = await finish(partsPath, rawPath, {
     name: id,
-    pieces: pieces.map((p) => ({ name: p.name, seed: p.seed, anchors: p.anchors })),
+    pieces: pieces.map((p) => ({
+      name: p.name,
+      seed: p.seed,
+      anchors: p.anchors,
+      origin: p.origin,
+      pivot: p.pivot,
+    })),
+    fields: mod.fields ?? {},
+    ...(mod.finishOptions ?? {}), // e.g. { normals: false, levels: 48 } for a model the game shades flat
   });
   console.log(
     `${id}: Sculta ${parts} parts, ${contact.primitives} primitives all touching, ${stats.tris} tris (${stats.glow} glow); ${hy || 'no Hullyeah'}`,
