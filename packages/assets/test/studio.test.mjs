@@ -7,6 +7,7 @@ import { Document, NodeIO } from '@gltf-transform/core';
 import { checkContacts } from '../studio/contact.mjs';
 import { finish, parsePaint } from '../studio/finish.mjs';
 import { PAL, Piece } from '../studio/kit.mjs';
+import { joltScript, VIEWS } from '../studio/preview.mjs';
 
 test('kit writes one Sculta part per material, colour and jitter, applying rotations x, y then z', () => {
   const p = new Piece('t', 1);
@@ -153,4 +154,103 @@ test('contact check flags a spire that hovers above its roof and passes one buil
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('a colour field names its own part and parses back; loftX, tube and chain write Sculta shapes', () => {
+  assert.deepEqual(parsePaint('paint_fhull_j4'), {
+    mat: 'paint',
+    field: 'hull',
+    rgb: [0.5, 0.5, 0.5],
+    jit: 0.04,
+  });
+  const p = new Piece('boat', 1);
+  p.loftX(
+    0,
+    [
+      {
+        x: 0,
+        poly: [
+          [0, 0],
+          [1, 0],
+          [0, 1],
+        ],
+      },
+      {
+        x: 1,
+        poly: [
+          [0, 0],
+          [1, 0],
+          [0, 1],
+        ],
+      },
+    ],
+    { field: 'hull' },
+  );
+  p.tube(
+    PAL.rope,
+    [
+      [0, 0, 0],
+      [1, 0, 0],
+    ],
+    0.02,
+  );
+  p.chain(
+    PAL.rope,
+    [
+      [0, 0, 0],
+      [0.1, 0, 0],
+      [0.1, 0.1, 0],
+    ],
+    0.01,
+  );
+  const src = p.sculta();
+  assert.match(
+    src,
+    /boat__paint_fhull_j5_0 = \[loft\(.*\| rot\(90,0,0\) \| rot\(0,0,90\) \| move\(0,0,0\)\]/,
+  );
+  assert.match(src, /tube\(\[\(0,0,0\),\(1,0,0\)\],r=0\.02\)/);
+  assert.match(src, /mat\("paint_fhull_j5", color=\(0\.5020,0\.5020,0\.5020\)\)/);
+});
+
+test('finish paints a field per face and seats a pivot piece on an empty with the mesh on a child', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'studio-field-'));
+  try {
+    const doc = new Document();
+    const buf = doc.createBuffer();
+    const mat = doc.createMaterial('paint_fhull_j0');
+    const pos = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+    const prim = doc
+      .createPrimitive()
+      .setMaterial(mat)
+      .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(pos).setBuffer(buf));
+    const mesh = doc.createMesh('lamp__lamp_0').addPrimitive(prim);
+    doc.createScene('s').addChild(doc.createNode('lamp__lamp_0').setMesh(mesh));
+    const inPath = join(dir, 'in.glb');
+    const outPath = join(dir, 'out.glb');
+    await new NodeIO().write(inPath, doc);
+    await finish(inPath, outPath, {
+      pieces: [{ name: 'lamp', origin: [1, 2, 3], pivot: true }],
+      fields: { hull: () => [1, 0, 0] },
+    });
+    const out = await new NodeIO().read(outPath);
+    const root = out
+      .getRoot()
+      .listNodes()
+      .find((n) => n.getName() === 'lamp');
+    assert.deepEqual(root.getTranslation(), [1, 3, -2]);
+    assert.equal(root.getMesh(), null);
+    const child = root.listChildren()[0];
+    const col = child.getMesh().listPrimitives()[0].getAttribute('COLOR_0').getElement(0, []);
+    assert.ok(col[0] > 0.9 && col[1] < 0.05, 'the field colour (red) reaches COLOR_0');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('clay preview writes a Jolteon script that imports, frames and renders each view', () => {
+  assert.equal(VIEWS.length, 4);
+  const src = joltScript('/tmp/m.glb', VIEWS[1]);
+  assert.match(src, /import\("\/tmp\/m\.glb", as="hero"\)/);
+  assert.match(src, /frame\(hero, fill=0\.8, az=35, el=25\)/);
+  assert.match(src, /render\(engine="fast"/);
 });

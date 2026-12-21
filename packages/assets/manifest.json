@@ -63,30 +63,30 @@
     },
     "trawler": {
       "title": "Working steam trawler (approved aft painting and proportion study)",
-      "version": 1,
+      "version": 6,
       "source": {
-        "file": "src/trawler/trawler.py",
-        "sha256": "89f268fedbe70cc3a182a8195ff5f5ebd9bca1c0d5b75fe3e3de170b5f87de95"
+        "file": "src/trawler/trawler.studio.mjs",
+        "sha256": "7e8741a1cb4562227e82ceb7d9ba7a7307013ad37417a4392a9750724983ba8f"
       },
       "masters": [],
       "consumers": [
         "apps/web/public/models/[name]"
       ],
       "built": {
-        "with": "imported raw GLB",
-        "rawSha256": "f2d73fe142e5db59c4aa518e5482126a688c81bbef37d35ec74d644b8adb00a8"
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "a9a1529089f8779c4b29708f2ab2554bfffc01d1bbd6b744df58e050e8d181f2"
       },
       "export": {
         "store": "repo",
-        "file": "exports/trawler/trawler.a4c8c9465cec.glb",
-        "sha256": "a4c8c9465cec39e11d8002bac8572380ac9c053143d9ff4c2abad820dffcf510",
-        "bytes": 53516,
+        "file": "exports/trawler/trawler.a6241a624324.glb",
+        "sha256": "a6241a6243246b3b27de5ba99081a2d2f2de3e66d7c9d01d156ebc9c3766c2de",
+        "bytes": 118140,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
         ],
-        "meshes": 32,
-        "primitives": 32,
+        "meshes": 2,
+        "primitives": 4,
         "textures": 0
       }
     }

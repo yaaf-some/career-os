@@ -44,8 +44,9 @@ export async function optimize(rawGlb) {
   doc.getRoot().getAsset().generator = 'career-os assets (glTF Transform)';
 
   // keepExtras: named anchor empties (a lamp, a chimney top, a wheel axle) carry extras so the
-  // game can find them; plain prune() drops empty leaf nodes.
-  const steps = [dedup(), weld(), prune({ keepExtras: true })];
+  // game can find them, and named empties (lantern pivot, smoke, line tip) are attachment points;
+  // plain prune() drops empty leaf nodes.
+  const steps = [dedup(), weld(), prune({ keepExtras: true, keepLeaves: true })];
   if (doc.getRoot().listTextures().length > 0) {
     steps.push(
       textureCompress({
