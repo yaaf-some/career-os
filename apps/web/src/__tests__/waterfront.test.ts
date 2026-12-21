@@ -45,11 +45,8 @@ it('centres the wheel on its axle and lets its paddles reach the tide', () => {
   }
 });
 
-it('bakes reproducible shallow rocks on both shelves without marking the abyss', () => {
+it('bakes a reproducible SDF LUT with no stamped rock tiles (blue channel stays empty)', () => {
   const data = buildCoveSdfLutData(128);
-  const rocks = data.filter((_, i) => i % 4 === 2);
   expect(buildCoveSdfLutData(128).every((v, i) => v === data[i])).toBe(true);
-  expect(rocks.some((v, i) => v > 0 && i % 128 < 64)).toBe(true);
-  expect(rocks.some((v, i) => v > 0 && i % 128 >= 64)).toBe(true);
-  expect(rocks.slice(128 * 64).every((v) => v === 0)).toBe(true);
+  expect(data.filter((_, i) => i % 4 === 2).every((v) => v === 0)).toBe(true);
 });
