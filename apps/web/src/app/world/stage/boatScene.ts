@@ -728,7 +728,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     // Attenuate twilight by cloud cover before mixing so storm skies stay cold gunmetal-slate
     // instead of inheriting magenta/coral dusk tint.
     const twilight = phase * (1 - sw);
-    const overcast = 1 - sw * 0.3;
+    const overcast = 1 - sw * 0.1;
 
     uSkyTop.value.setRGB(
       lerp(lerp(0.014, 0.088, d), 0.095, twilight) * overcast,
@@ -745,7 +745,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     // Clear starry post-send nights thin coastal mist slightly; overdue swell thickens heavy sea fog
     const clearStarryNight = st && sw < 0.25 && d < 0.55;
     const baseFogDensity =
-      (clearStarryNight ? 0.013 : lerp(0.023, 0.016, d) + sw * 0.012) * activeTuning.ocean.fogScale;
+      (clearStarryNight ? 0.013 : lerp(0.023, 0.016, d) + sw * 0.006) * activeTuning.ocean.fogScale;
     uFogDensity.value = baseFogDensity;
     uHeightFogDensity.value = baseFogDensity / 5.2;
 
@@ -780,7 +780,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       lerp(0.84, 0.88, d) * (1 - twilight * 0.35) + 0.48 * (twilight * 0.35),
     );
     sunLight.intensity = lerp(0.56, 1.15, d) * overcast;
-    hemi.intensity = lerp(0.46, 0.85, d) * (1 - sw * 0.08) + sw * 0.14;
+    hemi.intensity = lerp(0.46, 0.85, d) * (1 - sw * 0.08) + sw * 0.26;
     scene.environmentIntensity = lerp(0.2, 0.46, d) * (1 - sw * 0.2);
     return twilight;
   };

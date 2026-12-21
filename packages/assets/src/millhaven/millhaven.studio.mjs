@@ -138,7 +138,7 @@ export default function build() {
     p.archRoof('copper', [0, 0, WALL], R, D, { seg: 7 });
     // the front: open doors below, a glazed fan in the arch with dark glazing bars
     // Dimmer than the small windows: the fan is the biggest lit area in the bay and bloomed to a white disc.
-    p.halfDisc(0x9a6a28, [0, -D / 2 + 0.06, WALL + 0.02], R - 0.14, 0.03, { seg: 8, mat: 'glow' });
+    p.halfDisc(0x6e4a1e, [0, -D / 2 + 0.06, WALL + 0.02], R - 0.14, 0.03, { seg: 8, mat: 'glow' });
     p.box(PAL.timber_dark, [0, -D / 2 + 0.03, WALL + 0.02], [W - 0.1, 0.06, 0.1], { jit: 0.04 });
     for (let k = 0; k < 5; k++) {
       const a = (PI * (k + 1)) / 6;
