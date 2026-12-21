@@ -91,6 +91,7 @@ import { createBoidsSystem } from './shaders/boidsCompute';
 import { buildDryHullMask } from './shaders/dryHullMask';
 import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
+import type { SeaPropsRig } from './shaders/seaProps';
 import { createSkyAndBeam } from './shaders/skyAndBeams';
 import { createBrushstrokeTexture } from './shaders/stylizedMaterial';
 import { type GlbTrawler, swapInGlbTrawler } from './shaders/trawlerGlb';
@@ -389,7 +390,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   scene.add(boatGroup);
 
   // --- 4b. Sea props kit, loaded before the first frame so captures are stable ---
-  let seaProps: { dispose: () => void } | null = null;
+  let seaProps: SeaPropsRig | null = null;
   try {
     const { createSeaProps, SEA_PROPS_URL } = await import('./shaders/seaProps');
     seaProps = await createSeaProps(scene, SEA_PROPS_URL, {
@@ -494,10 +495,11 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const buoyPool: BuoyVisual[] = [];
   for (let i = 0; i < 6; i++) {
     const group = new Group();
-    const cork = new Mesh(buoyGeo, corkMat);
+    // the kit's can buoy when it loaded, else the lathe float
+    const cork = seaProps?.buoy() ?? new Mesh(buoyGeo, corkMat);
     cork.castShadow = true;
     const beacon = new Mesh(trackGeo(new SphereGeometry(0.065, 8, 8)), corkMat);
-    beacon.position.y = 0.27;
+    beacon.position.y = seaProps ? 0.8 : 0.27;
     group.add(cork, beacon);
     const fish: Mesh[] = [];
     for (let f = 0; f < 4; f++) {

@@ -58,6 +58,8 @@ export type SeaPropsUniforms = {
 export type SeaPropsRig = {
   mesh: Mesh;
   triangles: number;
+  /** A fresh mesh of the can buoy (shared geometry and material) for the job-backed buoy pool. */
+  buoy: () => Mesh;
   dispose: () => void;
 };
 
@@ -222,6 +224,21 @@ export async function createSeaProps(scene: Scene, url: string, u: SeaPropsUnifo
   if (baseColor) mat.colorNode = baseColor.add(lamp);
   mat.mrtNode = mrt({ emissive: lamp });
 
+  // The job buoys in the bay are a pooled gameplay object that moves on its own, so it gets the kit's
+  // can buoy as a plain mesh (same atlas, AO and lamp glow, no swell: its group is placed by the pool).
+  const buoyMat = mat.clone();
+  buoyMat.positionNode = null;
+  const buoyBake = bakeSeaProps(kit, [{ kind: 'can_buoy', x: 0, z: 0, yaw: 0, scale: 1 }]);
+  const buoyGeo = new BufferGeometry();
+  buoyGeo.setAttribute('position', new BufferAttribute(buoyBake.position, 3));
+  buoyGeo.setAttribute('normal', new BufferAttribute(buoyBake.normal, 3));
+  buoyGeo.setAttribute('uv', new BufferAttribute(buoyBake.uv, 2));
+  buoyGeo.setAttribute('aAo', new BufferAttribute(buoyBake.ao, 1));
+  buoyGeo.setAttribute('aGlow', new BufferAttribute(buoyBake.glow, 1));
+  buoyGeo.setAttribute('aPivot', new BufferAttribute(buoyBake.pivot, 4));
+  buoyGeo.setIndex(new BufferAttribute(buoyBake.index, 1));
+  buoyGeo.computeBoundingSphere();
+
   const mesh = new Mesh(geo, mat);
   mesh.name = 'sea-props';
   mesh.castShadow = true;
@@ -232,10 +249,17 @@ export async function createSeaProps(scene: Scene, url: string, u: SeaPropsUnifo
   return {
     mesh,
     triangles: baked.triangles,
+    buoy: () => {
+      const m = new Mesh(buoyGeo, buoyMat);
+      m.castShadow = true;
+      return m;
+    },
     dispose: () => {
       scene.remove(mesh);
       geo.dispose();
       mat.dispose();
+      buoyGeo.dispose();
+      buoyMat.dispose();
       atlas.dispose();
     },
   };
