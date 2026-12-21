@@ -1131,6 +1131,7 @@ export function createArchipelago(
       late.groups.push(group);
       late.geos.push(...geos);
       document.documentElement.dataset.landscapeTris = String(plan.triangles);
+      onLandmarksReady?.();
     })
     .catch((err: unknown) => console.warn('Landscape kit did not load', err));
   // Points of interest placed from kit pieces alone (outposts-layout.json).
@@ -1142,12 +1143,18 @@ export function createArchipelago(
       scene.add(group);
       late.groups.push(group);
       late.geos.push(...geos);
+      onLandmarksReady?.();
     })
     .catch((err: unknown) => console.warn('Outposts did not load', err));
   const disposeLandmarks = () => {
     gone = true;
 
-    for (const g of late.groups) g.removeFromParent();
+    for (const g of late.groups) {
+      for (const child of g.children) {
+        if (child instanceof InstancedMesh) child.dispose();
+      }
+      g.removeFromParent();
+    }
     pinesGone = true;
     pineModel.geo?.dispose();
     for (const g of late.geos) g.dispose();

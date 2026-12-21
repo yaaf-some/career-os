@@ -61,7 +61,11 @@ export async function loadLandmarks(): Promise<LandmarkModels> {
 /** Bellwatch as one model; Millhaven placed from its layout, merged to one mesh per material. */
 export async function buildLandmarks(bw: Uint8Array, mh: Uint8Array): Promise<LandmarkModels> {
   await MeshoptDecoder.ready;
-  const bwPlan = planKitWorld(readKit(bw, MeshoptDecoder), { pieces: BELLWATCH_LAYOUT });
+  // These loaders consume a single merged paint/glow pair, including frequently repeated props.
+  const bwPlan = planKitWorld(readKit(bw, MeshoptDecoder), {
+    instanceFrom: Infinity,
+    pieces: BELLWATCH_LAYOUT,
+  });
   const bwOver = checkKitBudget(bwPlan);
   if (bwOver.length) console.warn('bellwatch kit is over budget:', bwOver.join('; '));
   const bwParts = bwPlan.chunks[0]?.parts ?? {};
@@ -75,15 +79,17 @@ export async function buildLandmarks(bw: Uint8Array, mh: Uint8Array): Promise<La
   };
 
   const kit = readKit(mh, MeshoptDecoder);
-  const plan = planKitWorld(kit, { pieces: MILLHAVEN_LAYOUT, skip: ['wheel'] });
-  const over = checkKitBudget(plan);
-  if (over.length) console.warn('millhaven kit is over budget:', over.join('; '));
+  const plan = planKitWorld(kit, { instanceFrom: Infinity, pieces: MILLHAVEN_LAYOUT, skip: ['wheel'] });
   const merged = { parts: plan.chunks[0]?.parts ?? {}, anchors: plan.anchors, triangles: plan.triangles };
   const wheelPiece = kit.get('wheel');
   const wheelAt = MILLHAVEN_LAYOUT.find((e) => e.piece === 'wheel')?.at;
   if (!merged.parts.paint || !wheelPiece?.parts.paint || !wheelAt) {
     throw new Error('landmarks: millhaven.glb is missing its paint mesh or wheel');
   }
+  // The wheel is rendered separately, but still spends the town's triangle budget.
+  const triangles = plan.triangles + wheelPiece.triangles;
+  const over = checkKitBudget({ ...plan, triangles });
+  if (over.length) console.warn('millhaven kit is over budget:', over.join('; '));
   return {
     bellwatch,
     millhaven: {
@@ -92,7 +98,7 @@ export async function buildLandmarks(bw: Uint8Array, mh: Uint8Array): Promise<La
       wheel: kitGeometry(wheelPiece.parts.paint),
       wheelAt,
       anchors: merged.anchors,
-      triangles: merged.triangles + wheelPiece.triangles,
+      triangles,
     },
     bytes: bw.byteLength + mh.byteLength,
     problems: [...bwOver.map((p) => `bellwatch: ${p}`), ...over.map((p) => `millhaven: ${p}`)],
