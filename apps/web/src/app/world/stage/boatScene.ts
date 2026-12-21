@@ -90,6 +90,7 @@ import { createArchipelago } from './shaders/archipelago';
 import { createBoidsSystem } from './shaders/boidsCompute';
 import { buildDryHullMask } from './shaders/dryHullMask';
 import { loadFishGeometry } from './shaders/fishGlb';
+import { loadLeviathanParts } from './shaders/leviathanGlb';
 import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
 import type { SeaPropsRig } from './shaders/seaProps';
@@ -449,9 +450,19 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   );
   leviathanMat.emissiveNode = uLeviathanGlow;
   leviathanMat.opacityNode = mix(float(0.42), float(0.95), float(1).sub(uDay));
+  // head, ridged body segments and a fluked tail when the model loaded, else the octahedron chain
+  const leviathanParts = await loadLeviathanParts();
   const segGeo = trackGeo(new OctahedronGeometry(1, 1));
+  if (leviathanParts) for (const g of Object.values(leviathanParts)) trackGeo(g);
   for (let i = 0; i < leviathanSegCount; i++) {
-    const m = new Mesh(segGeo, leviathanMat);
+    const part = !leviathanParts
+      ? segGeo
+      : i === 0
+        ? leviathanParts.head
+        : i === leviathanSegCount - 1
+          ? leviathanParts.tail
+          : leviathanParts.body;
+    const m = new Mesh(part, leviathanMat);
     m.renderOrder = 0;
     scene.add(m);
     leviathanSegs.push(m);

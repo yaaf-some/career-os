@@ -32,6 +32,35 @@
         "textures": 0
       }
     },
+    "leviathan": {
+      "title": "Deep leviathan: head, ridged body segment and fluked tail",
+      "version": 1,
+      "source": {
+        "file": "src/leviathan/leviathan.studio.mjs",
+        "sha256": "b9d5724d026cc1f70af5b796b1f9295d5561f32db2bd92253f7fef8c1350c76c"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "cac67705056cb56bba27da889cc861be23bfedce00ebd6b3f261b6a41fb91f41"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/leviathan/leviathan.9caa8cc6711f.glb",
+        "sha256": "9caa8cc6711fd2952c3ca1263a32f2c057e4c86a3c3af83942b31a3262986870",
+        "bytes": 6852,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 3,
+        "primitives": 3,
+        "textures": 0
+      }
+    },
     "seaprops": {
       "title": "Sea props kit: buoys, nets, rocks and markers (painted atlas, one material)",
       "version": 7,
