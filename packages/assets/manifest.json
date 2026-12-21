@@ -92,10 +92,10 @@
     },
     "landscape": {
       "title": "Landscape kit: boulders, sea stacks, drift logs, marsh tufts, shingle",
-      "version": 8,
+      "version": 9,
       "source": {
         "file": "src/landscape/landscape.studio.mjs",
-        "sha256": "87369294eb6cf3939118175ebff301927f4f1c8143cf91c1ef95d39a089ed388"
+        "sha256": "5b5052a777be4a843852ae7ddae34eeda219732bfb94d7852ff86ef9321c1f4a"
       },
       "masters": [],
       "consumers": [
@@ -103,13 +103,13 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "8f4684898f7f4096a5607834d0426adddf90ff55f6ff6e11ec045e330422b138"
+        "rawSha256": "e1494782e22e41d28ff973ee07c3363592a60ee6218c54bde39b1bd2d30a7b66"
       },
       "export": {
         "store": "repo",
-        "file": "exports/landscape/landscape.cafab174f257.glb",
-        "sha256": "cafab174f25708d5470ab3a9aa3703e3e01c2c386e3de07794a8ee27d2febd73",
-        "bytes": 94344,
+        "file": "exports/landscape/landscape.333f4685ef3e.glb",
+        "sha256": "333f4685ef3e60b4da6f975aec5c18e120bd3619eb722cc93bd1a604ab86e236",
+        "bytes": 94360,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
