@@ -19,6 +19,8 @@ Sculta (shapes) → contact check → Hullyeah (weld, LODs, hulls) → `finish.m
 | Shoot, phone portrait | `pnpm lookdev:snap --out <dir> --presets <a,b>` (default viewport is 393 portrait) |
 | Shoot, desktop | `pnpm lookdev:snap --out <dir> --viewport 1920x1080@1 --presets <a,b> --no-build` |
 
+Device frame time: `?lookdev=<preset>&live=1[&day=0..1&swell=0..1]` keeps the preset's camera but runs the real render loop, skips 90 frames, times the next 360 and POSTs `{avgMs, p95Ms, worstMs, dpr, drawCalls, triangles, viewport}` to `/__perf` on the page's own origin (also in `<html data-perf>`). Serve a `VITE_DEMO_MODE=true` build from a small local server that records that POST, then open the URL in the phone's Safari with `xcrun devicectl device process launch --device <id> --terminate-existing --payload-url <url> com.apple.mobilesafari` (the Mac's Wi-Fi address; never commit it). Frame times cap at vsync (16.7 ms), so read `dpr` (the render-scale governor) and `worstMs` for headroom. Storm grade is `day=0.22&swell=1`.
+
 Presets: `cove-day`, `cove-dusk`, `cove-night`, `harbour`, `bellwatch-dusk`, `millhaven-day`, `sunken-dusk`, `netters-camp`, `lastwatch-dusk`, `drift-jetty`, `bell-marsh`, `storm`, `boat-closeup`. Pass `--no-build` only when the web build is already current; a stale build gives frames that ignore your change (this cost an hour once). `errors: []` in `<dir>/manifest.json` means no console errors. Kill the snap server with `pkill -f "vite.*4174"` before a re-run.
 
 ## Work loop
