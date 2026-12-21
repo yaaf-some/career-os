@@ -1044,6 +1044,7 @@ export function createArchipelago(
       sunken.mat = mat;
       sunken.geos.push(model.paint);
       if (model.glow) sunken.geos.push(model.glow);
+      onLandmarksReady?.();
     })
     .catch((err: unknown) => console.warn('Sunken Sun did not load', err));
   const disposeLandmarks = () => {

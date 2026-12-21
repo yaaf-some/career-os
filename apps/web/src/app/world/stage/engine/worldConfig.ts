@@ -178,7 +178,7 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     boatX: 16,
     boatZ: 9,
     boatYaw: Math.PI / 2,
-    orbitYaw: -0.45,
+    orbitYaw: Math.atan2(-12, 1),
     orbitPitch: 0.26,
     dayMix: 0.3,
     swell: 0.2,
