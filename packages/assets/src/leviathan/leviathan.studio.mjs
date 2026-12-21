@@ -52,18 +52,16 @@ function body() {
     ],
     { jit: 0.03 },
   );
-  // dorsal ridge: a swept spine standing in the x-z plane, rooted in the back
-  p.extrude(
-    RIDGE,
-    [
-      [-0.7, 0.7],
-      [0.7, 0.7],
-      [0.05, 1.5],
-    ],
-    -0.05,
-    0.05,
-    { rot: [Math.PI / 2, 0, 0], jit: 0.03 },
-  );
+  // dorsal crest: a low rounded swell with the same height at both ends, so ten segments read as one
+  // continuous spine rather than a row of saw teeth
+  const crest = [];
+  for (let i = 0; i <= 8; i++) {
+    const x = -1 + i / 4;
+    crest.push([x, 0.72 + 0.34 * Math.cos((x * Math.PI) / 2) ** 2]);
+  }
+  crest.unshift([-1, 0.5]);
+  crest.push([1, 0.5]);
+  p.extrude(RIDGE, crest, -0.14, 0.14, { rot: [Math.PI / 2, 0, 0], jit: 0.02 });
   return p;
 }
 
