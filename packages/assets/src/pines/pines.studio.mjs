@@ -19,7 +19,8 @@ function pine() {
     { z: 0.72, r: 0.29, h: 0.45, c: NEEDLE, seg: 6 },
     { z: 1.0, r: 0.2, h: 0.44, c: NEEDLE, seg: 5 },
   ];
-  for (const t of tiers) p.cyl(t.c, [0, 0, t.z], t.r, 0.012, t.h, { seg: t.seg, rot: [0, 0, 0.3], jit: 0.07 });
+  for (const t of tiers)
+    p.cyl(t.c, [0, 0, t.z], t.r, 0.012, t.h, { seg: t.seg, rot: [0, 0, 0.3], jit: 0.07 });
   return p;
 }
 

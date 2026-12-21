@@ -33,11 +33,15 @@ export default function build() {
     if (planks) p.deck(-1.0, 1.0, -0.6, 0.6, DECK, { plank: 0.2 });
     // under buildings: one rough slab, nobody sees the boards
     else p.box(PAL.timber_grey, [0, 0, DECK], [2.0, 1.2, 0.07], { jit: 0.05 });
-    for (const x of [-0.9, 0.0, 0.9])
+    // Four corner posts carry each tile. Keep the centre bay open under the deck.
+    for (const x of [-0.9, 0.9])
       for (const y of [-0.5, 0.5]) p.piling(x, y, DECK - 0.03, { thick: y < 0 ? 0.11 : 0.1 });
     for (const y of [-0.6, 0.6])
       p.box(PAL.timber_dark, [0, y, DECK - 0.08], [2.04, 0.08, 0.1], { jit: 0.04 });
     if (edge) {
+      // Leave the tyre and the top of the coping clear.
+      p.moss(-0.98, -0.15, -0.64, DECK - 0.07, { side: -1, drop: 0.39, gap: 0.14 });
+      p.moss(0.24, 0.96, -0.64, DECK - 0.07, { side: -1, drop: 0.28, gap: 0.15 });
       // the quay edge: trim board, bollards, a tyre fender and one braced bay
       p.box(PAL.trim, [0, -0.62, DECK + 0.01], [2.04, 0.04, 0.08], { jit: 0.05 });
       for (const x of [-0.55, 0.6]) {
@@ -185,6 +189,22 @@ export default function build() {
         });
       }
     }
+    // Painted sheer strakes pick out the open hull against the dark doorway.
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const t = (i + 0.5) / 3;
+        p.box(
+          PAL.red_cloth,
+          [side * 0.38 * (1 - 0.75 * t ** 2), 0.6 - t * 1.68, 0.78 + 0.12 * t],
+          [0.065, 0.6, 0.085],
+          {
+            rot: [-0.071, 0, -side * 0.34 * t],
+          },
+        );
+      }
+    }
+    p.box(PAL.trim, [0, -1.09, 0.6], [0.09, 0.1, 0.77], { jit: 0.04 });
+    p.box(PAL.trim, [0, -1.09, 0.89], [0.25, 0.1, 0.08]);
     // planking on the stern half only: still being built
     for (const sx of [-1, 1])
       [0.38, 0.52].forEach((z, k) => {
@@ -447,6 +467,25 @@ export default function build() {
       for (const z of [0.05, 0.19]) p.cyl(PAL.iron, [x, y, z], 0.09, 0.09, 0.02, { seg: 8, jit: 0.02 });
     }
     p.ring(PAL.rope, [-0.2, -0.05, 0.03], 0.09, 0.03, { seg: 10, tseg: 3 });
+  }
+
+  // A striped cloth awning on four posts over a stall, sloping toward the bay (Millhaven board)
+  {
+    const p = piece('awning', 94);
+    for (const [x, y, h] of [
+      [-0.52, 0.28, 0.6],
+      [0.52, 0.28, 0.6],
+      [-0.52, -0.28, 0.5],
+      [0.52, -0.28, 0.5],
+    ])
+      p.box(PAL.timber_dark, [x, y, h / 2], [0.035, 0.035, h], { jit: 0.04 });
+    for (let k = 0; k < 5; k++) {
+      p.box(k % 2 ? PAL.cream_cloth : PAL.red_cloth, [-0.42 + k * 0.21, 0, 0.56], [0.21, 0.66, 0.025], {
+        rot: [-0.17, 0, 0],
+        jit: 0.03,
+      });
+    }
+    p.box(PAL.timber, [0, 0, 0.2], [1.08, 0.62, 0.05], { jit: 0.05 }); // the stall board
   }
 
   return pieces;

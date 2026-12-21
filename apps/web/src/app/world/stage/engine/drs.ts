@@ -16,7 +16,15 @@ export class ThermalDrsController {
   private fastStreak = 0;
   private rollingSum = 0;
 
-  constructor(devicePixelRatio: number) {
+  constructor(
+    devicePixelRatio: number,
+    readonly software = false,
+  ) {
+    // CPU rasterizers can stall the first interactive frame before the rolling window fills.
+    if (software) {
+      this.tiers = [0.75, 0.5];
+      return;
+    }
     const maxDpr = Math.min(Math.max(1, Number.isFinite(devicePixelRatio) ? devicePixelRatio : 1), 2.0);
     const filtered = DRS_LADDER.filter((v) => v <= maxDpr + 1e-4);
     this.tiers = filtered.length > 0 ? filtered : [1.0];

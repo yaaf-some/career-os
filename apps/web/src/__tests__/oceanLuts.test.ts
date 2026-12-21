@@ -5,12 +5,12 @@ import { createSonarState } from '@/app/world/stage/engine/sonar';
 import {
   BATHY_RANGE_MAX,
   buildCoveSdfLutData,
-  buildVoronoiLutData,
+  buildSeaNoiseLutData,
   SDF_LUT_MAX,
   SDF_LUT_MIN,
   SDF_LUT_SIZE,
+  SEA_NOISE_LUT_SIZE,
   sampleCoveSdfLutCpu,
-  VORONOI_LUT_SIZE,
 } from '@/app/world/stage/shaders/oceanLuts';
 import { resolveDesiredSamples } from '@/app/world/stage/shaders/renderPipeline';
 import { createWakeSonarSystem } from '@/app/world/stage/shaders/wakeSonarCompute';
@@ -44,7 +44,7 @@ it('uses only supported sample counts on WebGPU', () => {
   expect(resolveDesiredSamples('webgpu', true, '4')).toBe(4);
 });
 
-describe('boot-time ocean LUT bakers (Cove SDF + tileable Voronoi)', () => {
+describe('boot-time ocean LUT bakers (Cove SDF + smooth sea noise)', () => {
   it('matches analytical islandSdf and dock bathymetry range across docks, shoreline, and open water', () => {
     const data = buildCoveSdfLutData(SDF_LUT_SIZE);
     expect(data.length).toBe(SDF_LUT_SIZE * SDF_LUT_SIZE * 4);
@@ -77,31 +77,47 @@ describe('boot-time ocean LUT bakers (Cove SDF + tileable Voronoi)', () => {
     }
   });
 
-  it('produces a seamless periodic Voronoi LUT with populated f1, edge, and cellVec channels', () => {
-    const size = VORONOI_LUT_SIZE;
-    const data = buildVoronoiLutData(size);
+  it('bakes a seamless, smooth sea-noise LUT with no cell edges', () => {
+    const size = SEA_NOISE_LUT_SIZE;
+    const data = buildSeaNoiseLutData(size);
     expect(data.length).toBe(size * size * 4);
 
-    let minEdge = 255;
-    let maxEdge = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      const edge = data[i + 1];
-      if (edge < minEdge) minEdge = edge;
-      if (edge > maxEdge) maxEdge = edge;
+    // every channel varies across the tile, so the shader has something to threshold
+    for (let ch = 0; ch < 4; ch++) {
+      let lo = 255;
+      let hi = 0;
+      for (let i = ch; i < data.length; i += 4) {
+        lo = Math.min(lo, data[i]);
+        hi = Math.max(hi, data[i]);
+      }
+      expect(hi - lo, `channel ${ch} range`).toBeGreaterThan(90);
     }
-    expect(minEdge).toBeLessThan(5);
-    expect(maxEdge).toBeGreaterThan(120);
 
-    // Adjacent opposite borders should be continuous (seamless RepeatWrapping)
-    let maxSeamDelta = 0;
+    // smooth: no texel steps far from its neighbour (a Voronoi edge would jump by 100+)
+    let maxStep = 0;
     for (let y = 0; y < size; y++) {
-      const leftIdx = (y * size + 0) * 4;
-      const rightIdx = (y * size + (size - 1)) * 4;
-      maxSeamDelta = Math.max(maxSeamDelta, Math.abs(data[leftIdx] - data[rightIdx]));
-      const top = y * 4;
-      const bottom = ((size - 1) * size + y) * 4;
-      maxSeamDelta = Math.max(maxSeamDelta, Math.abs(data[top] - data[bottom]));
+      for (let x = 0; x < size; x++) {
+        const i = (y * size + x) * 4;
+        const right = (y * size + ((x + 1) % size)) * 4;
+        const down = (((y + 1) % size) * size + x) * 4;
+        for (let ch = 0; ch < 4; ch++) {
+          maxStep = Math.max(
+            maxStep,
+            Math.abs(data[i + ch] - data[right + ch]),
+            Math.abs(data[i + ch] - data[down + ch]),
+          );
+        }
+      }
     }
-    expect(maxSeamDelta).toBeLessThan(28);
+    expect(maxStep).toBeLessThan(24);
+
+    // seamless wrap: the step across the border is as small as inside the tile
+    let seam = 0;
+    for (let y = 0; y < size; y++) {
+      const left = y * size * 4;
+      const right = (y * size + size - 1) * 4;
+      seam = Math.max(seam, Math.abs(data[left] - data[right]));
+    }
+    expect(seam).toBeLessThan(24);
   });
 });

@@ -17,6 +17,10 @@ export default function build() {
 
   function platform(x0, x1, y0, y1, { z = DECK, step = 0.65, along = 'x', brace = true } = {}) {
     town.deck(x0, x1, y0, y1, z, { along });
+    // Hanging moss drapes the three outer edges of every platform (Bell Marsh board)
+    town.moss(x0 + 0.1, x1 - 0.1, y0, z - 0.03, { along: 'x', side: -1 });
+    town.moss(y0 + 0.1, y1 - 0.1, x0, z - 0.03, { along: 'y', side: -1 });
+    town.moss(y0 + 0.1, y1 - 0.1, x1, z - 0.03, { along: 'y', side: 1 });
     const nx = Math.max(1, Math.round((x1 - x0) / step));
     const ny = Math.max(1, Math.round((y1 - y0) / step));
     const xs = Array.from({ length: nx + 1 }, (_, i) => x0 + 0.08 + (i * (x1 - x0 - 0.16)) / nx);
@@ -170,6 +174,18 @@ export default function build() {
     town.rail([-1.15, y], [0.15, y], BZ, { h: 0.3, posts: 5 });
     for (let k = 0; k < 4; k++)
       town.box(PAL.timber, [-1.1 + k * 0.4, y, BZ + 0.455], [0.05, 0.05, 0.91], { lean: 0.02, jit: 0.05 });
+  }
+  // Pale knee braces reveal each arch against the dark covered span.
+  for (const y of [-1.68, -1.28]) {
+    for (let k = 0; k < 3; k++) {
+      const x = -1.1 + k * 0.4;
+      for (const side of [-1, 1]) {
+        town.box(PAL.trim, [x + 0.2 + side * 0.12, y, BZ + 0.76], [0.26, 0.06, 0.044], {
+          rot: [0, (side * Math.PI) / 4, 0],
+        });
+      }
+    }
+    town.box(PAL.trim, [-0.5, y, BZ + 0.85], [1.4, 0.068, 0.06]);
   }
   // arched bents carrying a copper roof
   for (const side of [-1, 1])

@@ -65,8 +65,9 @@ export function createBayRenderPipeline(
   scene: Scene,
   camera: Camera,
   backend: Backend,
+  software = false,
 ): BayRenderPipeline {
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !software;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -135,9 +136,10 @@ export function createBayRenderPipeline(
   };
 
   let activePipeline: RenderPipeline | null = null;
-  let currentSamples = desiredSamples;
+  // CPU rasterization uses the same direct scene path as an unsupported MRT target.
+  let currentSamples = software ? 0 : desiredSamples;
   try {
-    activePipeline = buildPipeline(desiredSamples);
+    if (!software) activePipeline = buildPipeline(desiredSamples);
   } catch {
     currentSamples = 0;
     try {
