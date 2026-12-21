@@ -10,9 +10,10 @@ A location is a layout file of placed pieces, not a model. A kit GLB holds many 
 
 - **Merged chunks** (default): placements merge per material into spatial chunks of `cell` units (0 = one chunk). One draw per material per chunk; three culls each chunk by its bounding sphere.
 - **Instances**: a piece placed `instanceFrom` times or more (default 24) becomes one InstancedMesh. Below that, merging costs fewer draws than instancing.
+- **Per-piece LOD and cull distances**: optional `lods` in the layout JSON maps a piece name to `{ lodPiece?, lodDistance?, cullDistance? }`. `kitMeshes.ts` returns `updateLod(camera.position)`, which swaps chunks and instanced groups between full and LOD meshes (mutually exclusive, so active draw calls never increase) and hides entries past `cullDistance`.
 - `skip` lists anchor-only pieces or ones drawn by their own code (the mill wheel).
 
-`kitMeshes.ts` turns a plan into Meshes and InstancedMeshes. `checkKitBudget` replaces the old single-file cap: per piece 3,500 triangles, per town 18,000 placed triangles, at most 6 chunks and 6 instanced types (`TOWN_BUDGET`). A new location is a layout file plus, only where needed, new pieces.
+`kitMeshes.ts` turns a plan into Meshes and InstancedMeshes. `checkKitBudget` replaces the old single-file cap: per piece 3,500 triangles, per town 18,000 placed triangles, at most 6 chunks and 6 instanced types (`TOWN_BUDGET`), plus optional `maxLodRatio` and `maxLodTriangles` caps. A new location is a layout file plus, only where needed, new pieces.
 
 ## Towns on the kit system
 
@@ -23,7 +24,7 @@ A location is a layout file of placed pieces, not a model. A kit GLB holds many 
 
 ## Landscape kit
 
-`packages/assets/src/landscape` holds boulders (three variants), two sea stacks, drift logs, marsh tufts and shingle. `stage/models/landscape-layout.json` places 107 of them around the non-town islands (`cell: 48` chunks). Boulders are placed 18 to 26 times each, so the planner instances the two or three most common; the rest merge into culled chunks. It uses `LANDSCAPE_BUDGET` (24 chunks, 24,000 placed triangles). `landscape.test.ts` also checks that no boulder or stack sits on an island. Measured on the look-dev presets the kit adds about 8 draws in a full-bay view (cove-day 91 to 99 at 1920, 87 to 95 at 393). More landscape pieces (cliff faces, beach strips, pines) follow the same path: model a piece, add layout entries.
+`packages/assets/src/landscape` holds boulders (three variants), two sea stacks, three cliff pieces (`cliff_face_a`, `cliff_face_b`, `cliff_corner`), a beach strip (`beach_strip`), coastal pines (`pine_small`, `pine_tall`), drift logs, marsh tufts and shingle, plus simplified `_lod1` variants for `rock_a`, `rock_b`, `sea_stack`, the cliffs, beach strip and pines (90.0 KB GLB, 23 nodes, every piece at most 320 triangles and every LOD1 10%–39% of its parent). `stage/models/landscape-layout.json` places 163 of them around the non-town islands (`cell: 48` chunks, staying clear of `bell-rise` and `stack-e`). `rock_b`, `rock_c` and `pine_small` are placed 25–26 times each, so the planner instances them; the rest merge into culled chunks. Total placed triangles are 22,516 full / 7,428 LOD1 under `LANDSCAPE_BUDGET` (600 triangles per piece, 24 chunks, 24,000 full / 14,000 LOD1 placed triangles, 0.65 max LOD ratio). `landscape.test.ts` checks the budget, LOD savings, piece caps, that no boulder or stack sits on an island, and that nothing lands on Last Watch or Sunken Sun. Measured on the look-dev presets against the earlier boulder-only kit: `cove-day` 98→101 at 393 and 102→105 at 1920, `cove-dusk` 97→99 and 99→101, `netters-camp` 54→56 and 56→58 (+2 to +3 draws, zero console errors).
 
 ## Points of interest from kits alone
 
