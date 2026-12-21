@@ -85,3 +85,27 @@ export async function buildLandmarks(bw: Uint8Array, mh: Uint8Array): Promise<La
     bytes: bw.byteLength + mh.byteLength,
   };
 }
+
+export type LastWatchModel = {
+  paint: BufferGeometry;
+  glow: BufferGeometry | null;
+  beacon: readonly number[] | null;
+  triangles: number;
+};
+
+/** The lighthouse, keeper's cottage and stair above Bellwatch (Last Watch board). Optional. */
+export async function loadLastWatch(): Promise<LastWatchModel> {
+  return buildLastWatch(await fetchGlb(manifest.assets.lastwatch.export.file));
+}
+
+export async function buildLastWatch(bytes: Uint8Array): Promise<LastWatchModel> {
+  await MeshoptDecoder.ready;
+  const piece = readKit(bytes, MeshoptDecoder).get('lastwatch');
+  if (!piece?.parts.paint) throw new Error('lastwatch: model has no paint mesh');
+  return {
+    paint: kitGeometry(piece.parts.paint),
+    glow: piece.parts.glow ? kitGeometry(piece.parts.glow) : null,
+    beacon: piece.anchors.beacon ?? null,
+    triangles: piece.triangles,
+  };
+}
