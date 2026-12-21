@@ -7,7 +7,9 @@ import {
   float,
   mix,
   normalize,
+  normalLocal,
   normalWorld,
+  positionLocal,
   positionWorld,
   pow,
   smoothstep,
@@ -119,6 +121,8 @@ export function createBrushstrokeTexture(): Texture {
   return tex;
 }
 
+import { getWearTexture } from './wearTexture';
+
 export type StylizedMaterialOptions = {
   baseColor: number | Color | Node<'vec3'>;
   roughness?: number;
@@ -133,6 +137,8 @@ export type StylizedMaterialOptions = {
   rimStrength?: number;
   useVertexAo?: boolean;
   side?: Side;
+  /** Set false to keep a surface clean (glass, lamps). Default: worn when the wear texture is loaded. */
+  worn?: boolean;
 };
 
 /**
@@ -174,6 +180,33 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions): MeshStand
   );
 
   let shaded = baseNode.mul(float(1).add(brushDelta)).mul(splitTint);
+
+  // Worn Dredge surface: weathered grain, grime, rust bleed and moss on the lower hull, all from one
+  // shared CC0 texture sampled in object space (stays on the model as it moves), two fetches per pixel.
+  const wearTex = opts.worn === false ? null : getWearTexture();
+  if (wearTex) {
+    const nL = normalize(normalLocal);
+    const top = smoothstep(float(0.35), float(0.75), abs(nL.y));
+    const uvTop = positionLocal.xz.mul(0.42);
+    const uvSide = vec2(positionLocal.x.add(positionLocal.z), positionLocal.y).mul(0.42);
+    const w = mix(texture(wearTex, uvSide), texture(wearTex, uvTop), top);
+    const lum = dot(shaded, vec3(0.299, 0.587, 0.114));
+    // murkier grade: pull colour toward grey and down a little
+    shaded = mix(shaded, vec3(lum, lum, lum), float(0.2)).mul(0.94);
+    // weathered grain and grime, strongest on the faint lows of the texture
+    shaded = shaded.mul(float(1).add(w.g.sub(0.5).mul(0.34)));
+    shaded = shaded.mul(float(1).sub(smoothstep(float(0.5), float(0.95), w.a).mul(0.42)));
+    // rust bleed
+    const rust = smoothstep(float(0.62), float(0.9), w.r).mul(0.5);
+    shaded = mix(shaded, vec3(0.34, 0.15, 0.07).mul(lum.add(0.35)), rust);
+    // moss and a dark water stain hug the waterline, thicker on upward faces
+    const band = smoothstep(float(0.55), float(0.0), positionLocal.y);
+    const moss = smoothstep(float(0.35), float(0.7), w.b)
+      .mul(band)
+      .mul(float(0.45).add(nL.y.max(0).mul(0.55)));
+    shaded = mix(shaded, vec3(0.2, 0.27, 0.09).mul(lum.add(0.4)), moss.mul(0.85));
+    shaded = shaded.mul(float(1).sub(band.mul(0.22)));
+  }
 
   // Baked vertex AO (`aAo`) darkens crevices & waterline overhangs toward cool deep slate
   if (opts.useVertexAo) {
