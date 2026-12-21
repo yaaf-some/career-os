@@ -87,6 +87,7 @@ import {
   TuningTrait,
 } from './engine/world';
 import { createArchipelago } from './shaders/archipelago';
+import { createTownBoats, type TownBoats } from './shaders/boatsGlb';
 import { createBoidsSystem } from './shaders/boidsCompute';
 import { buildDryHullMask } from './shaders/dryHullMask';
 import { loadFishGeometry } from './shaders/fishGlb';
@@ -431,6 +432,16 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const seaLife = createSeaLife(scene);
   // Bell Marsh: reeds and murky shallows at the cove edge, wisps after dark
   const marsh: Marsh = await createMarsh(scene, { uDay, uSunDir, uSkyHor, brushTex });
+
+  // The skiff, dory and ferry lying at the two docks; the docks stay bare if the file fails.
+  const townBoats: TownBoats | null = await createTownBoats(scene, {
+    uLampColor,
+    uLampPower,
+    uDay,
+    uSunDir,
+    uSkyHor,
+    brushTex,
+  });
 
   const dryMask = buildDryHullMask();
   trackGeo(dryMask.geometry);
@@ -879,6 +890,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     });
 
     marsh.update(s, dayMix);
+    townBoats?.update(s, swell);
 
     // Articulated abyssal Leviathan patrol + eerie sonar silhouette response
     const lSegs = leviathanPose(s, swell, leviathanSegCount);
@@ -1274,6 +1286,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       seaProps?.dispose();
       seaLife.dispose();
       marsh.dispose();
+      townBoats?.dispose();
       arch.disposeLandmarks();
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();

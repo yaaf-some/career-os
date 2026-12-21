@@ -32,6 +32,35 @@
         "textures": 0
       }
     },
+    "boats": {
+      "title": "Town boats",
+      "version": 3,
+      "source": {
+        "file": "src/boats/boats.studio.mjs",
+        "sha256": "c628dbee0ff614885cf2d9f49db57f4f3c137cc08863b8c1230197c3411a047c"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "6982b15b4cb8764fa880a724d65a4bc460662f56aadd3490edc922570ac58454"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/boats/boats.5fb5a9405439.glb",
+        "sha256": "5fb5a94054393a8030fd8b3ea95648a09c903142a7749358877ae19f9877f288",
+        "bytes": 15592,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 3,
+        "primitives": 4,
+        "textures": 0
+      }
+    },
     "fish": {
       "title": "Fish: tapered body, forked tail, dorsal and pectoral fins",
       "version": 1,

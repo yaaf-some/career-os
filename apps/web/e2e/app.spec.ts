@@ -520,10 +520,36 @@ test.describe('The Boat with motion allowed', () => {
   });
 });
 
+test('a chart selection made while models load survives the first rendered frame', async ({ page }) => {
+  let release: () => void = () => undefined;
+  const loading = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/models/seaprops.*.glb', async (route) => {
+    await loading;
+    await route.continue();
+  });
+  try {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Open your chart' }).click();
+    await page
+      .getByRole('dialog', { name: 'Your chart' })
+      .getByRole('button', { name: /^Bellwatch$/ })
+      .click();
+    await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'fallback');
+    await expect(page.locator('.w-place')).toHaveText('Bellwatch');
+  } finally {
+    release();
+  }
+  await settle(page);
+  await expect(page.locator('.w-place')).toHaveText('Bellwatch');
+});
+
 test('Open water surfaces drifting & 28-day edge bottles without numbers and handles nudge + let-go in Logbook', async ({
   page,
 }) => {
   await page.goto('/');
+  await settle(page);
   await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: 15_000 });
 
   await page.getByRole('button', { name: 'Open your chart' }).click();
@@ -573,6 +599,7 @@ test('Bellwatch & Millhaven expose Lighthouse, Signal shed, Boathouse, and Harbo
   page,
 }) => {
   await page.goto('/');
+  await settle(page);
   await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: 15_000 });
 
   await page.getByRole('button', { name: 'Open your chart' }).click();

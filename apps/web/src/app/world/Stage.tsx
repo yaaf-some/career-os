@@ -160,7 +160,9 @@ export default function Stage() {
   const debug = params.has('debug');
   const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
   const [still] = useState(reduceMotion);
-  const { phase: xfadePhase, transition: xfade } = usePlaceCrossfade(still);
+  // While the models load there is no live frame to fade. Commit chart actions before
+  // shader compilation can block the midpoint timer, then replay the destination on boot.
+  const { phase: xfadePhase, transition: xfade } = usePlaceCrossfade(still && shown === 'live');
   const shell = useShell();
   const lamp = lampOf(shell.accent);
   const [telemetry, setTelemetry] = useState<SceneTelemetry>({
