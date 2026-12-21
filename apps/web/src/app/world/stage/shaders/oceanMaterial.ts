@@ -6,6 +6,7 @@ import {
   dot,
   exp,
   float,
+  fract,
   length,
   max,
   mix,
@@ -224,13 +225,15 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     mix(float(0.18), float(0.06), deepToAbyss),
   );
   const shelf = float(1).sub(shallowToDeep);
-  // soft seabed shadow on the shallows: broad feathered patches of the same smooth noise, no tiles
-  const stones = smoothstep(float(0.3), float(0.85), nA.y.mul(0.55).add(nB.x.mul(0.45)))
-    .mul(shelf)
-    .mul(0.62);
+  // Fold a fixed noise field into angular ridges. Only the refracted offset moves.
+  const bed = texture(seaNoise, fragXZ.mul(1 / 39).add(vorCellVec.mul(0.012)));
+  const ridge = max(abs(bed.x.sub(0.5)), abs(bed.y.sub(0.5)).mul(0.8));
+  const stones = smoothstep(0.035, 0.27, ridge).mul(shelf).mul(0.72);
+  const inlet = float(1).sub(smoothstep(2, 9, length(fragXZ.sub(vec2(-13, -21))).add(nB.y.mul(3))));
   const shallowCaustic = smoothstep(0.075, 0.008, vorEdge).mul(shelf).mul(u.uDay.mul(0.24).add(0.04));
   const deepMix = mix(u.uWaterShallow, u.uWaterDeep, shallowToDeep);
-  const rockTint = mix(deepMix, vec3(0.009, 0.078, 0.084), stones.mul(0.76));
+  const shoals = mix(deepMix, vec3(0.055, 0.128, 0.044), inlet.mul(0.78));
+  const rockTint = mix(shoals, vec3(0.009, 0.078, 0.084), stones.mul(0.76));
   const baseWater = mix(rockTint, u.uWaterAbyss, deepToAbyss).add(
     u.uWaterShallow.mul(crestSubsurface.add(shallowCaustic)),
   );
@@ -274,8 +277,17 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
         .mul(0.14)
         .add(0.21),
     );
+  // A feeding fish breaks the surface twice. The rings die away before each cycle restarts.
+  const age = fract(u.uTime.mul(0.19).add(0.12));
+  const ripple = length(fragXZ.sub(vec2(2.2, -4.5))).sub(age.mul(1.65));
+  const rings = smoothstep(0.048, 0.008, abs(ripple))
+    .add(smoothstep(0.038, 0.004, abs(ripple.add(0.32))).mul(0.6))
+    .mul(sin(age.mul(Math.PI)))
+    .mul(float(1).sub(u.uSwell))
+    .mul(0.54);
   const foamAmt = clamp(
     breaking
+      .add(rings)
       .add(wash)
       .add(shoreFoam.mul(0.82))
       .add(hullRing.mul(0.36))
