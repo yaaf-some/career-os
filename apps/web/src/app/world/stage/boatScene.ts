@@ -91,6 +91,7 @@ import { createBoidsSystem } from './shaders/boidsCompute';
 import { buildDryHullMask } from './shaders/dryHullMask';
 import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
+import { createSeaLife } from './shaders/seaLife';
 import { createSkyAndBeam } from './shaders/skyAndBeams';
 import { createBrushstrokeTexture } from './shaders/stylizedMaterial';
 import { type GlbTrawler, swapInGlbTrawler } from './shaders/trawlerGlb';
@@ -258,6 +259,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const lookdev = opts.lookdev ?? null;
   const frozen = opts.still || lookdev !== null;
   const frozenTime = lookdev?.timeSec ?? 0;
+  // model loads can finish before `draw` exists; they only redraw once it does
+  let drawReady = false;
   let activeTuning: WorldTuning = opts.tuning ?? DEFAULT_WORLD_TUNING;
   bayWorld.boatEntity.set(TuningTrait, activeTuning);
 
@@ -332,7 +335,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     repliedCount,
     // Frozen frames (still pictures and ?lookdev) never loop: draw once more with the new models.
     () => {
-      if (frozen) draw(frozenTime, 0);
+      if (frozen && drawReady) draw(frozenTime, 0);
     },
   );
   geos.push(...arch.geos);
@@ -392,6 +395,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   mats.push(...trawler.mats);
   scene.add(boatGroup);
 
+  const seaLife = createSeaLife(scene);
+
   const dryMask = buildDryHullMask();
   trackGeo(dryMask.geometry);
   trackMat(dryMask.material);
@@ -401,29 +406,27 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   // the fallback: if the file fails to load, the boat is left as it was.
   let glbTrawler: GlbTrawler | null = null;
   let sceneDisposed = false;
-  {
-    host.dataset.trawler = 'loading';
-    swapInGlbTrawler(trawler, scene, { uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex }, [
-      dryMask.mesh,
-    ])
-      .then((glb) => {
-        geos.push(...glb.geos);
-        mats.push(...glb.mats);
-        if (sceneDisposed) {
-          for (const g of glb.geos) g.dispose();
-          for (const m of glb.mats) m.dispose();
-          return;
-        }
-        glbTrawler = glb;
-        host.dataset.trawler = 'v2';
-        // Frozen frames (still pictures and ?lookdev) never loop, so draw once more with the new boat.
-        if (frozen) draw(frozenTime, 0);
-      })
-      .catch((err: unknown) => {
-        console.warn('trawler GLB failed to load, keeping the procedural boat', err);
-        host.dataset.trawler = 'fallback';
-      });
-  }
+  host.dataset.trawler = 'loading';
+  swapInGlbTrawler(trawler, scene, { uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex }, [
+    dryMask.mesh,
+  ])
+    .then((glb) => {
+      geos.push(...glb.geos);
+      mats.push(...glb.mats);
+      if (sceneDisposed) {
+        for (const g of glb.geos) g.dispose();
+        for (const m of glb.mats) m.dispose();
+        return;
+      }
+      glbTrawler = glb;
+      host.dataset.trawler = 'v2';
+      // Frozen frames (still pictures and ?lookdev) never loop, so draw once more with the new boat.
+      if (frozen && drawReady) draw(frozenTime, 0);
+    })
+    .catch((err: unknown) => {
+      console.warn('trawler GLB failed to load, keeping the procedural boat', err);
+      host.dataset.trawler = 'fallback';
+    });
 
   // --- 5. Articulated Deep Abyssal Leviathan Patrol ---
   // Articulated 10-segment deep abyssal Leviathan (`leviathanPose`) with sonar silhouette shimmer
@@ -656,7 +659,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     renderer.setSize(w, h, true);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    if (frozen) draw(frozenTime, 0);
+    if (frozen && drawReady) draw(frozenTime, 0);
   };
 
   const applySolarColors = (d: number, sw: number, st: boolean): number => {
@@ -883,6 +886,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       const by = waveHeight(slot.data.x, slot.data.z, s, swell);
       slot.group.position.set(slot.data.x, by, slot.data.z);
       slot.group.rotation.z = Math.sin(s * 1.8 + slot.data.slotIndex) * 0.09;
+      // a slow-blinking beacon light
+      slot.beacon.scale.setScalar(0.65 + 0.7 * Math.max(0, Math.sin(s * 1.4 + slot.data.slotIndex * 2.1)));
       for (let f = 0; f < slot.fish.length; f++) {
         const fm = slot.fish[f];
         if (!fm.visible) continue;
@@ -941,6 +946,13 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     camera.fov = pose.fov;
     camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
     camera.lookAt(pose.targetX, pose.targetY, pose.targetZ);
+    seaLife.update(
+      s,
+      dayMix,
+      swell,
+      camera.position,
+      Math.atan2(camera.position.x - pose.targetX, camera.position.z - pose.targetZ),
+    );
     arch.updatePlumes(s, swell, camera.quaternion);
     glbTrawler?.update(s, swell, camera.quaternion);
     camera.updateProjectionMatrix();
@@ -1004,6 +1016,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       opts.onShown();
     }
   };
+  drawReady = true;
 
   resize(host.clientWidth, host.clientHeight);
 
@@ -1065,7 +1078,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     resize,
     setLamp: (rgb) => {
       uLampColor.value.setRGB(rgb[0], rgb[1], rgb[2]);
-      if (frozen) draw(frozenTime, 0);
+      if (frozen && drawReady) draw(frozenTime, 0);
     },
     setSolar: (d, sw, st = false) => {
       baseDayMix = clamp01(d);
@@ -1089,7 +1102,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     setTuning: (nextTuning) => {
       activeTuning = nextTuning;
       bayWorld.boatEntity.set(TuningTrait, nextTuning);
-      if (frozen) draw(frozenTime, 0);
+      if (frozen && drawReady) draw(frozenTime, 0);
     },
     applyLookdevPreset: (presetId, timeSec) => {
       const preset = getLookdevPreset(presetId);
@@ -1206,6 +1219,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       envTarget.dispose();
       brushTex.dispose();
       booted.dispose();
+      seaLife.dispose();
       arch.disposeLandmarks();
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
