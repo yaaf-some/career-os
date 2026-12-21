@@ -16,13 +16,13 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Blender atlas texture",
-        "rawSha256": "5558364baca9d98e2884b97d391c4c6140e1ed1ad44ed0a24cea5f363f621e65"
+        "rawSha256": "d0101bbc786035d40cd45c3e7ab1839a9ee3d750fb65e0b42c478a84a2e9a1aa"
       },
       "export": {
         "store": "repo",
-        "file": "exports/seaprops/seaprops.3427f00053cd.glb",
-        "sha256": "3427f00053cd0da34a4a49bda25b5bb5e5ae06a30e23be16dc35b452858c4a25",
-        "bytes": 154660,
+        "file": "exports/seaprops/seaprops.3baec97c1ffd.glb",
+        "sha256": "3baec97c1ffddc48680a8d12775d4327791977f8807390133b99d48bb2d1ad39",
+        "bytes": 154756,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "EXT_texture_webp",

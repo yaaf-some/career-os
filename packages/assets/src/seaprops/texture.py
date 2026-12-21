@@ -241,6 +241,9 @@ for prop, parts in props.items():
     span = max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z, 1e-3)
     for o in parts:
         _, region0 = split_name(o.name)
+        pl = [v.co for v in o.data.vertices]  # net and flag fill their whole cell: use this part's own box
+        plo = Vector(tuple(min(p[k] for p in pl) for k in range(3)))
+        phi = Vector(tuple(max(p[k] for p in pl) for k in range(3)))
         me = o.data
         uv = me.uv_layers.new(name="UVMap")
         me.materials.clear()
@@ -255,7 +258,7 @@ for prop, parts in props.items():
             for li in poly.loop_indices:
                 co = me.vertices[me.loops[li].vertex_index].co
                 if region in ("net", "flag"):
-                    s, t = (co.x - lo.x) / max(hi.x - lo.x, 1e-3), (co.z - lo.z) / max(hi.z - lo.z, 1e-3)
+                    s, t = (co.x - plo.x) / max(phi.x - plo.x, 1e-3), (co.z - plo.z) / max(phi.z - plo.z, 1e-3)
                 else:
                     rel = (co - lo) / span  # planar projection on the dominant axis, scaled to the prop
                     s, t = (rel.y, rel.z) if ax == 0 else (rel.x, rel.z) if ax == 1 else (rel.x, rel.y)
