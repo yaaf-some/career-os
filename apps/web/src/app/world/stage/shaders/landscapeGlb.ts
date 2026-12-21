@@ -13,7 +13,11 @@ import {
 } from '../engine/kitWorld';
 import layout from '../models/landscape-layout.json';
 
-export const LANDSCAPE_LAYOUT: KitLayout = { pieces: layout.pieces, cell: layout.cell };
+export const LANDSCAPE_LAYOUT: KitLayout = {
+  pieces: layout.pieces,
+  cell: layout.cell,
+  lods: layout.lods,
+};
 
 export async function loadLandscape(): Promise<KitPlan> {
   const file = manifest.assets.landscape.export.file.split('/').pop();

@@ -520,6 +520,7 @@ export type ArchipelagoRig = {
   wheel: Mesh;
   updateLandmarks: (x: number, y: number, z: number) => void;
   updatePlumes: (seconds: number, wind: number, facing: Quaternion) => void;
+  updateLod: (cam: { x: number; y: number; z: number }) => void;
   settingsGroup: Group;
   contentGroup: Group;
   dockMilestone: Group;
@@ -1131,12 +1132,27 @@ export function createArchipelago(
       .then(({ loadLastWatch }) => loadLastWatch())
       .then((model) => addSite(model, rise))
       .catch((err: unknown) => console.warn('Last Watch did not load', err));
-  // Landscape kit: boulders, sea stacks, tufts, drift logs and shingle around the islands, from its layout.
+  // Landscape kit: boulders, sea stacks, cliffs, beaches, pines, tufts, drift logs and shingle around the islands.
+  const lodUpdaters: Array<(cam: { x: number; y: number; z: number }) => void> = [];
+  let lastCam: { x: number; y: number; z: number } | null = null;
+  const updateLod = (cam: { x: number; y: number; z: number }) => {
+    lastCam = { x: cam.x, y: cam.y, z: cam.z };
+    for (const fn of lodUpdaters) fn(lastCam);
+  };
   void Promise.all([import('./landscapeGlb'), import('./kitMeshes')])
     .then(async ([{ loadLandscape }, { buildKitGroup }]) => {
       const plan = await loadLandscape();
       if (gone) return;
-      const { group, geos } = buildKitGroup(plan, { paint: townPaint, glow: null });
+      const {
+        group,
+        geos,
+        updateLod: updateLandscapeLod,
+      } = buildKitGroup(plan, {
+        paint: townPaint,
+        glow: null,
+      });
+      lodUpdaters.push(updateLandscapeLod);
+      if (lastCam) updateLandscapeLod(lastCam);
       scene.add(group);
       late.groups.push(group);
       late.geos.push(...geos);
@@ -1175,6 +1191,7 @@ export function createArchipelago(
     wheel,
     disposeLandmarks,
     updatePlumes,
+    updateLod,
     updateLandmarks: (x, y, z) => {
       for (const update of detailUpdates) update(x, y, z);
     },

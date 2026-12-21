@@ -18,6 +18,15 @@
 
 import { type KitPart, type KitPiece, type KitPlacement, mergeKit, placeMatrix } from './glbKit';
 
+export type KitPieceLod = {
+  /** Lower-detail piece name in the same kit GLB (e.g. "cliff_face_a_lod1"). */
+  lodPiece?: string;
+  /** Camera distance (game units) beyond which the LOD piece is shown. */
+  lodDistance?: number;
+  /** Camera distance (game units) beyond which the piece/chunk is hidden. */
+  cullDistance?: number;
+};
+
 export type KitLayout = {
   /** Pieces to place, in order. */
   pieces: readonly KitPlacement[];
@@ -27,6 +36,14 @@ export type KitLayout = {
   instanceFrom?: number;
   /** Pieces that are anchors only, or drawn by their own code (the mill wheel). */
   skip?: readonly string[];
+  /** Optional per-piece LOD substitution and cull distances. */
+  lods?: Record<string, KitPieceLod>;
+};
+
+export type KitLodLevel = {
+  parts: Record<string, KitPart>;
+  distance: number;
+  triangles: number;
 };
 
 export type KitChunk = {
@@ -35,6 +52,8 @@ export type KitChunk = {
   /** Bounding sphere of the placed pieces (x, y, z, radius), for culling and the budget. */
   sphere: readonly [number, number, number, number];
   triangles: number;
+  lod?: KitLodLevel;
+  cullDistance?: number;
 };
 
 export type KitInstanced = {
@@ -44,6 +63,10 @@ export type KitInstanced = {
   matrices: Float32Array;
   count: number;
   triangles: number;
+  lod?: KitLodLevel;
+  cullDistance?: number;
+  /** World-space xyz center per instance, 3 floats each, for distance checks. */
+  centers?: Float32Array;
 };
 
 export type KitPlan = {
@@ -52,16 +75,26 @@ export type KitPlan = {
   anchors: { key: string; at: [number, number, number] }[];
   /** Triangles drawn when everything is in view. */
   triangles: number;
+  /** Triangles drawn when all LOD-configured pieces use their LOD mesh. */
+  lodTriangles: number;
   /** Placements per piece and the piece's own triangle count. */
-  perPiece: Record<string, { count: number; triangles: number }>;
+  perPiece: Record<string, { count: number; triangles: number; lodPiece?: string; lodTriangles?: number }>;
 };
 
 export const DEFAULT_INSTANCE_FROM = 24;
+const DEFAULT_LOD_DISTANCE = 40;
 
 export function planKitWorld(pieces: Map<string, KitPiece>, layout: KitLayout): KitPlan {
   const skip = layout.skip ?? [];
   const instanceFrom = layout.instanceFrom ?? DEFAULT_INSTANCE_FROM;
   const cell = layout.cell ?? 0;
+  const lods = layout.lods ?? {};
+
+  for (const [name, spec] of Object.entries(lods)) {
+    if (spec.lodPiece && !pieces.has(spec.lodPiece)) {
+      throw new Error(`kitWorld: no LOD piece "${spec.lodPiece}" for "${name}"`);
+    }
+  }
 
   const counts = new Map<string, number>();
   for (const e of layout.pieces) counts.set(e.piece, (counts.get(e.piece) ?? 0) + 1);
@@ -69,7 +102,13 @@ export function planKitWorld(pieces: Map<string, KitPiece>, layout: KitLayout): 
   for (const [name, count] of counts) {
     const piece = pieces.get(name);
     if (!piece) throw new Error(`kitWorld: no piece "${name}"`);
-    perPiece[name] = { count, triangles: piece.triangles };
+    const spec = lods[name];
+    const lodPiece = spec?.lodPiece ? pieces.get(spec.lodPiece) : undefined;
+    perPiece[name] = {
+      count,
+      triangles: piece.triangles,
+      ...(spec?.lodPiece && lodPiece ? { lodPiece: spec.lodPiece, lodTriangles: lodPiece.triangles } : {}),
+    };
   }
 
   const isInstanced = (name: string) => !skip.includes(name) && (counts.get(name) ?? 0) >= instanceFrom;
@@ -79,21 +118,40 @@ export function planKitWorld(pieces: Map<string, KitPiece>, layout: KitLayout): 
   for (const [name, count] of counts) {
     if (!isInstanced(name)) continue;
     const piece = pieces.get(name) as KitPiece;
+    const spec = lods[name];
     const matrices = new Float32Array(count * 16);
+    const centers = spec ? new Float32Array(count * 3) : undefined;
     let n = 0;
     for (const e of layout.pieces) {
       if (e.piece !== name) continue;
       const m = placeMatrix(e.at, e.yaw ?? 0);
       const k = e.scale ?? 1;
       for (const i of [0, 1, 2, 4, 5, 6, 8, 9, 10]) m[i] *= k;
+      if (centers) {
+        centers[n * 3] = e.at[0];
+        centers[n * 3 + 1] = e.at[1];
+        centers[n * 3 + 2] = e.at[2];
+      }
       matrices.set(m, n++ * 16);
     }
+    const lodPiece = spec?.lodPiece ? (pieces.get(spec.lodPiece) as KitPiece) : undefined;
     instanced.push({
       piece: name,
       parts: piece.parts as Record<string, KitPart>,
       matrices,
       count,
       triangles: piece.triangles * count,
+      ...(lodPiece
+        ? {
+            lod: {
+              parts: lodPiece.parts as Record<string, KitPart>,
+              distance: spec?.lodDistance ?? DEFAULT_LOD_DISTANCE,
+              triangles: lodPiece.triangles * count,
+            },
+          }
+        : {}),
+      ...(spec?.cullDistance !== undefined ? { cullDistance: spec.cullDistance } : {}),
+      ...(centers ? { centers } : {}),
     });
   }
 
@@ -109,11 +167,44 @@ export function planKitWorld(pieces: Map<string, KitPiece>, layout: KitLayout): 
   const chunks: KitChunk[] = [];
   for (const [key, list] of buckets) {
     const merged = mergeKit(pieces, list);
+    let minLodDist = Infinity;
+    let hasLodPiece = false;
+    let allHaveCull = true;
+    let maxCullDist = 0;
+    for (const e of list) {
+      const spec = lods[e.piece];
+      if (spec?.lodPiece) {
+        hasLodPiece = true;
+        minLodDist = Math.min(minLodDist, spec.lodDistance ?? DEFAULT_LOD_DISTANCE);
+      }
+      if (spec?.cullDistance !== undefined) {
+        maxCullDist = Math.max(maxCullDist, spec.cullDistance);
+      } else {
+        allHaveCull = false;
+      }
+    }
+    let lod: KitLodLevel | undefined;
+    if (hasLodPiece) {
+      const lodList: KitPlacement[] = [];
+      for (const e of list) {
+        const spec = lods[e.piece];
+        if (spec?.cullDistance !== undefined && spec.cullDistance < minLodDist) continue;
+        lodList.push(spec?.lodPiece ? { ...e, piece: spec.lodPiece } : e);
+      }
+      const mergedLod = mergeKit(pieces, lodList);
+      lod = {
+        parts: mergedLod.parts,
+        distance: minLodDist,
+        triangles: mergedLod.triangles,
+      };
+    }
     chunks.push({
       key,
       parts: merged.parts,
       sphere: boundingSphere(merged.parts),
       triangles: merged.triangles,
+      ...(lod ? { lod } : {}),
+      ...(allHaveCull && list.length > 0 ? { cullDistance: maxCullDist } : {}),
     });
   }
 
@@ -126,7 +217,16 @@ export function planKitWorld(pieces: Map<string, KitPiece>, layout: KitLayout): 
 
   const triangles =
     chunks.reduce((a, c) => a + c.triangles, 0) + instanced.reduce((a, i) => a + i.triangles, 0);
-  return { chunks, instanced, anchors, triangles, perPiece };
+  let lodTriangles = 0;
+  for (const e of layout.pieces) {
+    if (skip.includes(e.piece)) continue;
+    const spec = lods[e.piece];
+    const target = spec?.lodPiece
+      ? (pieces.get(spec.lodPiece) as KitPiece)
+      : (pieces.get(e.piece) as KitPiece);
+    lodTriangles += target.triangles;
+  }
+  return { chunks, instanced, anchors, triangles, lodTriangles, perPiece };
 }
 
 function boundingSphere(parts: Record<string, KitPart>): [number, number, number, number] {
@@ -164,6 +264,10 @@ export type KitBudget = {
   maxChunks: number;
   /** Instanced piece types; each is a draw per material. */
   maxInstancedTypes: number;
+  /** Optional cap on LOD1 triangle count relative to the full piece (e.g. 0.65). */
+  maxLodRatio?: number;
+  /** Optional cap on total placed triangles when all LOD-configured pieces use LOD1. */
+  maxLodTriangles?: number;
 };
 
 export const TOWN_BUDGET: KitBudget = {
@@ -180,9 +284,20 @@ export function checkKitBudget(plan: KitPlan, budget: KitBudget = TOWN_BUDGET): 
     if (p.triangles > budget.maxPieceTriangles) {
       problems.push(`piece ${name} has ${p.triangles} triangles (limit ${budget.maxPieceTriangles})`);
     }
+    if (budget.maxLodRatio !== undefined && p.lodTriangles !== undefined) {
+      const cap = Math.ceil(p.triangles * budget.maxLodRatio);
+      if (p.lodTriangles >= p.triangles || p.lodTriangles > cap) {
+        problems.push(
+          `piece ${name} LOD (${p.lodPiece}) has ${p.lodTriangles} triangles (limit ${cap} for ${p.triangles})`,
+        );
+      }
+    }
   }
   if (plan.triangles > budget.maxTownTriangles) {
     problems.push(`placed ${plan.triangles} triangles (limit ${budget.maxTownTriangles})`);
+  }
+  if (budget.maxLodTriangles !== undefined && plan.lodTriangles > budget.maxLodTriangles) {
+    problems.push(`placed LOD ${plan.lodTriangles} triangles (limit ${budget.maxLodTriangles})`);
   }
   if (plan.chunks.length > budget.maxChunks) {
     problems.push(`${plan.chunks.length} chunks (limit ${budget.maxChunks})`);
@@ -195,8 +310,10 @@ export function checkKitBudget(plan: KitPlan, budget: KitBudget = TOWN_BUDGET): 
 
 /** Landscape kits cover the whole bay, so they get more (culled) chunks than a town. */
 export const LANDSCAPE_BUDGET: KitBudget = {
-  maxPieceTriangles: 1_500,
+  maxPieceTriangles: 600,
   maxTownTriangles: 24_000,
   maxChunks: 24,
   maxInstancedTypes: 6,
+  maxLodRatio: 0.65,
+  maxLodTriangles: 14_000,
 };

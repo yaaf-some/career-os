@@ -1017,6 +1017,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     );
     arch.updateLandmarks(pose.eyeX, pose.eyeY, pose.eyeZ);
     arch.updatePlumes(s, swell, camera.quaternion);
+    arch.updateLod(camera.position);
     glbTrawler?.update(s, swell, camera.quaternion);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
