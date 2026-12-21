@@ -143,6 +143,8 @@ function arcPath(cx: number, cy: number, r: number, start: number, span: number)
 export default function Stage() {
   const stageRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BoatScene | null>(null);
+  // Chart actions are available while the renderer and model kit are still loading.
+  const pendingDestination = useRef<{ x: number; z: number } | null>(null);
   const [shown, setShown] = useState<Shown>('fallback');
   const [backend, setBackend] = useState<Backend | 'none'>('none');
   const [fps, setFps] = useState(0);
@@ -756,6 +758,11 @@ export default function Stage() {
         }
         live = scene;
         sceneRef.current = scene;
+        if (pendingDestination.current) {
+          const destination = pendingDestination.current;
+          pendingDestination.current = null;
+          scene.setAutoTarget(destination);
+        }
         setBackend(scene.backend);
         unwatch?.();
         unwatch = watchSize(el, () => live?.resize(el.clientWidth, el.clientHeight));
@@ -968,6 +975,7 @@ export default function Stage() {
         sceneRef.current.setAutoTarget({ x: anchor.x, z: anchor.z });
         sceneRef.current.triggerPulse(true);
       } else {
+        pendingDestination.current = anchor;
         boatPosRef.current = { ...boatPosRef.current, x: anchor.x, z: anchor.z };
       }
     },
@@ -986,6 +994,7 @@ export default function Stage() {
       sceneRef.current.setAutoTarget({ x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z });
       sceneRef.current.triggerPulse(true);
     } else {
+      pendingDestination.current = OPEN_WATER_ANCHOR;
       boatPosRef.current = { ...boatPosRef.current, x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z };
     }
   }, [xfade]);
@@ -1002,6 +1011,7 @@ export default function Stage() {
       if (sceneRef.current) {
         sceneRef.current.setAutoTarget(target);
       } else {
+        pendingDestination.current = target;
         boatPosRef.current = { ...boatPosRef.current, x: target.x, z: target.z };
       }
     },

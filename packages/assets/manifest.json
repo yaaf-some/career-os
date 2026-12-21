@@ -5,10 +5,10 @@
   "assets": {
     "bellwatch": {
       "title": "Bellwatch, the stilt village with the bell tower (approved Field Notes plate)",
-      "version": 3,
+      "version": 4,
       "source": {
         "file": "src/bellwatch/bellwatch.studio.mjs",
-        "sha256": "7fccc3e94353cb3d0082b9b6e9a32fbde3af9358418d3f761c6e5937ba9e384c"
+        "sha256": "73f6409e36d32c6055ef22ba8c862a0fb55ec5c228e854d08422cfb98b28b5fe"
       },
       "masters": [],
       "consumers": [
@@ -16,13 +16,13 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "14f474c744a040dc9db27d21a187add2e64525fad43baf5a4efab24b8b5a4dbd"
+        "rawSha256": "e4c6bfe3a5f7a2c3c8d8fa4d6853e10bdd6f47819c3954193c6baba20f6986e6"
       },
       "export": {
         "store": "repo",
-        "file": "exports/bellwatch/bellwatch.9a3ac0787b3b.glb",
-        "sha256": "9a3ac0787b3be5182e0d7dee9361dd6605b285ae840bd0a7cb9850306b491148",
-        "bytes": 230084,
+        "file": "exports/bellwatch/bellwatch.dbc6416d04af.glb",
+        "sha256": "dbc6416d04af4fcaa76cae1c7082f6aba875b436f175de13be9ec33ad7450024",
+        "bytes": 232808,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
@@ -61,6 +61,35 @@
         "textures": 0
       }
     },
+    "lastwatch": {
+      "title": "Last Watch lighthouse",
+      "version": 3,
+      "source": {
+        "file": "src/lastwatch/lastwatch.studio.mjs",
+        "sha256": "ef1ce19def8a1a8606998846298fb1a7421e52c5c9c63e13987a9851f5a99f13"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "fc75bcf05842a98c28ba37b66bd4dd33e65a7df30860f783a144b754b250d4c2"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/lastwatch/lastwatch.75ca27e7296e.glb",
+        "sha256": "75ca27e7296e350fa94c1ba0ed4117fab04b68a280fd41d0045c23d14e5e8340",
+        "bytes": 32504,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 1,
+        "primitives": 2,
+        "textures": 0
+      }
+    },
     "leviathan": {
       "title": "Deep leviathan: head, ridged body segment and fluked tail",
       "version": 2,
@@ -92,10 +121,10 @@
     },
     "millhaven": {
       "title": "Millhaven working shore kit: deck tiles, boatshed, crane, mill wheel, stacks, houses (approved Field Notes plate)",
-      "version": 4,
+      "version": 6,
       "source": {
         "file": "src/millhaven/millhaven.studio.mjs",
-        "sha256": "172588b918b964f7c65fab124ffd446aded8d963345550ac07122db3a6a0bc22"
+        "sha256": "56f1836ccb8e0ca77915899a15f716819b1ba152b34f4c862782c221a6e082ec"
       },
       "masters": [],
       "consumers": [
@@ -103,19 +132,48 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "da6fe04c9a72dcdb5235c62450b7bc78044b3a49bc134fee4100d423e7fa81be"
+        "rawSha256": "46479032b94ab6b6bed45d6d3ff8ecfad983ec971c5d1708fc493904c4584ed2"
       },
       "export": {
         "store": "repo",
-        "file": "exports/millhaven/millhaven.c286284d85c8.glb",
-        "sha256": "c286284d85c8ec100e246e24949a402a44df317bf9d634da0e9b8d3437254d3d",
-        "bytes": 203252,
+        "file": "exports/millhaven/millhaven.abd6c04a096b.glb",
+        "sha256": "abd6c04a096b33dca31234e373dd328433898ec3b4d2d26025d2d2af42a2c5d4",
+        "bytes": 206976,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
         ],
-        "meshes": 16,
-        "primitives": 23,
+        "meshes": 17,
+        "primitives": 24,
+        "textures": 0
+      }
+    },
+    "reeds": {
+      "title": "Marsh reeds",
+      "version": 1,
+      "source": {
+        "file": "src/reeds/reeds.studio.mjs",
+        "sha256": "e4b54811323bc01b70edb4acfbe43fed2f00a46a70f6138ff4162981db054524"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "d695cc4e142fa633f2c36166b71d838c128c843658443b9e1faee3d9ce927865"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/reeds/reeds.8b24364b6c8b.glb",
+        "sha256": "8b24364b6c8b59abede61bbfced5293b77f4b80eb87ce65a09cb45f1c5403f12",
+        "bytes": 4360,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 1,
+        "primitives": 1,
         "textures": 0
       }
     },
@@ -147,6 +205,35 @@
         "meshes": 10,
         "primitives": 13,
         "textures": 1
+      }
+    },
+    "sunken": {
+      "title": "Sunken Sun village",
+      "version": 3,
+      "source": {
+        "file": "src/sunken/sunken.studio.mjs",
+        "sha256": "583b47fc5f31780d7e21edf5820e5e5d75099e6d77d084af16b6ef3f9fdf5c7d"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "f10316396899bdc383ec4752ef96125f6fbdc0f600c1fd10bed78e58a37ed089"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/sunken/sunken.98df20163baf.glb",
+        "sha256": "98df20163baf7f8186e87f4d0d336e104e470443e981b05b5eef8cb104f7978f",
+        "bytes": 38988,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 1,
+        "primitives": 2,
+        "textures": 0
       }
     },
     "trawler": {

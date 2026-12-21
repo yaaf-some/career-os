@@ -193,7 +193,8 @@
   --lamp-x: var(--shore-x, 0px);
   --lamp-y: var(--shore-y, 0px);
 }
-.app [data-bearings="false"] .wl-harbour-tag:not(:focus-visible) {
+/* At sea the projected coast can fall outside the screen. Keep each lamp on its safe target. */
+.app [data-sea="false"] [data-bearings="false"] .wl-harbour-tag:not(:focus-visible) {
   translate: var(--shore-x, 0px) var(--shore-y, 0px);
 }
 .app .wl-harbour-tag::before,
