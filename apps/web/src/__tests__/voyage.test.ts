@@ -29,7 +29,7 @@ describe('Bay at Dusk', () => {
   });
 
   it('settles at the Bellwatch berth after a short approach', () => {
-    let boat = { ...createBoatState(), x: SETTINGS_ANCHOR.x, z: SETTINGS_ANCHOR.z + 6 };
+    let boat: BoatState = { ...createBoatState(), x: SETTINGS_ANCHOR.x, z: SETTINGS_ANCHOR.z + 6 };
     for (let i = 0; i < 900; i++) {
       boat = stepBoat(boat, { active: false, dx: 0, dy: 0 }, SETTINGS_ANCHOR, 0, 1 / 60, i / 60, 0);
     }
