@@ -369,7 +369,8 @@ export function readKit(glb: Uint8Array, decoder: MeshoptLike | null): Map<strin
   return pieces;
 }
 
-export type KitPlacement = { piece: string; at: readonly number[]; yaw?: number };
+/** One placed piece: position, turn about +y, and an optional uniform scale (1 by default). */
+export type KitPlacement = { piece: string; at: readonly number[]; yaw?: number; scale?: number };
 
 /**
  * Merges placed pieces into one part per material (one draw call each). Pieces named in `skip`
@@ -392,11 +393,12 @@ export function mergeKit(
     const piece = pieces.get(e.piece);
     if (!piece) throw new Error(`glbKit: no piece "${e.piece}"`);
     const m = placeMatrix(e.at, e.yaw ?? 0);
+    const sc = e.scale ?? 1;
     for (const [key, at] of Object.entries(piece.anchors)) {
       const [x, y, z] = at;
       anchors.push({
         key: `${e.piece}:${key}`,
-        at: [m[0] * x + m[8] * z + m[12], y + m[13], m[2] * x + m[10] * z + m[14]],
+        at: [(m[0] * x + m[8] * z) * sc + m[12], y * sc + m[13], (m[2] * x + m[10] * z) * sc + m[14]],
       });
     }
     if (skip.includes(e.piece)) continue;
@@ -411,7 +413,7 @@ export function mergeKit(
         const x = part.position[k * 3];
         const y = part.position[k * 3 + 1];
         const z = part.position[k * 3 + 2];
-        b.pos.push(m[0] * x + m[8] * z + m[12], y + m[13], m[2] * x + m[10] * z + m[14]);
+        b.pos.push((m[0] * x + m[8] * z) * sc + m[12], y * sc + m[13], (m[2] * x + m[10] * z) * sc + m[14]);
         const nx = part.normal[k * 3];
         const nz = part.normal[k * 3 + 2];
         b.nrm.push(m[0] * nx + m[8] * nz, part.normal[k * 3 + 1], m[2] * nx + m[10] * nz);

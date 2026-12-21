@@ -5,7 +5,8 @@
 import manifest from '@career-os/assets/manifest.json';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { BufferAttribute, BufferGeometry } from 'three/webgpu';
-import { type KitPart, type KitPlacement, mergeKit, readKit } from '../engine/glbKit';
+import { type KitPart, type KitPlacement, readKit } from '../engine/glbKit';
+import { checkKitBudget, planKitWorld } from '../engine/kitWorld';
 import layout from '../models/millhaven-layout.json';
 
 export const MILLHAVEN_LAYOUT: readonly KitPlacement[] = layout.pieces;
@@ -66,7 +67,10 @@ export async function buildLandmarks(bw: Uint8Array, mh: Uint8Array): Promise<La
   };
 
   const kit = readKit(mh, MeshoptDecoder);
-  const merged = mergeKit(kit, MILLHAVEN_LAYOUT, ['wheel']);
+  const plan = planKitWorld(kit, { pieces: MILLHAVEN_LAYOUT, skip: ['wheel'] });
+  const over = checkKitBudget(plan);
+  if (over.length) console.warn('millhaven kit is over budget:', over.join('; '));
+  const merged = { parts: plan.chunks[0]?.parts ?? {}, anchors: plan.anchors, triangles: plan.triangles };
   const wheelPiece = kit.get('wheel');
   const wheelAt = MILLHAVEN_LAYOUT.find((e) => e.piece === 'wheel')?.at;
   if (!merged.parts.paint || !wheelPiece?.parts.paint || !wheelAt) {

@@ -1,0 +1,15 @@
+# Kit worlds
+
+A location is a layout file of placed pieces, not a model. A kit GLB holds many small pieces (one top-level node each, with `paint` and `glow` materials and optional anchors). A layout JSON lists where they stand:
+
+```json
+{ "pieces": [{ "piece": "house", "at": [x, y, z], "yaw": 1.2, "scale": 1 }] }
+```
+
+`planKitWorld(pieces, layout)` in `apps/web/src/app/world/stage/engine/kitWorld.ts` decides how each piece is drawn:
+
+- **Merged chunks** (default): placements merge per material into spatial chunks of `cell` units (0 = one chunk). One draw per material per chunk; three culls each chunk by its bounding sphere.
+- **Instances**: a piece placed `instanceFrom` times or more (default 24) becomes one InstancedMesh. Below that, merging costs fewer draws than instancing.
+- `skip` lists anchor-only pieces or ones drawn by their own code (the mill wheel).
+
+`kitMeshes.ts` turns a plan into Meshes and InstancedMeshes. `checkKitBudget` replaces the old single-file cap: per piece 3,500 triangles, per town 18,000 placed triangles, at most 6 chunks and 6 instanced types (`TOWN_BUDGET`). A new location is a layout file plus, only where needed, new pieces.
