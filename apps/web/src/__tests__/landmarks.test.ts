@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import manifest from '@career-os/assets/manifest.json';
 import { describe, expect, it } from 'vitest';
+import village from '@/app/world/stage/models/sunken-layout.json';
 import { BELLWATCH_LAYOUT, buildLandmarks, MILLHAVEN_LAYOUT } from '@/app/world/stage/shaders/landmarks';
 
 // The painted Bellwatch and Millhaven models (docs/design/model-style.md).
@@ -77,9 +78,13 @@ describe('Sunken Sun model', () => {
     expect(m.paint.getAttribute('aPaint')).toBeDefined();
     expect(m.glow).not.toBeNull();
     expect(m.triangles).toBeLessThanOrEqual(1748);
-    expect(m.perPiece.villa.count).toBe(4);
-    expect(m.far.perPiece.distant_house.count).toBe(6);
+    expect(m.perPiece.villa.count).toBe(5);
+    expect(m.far.perPiece.distant_house.count).toBe(7);
     expect(m.far.perPiece.steps).toBeUndefined();
+    expect(m.far.perPiece.lane).toBeUndefined();
+    const homes = village.pieces.filter((p) => p.piece === 'villa' || p.piece === 'high_house');
+    const floors = homes.map((p) => p.at[1]);
+    expect(Math.max(...floors) - Math.min(...floors)).toBeGreaterThan(1.5);
     expect(m.far.triangles).toBeLessThan(m.triangles);
     expect(m.beacon?.[1]).toBeCloseTo(3.91);
     expect(m.far.beacon).toEqual(m.beacon);

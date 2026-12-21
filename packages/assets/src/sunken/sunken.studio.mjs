@@ -14,22 +14,14 @@ const CORAL = 0xef7551;
 const CORAL_DARK = 0xb94b39;
 const OCHRE = 0xc79a3c;
 const DARK = 0x2b2420;
-const FRONT = Math.PI;
 
 export default function build() {
   let v = new Piece('coral_base', 41);
   const pieces = [v];
 
-  // A splayed masonry collar follows the crown. The seaward arcade stands on
-  // its own piers, leaving daylight underneath the projecting promenade.
-  v.cyl(0x864937, [0, -0.25, -1.07], 1.88, 2.76, 1.88, { seg: 10, jit: 0.03 });
-  v.cyl(CORAL, [0, -0.25, -0.115], 2.76, 2.86, 0.31, { seg: 10, jit: 0.018 });
-  v.box(CORAL_DARK, [0, -2.54, -0.12], [3.92, 1.06, 0.29], { jit: 0.02 });
-  for (const x of [-1.64, -0.58, 0.48, 1.54]) {
-    v.box(0x704336, [x, -2.62, -2.76], [0.34, 0.54, 5.36], { taper: 0.72, jit: 0.025 });
-    v.box(CORAL_DARK, [x, -2.62, -0.45], [0.68, 0.76, 0.52], { jit: 0.025 });
-  }
-  v.box(PAL.timber_dark, [0, -2.91, -1.14], [3.7, 0.14, 0.16]);
+  // Only the three tree beds share this piece. The houses carry their own foundations.
+  v.box(CORAL_DARK, [-1.89, 0.79, -0.56], [0.88, 1.02, 1.32], { taper: 0.78 });
+  v.box(CORAL_DARK, [1.7, -0.5, -0.4], [0.79, 0.8, 0.89], { taper: 0.74 });
   // --- A house: white block, hipped terracotta roof, arched door and lit windows --------------
   const villa = (name, w, d, h, arch = true) => {
     v = new Piece(name, 42);
@@ -37,14 +29,17 @@ export default function build() {
     const x = 0,
       y = 0,
       z = 0;
-    v.box(WHITE_SHADE, [x, y, -0.25], [w + 0.05, d + 0.05, 0.6], { jit: 0.03 });
+    // Stepped footings key back into the slope below each front door.
+    v.box(0xba674d, [0, 0.085, -0.66], [w + 0.06, d - 0.11, 0.78], { taper: 0.96, jit: 0.025 });
+    v.box(WHITE_SHADE, [0, 0, -0.18], [w + 0.05, d + 0.06, 0.45], { jit: 0.018 });
     v.box(WHITE, [x, y, z + h / 2], [w, d, h], { jit: 0.03 });
     v.prism(TILE, [x, y, z + h], w + 0.14, 0.26, d + 0.14, { jit: 0.03 });
     if (arch) {
       v.box(DARK, [x - w * 0.22, y - d / 2 - 0.005, z + 0.2], [0.2, 0.02, 0.4], { jit: 0 });
       v.halfDisc(DARK, [x - w * 0.22, y - d / 2 - 0.005, z + 0.4], 0.1, 0.02, { seg: 5, jit: 0 });
     }
-    if (arch) v.window(x + w * 0.2, y - d / 2, z + h * 0.6, 0.12, 0.2, FRONT, { frame: WHITE_SHADE });
+    if (name === 'villa') v.box(0x29504b, [0, 0.04, h * 0.6], [w + 0.035, 0.16, 0.21], { jit: 0 });
+    if (arch) v.box(PAL.glow, [w * 0.2, -d / 2 - 0.012, h * 0.6], [0.12, 0.03, 0.2], { mat: 'glow', jit: 0 });
   };
   villa('villa', 1, 0.8, 0.8);
   villa('high_house', 0.95, 0.8, 1);
@@ -53,6 +48,7 @@ export default function build() {
   v = new Piece('belfry', 43);
   pieces.push(v);
   // --- The ochre tower with its lamp, standing up behind the roofs ---------------------------
+  v.box(CORAL_DARK, [0, 0, -0.6], [0.88, 0.88, 1.22]);
   v.box(OCHRE, [0, 0, 1.2], [0.7, 0.7, 2.4], { taper: 0.9, jit: 0.03 });
   v.box(WHITE_SHADE, [0, 0, 2.45], [0.82, 0.82, 0.1], { jit: 0.02 });
   v.box(PAL.glow, [0, 0, 2.68], [0.4, 0.4, 0.4], { mat: 'glow', jit: 0 });
@@ -64,6 +60,8 @@ export default function build() {
   v = new Piece('loggia', 44);
   pieces.push(v);
   // --- A low loggia of arches along the water -------------------------------------------------
+  v.box(0x814e40, [0, 0.06, -0.32], [2.48, 0.51, 0.67], { taper: 0.96 });
+  v.box(CORAL, [0, 0, -0.1], [2.52, 0.65, 0.22]);
   v.box(WHITE, [0, 0, 0.25], [2.4, 0.5, 0.6], { jit: 0.03 });
   for (let k = 0; k < 4; k++) {
     const ax = -0.93 + k * 0.62;
@@ -76,10 +74,21 @@ export default function build() {
   pieces.push(v);
   // --- White stairs between the terraces ------------------------------------------------------
   for (let i = 0; i < 6; i++)
-    v.box(i % 2 ? WHITE : WHITE_SHADE, [i * 0.185, 0, i * 0.053], [0.21, 0.45, 0.15 + i * 0.106], {
+    v.box(i % 2 ? WHITE : WHITE_SHADE, [i * 0.185, 0, i * 0.065], [0.21, 0.45, 0.15 + i * 0.13], {
       jit: 0.03,
     });
 
+  // The next flight turns inland from the left-hand cottage.
+  v = new Piece('lane', 47);
+  pieces.push(v);
+  for (let i = 0; i < 8; i++)
+    v.box(i % 2 ? WHITE_SHADE : 0xc5845e, [0, i * 0.165, -0.21 + i * 0.081], [0.42, 0.19, 0.54 + i * 0.162], {
+      jit: 0.01,
+    });
+  // Each outlying terrace has a short return into the hillside under its floor.
+  v = new Piece('return_wall', 46);
+  pieces.push(v);
+  v.box(0x955e4b, [0, 0.55, -0.75], [1.04, 1.29, 1.26], { taper: 0.96, jit: 0.055 });
   v = pieces[0];
   // Raised terrace beds keep the existing trees seated independently of the houses.
   v.box(CORAL, [1.7, -0.5, 0.12], [0.6, 0.55, 0.36]);
