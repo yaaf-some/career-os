@@ -619,6 +619,14 @@ describe('Look-dev presets and live world tuning contract', () => {
     expect(clamped?.preset.dayMix).toBe(1);
     expect(clamped?.preset.swell).toBe(LOOKDEV_PRESETS.find((p) => p.id === 'cove-day')?.swell);
 
+    // Perf-only knobs: fixed render scale (1..3) and fog off, honoured only through the look-dev route.
+    const knobs = parseLookdevParams('?lookdev=cove-day&live=1&scale=3&fog=0');
+    expect(knobs?.scale).toBe(3);
+    expect(knobs?.fogOff).toBe(true);
+    const plain = parseLookdevParams('?lookdev=cove-day&live=1');
+    expect(plain?.scale).toBeNull();
+    expect(plain?.fogOff).toBe(false);
+
     const closeup = parseLookdevParams('?lookdev=boat-closeup');
     expect(closeup?.preset.id).toBe('boat-closeup');
     expect(closeup?.preset.camDistScale).toBeLessThan(0.5);

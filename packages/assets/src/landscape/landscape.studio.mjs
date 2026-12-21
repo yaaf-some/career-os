@@ -74,6 +74,37 @@ export default function build() {
     p.sphere(PAL.moss, [0, 0, 0.9], 0.26, { scale: [1, 1, 0.5], jit: 0.08 });
   }
 
+  // --- Wreck: a half-sunk hull, bow cocked up, ribs bare on one side, planks adrift ----------
+  {
+    const p = piece('wreck_hull', 421);
+    const T = PAL.timber_dark;
+    // keel and stem: sunk amidships, the bow lifted out of the water
+    p.box(T, [0, 0, 0.0], [2.9, 0.17, 0.15], { rot: [0, -0.1, 0], jit: 0.05 });
+    p.box(T, [1.38, 0, 0.5], [0.13, 0.11, 0.95], { rot: [0, 0.32, 0], jit: 0.06 });
+    p.box(T, [-1.42, 0, 0.2], [0.13, 0.11, 0.42], { rot: [0, -0.2, 0], jit: 0.06 });
+    // starboard side stands: bare ribs with a run of planking left low down
+    for (let i = 0; i < 7; i++) {
+      const x = -1.2 + i * 0.4;
+      const h = 0.95 - Math.abs(x - 0.1) * 0.22 - (i % 3 === 1 ? 0.28 : 0);
+      p.box(T, [x, 0.38, h / 2 - 0.02], [0.075, 0.075, h], { rot: [0.5, 0, 0], jit: 0.06 });
+    }
+    p.box(PAL.timber, [0.15, 0.5, 0.16], [2.1, 0.06, 0.34], { rot: [0.48, -0.06, 0], jit: 0.07 });
+    // port side is mostly under: a few broken stubs
+    for (let i = 0; i < 4; i++) {
+      p.box(T, [-0.95 + i * 0.62, -0.34, 0.1 + (i % 2) * 0.06], [0.075, 0.075, 0.28 + (i % 2) * 0.12], {
+        rot: [-0.45, 0, 0],
+        jit: 0.07,
+      });
+    }
+    // deck beams and a bent iron knee left bare across the middle
+    for (const x of [-0.4, 0.4]) p.box(T, [x, 0, 0.3], [0.07, 0.9, 0.07], { rot: [0.2, 0, 0], jit: 0.06 });
+    p.box(PAL.rust_dark, [0.8, 0.33, 0.24], [0.07, 0.07, 0.36], { rot: [0.3, 0, 0.5], jit: 0.07 });
+    // planks adrift on the water
+    p.box(PAL.timber, [1.9, 0.55, 0.03], [0.75, 0.13, 0.05], { rot: [0, 0, 0.5], jit: 0.07 });
+    p.box(PAL.timber, [-1.85, -0.6, 0.03], [0.65, 0.12, 0.05], { rot: [0, 0, -0.35], jit: 0.07 });
+    p.box(PAL.timber_dark, [0.4, -0.75, 0.03], [0.55, 0.1, 0.05], { rot: [0, 0, 0.2], jit: 0.07 });
+  }
+
   // --- Cliffs (-Y faces the bay, Z up, seated below waterline) --------------------------------
   {
     const p = piece('cliff_face_a', 331);
