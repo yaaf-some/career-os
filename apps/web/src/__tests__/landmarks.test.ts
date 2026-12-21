@@ -52,3 +52,14 @@ describe('landmark models', () => {
     expect(new Set(MILLHAVEN_LAYOUT.map((e) => e.piece)).size).toBeGreaterThanOrEqual(12);
   });
 });
+
+describe('Sunken Sun model', () => {
+  it('builds the village with its lantern glow and a bounded size', async () => {
+    const { buildSunken } = await import('@/app/world/stage/shaders/sunkenGlb');
+    const file = manifest.assets.sunken.export.file.split('/').pop() as string;
+    const m = await buildSunken(new Uint8Array(readFileSync(resolve(MODELS, file))));
+    expect(m.paint.getAttribute('aPaint')).toBeDefined();
+    expect(m.glow).not.toBeNull();
+    expect(m.triangles).toBeLessThan(8000);
+  });
+});

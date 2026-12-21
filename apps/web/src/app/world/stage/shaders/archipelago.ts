@@ -1006,8 +1006,51 @@ export function createArchipelago(
       document.documentElement.dataset.landmarks = 'failed';
       console.error(err);
     });
+  // Sunken Sun: the white arched village on the eastern headland. Optional and loaded on its own.
+  const sunken: { group: Group | null; geos: BufferGeometry[]; mat: { dispose: () => void } | null } = {
+    group: null,
+    geos: [],
+    mat: null,
+  };
+  void import('./sunkenGlb')
+    .then(async ({ loadSunken, SUNKEN_SITE }) => {
+      const isl = BAY_ISLANDS.find((i) => i.id === SUNKEN_SITE.islandId);
+      if (!isl) return;
+      const model = await loadSunken();
+      if (gone) {
+        model.paint.dispose();
+        model.glow?.dispose();
+        return;
+      }
+      const mat = createStylizedMaterial({
+        ...stylizedOpts,
+        baseColor: attribute('aPaint', 'vec3'),
+        brushStrength: 0.56,
+        roughness: 0.78,
+        useVertexAo: true,
+      });
+      mat.maskNode = visible;
+      const group = new Group();
+      group.position.set(isl.x, isl.height, isl.z);
+      group.rotation.y = SUNKEN_SITE.yaw;
+      group.scale.setScalar(SUNKEN_SITE.scale);
+      const body = new Mesh(model.paint, mat);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      group.add(body);
+      if (model.glow) group.add(new Mesh(model.glow, bhWinMat));
+      scene.add(group);
+      sunken.group = group;
+      sunken.mat = mat;
+      sunken.geos.push(model.paint);
+      if (model.glow) sunken.geos.push(model.glow);
+    })
+    .catch((err: unknown) => console.warn('Sunken Sun did not load', err));
   const disposeLandmarks = () => {
     gone = true;
+    sunken.group?.removeFromParent();
+    for (const g of sunken.geos) g.dispose();
+    sunken.mat?.dispose();
     for (const g of late.geos) g.dispose();
     for (const m of late.mats) m.dispose();
   };

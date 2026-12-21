@@ -61,6 +61,7 @@ export type LookdevPresetId =
   | 'harbour'
   | 'bellwatch-dusk'
   | 'millhaven-day'
+  | 'sunken-dusk'
   | 'storm'
   | 'boat-closeup';
 
@@ -170,6 +171,19 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     swell: 1,
     starry: false,
     defaultTimeSec: 24,
+  },
+  {
+    id: 'sunken-dusk',
+    label: 'Sunken Sun Dusk',
+    boatX: 16,
+    boatZ: 9,
+    boatYaw: Math.PI / 2,
+    orbitYaw: -0.45,
+    orbitPitch: 0.26,
+    dayMix: 0.3,
+    swell: 0.2,
+    starry: false,
+    defaultTimeSec: 18,
   },
   {
     id: 'boat-closeup',
