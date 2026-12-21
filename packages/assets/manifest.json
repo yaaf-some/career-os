@@ -3,6 +3,35 @@
   "bucket": "waterline-assets",
   "repoMaxBytes": 1048576,
   "assets": {
+    "fish": {
+      "title": "Fish: tapered body, forked tail, dorsal and pectoral fins",
+      "version": 1,
+      "source": {
+        "file": "src/fish/fish.studio.mjs",
+        "sha256": "54021b96e783a05ec9ea87681dc86eb7e431da2943b6b1b67fef4b38628f80c4"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "0d70d19e85f6663ec2a1f8b44d25158c2293ae867335f39671430dc878bea045"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/fish/fish.2614b87445c4.glb",
+        "sha256": "2614b87445c413bd1c64df38b2e359c883f64ba1309cece8a24ce7c1fda181bf",
+        "bytes": 3324,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 1,
+        "primitives": 1,
+        "textures": 0
+      }
+    },
     "seaprops": {
       "title": "Sea props kit: buoys, nets, rocks and markers (painted atlas, one material)",
       "version": 7,

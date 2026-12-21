@@ -19,6 +19,7 @@ import {
   vec4,
 } from 'three/tsl';
 import {
+  type BufferGeometry,
   InstancedMesh,
   Matrix4,
   MeshStandardNodeMaterial,
@@ -53,7 +54,7 @@ const SCHOOL_CENTERS: readonly { x: number; z: number }[] = [
 
 export type BoidsSystem = {
   mesh: InstancedMesh;
-  geometry: OctahedronGeometry;
+  geometry: BufferGeometry;
   material: MeshStandardNodeMaterial;
   update: (
     renderer: WebGPURenderer,
@@ -66,7 +67,7 @@ export type BoidsSystem = {
   dispose: () => void;
 };
 
-export function createBoidsSystem(backend: Backend): BoidsSystem {
+export function createBoidsSystem(backend: Backend, fish: BufferGeometry | null = null): BoidsSystem {
   const posInit = new Float32Array(BOID_COUNT * 4);
   const anchorInit = new Float32Array(BOID_COUNT * 4);
 
@@ -131,8 +132,8 @@ export function createBoidsSystem(backend: Backend): BoidsSystem {
         })().compute(BOID_COUNT)
       : null;
 
-  const geometry = new OctahedronGeometry(0.082, 0);
-  geometry.scale(1.85, 0.52, 0.42);
+  // the pipeline fish when it loaded (0.30 long, +X nose), else the stretched octahedron
+  const geometry = fish ?? new OctahedronGeometry(0.082, 0).scale(1.85, 0.52, 0.42);
 
   const material = new MeshStandardNodeMaterial({
     color: 0x5ca8ab,

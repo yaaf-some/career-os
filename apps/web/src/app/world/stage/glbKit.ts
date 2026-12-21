@@ -197,8 +197,9 @@ export async function readKit(buffer: ArrayBuffer): Promise<Kit> {
       for (const prim of mesh?.primitives ?? []) {
         if ((prim.mode ?? 4) !== 4) throw new Error('glbKit: only triangle lists');
         const pos = readFloat(prim.attributes.POSITION);
-        const nrm = readFloat(prim.attributes.NORMAL);
-        const uv = readFloat(prim.attributes.TEXCOORD_0);
+        // normals and UVs are optional (a flat-shaded, untextured model ships neither)
+        const nrm = prim.attributes.NORMAL !== undefined ? readFloat(prim.attributes.NORMAL) : null;
+        const uv = prim.attributes.TEXCOORD_0 !== undefined ? readFloat(prim.attributes.TEXCOORD_0) : null;
         const col = prim.attributes.COLOR_0 !== undefined ? readFloat(prim.attributes.COLOR_0) : null;
         const count = pos.data.length / 3;
         const position = new Float32Array(count * 3);
@@ -211,9 +212,9 @@ export async function readKit(buffer: ArrayBuffer): Promise<Kit> {
           position[v * 3] = m[0] * x + m[4] * y + m[8] * z + m[12];
           position[v * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
           position[v * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
-          const a = nrm.data[v * 3];
-          const b = nrm.data[v * 3 + 1];
-          const c = nrm.data[v * 3 + 2];
+          const a = nrm?.data[v * 3] ?? 0;
+          const b = nrm?.data[v * 3 + 1] ?? 0;
+          const c = nrm?.data[v * 3 + 2] ?? 0;
           const nx = nm[0] * a + nm[3] * b + nm[6] * c;
           const ny = nm[1] * a + nm[4] * b + nm[7] * c;
           const nz = nm[2] * a + nm[5] * b + nm[8] * c;
@@ -238,7 +239,7 @@ export async function readKit(buffer: ArrayBuffer): Promise<Kit> {
           material: prim.material !== undefined ? (gltf.materials?.[prim.material]?.name ?? '') : '',
           position,
           normal,
-          uv: uv.data,
+          uv: uv?.data ?? new Float32Array(count * 2),
           color,
           index,
         });

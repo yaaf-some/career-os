@@ -89,6 +89,7 @@ import {
 import { createArchipelago } from './shaders/archipelago';
 import { createBoidsSystem } from './shaders/boidsCompute';
 import { buildDryHullMask } from './shaders/dryHullMask';
+import { loadFishGeometry } from './shaders/fishGlb';
 import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
 import type { SeaPropsRig } from './shaders/seaProps';
@@ -457,13 +458,15 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   }
 
   // 320 Bioluminescent Fish / Anomaly Boids (1 draw call, zero CPU readback on WebGPU)
-  const boids = createBoidsSystem(backend);
+  const fishModel = await loadFishGeometry(); // null keeps the octahedron fish
+  const boids = createBoidsSystem(backend, fishModel);
   scene.add(boids.mesh);
 
   // Reusable Buoy + Orbiting Fish Shoal Pool (max 6)
   const buoyGeo = trackGeo(buildBuoyGeometry());
-  const fishGeo = trackGeo(new OctahedronGeometry(0.09, 0));
-  fishGeo.scale(1.65, 0.55, 0.45);
+  const fishGeo = trackGeo(
+    fishModel ? fishModel.clone() : new OctahedronGeometry(0.09, 0).scale(1.65, 0.55, 0.45),
+  );
   // A free-swimming school is independent of the job-backed buoy pool.
   const silver = trackMat(new MeshBasicNodeMaterial({ color: 0xa0f6e2 }));
   const school = new InstancedMesh(fishGeo, silver, 16);
