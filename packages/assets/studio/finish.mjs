@@ -16,8 +16,10 @@ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
 /** Parse a Sculta part material name: <mat>_<rrggbb>_j<jit*100>. */
 export function parsePaint(name) {
-  const m = /^(paint|glow)_([0-9a-f]{6})_j(\d+)$/.exec(name);
-  if (!m) throw new Error(`finish: material ${name} is not <mat>_<rrggbb>_j<n>`);
+  const m = /^(paint|glow)_([0-9a-f]{6}|f[a-z0-9]+)_j(\d+)$/.exec(name);
+  if (!m) throw new Error(`finish: material ${name} is not <mat>_<rrggbb|f<field>>_j<n>`);
+  if (m[2].startsWith('f') && m[2].length !== 6)
+    return { mat: m[1], field: m[2].slice(1), rgb: [0.5, 0.5, 0.5], jit: Number(m[3]) / 100 };
   const hex = parseInt(m[2], 16);
   return {
     mat: m[1],
@@ -131,13 +133,14 @@ const norm = (a) => {
   return [a[0] / l, a[1] / l, a[2] / l];
 };
 
-function paintPiece(comps, { seed, aoSamples, aoDist }) {
+function paintPiece(comps, { seed, aoSamples, aoDist, fields = {}, normals = true, levels = 0 }) {
   // a "face" is the triangles of one primitive that share a plane normal (a box side is two triangles):
   // they take one paint jitter and one set of corner positions for the AO, as the quad did in Blender
   const rng = mulberry32(seed * 7919 + 1);
   const faces = [];
   for (const comp of comps) {
-    const { mat, rgb, jit } = parsePaint(comp.material);
+    const { mat, rgb, jit, field } = parsePaint(comp.material);
+    if (field && !fields[field]) throw new Error(`finish: no colour field named ${field}`);
     const byNormal = new Map();
     for (const t of comp.tris) {
       const n = norm(cross(sub(t[1], t[0]), sub(t[2], t[0])));
@@ -147,7 +150,15 @@ function paintPiece(comps, { seed, aoSamples, aoDist }) {
       byNormal.get(key).tris.push(t);
     }
     for (const f of byNormal.values()) {
-      f.rgb = jit ? jitter(rgb, jit, rng) : rgb;
+      let base = rgb;
+      if (field) {
+        // a colour field sees the face centre and normal in the source frame (Z up); glTF is (x, z, -y)
+        const c = [0, 0, 0];
+        for (const t of f.tris)
+          for (const v of t) for (let k = 0; k < 3; k++) c[k] += v[k] / (3 * f.tris.length);
+        base = fields[field]({ c: [c[0], -c[2], c[1]], n: [f.n[0], -f.n[2], f.n[1]], rng });
+      }
+      f.rgb = jit ? jitter(base, jit, rng) : base;
       faces.push(f);
     }
   }
@@ -176,7 +187,9 @@ function paintPiece(comps, { seed, aoSamples, aoDist }) {
     const ty = cross(n, tx);
     const pts = f.tris.flat();
     const centre = [0, 1, 2].map((k) => pts.reduce((s, v) => s + v[k], 0) / pts.length);
-    const lin = f.rgb.map(srgbToLin);
+    // levels snaps colour and AO to a coarse ramp so neighbouring faces share vertices (no normals shipped)
+    const snap = (x) => (levels ? Math.round(clamp01(x) * levels) / levels : x);
+    const lin = f.rgb.map((x) => srgbToLin(snap(x)));
     const o = out[f.mat];
     const aoAt = new Map();
     for (const t of f.tris) {
@@ -198,14 +211,15 @@ function paintPiece(comps, { seed, aoSamples, aoDist }) {
           }
           aoAt.set(vk, ao);
         }
-        const key = `${vk}|${n.map((x) => x.toFixed(3))}|${lin.map((x) => x.toFixed(4))}|${ao.toFixed(4)}`;
+        const aoQ = snap(ao);
+        const key = `${vk}|${normals ? n.map((x) => x.toFixed(3)) : ''}|${lin.map((x) => x.toFixed(4))}|${aoQ.toFixed(4)}`;
         let id = o.map.get(key);
         if (id === undefined) {
           id = o.pos.length / 3;
           o.map.set(key, id);
           o.pos.push(...v);
           o.nrm.push(...n);
-          o.col.push(lin[0], lin[1], lin[2], ao);
+          o.col.push(lin[0], lin[1], lin[2], aoQ);
         }
         o.idx.push(id);
       }
@@ -216,14 +230,24 @@ function paintPiece(comps, { seed, aoSamples, aoDist }) {
 
 /**
  * @param {string} inPath Sculta GLB (Y up, one node per part)
- * @param {{name?:string, anchors?:Record<string,number[]>, seed?:number, pieces?:{name:string,seed?:number,anchors?:Record<string,number[]>}[], aoSamples?:number, aoDist?:number}} opt
+ * @param {{fields?:Record<string,(f:{c:number[],n:number[],rng:()=>number})=>number[]>, name?:string, anchors?:Record<string,number[]>, seed?:number, pieces?:{name:string,seed?:number,anchors?:Record<string,number[]>}[], aoSamples?:number, aoDist?:number}} opt
  * One node per piece, each with its own mesh (paint and glow primitives) and anchor children.
  * Anchors are Z-up source coordinates. A single-piece model may use name/anchors/seed directly.
  */
 export async function finish(
   inPath,
   outPath,
-  { name, anchors = {}, seed = 1, pieces, aoSamples = 18, aoDist = 0.9 },
+  {
+    name,
+    anchors = {},
+    seed = 1,
+    pieces,
+    aoSamples = 18,
+    aoDist = 0.9,
+    fields = {},
+    normals = true,
+    levels = 0,
+  },
 ) {
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
   const list = pieces ?? [{ name, anchors, seed }];
@@ -250,31 +274,43 @@ export async function finish(
   for (const piece of list) {
     const mine = comps.filter((c) => (list.length === 1 ? true : pieceOf(c.part) === piece.name));
     if (!mine.length) throw new Error(`finish: no parts for piece ${piece.name}`);
-    const { out, tris } = paintPiece(mine, { seed: piece.seed ?? 1, aoSamples, aoDist });
+    const { out, tris } = paintPiece(mine, {
+      seed: piece.seed ?? 1,
+      aoSamples,
+      aoDist,
+      fields,
+      normals,
+      levels,
+    });
     const mesh = doc.createMesh(piece.name);
     for (const key of ['paint', 'glow']) {
       const o = out[key];
       if (!o.pos.length) continue;
-      mesh.addPrimitive(
-        doc
-          .createPrimitive()
-          .setMaterial(mats[key])
-          .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(o.idx)).setBuffer(buf))
-          .setAttribute(
-            'POSITION',
-            doc.createAccessor().setType('VEC3').setArray(new Float32Array(o.pos)).setBuffer(buf),
-          )
-          .setAttribute(
-            'NORMAL',
-            doc.createAccessor().setType('VEC3').setArray(new Float32Array(o.nrm)).setBuffer(buf),
-          )
-          .setAttribute(
-            'COLOR_0',
-            doc.createAccessor().setType('VEC4').setArray(new Float32Array(o.col)).setBuffer(buf),
-          ),
-      );
+      const prim = doc
+        .createPrimitive()
+        .setMaterial(mats[key])
+        .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(o.idx)).setBuffer(buf))
+        .setAttribute(
+          'POSITION',
+          doc.createAccessor().setType('VEC3').setArray(new Float32Array(o.pos)).setBuffer(buf),
+        )
+        .setAttribute(
+          'COLOR_0',
+          doc.createAccessor().setType('VEC4').setArray(new Float32Array(o.col)).setBuffer(buf),
+        );
+      if (normals)
+        prim.setAttribute(
+          'NORMAL',
+          doc.createAccessor().setType('VEC3').setArray(new Float32Array(o.nrm)).setBuffer(buf),
+        );
+      mesh.addPrimitive(prim);
     }
-    const root = doc.createNode(piece.name).setMesh(mesh);
+    // a pivot piece is an empty at its origin with the mesh on a child (the game re-homes the children)
+    const root = doc.createNode(piece.name);
+    if (piece.pivot) root.addChild(doc.createNode(`${piece.name}_mesh`).setMesh(mesh));
+    else root.setMesh(mesh);
+    // a piece built around its own origin (a swinging lantern) sits at piece.origin (Z up source)
+    if (piece.origin) root.setTranslation([piece.origin[0], piece.origin[2], -piece.origin[1]]);
     for (const [aname, [x, y, z]] of Object.entries(piece.anchors ?? {})) {
       // Z-up source to glTF Y-up
       root.addChild(doc.createNode(aname).setTranslation([x, z, -y]).setExtras({ waterline_anchor: 1 }));

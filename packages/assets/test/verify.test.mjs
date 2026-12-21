@@ -58,7 +58,7 @@ describe('verify catches drift', () => {
   it('flags a source edited without a rebuild', () => {
     const f = fixture();
     made.push(f.root);
-    writeFileSync(join(f.pkgDir, 'src/trawler/trawler.py'), '# edited\n');
+    writeFileSync(join(f.pkgDir, f.manifest.assets.trawler.source.file), '# edited\n');
     const problems = verifyManifest(f.manifest, { pkgDir: f.pkgDir, repoRoot: f.root });
     assert.ok(problems.some((p) => p.includes('trawler source')));
   });

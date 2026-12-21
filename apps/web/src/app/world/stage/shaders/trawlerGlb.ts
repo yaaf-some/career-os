@@ -16,24 +16,20 @@ import { createStylizedMaterial } from './stylizedMaterial';
 import type { TrawlerRig } from './trawlerMesh';
 
 /**
- * The approved steam trawler as one optimized GLB (S2-02, #554), behind `?trawler=v2`.
+ * The approved steam trawler as one optimized GLB (S2-02, #554).
  *
- * Source: `packages/assets/src/trawler/trawler.py` (headless Blender). The file is texture-free:
+ * Source: `packages/assets/src/trawler/trawler.studio.mjs` (Sculta geometry, colour fields and ray-cast AO). The file is texture-free:
  * per-face painted colours with baked AO ride in `COLOR_0`, flat facets are rebuilt here, so it
- * draws as four meshes (hull and fittings, lantern frame, window glow, lantern glow). Named
+ * draws as four meshes (hull and fittings, window glow, lantern frame, lantern glow). Named
  * empties carry the attachment points: `lantern` (swing pivot), `smoke`, `pennant`, `line_tip`.
- * The procedural rig stays the default and the fallback when the file fails to load.
+ * The procedural rig is the fallback when the file fails to load.
  */
 
 /** Hashed name written by `pnpm assets build trawler`; a test keeps it equal to the manifest. */
-export const TRAWLER_GLB_URL = '/models/trawler.0b6c6d8f0c17.glb';
+export const TRAWLER_GLB_URL = '/models/trawler.a6241a624324.glb';
 
 /** The GLB hull is about 2.0 long; the procedural one, the dry-hull mask and the camera rig 1.86. */
 const GLB_SCALE = 0.93;
-
-export function wantsGlbTrawler(search: string): boolean {
-  return new URLSearchParams(search).get('trawler') === 'v2';
-}
 
 type Uniforms = {
   uLampColor: ReturnType<typeof uniform<'color'>>;

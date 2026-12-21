@@ -58,6 +58,8 @@ export class Piece {
     this.rng = mulberry32(seed);
     this.parts = new Map(); // key -> string[] of shape expressions
     this.anchors = {};
+    this.origin = null; // set for a piece built around its own origin and placed by the game
+    this.pivot = false; // true: the node is an empty and the mesh sits on a child (a swinging lantern)
     this.tris = 0;
   }
 
@@ -67,8 +69,9 @@ export class Piece {
 
   // ---- low level ------------------------------------------------------------------------
   /** Add one shape expression (no transform) with a euler rotation and a centre. */
-  _add(expr, { color, mat = 'paint', jit = 0.05, rot = [0, 0, 0], center = [0, 0, 0] }) {
-    const key = `${mat}_${hex6(color)}_j${Math.round(jit * 100)}`;
+  _add(expr, { color, field, mat = 'paint', jit = 0.05, rot = [0, 0, 0], center = [0, 0, 0] }) {
+    // a primitive is painted by one palette colour, or by a named colour field that finish.mjs evaluates per face
+    const key = `${mat}_${field ? `f${field}` : hex6(color)}_j${Math.round(jit * 100)}`;
     let s = expr;
     if (rot[0]) s += ` | rot(${f(deg(rot[0]))},0,0)`;
     if (rot[1]) s += ` | rot(0,${f(deg(rot[1]))},0)`;
@@ -92,12 +95,12 @@ export class Piece {
     this._add(expr, { color, mat, jit, rot: r, center });
   }
 
-  cyl(color, center, r1, r2, h, { seg = 8, rot = [0, 0, 0], mat = 'paint', jit = 0.05 } = {}) {
+  cyl(color, center, r1, r2, h, { seg = 8, rot = [0, 0, 0], mat = 'paint', jit = 0.05, field } = {}) {
     const expr =
       Math.abs(r1 - r2) < 1e-6
         ? `cyl(${f(r1)},${f(h)},segs=${seg})`
         : `cone(${f(r1)},${f(r2)},${f(h)},segs=${seg})`;
-    this._add(expr, { color, mat, jit, rot, center });
+    this._add(expr, { color, field, mat, jit, rot, center });
   }
 
   ring(color, center, radius, tube, { seg = 16, tseg = 4, rot = [0, 0, 0], mat = 'paint', jit = 0.04 } = {}) {
@@ -190,6 +193,70 @@ export class Piece {
         });
       }
     }
+  }
+
+  // ---- freeform shapes (the trawler's hull, ropes, stays, barrel roofs) ---------------------
+  /** A pipe along a polyline (ropes, stays, rails, wales). */
+  tube(color, points, r, { mat = 'paint', jit = 0.05, field } = {}) {
+    const pts = points.map((p) => `(${f(p[0])},${f(p[1])},${f(p[2])})`).join(',');
+    this._add(`tube([${pts}],r=${f(r)})`, { color, field, mat, jit });
+  }
+
+  /** A rope as short cylinders end to end: for loops tighter than Sculta's tube sweep allows. */
+  chain(color, points, r, { seg = 5, jit = 0.06 } = {}) {
+    for (let i = 0; i + 1 < points.length; i++) {
+      const [a, b] = [points[i], points[i + 1]];
+      const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+      const h = Math.hypot(...d) || 1;
+      // overlap each link a little so the joints stay closed
+      const a2 = a.map((v, k) => v - (d[k] / h) * r * 0.6);
+      const b2 = b.map((v, k) => v + (d[k] / h) * r * 0.6);
+      this.cylBetween(color, a2, b2, r, r, { seg, jit });
+    }
+  }
+
+  /** A faceted ball, optionally squashed: scale is [sx, sy, sz]. */
+  sphere(color, center, r, { scale = [1, 1, 1], subdiv = 1, mat = 'paint', jit = 0.05 } = {}) {
+    const sc = scale.some((v) => v !== 1) ? ` | scale(${scale.map(f).join(',')})` : '';
+    this._add(`icosphere(${f(r)},subdiv=${subdiv})${sc}`, { color, mat, jit, center });
+  }
+
+  /** A cylinder from point a to point b (radius r0 at a, r1 at b). */
+  cylBetween(color, a, b, r0, r1, { seg = 8, mat = 'paint', jit = 0.05 } = {}) {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const h = Math.hypot(...d);
+    const theta = Math.acos(Math.max(-1, Math.min(1, d[2] / h)));
+    const phi = Math.atan2(d[1], d[0]);
+    this.cyl(color, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], r0, r1, h, {
+      seg,
+      mat,
+      jit,
+      rot: [0, theta, Math.abs(d[0]) + Math.abs(d[1]) < 1e-9 ? 0 : phi],
+    });
+  }
+
+  /** A flat polygon (x, y) extruded between z0 and z1, then rotated and moved. */
+  extrude(
+    color,
+    poly,
+    z0,
+    z1,
+    { rot = [0, 0, 0], center = [0, 0, 0], mat = 'paint', jit = 0.05, field } = {},
+  ) {
+    const pts = poly.map((p) => `(${f(p[0])},${f(p[1])})`).join(',');
+    this._add(`extrude2d([${pts}],${f(z0)},${f(z1)})`, { color, field, mat, jit, rot, center });
+  }
+
+  /**
+   * A solid lofted along X: sections are [{x, poly: [[y, z], ...]}] with the same vertex count in each,
+   * counter-clockwise seen from +X. Hulls, barrel roofs and tapered cabins.
+   */
+  loftX(color, sections, { mat = 'paint', jit = 0.05, field } = {}) {
+    const rings = sections
+      .map((s) => `(${f(s.x)},[${s.poly.map((p) => `(${f(p[0])},${f(p[1])})`).join(',')}])`)
+      .join(',');
+    // loft runs along +z with (x, y) rings: this turns (a, b, t) into (t, a, b)
+    this._add(`loft([${rings}]) | rot(90,0,0) | rot(0,0,90)`, { color, field, mat, jit });
   }
 
   anchor(name, co) {
@@ -425,7 +492,8 @@ export class Piece {
   sculta() {
     const lines = [`# ${this.name}: generated by packages/assets/studio/kit.mjs, do not edit`];
     for (const [key, shapes] of [...this.parts].sort(([a], [b]) => (a < b ? -1 : 1))) {
-      const color = key.split('_').map((p, i) => (i === 1 ? p : null))[1];
+      const part = key.split('_')[1];
+      const color = part.startsWith('f') ? '808080' : part;
       const rgb = [0, 2, 4].map((i) => (parseInt(color.slice(i, i + 2), 16) / 255).toFixed(4));
       for (let i = 0; i < shapes.length; i += CHUNK) {
         const chunk = shapes.slice(i, i + CHUNK);

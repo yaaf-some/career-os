@@ -93,7 +93,7 @@ import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
 import { createSkyAndBeam } from './shaders/skyAndBeams';
 import { createBrushstrokeTexture } from './shaders/stylizedMaterial';
-import { type GlbTrawler, swapInGlbTrawler, wantsGlbTrawler } from './shaders/trawlerGlb';
+import { type GlbTrawler, swapInGlbTrawler } from './shaders/trawlerGlb';
 import { createTrawlerRig } from './shaders/trawlerMesh';
 import { createWakeSonarSystem } from './shaders/wakeSonarCompute';
 
@@ -393,11 +393,11 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   trackMat(dryMask.material);
   boatGroup.add(dryMask.mesh);
 
-  // Approved steam trawler GLB (S2-02, #554) behind `?trawler=v2`. The procedural rig above stays
-  // the default and the fallback: if the file fails to load, the boat is left as it was.
+  // Approved steam trawler GLB (S2-02, #554), built on the studio path. The procedural rig above is
+  // the fallback: if the file fails to load, the boat is left as it was.
   let glbTrawler: GlbTrawler | null = null;
   let sceneDisposed = false;
-  if (wantsGlbTrawler(globalThis.location?.search ?? '')) {
+  {
     host.dataset.trawler = 'loading';
     swapInGlbTrawler(trawler, scene, { uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex }, [
       dryMask.mesh,

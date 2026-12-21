@@ -51,29 +51,28 @@ verify in one go; `docs/studio/asset-pipeline.md` has the tool table and measure
 One file per model, built for the Three.js game: deduplicated, welded, pruned, reordered, quantized
 (`KHR_mesh_quantization`) and meshopt-compressed (`EXT_meshopt_compression`). Textures, when a model has
 them, become WebP at up to 2048 px. Named empties survive pruning (`keepLeaves`): they are the
-attachment points the game reads. The trawler (v2) goes from 234 KB raw to 65 KB (42 KB brotli).
+attachment points the game reads. The trawler (v2) goes from about 550 KB raw to 115 KB.
 
 ### Trawler v2 (S2-02, #554)
 
-`src/trawler/trawler.py` models the approved steam trawler painting
-(`apps/wheelhouse/source/trawler/v1/trawler-painting.png`) in code, for a painted look rather than CG:
+`src/trawler/trawler.studio.mjs` models the approved steam trawler painting
+(`apps/wheelhouse/source/trawler/v1/trawler-painting.png`) on the studio path (Sculta geometry, see
+`docs/studio/asset-pipeline.md`), for a painted look rather than CG:
 
-- Flat-shaded low poly with one chunky bevel on light-catching edges; no metal, no gloss, no textures.
-- Per-face colour (`COLOR_0`) from the painting's palette: plank tones, weathered top strakes, moss at
-  the waterline, a painted top light, then Cycles ambient occlusion baked into the colour. Colours are
-  flattened per face and no normals ship, so faces share vertices and the file compresses well; the
-  game rebuilds flat normals on load.
-- Four meshes: `body` and `lantern_frame` (material `paint`), `windows` and `lantern_glass` (`glow`).
-- Empties: `lantern` (swing pivot, the lantern meshes are its children), `smoke` (chimney mouth),
-  `pennant` (mast top), `line_tip` (derrick end, where the fishing line starts).
-- About 6,700 triangles. `--preview look.png` renders side, three-quarter, bow and stern Cycles views.
+- Flat-shaded low poly; no metal, no gloss, no textures. The hull, deck and bulwark are one lofted solid
+  (`loftX`) painted by a colour field (slate strakes, moss at the waterline, plank lanes, ochre cap);
+  the roof, cabin, chimney and lobster pots use fields too, everything else a palette colour with jitter.
+- Colour (`COLOR_0`) carries a painted value and ray-cast ambient occlusion in alpha. `finishOptions`
+  ship no normals and snap colour to a 48-step ramp, so faces share vertices and the file compresses
+  well; the game rebuilds flat normals on load.
+- Pieces: `trawler` (material `paint` and the window `glow`) and `lantern`, built around its own origin
+  at the bow lamp's hang point (an empty with the mesh on a child, which the game swings).
+- Empties: `lantern` (swing pivot), `smoke` (chimney mouth), `pennant` (mast top), `line_tip` (derrick
+  end, where the fishing line starts).
+- The contact check runs on every build: all 150-odd primitives touch the rest of the boat.
 
-It runs with headless Blender or the `bpy` wheel from PyPI (Blender 5.3 as a Python module), which is
-what cloud sessions use where the Blender download is blocked:
-`python trawler.py -- raw.glb [--preview look.png]`, then `pnpm assets build trawler --raw raw.glb`.
-
-If another engine is ever chosen, it gets a one-off decompress step then; the raw Blender export stays
-plain glTF.
+Build: `scripts/assets/build.sh trawler` (or `pnpm assets build trawler`) with Sculta and Hullyeah on the PATH
+or in `SCULTA` and `HULLYEAH`.
 
 ## Loading in Three.js
 
