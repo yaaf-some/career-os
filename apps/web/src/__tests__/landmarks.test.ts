@@ -76,7 +76,13 @@ describe('Sunken Sun model', () => {
     const m = await buildSunken(new Uint8Array(readFileSync(resolve(MODELS, file))));
     expect(m.paint.getAttribute('aPaint')).toBeDefined();
     expect(m.glow).not.toBeNull();
-    expect(m.triangles).toBeLessThan(8000);
+    expect(m.triangles).toBeLessThanOrEqual(1748);
+    expect(m.perPiece.villa.count).toBe(4);
+    expect(m.far.perPiece.distant_house.count).toBe(6);
+    expect(m.far.perPiece.steps).toBeUndefined();
+    expect(m.far.triangles).toBeLessThan(m.triangles);
+    expect(m.beacon?.[1]).toBeCloseTo(2.68);
+    expect(m.far.beacon).toEqual(m.beacon);
   });
 });
 
@@ -87,7 +93,14 @@ describe('Last Watch model', () => {
     const m = await buildLastWatch(new Uint8Array(readFileSync(resolve(MODELS, file))));
     expect(m.paint.getAttribute('aPaint')).toBeDefined();
     expect(m.glow).not.toBeNull();
-    expect(m.beacon).not.toBeNull();
-    expect(m.triangles).toBeLessThan(6000);
+    expect(m.beacon?.[1]).toBeCloseTo(2.85);
+    expect(m.far.beacon).toEqual(m.beacon);
+    expect(m.triangles).toBeLessThanOrEqual(1760);
+    expect(m.far.triangles).toBeLessThan(m.triangles);
+    expect(m.far.perPiece.ramp.count).toBe(1);
+    expect(m.far.perPiece.distant_tower.count).toBe(1);
+    for (const level of [m, m.far]) {
+      expect((level.paint.index?.count ?? 0) + (level.glow.index?.count ?? 0)).toBe(level.triangles * 3);
+    }
   });
 });

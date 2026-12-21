@@ -518,6 +518,7 @@ function buildDockGeometry(): BufferGeometry {
 
 export type ArchipelagoRig = {
   wheel: Mesh;
+  updateLandmarks: (x: number, y: number, z: number) => void;
   updatePlumes: (seconds: number, wind: number, facing: Quaternion) => void;
   settingsGroup: Group;
   contentGroup: Group;
@@ -1063,64 +1064,73 @@ export function createArchipelago(
       document.documentElement.dataset.landmarks = 'failed';
       console.error(err);
     });
-  // Sunken Sun: the white arched village on the eastern headland. Optional and loaded on its own.
-
+  const detailUpdates: ((x: number, y: number, z: number) => void)[] = [];
+  function addSite(
+    model: import('./landmarks').LandmarkKit,
+    site: { x: number; height: number; z: number },
+    sunken = false,
+    yaw = 0,
+    scale = 1,
+  ) {
+    const { far } = model;
+    const geometries = [model.paint, model.glow, far.paint, far.glow];
+    if (gone) {
+      for (const g of geometries) g.dispose();
+      return;
+    }
+    const group = new Group();
+    group.position.set(site.x, site.height, site.z);
+    group.rotation.y = yaw;
+    group.scale.setScalar(scale);
+    let mat = townPaint;
+    if (sunken) {
+      const paint = attribute('aPaint', 'vec3');
+      mat = createStylizedMaterial({
+        ...stylizedOpts,
+        baseColor: paint,
+        brushStrength: 0.46,
+        roughness: 0.84,
+        useVertexAo: true,
+      });
+      // Warm reflected light on the limewash and coral. Keep dark openings dark.
+      mat.emissiveNode = paint
+        .mul(paint)
+        .mul(vec3(0.32, 0.3, 0.275))
+        .mul(mix(float(0.04), float(1), smoothstep(float(0.05), float(0.3), uDay)));
+      mat.maskNode = visible;
+      late.mats.push(mat);
+    }
+    const body = new Mesh(model.paint, mat);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    const glow = new Mesh(model.glow, sunken ? bhWinMat : winMat);
+    group.add(body, glow);
+    let distant = false;
+    detailUpdates.push((x, y, z) => {
+      const next = Math.hypot(x - site.x, y - site.height, z - site.z) > (distant ? 30 : 34);
+      if (next === distant) return;
+      distant = next;
+      const level = distant ? far : model;
+      body.geometry = level.paint;
+      glow.geometry = level.glow;
+    });
+    scene.add(group);
+    late.groups.push(group);
+    late.geos.push(...geometries);
+    onLandmarksReady?.();
+  }
   void import('./sunkenGlb')
     .then(async ({ loadSunken, SUNKEN_SITE }) => {
-      const isl = BAY_ISLANDS.find((i) => i.id === SUNKEN_SITE.islandId);
-      if (!isl) return;
-      const model = await loadSunken();
-      if (gone) {
-        model.paint.dispose();
-        model.glow?.dispose();
-        return;
-      }
-      const mat = townPaint;
-      const group = new Group();
-      group.position.set(isl.x, isl.height, isl.z);
-      group.rotation.y = SUNKEN_SITE.yaw;
-      group.scale.setScalar(SUNKEN_SITE.scale);
-      const body = new Mesh(model.paint, mat);
-      body.castShadow = true;
-      body.receiveShadow = true;
-      group.add(body);
-      if (model.glow) group.add(new Mesh(model.glow, bhWinMat));
-      scene.add(group);
-      late.groups.push(group);
-      late.geos.push(model.paint);
-      if (model.glow) late.geos.push(model.glow);
-      onLandmarksReady?.();
+      const site = BAY_ISLANDS.find((i) => i.id === SUNKEN_SITE.islandId);
+      if (site) addSite(await loadSunken(), site, true, SUNKEN_SITE.yaw, SUNKEN_SITE.scale);
     })
     .catch((err: unknown) => console.warn('Sunken Sun did not load', err));
-  // Last Watch: the lighthouse and keeper's cottage on the rise above Bellwatch. Optional extra,
-  // loaded on its own so a failure leaves the two towns untouched.
   const rise = BAY_ISLANDS.find((i) => i.id === 'bell-rise');
-  if (rise) {
+  if (rise)
     void import('./landmarks')
       .then(({ loadLastWatch }) => loadLastWatch())
-      .then((lw) => {
-        if (gone) {
-          lw.paint.dispose();
-          lw.glow?.dispose();
-          return;
-        }
-        const mat = townPaint;
-        const group = new Group();
-        group.position.set(rise.x, rise.height, rise.z);
-        const body = new Mesh(lw.paint, mat);
-        body.castShadow = true;
-        body.receiveShadow = true;
-        group.add(body);
-        late.geos.push(lw.paint);
-        if (lw.glow) {
-          group.add(new Mesh(lw.glow, winMat));
-          late.geos.push(lw.glow);
-        }
-        scene.add(group);
-        late.groups.push(group);
-      })
+      .then((model) => addSite(model, rise))
       .catch((err: unknown) => console.warn('Last Watch did not load', err));
-  }
   // Landscape kit: boulders, sea stacks, tufts, drift logs and shingle around the islands, from its layout.
   void Promise.all([import('./landscapeGlb'), import('./kitMeshes')])
     .then(async ([{ loadLandscape }, { buildKitGroup }]) => {
@@ -1165,6 +1175,9 @@ export function createArchipelago(
     wheel,
     disposeLandmarks,
     updatePlumes,
+    updateLandmarks: (x, y, z) => {
+      for (const update of detailUpdates) update(x, y, z);
+    },
     settingsGroup,
     contentGroup,
     dockMilestone,
