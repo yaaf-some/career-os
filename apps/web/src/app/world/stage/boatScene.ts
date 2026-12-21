@@ -97,6 +97,7 @@ import { createBrushstrokeTexture } from './shaders/stylizedMaterial';
 import { type GlbTrawler, swapInGlbTrawler } from './shaders/trawlerGlb';
 import { createTrawlerRig } from './shaders/trawlerMesh';
 import { createWakeSonarSystem } from './shaders/wakeSonarCompute';
+import { loadWearTexture } from './shaders/wearTexture';
 
 export type { Backend, SceneTelemetry };
 
@@ -320,6 +321,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   scene.add(lanternLight);
 
   // --- 2. Painterly Brushstroke Texture, Archipelago, Sky & Selective Bloom ---
+  await loadWearTexture(); // before any painted material is built
   const brushTex = createBrushstrokeTexture();
   const arch = createArchipelago(
     scene,
@@ -697,12 +699,12 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     // Clear starry post-send nights thin coastal mist; overdue swell thickens low sea fog
     const clearStarryNight = st && sw < 0.25 && d < 0.55;
     const baseFogDensity =
-      (clearStarryNight ? 0.007 : lerp(0.013, 0.0075, d) + sw * 0.013) * activeTuning.ocean.fogScale;
+      (clearStarryNight ? 0.008 : lerp(0.016, 0.0095, d) + sw * 0.015) * activeTuning.ocean.fogScale;
     uFogDensity.value = baseFogDensity;
     uHeightFogDensity.value = baseFogDensity / 8;
 
-    uWaterShallow.value.setRGB(lerp(0.05, 0.04, d), lerp(0.26, 0.36, d), lerp(0.28, 0.33, d));
-    uWaterDeep.value.setRGB(lerp(0.015, 0.018, d), lerp(0.085, 0.125, d), lerp(0.15, 0.23, d));
+    uWaterShallow.value.setRGB(lerp(0.05, 0.06, d), lerp(0.2, 0.26, d), lerp(0.2, 0.22, d));
+    uWaterDeep.value.setRGB(lerp(0.014, 0.024, d), lerp(0.07, 0.095, d), lerp(0.1, 0.14, d));
     uWaterAbyss.value.setRGB(lerp(0.005, 0.006, d), lerp(0.024, 0.038, d), lerp(0.055, 0.095, d));
     const starBoost = clearStarryNight ? 1.0 : 0.78;
     uStarAlpha.value = clamp01((1 - d * 1.35) * starBoost);

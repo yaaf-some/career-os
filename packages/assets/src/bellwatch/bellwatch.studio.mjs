@@ -17,6 +17,10 @@ export default function build() {
 
   function platform(x0, x1, y0, y1, { z = DECK, step = 0.65, along = 'x', brace = true } = {}) {
     town.deck(x0, x1, y0, y1, z, { along });
+    // Hanging moss drapes the three outer edges of every platform (Bell Marsh board)
+    town.moss(x0 + 0.1, x1 - 0.1, y0, z - 0.03, { along: 'x', side: -1 });
+    town.moss(y0 + 0.1, y1 - 0.1, x0, z - 0.03, { along: 'y', side: -1 });
+    town.moss(y0 + 0.1, y1 - 0.1, x1, z - 0.03, { along: 'y', side: 1 });
     const nx = Math.max(1, Math.round((x1 - x0) / step));
     const ny = Math.max(1, Math.round((y1 - y0) / step));
     const xs = Array.from({ length: nx + 1 }, (_, i) => x0 + 0.08 + (i * (x1 - x0 - 0.16)) / nx);
