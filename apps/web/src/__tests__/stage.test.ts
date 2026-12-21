@@ -27,6 +27,7 @@ import {
   LOOKDEV_PRESETS,
   leviathanPose,
   mergeWorldTuning,
+  nextQueueSearch,
   parseLookdevParams,
   placeBuoys,
   projectWorldPoint,
@@ -626,6 +627,14 @@ describe('Look-dev presets and live world tuning contract', () => {
     const plain = parseLookdevParams('?lookdev=cove-day&live=1');
     expect(plain?.scale).toBeNull();
     expect(plain?.fogOff).toBe(false);
+
+    // One-tab timing: the queue advances the preset in place and ends cleanly.
+    expect(nextQueueSearch('?lookdev=cove-day&live=1&queue=storm,cove-night&day=0.5')).toBe(
+      '?lookdev=storm&live=1&queue=cove-night&day=0.5',
+    );
+    expect(nextQueueSearch('?lookdev=storm&live=1&queue=cove-night')).toBe('?lookdev=cove-night&live=1');
+    expect(nextQueueSearch('?lookdev=cove-night&live=1')).toBeNull();
+    expect(nextQueueSearch('?lookdev=cove-day&queue=storm')).toBeNull();
 
     const closeup = parseLookdevParams('?lookdev=boat-closeup');
     expect(closeup?.preset.id).toBe('boat-closeup');
