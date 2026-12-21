@@ -87,6 +87,7 @@ import {
   TuningTrait,
 } from './engine/world';
 import { createArchipelago } from './shaders/archipelago';
+import { createTownBoats, type TownBoats } from './shaders/boatsGlb';
 import { createBoidsSystem } from './shaders/boidsCompute';
 import { buildDryHullMask } from './shaders/dryHullMask';
 import { loadFishGeometry } from './shaders/fishGlb';
@@ -414,6 +415,16 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     // The kit is optional: the bay still runs without it.
     console.warn('sea props did not load', err);
   }
+
+  // The skiff, dory and ferry lying at the two docks; the docks stay bare if the file fails.
+  const townBoats: TownBoats | null = await createTownBoats(scene, {
+    uLampColor,
+    uLampPower,
+    uDay,
+    uSunDir,
+    uSkyHor,
+    brushTex,
+  });
 
   const dryMask = buildDryHullMask();
   trackGeo(dryMask.geometry);
@@ -861,6 +872,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       repliedCount,
     });
 
+    townBoats?.update(s, swell);
+
     // Articulated abyssal Leviathan patrol + eerie sonar silhouette response
     const lSegs = leviathanPose(s, swell, leviathanSegCount);
     const proximity = Math.hypot(boat.x - lSegs[0].x, boat.z - lSegs[0].z);
@@ -1242,6 +1255,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       brushTex.dispose();
       booted.dispose();
       seaProps?.dispose();
+      townBoats?.dispose();
       arch.disposeLandmarks();
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
