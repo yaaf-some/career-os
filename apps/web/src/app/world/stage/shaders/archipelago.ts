@@ -588,7 +588,11 @@ export function createArchipelago(
   const turf = attribute('aMoss', 'float').add(slopeUp.mul(0.65)).add(grain.mul(2.5));
   const moss = smoothstep(0.43, 0.74, turf).mul(smoothstep(0.7, 1.8, wy));
   const lichen = mix(vec3(0.09, 0.17, 0.035), vec3(0.29, 0.36, 0.09), slopeUp.add(grain));
-  const rock = mix(mix(basalt, lichen, moss), vec3(0.016, 0.043, 0.065), wetBand);
+  // The high-tide moss follows the fractures and stays put between swells.
+  const fringe = smoothstep(0.18, 0.45, wy)
+    .mul(float(1).sub(smoothstep(0.58, 1.26, wy.add(grain.mul(3)))))
+    .mul(smoothstep(-0.07, 0.06, grain));
+  const rock = mix(mix(basalt, lichen, moss.max(fringe)), vec3(0.016, 0.043, 0.065), wetBand);
 
   // Wind carries fine spray east. Both plumes and their broken ribbons live
   // in the opaque rock pass, bounded to the near side of the north ridge.
