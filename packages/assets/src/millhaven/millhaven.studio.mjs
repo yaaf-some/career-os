@@ -469,5 +469,24 @@ export default function build() {
     p.ring(PAL.rope, [-0.2, -0.05, 0.03], 0.09, 0.03, { seg: 10, tseg: 3 });
   }
 
+  // A striped cloth awning on four posts over a stall, sloping toward the bay (Millhaven board)
+  {
+    const p = piece('awning', 94);
+    for (const [x, y, h] of [
+      [-0.52, 0.28, 0.6],
+      [0.52, 0.28, 0.6],
+      [-0.52, -0.28, 0.5],
+      [0.52, -0.28, 0.5],
+    ])
+      p.box(PAL.timber_dark, [x, y, h / 2], [0.035, 0.035, h], { jit: 0.04 });
+    for (let k = 0; k < 5; k++) {
+      p.box(k % 2 ? PAL.cream_cloth : PAL.red_cloth, [-0.42 + k * 0.21, 0, 0.56], [0.21, 0.66, 0.025], {
+        rot: [-0.17, 0, 0],
+        jit: 0.03,
+      });
+    }
+    p.box(PAL.timber, [0, 0, 0.2], [1.08, 0.62, 0.05], { jit: 0.05 }); // the stall board
+  }
+
   return pieces;
 }

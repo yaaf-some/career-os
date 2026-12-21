@@ -32,12 +32,12 @@
         "textures": 0
       }
     },
-    "millhaven": {
-      "title": "Millhaven working shore kit: deck tiles, boatshed, crane, mill wheel, stacks, houses (approved Field Notes plate)",
-      "version": 7,
+    "lastwatch": {
+      "title": "Last Watch lighthouse",
+      "version": 3,
       "source": {
-        "file": "src/millhaven/millhaven.studio.mjs",
-        "sha256": "adf9bbf5218a1a9eddac3fb609b88fd21151d70fbd867b7d426a54ce7784e8fb"
+        "file": "src/lastwatch/lastwatch.studio.mjs",
+        "sha256": "ef1ce19def8a1a8606998846298fb1a7421e52c5c9c63e13987a9851f5a99f13"
       },
       "masters": [],
       "consumers": [
@@ -45,19 +45,77 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "bd71f29cbee54edf02f2c0fc4e0bee613bd437461530660c13484b33dc2520b2"
+        "rawSha256": "fc75bcf05842a98c28ba37b66bd4dd33e65a7df30860f783a144b754b250d4c2"
       },
       "export": {
         "store": "repo",
-        "file": "exports/millhaven/millhaven.16b7838dc4a7.glb",
-        "sha256": "16b7838dc4a7c1b4c426e091fa2ddd085af25059c863e8ee13a467f84fc88ba5",
-        "bytes": 203336,
+        "file": "exports/lastwatch/lastwatch.75ca27e7296e.glb",
+        "sha256": "75ca27e7296e350fa94c1ba0ed4117fab04b68a280fd41d0045c23d14e5e8340",
+        "bytes": 32504,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
         ],
-        "meshes": 16,
-        "primitives": 23,
+        "meshes": 1,
+        "primitives": 2,
+        "textures": 0
+      }
+    },
+    "millhaven": {
+      "title": "Millhaven working shore kit: deck tiles, boatshed, crane, mill wheel, stacks, houses (approved Field Notes plate)",
+      "version": 6,
+      "source": {
+        "file": "src/millhaven/millhaven.studio.mjs",
+        "sha256": "56f1836ccb8e0ca77915899a15f716819b1ba152b34f4c862782c221a6e082ec"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "46479032b94ab6b6bed45d6d3ff8ecfad983ec971c5d1708fc493904c4584ed2"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/millhaven/millhaven.abd6c04a096b.glb",
+        "sha256": "abd6c04a096b33dca31234e373dd328433898ec3b4d2d26025d2d2af42a2c5d4",
+        "bytes": 206976,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 17,
+        "primitives": 24,
+        "textures": 0
+      }
+    },
+    "reeds": {
+      "title": "Marsh reeds",
+      "version": 1,
+      "source": {
+        "file": "src/reeds/reeds.studio.mjs",
+        "sha256": "e4b54811323bc01b70edb4acfbe43fed2f00a46a70f6138ff4162981db054524"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "d695cc4e142fa633f2c36166b71d838c128c843658443b9e1faee3d9ce927865"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/reeds/reeds.8b24364b6c8b.glb",
+        "sha256": "8b24364b6c8b59abede61bbfced5293b77f4b80eb87ce65a09cb45f1c5403f12",
+        "bytes": 4360,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 1,
+        "primitives": 1,
         "textures": 0
       }
     },
