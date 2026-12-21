@@ -92,10 +92,10 @@
     },
     "landscape": {
       "title": "Landscape kit: boulders, sea stacks, drift logs, marsh tufts, shingle",
-      "version": 9,
+      "version": 10,
       "source": {
         "file": "src/landscape/landscape.studio.mjs",
-        "sha256": "5b5052a777be4a843852ae7ddae34eeda219732bfb94d7852ff86ef9321c1f4a"
+        "sha256": "e909291be178d9f5e510f4ca5b7f6324a1e7c7f3f12b463e7ee2b5afa9d8850e"
       },
       "masters": [],
       "consumers": [
@@ -103,19 +103,19 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "e1494782e22e41d28ff973ee07c3363592a60ee6218c54bde39b1bd2d30a7b66"
+        "rawSha256": "40dc5b980d0396d99da417792ba6e468dca1bc73fe1031da8e49af5946baf560"
       },
       "export": {
         "store": "repo",
-        "file": "exports/landscape/landscape.333f4685ef3e.glb",
-        "sha256": "333f4685ef3e60b4da6f975aec5c18e120bd3619eb722cc93bd1a604ab86e236",
-        "bytes": 94360,
+        "file": "exports/landscape/landscape.39f3825df4f6.glb",
+        "sha256": "39f3825df4f65c1a89385568936a54af050efa3a44180a5c008fd3d1d1747897",
+        "bytes": 101436,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
         ],
-        "meshes": 23,
-        "primitives": 23,
+        "meshes": 24,
+        "primitives": 24,
         "textures": 0
       }
     },
@@ -179,10 +179,10 @@
     },
     "millhaven": {
       "title": "Millhaven working shore kit: deck tiles, boatshed, crane, mill wheel, stacks, houses (approved Field Notes plate)",
-      "version": 6,
+      "version": 7,
       "source": {
         "file": "src/millhaven/millhaven.studio.mjs",
-        "sha256": "56f1836ccb8e0ca77915899a15f716819b1ba152b34f4c862782c221a6e082ec"
+        "sha256": "eac224f415568d83a730128b00f3368844a190dd2714e30a45eb1f836b9cdf7d"
       },
       "masters": [],
       "consumers": [
@@ -190,13 +190,13 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "46479032b94ab6b6bed45d6d3ff8ecfad983ec971c5d1708fc493904c4584ed2"
+        "rawSha256": "f1a1b7981d7d05c7d3c05c62eb9017f61c056a873eceed18b6780f118121e5ba"
       },
       "export": {
         "store": "repo",
-        "file": "exports/millhaven/millhaven.abd6c04a096b.glb",
-        "sha256": "abd6c04a096b33dca31234e373dd328433898ec3b4d2d26025d2d2af42a2c5d4",
-        "bytes": 206976,
+        "file": "exports/millhaven/millhaven.6944ea446479.glb",
+        "sha256": "6944ea44647960b01c90b93f8d26e5602ab9b5a6ecf27436d3047f860d6bd049",
+        "bytes": 207012,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"

@@ -23,6 +23,7 @@
     { "piece": "ls:rock_c", "at": [-31.77, 0, -11], "yaw": 3.58, "scale": 1.2 },
     { "piece": "ls:rock_c", "at": [-30.2, 0, -15.87], "yaw": 2.08 },
     { "piece": "ls:shingle", "at": [-31.59, 0, -12.23], "yaw": 2.38, "scale": 1.2 },
+    { "piece": "ls:wreck_hull", "at": [-29.7, 0, -17.4], "yaw": 0.45, "scale": 1.15 },
     { "piece": "ls:driftwood", "at": [-31.84, 0.04, -11.9], "yaw": 1.53 },
     { "piece": "ls:driftwood", "at": [-31.15, 0.04, -15.4], "yaw": 0.08 },
     { "piece": "ls:marsh_tuft", "at": [-33.11, 0.02, -10.91], "yaw": 1.18 },

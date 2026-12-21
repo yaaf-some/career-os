@@ -473,6 +473,10 @@ export type LookdevConfig = {
   hideHud: boolean;
   /** Run the real render loop (device timing) instead of one frozen frame. */
   live: boolean;
+  /** Device timing only: fixed render scale (DRS off) so frame time is GPU-bound, or null. */
+  scale: number | null;
+  /** Device timing only: `fog=0` draws without scene fog to measure what fog costs. */
+  fogOff: boolean;
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -512,7 +516,10 @@ export function parseLookdevParams(search: string): LookdevConfig | null {
     day === null && sea === null
       ? preset
       : { ...preset, dayMix: day ?? preset.dayMix, swell: sea ?? preset.swell };
-  return { preset: tuned, timeSec, hideHud, live };
+  const rawScale = Number(params.get('scale'));
+  const scale = live && Number.isFinite(rawScale) && rawScale >= 1 ? clamp(rawScale, 1, 3) : null;
+  const fogOff = live && params.get('fog') === '0';
+  return { preset: tuned, timeSec, hideHud, live, scale, fogOff };
 }
 
 export type WorldTuningPatch = {

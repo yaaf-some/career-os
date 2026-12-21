@@ -225,7 +225,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     exponentialHeightFogFactor(uHeightFogDensity, float(4.8)) as unknown as Node<'float'>,
     densityFogFactor(uFogDensity.mul(0.45)),
   );
-  (scene as Scene & { fogNode?: ReturnType<typeof fog> | null }).fogNode = fog(uFogColor, mistFactor);
+  (scene as Scene & { fogNode?: ReturnType<typeof fog> | null }).fogNode = opts.lookdev?.fogOff
+    ? null
+    : fog(uFogColor, mistFactor);
 
   // One-time procedural sky PMREM IBL (`ADR-050`, zero external HDRI)
   const iblScene = new Scene();
@@ -709,7 +711,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   let currentFps = 0;
   let lastFrameMs = 16.6;
   let hidden = typeof document !== 'undefined' ? document.hidden : false;
-  let skipDrsFrames = 2;
+  let skipDrsFrames = 90; // shader compiles and model decode hitch the first frames; do not let them cost render scale
 
   const resize = (w: number, h: number) => {
     if (w <= 0 || h <= 0) return;
@@ -725,7 +727,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     // Attenuate twilight by cloud cover before mixing so storm skies stay cold gunmetal-slate
     // instead of inheriting magenta/coral dusk tint.
     const twilight = phase * (1 - sw);
-    const overcast = 1 - sw * 0.48;
+    const overcast = 1 - sw * 0.3;
 
     uSkyTop.value.setRGB(
       lerp(lerp(0.014, 0.088, d), 0.095, twilight) * overcast,
@@ -742,7 +744,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     // Clear starry post-send nights thin coastal mist slightly; overdue swell thickens heavy sea fog
     const clearStarryNight = st && sw < 0.25 && d < 0.55;
     const baseFogDensity =
-      (clearStarryNight ? 0.013 : lerp(0.023, 0.016, d) + sw * 0.021) * activeTuning.ocean.fogScale;
+      (clearStarryNight ? 0.013 : lerp(0.023, 0.016, d) + sw * 0.012) * activeTuning.ocean.fogScale;
     uFogDensity.value = baseFogDensity;
     uHeightFogDensity.value = baseFogDensity / 5.2;
 
@@ -777,7 +779,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       lerp(0.84, 0.88, d) * (1 - twilight * 0.35) + 0.48 * (twilight * 0.35),
     );
     sunLight.intensity = lerp(0.56, 1.15, d) * overcast;
-    hemi.intensity = lerp(0.46, 0.85, d) * (1 - sw * 0.22);
+    hemi.intensity = lerp(0.46, 0.85, d) * (1 - sw * 0.08) + sw * 0.14;
     scene.environmentIntensity = lerp(0.2, 0.46, d) * (1 - sw * 0.2);
     return twilight;
   };
@@ -1076,6 +1078,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   };
   drawReady = true;
 
+  if (lookdev?.scale) renderer.setPixelRatio(lookdev.scale);
   resize(host.clientWidth, host.clientHeight);
 
   let frames = 0;
@@ -1109,7 +1112,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
           avgMs: sum / samples.length,
           p95Ms: sorted[Math.floor(sorted.length * 0.95)] ?? 0,
           worstMs: sorted[sorted.length - 1] ?? 0,
-          dpr: drs.currentDpr,
+          dpr: lookdev?.scale ?? drs.currentDpr,
           drawCalls: info?.drawCalls ?? 0,
           triangles: info?.triangles ?? 0,
           viewport: `${window.innerWidth}x${window.innerHeight}@${window.devicePixelRatio}`,
@@ -1150,7 +1153,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         skipDrsFrames--;
       } else if (rawMs > 0) {
         lastFrameMs = lastFrameMs * 0.85 + Math.min(100, rawMs) * 0.15;
-        const nextDpr = drs.recordFrame(rawMs);
+        const nextDpr = lookdev?.scale ? null : drs.recordFrame(rawMs);
         if (nextDpr !== null) {
           renderer.setPixelRatio(nextDpr);
           renderer.setSize(width, height, true);
