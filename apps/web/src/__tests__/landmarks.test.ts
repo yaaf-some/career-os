@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import manifest from '@career-os/assets/manifest.json';
 import { describe, expect, it } from 'vitest';
-import { buildLandmarks, MILLHAVEN_LAYOUT } from '@/app/world/stage/shaders/landmarks';
+import { BELLWATCH_LAYOUT, buildLandmarks, MILLHAVEN_LAYOUT } from '@/app/world/stage/shaders/landmarks';
 
 // The painted Bellwatch and Millhaven models (docs/design/model-style.md).
 const MODELS = resolve(__dirname, '../../public/models');
@@ -37,6 +37,20 @@ describe('landmark models', () => {
     const beacon = m.bellwatch.anchors.find((a) => a.key === 'beacon')?.at ?? [0, 0, 0];
     expect(beacon[1]).toBeGreaterThan(3);
     expect(m.millhaven.anchors.map((a) => a.key)).toContain('stack:stack_smoke');
+  });
+
+  it('still draws props that cross the default instancing threshold', async () => {
+    const layout = BELLWATCH_LAYOUT as (typeof BELLWATCH_LAYOUT)[number][];
+    const original = layout.length;
+    try {
+      layout.push(...Array(24).fill(layout[0]));
+      const { bellwatch } = await buildLandmarks(glb('bellwatch'), glb('millhaven'));
+      expect(((bellwatch.paint.index?.count ?? 0) + (bellwatch.glow?.index?.count ?? 0)) / 3).toBe(
+        bellwatch.triangles,
+      );
+    } finally {
+      layout.length = original;
+    }
   });
 
   it('keeps every Millhaven layout piece in the kit and near the town', async () => {
