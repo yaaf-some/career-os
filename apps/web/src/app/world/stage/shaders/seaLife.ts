@@ -69,17 +69,18 @@ export function createSeaLife(scene: Scene): SeaLife {
       if (showGulls) {
         for (let i = 0; i < GULLS; i++) {
           const a = seconds * (0.12 + hash(i) * 0.06) + i * 1.1;
-          const r = 9 + hash(i + 4) * 14;
+          // A close pair wheels above the channel while the rest range over the cliffs.
+          const r = i < 2 ? 4 + i : 9 + hash(i + 4) * 14;
           const flap = Math.sin(seconds * (5 + hash(i + 9) * 2) + i) * 0.45;
           q.setFromAxisAngle(new Vector3(0, 1, 0), -a + Math.PI / 2);
           m4.compose(
             new Vector3(
               Math.cos(a) * r,
-              7 + hash(i + 2) * 4 + Math.sin(seconds * 0.4 + i),
+              (i < 2 ? 5 + i * 0.6 : 7 + hash(i + 2) * 4) + Math.sin(seconds * 0.4 + i),
               Math.sin(a) * r - 12,
             ),
             q,
-            new Vector3(1, 1 + flap, 1),
+            new Vector3(1.55, 1.6 + flap, 1.35),
           );
           gulls.setMatrixAt(i, m4);
         }

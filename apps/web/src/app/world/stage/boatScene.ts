@@ -89,6 +89,7 @@ import {
 import { createArchipelago } from './shaders/archipelago';
 import { createBoidsSystem } from './shaders/boidsCompute';
 import { buildDryHullMask } from './shaders/dryHullMask';
+import { createMarsh, type Marsh } from './shaders/marsh';
 import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
 import { createSeaLife } from './shaders/seaLife';
@@ -260,7 +261,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const lookdev = opts.lookdev ?? null;
   const frozen = opts.still || lookdev !== null;
   const frozenTime = lookdev?.timeSec ?? 0;
-  // model loads can finish before `draw` exists; they only redraw once it does
+  // the model loads below can finish before `draw` exists; they only redraw once it does
   let drawReady = false;
   let activeTuning: WorldTuning = opts.tuning ?? DEFAULT_WORLD_TUNING;
   bayWorld.boatEntity.set(TuningTrait, activeTuning);
@@ -398,6 +399,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   scene.add(boatGroup);
 
   const seaLife = createSeaLife(scene);
+  // Bell Marsh: reeds and murky shallows at the cove edge, wisps after dark
+  const marsh: Marsh = await createMarsh(scene, { uDay, uSunDir, uSkyHor, brushTex });
 
   const dryMask = buildDryHullMask();
   trackGeo(dryMask.geometry);
@@ -832,6 +835,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       repliedCount,
     });
 
+    marsh.update(s, dayMix);
+
     // Articulated abyssal Leviathan patrol + eerie sonar silhouette response
     const lSegs = leviathanPose(s, swell, leviathanSegCount);
     const proximity = Math.hypot(boat.x - lSegs[0].x, boat.z - lSegs[0].z);
@@ -1222,6 +1227,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       brushTex.dispose();
       booted.dispose();
       seaLife.dispose();
+      marsh.dispose();
       arch.disposeLandmarks();
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
