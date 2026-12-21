@@ -1,0 +1,23 @@
+{
+  "note": "Bellwatch kit layout. Positions are game units relative to SETTINGS_TOWN, y up, z toward the bay (z = -y of the studio plan). Pieces come from bellwatch.glb (packages/assets/src/bellwatch). Deck height is 0.78; the back row stands 0.05 higher.",
+  "pieces": [
+    { "piece": "stilts_turret", "at": [-1.925, 0, 2.025] },
+    { "piece": "stilts_tower", "at": [1.05, 0, 0.675] },
+    { "piece": "stilts_cluster", "at": [3.075, 0, 0.175] },
+    { "piece": "stilts_back", "at": [1.1, 0, -1.2] },
+    { "piece": "stilts_berth", "at": [2.95, 0, 2.625] },
+    { "piece": "bell_tower", "at": [1.05, 0, 0.68] },
+    { "piece": "berth_stairs", "at": [1.93, 0, 1.84] },
+    { "piece": "covered_bridge", "at": [-0.5, 0, 1.48] },
+    { "piece": "house_turret", "at": [-1.95, 0.78, 2.02] },
+    { "piece": "house_tall", "at": [3.2, 0.78, 0.55] },
+    { "piece": "house_low", "at": [2.75, 0.78, -0.5] },
+    { "piece": "house_back_a", "at": [-0.05, 0.83, -1.25] },
+    { "piece": "house_back_b", "at": [1.0, 0.83, -1.35] },
+    { "piece": "house_back_c", "at": [2.1, 0.83, -1.2] },
+    { "piece": "gallery_rail", "at": [3.1, 0.78, 1.25] },
+    { "piece": "ladder", "at": [3.95, 0, 1.49] },
+    { "piece": "berth_props", "at": [2.95, 0.33, 2.65] },
+    { "piece": "deck_props", "at": [0.9, 0.78, 0.6] }
+  ]
+}

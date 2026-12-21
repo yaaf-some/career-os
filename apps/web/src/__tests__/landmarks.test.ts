@@ -18,7 +18,9 @@ describe('landmark models', () => {
     expect(m.bellwatch.triangles).toBeLessThanOrEqual(18_000);
     expect(m.millhaven.triangles).toBeGreaterThan(4000);
     expect(m.millhaven.triangles).toBeLessThanOrEqual(18_000);
-    expect(m.bytes).toBeLessThan(450_000);
+    // The per-piece and per-town budget (kitWorld TOWN_BUDGET) replaces the old combined-bytes cap;
+    // file size is gated per model by scripts/budget.mjs.
+    expect(m.problems).toEqual([]);
 
     for (const g of [m.bellwatch.paint, m.millhaven.paint, m.millhaven.wheel]) {
       for (const name of ['position', 'normal', 'aPaint', 'aAo']) expect(g.getAttribute(name)).toBeDefined();
