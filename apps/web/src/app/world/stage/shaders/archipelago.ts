@@ -772,9 +772,13 @@ export function createArchipelago(
       float(0),
       float(1),
     );
+    // Studio glow boxes are painted PAL.glow (g = 0.655) for a normal window; a dimmer paint scales the
+    // emission down, which tames the one huge lit fan that bloomed to a white disc.
+    const level = clamp(attribute('aPaint', 'vec3').y.div(0.655), float(0), float(1));
     const warmGlow = uLampColor.rgb
       .mul(vec3(1.0, 0.64, 0.34))
       .mul(uStrength)
+      .mul(level)
       .mul(dayFade.mul(1.38));
     const glassDay = vec3(0.1, 0.15, 0.18);
     m.colorNode = mix(glassDay, warmGlow, dayFade);
