@@ -148,6 +148,35 @@
         "textures": 0
       }
     },
+    "pines": {
+      "title": "Cove pine",
+      "version": 2,
+      "source": {
+        "file": "src/pines/pines.studio.mjs",
+        "sha256": "585469143d27ee8abe270e6f2795128506988f773f9411e29a188b8ac539c99a"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "9b52af4f44bcf7b83339b0fe2ff51addaca42669d694ae620a501f18c12530cf"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/pines/pines.540c96c0a628.glb",
+        "sha256": "540c96c0a628989a74632aea6f7eb45dd587cd07fcb7673628a35d6d31d0ade0",
+        "bytes": 2684,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 1,
+        "primitives": 1,
+        "textures": 0
+      }
+    },
     "reeds": {
       "title": "Marsh reeds",
       "version": 1,

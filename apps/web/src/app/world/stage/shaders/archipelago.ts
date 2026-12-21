@@ -43,6 +43,7 @@ import {
   MOUTH_HALF_ANGLE,
   SETTINGS_TOWN,
 } from '../engine/sdf';
+import { loadPineGeometry } from './pinesGlb';
 import { createStylizedMaterial } from './stylizedMaterial';
 import { BEACON, buildWaterfront, buildWaterwheel, CHIMNEYS, WHEEL } from './waterfront';
 
@@ -720,6 +721,21 @@ export function createArchipelago(
   pineInstances.instanceMatrix.needsUpdate = true;
   pineInstances.castShadow = true;
   scene.add(pineInstances);
+  // The studio-built pine replaces the generated tree once it loads; the generated one is the fallback.
+  let pinesGone = false;
+  const pineModel: { geo: BufferGeometry | null } = { geo: null };
+  loadPineGeometry()
+    .then((geo) => {
+      if (!geo) return;
+      if (pinesGone) {
+        geo.dispose();
+        return;
+      }
+      pineModel.geo = geo;
+      pineInstances.geometry = geo;
+      onLandmarksReady?.();
+    })
+    .catch(() => {});
 
   // --- Shared Stylized Building Materials & Independent MRT Window Glows ---
   const stylizedOpts = {
@@ -1109,6 +1125,8 @@ export function createArchipelago(
     gone = true;
 
     for (const g of late.groups) g.removeFromParent();
+    pinesGone = true;
+    pineModel.geo?.dispose();
     for (const g of late.geos) g.dispose();
     for (const m of late.mats) m.dispose();
   };
