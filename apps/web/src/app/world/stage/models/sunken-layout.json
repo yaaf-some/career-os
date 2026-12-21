@@ -1,0 +1,56 @@
+{
+  "pieces": [
+    {
+      "piece": "coral_base",
+      "at": [0, 0, 0],
+      "far": "coral_base"
+    },
+    {
+      "piece": "villa",
+      "at": [-1.5, 0.2, 1.55],
+      "far": "distant_house"
+    },
+    {
+      "piece": "villa",
+      "at": [-0.3, 0.15, 1.75],
+      "far": "distant_house",
+      "scale": 0.91
+    },
+    {
+      "piece": "villa",
+      "at": [0.9, 0.3, 1.55],
+      "far": "distant_house"
+    },
+    {
+      "piece": "high_house",
+      "at": [-1.1, 0.45, -0.55],
+      "far": "distant_house"
+    },
+    {
+      "piece": "high_house",
+      "at": [0.3, 0.45, -0.55],
+      "far": "distant_house"
+    },
+    {
+      "piece": "villa",
+      "at": [1.6, 0.32, 1.05],
+      "far": "distant_house",
+      "scale": 0.8
+    },
+    {
+      "piece": "belfry",
+      "at": [1.75, 0, -0.2],
+      "far": "belfry"
+    },
+    {
+      "piece": "loggia",
+      "at": [0.58, 0, 2.75],
+      "far": "loggia"
+    },
+    {
+      "piece": "steps",
+      "at": [-1.6, 0.03, 2.86],
+      "far": null
+    }
+  ]
+}

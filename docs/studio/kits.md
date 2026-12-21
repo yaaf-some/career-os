@@ -19,7 +19,8 @@ A location is a layout file of placed pieces, not a model. A kit GLB holds many 
 - **Millhaven**: 17 pieces, `stage/models/millhaven-layout.json`.
 - **Bellwatch**: 18 pieces (parametric stilt platforms, bell tower, covered bridge, berth stairs, six houses, ladder, gallery rail, berth and deck props), `stage/models/bellwatch-layout.json`. Measured against the single-model build on the same look-dev presets: draws unchanged (78/91 at 1920, 66/87 at 393), landmark triangles 31,534 to 31,408.
 - Each piece is contact-checked on its own, so it must touch the water line: pieces that stand on a deck are built with their floor at local z 0 and placed at deck height in the layout.
-- Last Watch and Sunken Sun are still single pieces.
+- **Last Watch** uses six placements in `lastwatch-layout.json`. The stair faces the bay above its landing. **Sunken Sun** uses ten placements in `sunken-layout.json`, including six houses from two designs. Inspect `bellwatch-dusk` and `sunken-dusk` in portrait.
+- Each placement names its distant piece in `far`. Repeat the name to keep it or use `null` to omit the detail. Both levels are planned at load time and each merges to a paint and a glow draw. Camera distance switches the site to distant pieces beyond 34 units and back inside 30. Each piece gets 800 triangles and each level must fit the previous model total (1,760 for Last Watch and 1,748 for Sunken Sun).
 
 ## Landscape kit
 

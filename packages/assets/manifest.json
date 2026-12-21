@@ -121,10 +121,10 @@
     },
     "lastwatch": {
       "title": "Last Watch lighthouse",
-      "version": 3,
+      "version": 8,
       "source": {
         "file": "src/lastwatch/lastwatch.studio.mjs",
-        "sha256": "ef1ce19def8a1a8606998846298fb1a7421e52c5c9c63e13987a9851f5a99f13"
+        "sha256": "495622b1fc1dabde4d6e234860458cf4eb03a19dc0add9570c31bcc4f9040721"
       },
       "masters": [],
       "consumers": [
@@ -132,19 +132,19 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "fc75bcf05842a98c28ba37b66bd4dd33e65a7df30860f783a144b754b250d4c2"
+        "rawSha256": "e9344190f8be6d182465953a1955d23724090014a111c7ec1ab8d12f6f6e4502"
       },
       "export": {
         "store": "repo",
-        "file": "exports/lastwatch/lastwatch.75ca27e7296e.glb",
-        "sha256": "75ca27e7296e350fa94c1ba0ed4117fab04b68a280fd41d0045c23d14e5e8340",
-        "bytes": 32504,
+        "file": "exports/lastwatch/lastwatch.0ad7487a6053.glb",
+        "sha256": "0ad7487a6053fef51ef676429f91a9c8ddfa8bd2c7c7689c8947a1a275564075",
+        "bytes": 49920,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
         ],
-        "meshes": 1,
-        "primitives": 2,
+        "meshes": 9,
+        "primitives": 14,
         "textures": 0
       }
     },
@@ -296,10 +296,10 @@
     },
     "sunken": {
       "title": "Sunken Sun village",
-      "version": 3,
+      "version": 6,
       "source": {
         "file": "src/sunken/sunken.studio.mjs",
-        "sha256": "583b47fc5f31780d7e21edf5820e5e5d75099e6d77d084af16b6ef3f9fdf5c7d"
+        "sha256": "d66e24f98161e6eb71c9da59ac058fc05c93aae2f6ff2814a72f99dddd720341"
       },
       "masters": [],
       "consumers": [
@@ -307,19 +307,19 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "f10316396899bdc383ec4752ef96125f6fbdc0f600c1fd10bed78e58a37ed089"
+        "rawSha256": "b0aac65d22b54d977b39888c8fccf1eb307d19e33710a09c62ccd1d2c870e3c9"
       },
       "export": {
         "store": "repo",
-        "file": "exports/sunken/sunken.98df20163baf.glb",
-        "sha256": "98df20163baf7f8186e87f4d0d336e104e470443e981b05b5eef8cb104f7978f",
-        "bytes": 38988,
+        "file": "exports/sunken/sunken.cde6ac32200d.glb",
+        "sha256": "cde6ac32200d6bcc02d54d751121fc4b3a1fe97bd6cc3350fed5159a7bca5bc5",
+        "bytes": 41908,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
         ],
-        "meshes": 1,
-        "primitives": 2,
+        "meshes": 7,
+        "primitives": 10,
         "textures": 0
       }
     },

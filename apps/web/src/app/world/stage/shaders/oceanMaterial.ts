@@ -31,7 +31,14 @@ import {
   type Texture,
   Vector2,
 } from 'three/webgpu';
-import { BREAKER_Z, CONTENT_TOWN, COVE_WALL_RADIUS, MOUTH_WIDTH, WATER_BANDS } from '../engine/sdf';
+import {
+  BAY_ISLANDS,
+  BREAKER_Z,
+  CONTENT_TOWN,
+  COVE_WALL_RADIUS,
+  MOUTH_WIDTH,
+  WATER_BANDS,
+} from '../engine/sdf';
 import { WAVE_COMPONENTS } from '../engine/swells';
 import {
   BATHY_RANGE_MAX,
@@ -233,7 +240,13 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const shallowCaustic = smoothstep(0.075, 0.008, vorEdge).mul(shelf).mul(u.uDay.mul(0.24).add(0.04));
   const deepMix = mix(u.uWaterShallow, u.uWaterDeep, shallowToDeep);
   const shoals = mix(deepMix, vec3(0.055, 0.128, 0.044), inlet.mul(0.78));
-  const rockTint = mix(shoals, vec3(0.009, 0.078, 0.084), stones.mul(0.76));
+  const rockBed = mix(shoals, vec3(0.009, 0.078, 0.084), stones.mul(0.76));
+  // Coral in the eastern shallows falls away to violet at the lip of the shelf.
+  const site = BAY_ISLANDS.find((i) => i.id === 'stack-e');
+  const delta = fragXZ.sub(vec2(site?.x ?? 28, site?.z ?? 8));
+  const cove = float(1).sub(smoothstep(20, 145, dot(delta, delta).add(nB.y.mul(14))));
+  const coral = mix(vec3(0.32, 0.084, 0.052), vec3(0.086, 0.046, 0.12), shallowToDeep);
+  const rockTint = mix(rockBed, coral, cove.mul(0.68).mul(float(1).sub(stones.mul(0.55))));
   const baseWater = mix(rockTint, u.uWaterAbyss, deepToAbyss).add(
     u.uWaterShallow.mul(crestSubsurface.add(shallowCaustic)),
   );
