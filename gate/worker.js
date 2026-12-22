@@ -44,10 +44,12 @@ const SAFE_SQL = [
 
 /** Statements without comments, string contents blanked and whitespace collapsed. */
 function statements(sql) {
-  // Other quoting can hide a semicolon or a fake string, so it is never plain.
-  if (/["`[]/.test(sql)) return ['quoted identifier'];
+  // One pass over every quoting form and comment, so none can hide inside another. A quoted
+  // identifier stays as a quote mark, which no safe pattern allows.
   return sql
-    .replace(/'(?:[^']|'')*'|--[^\n]*|\/\*[\s\S]*?\*\//g, (m) => (m[0] === "'" ? "''" : ' '))
+    .replace(/'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?\*\//g, (m) =>
+      m[0] === "'" ? "''" : m[0] === '-' || m[0] === '/' ? ' ' : '"',
+    )
     .split(';')
     .map((s) => s.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
