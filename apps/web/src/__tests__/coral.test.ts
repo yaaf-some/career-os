@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { CORAL_CENTRE, CORAL_PLACE, CORAL_SKY, coralReach } from '@/app/world/stage/engine/coral';
+import {
+  CORAL_CENTRE,
+  CORAL_CLIFF,
+  CORAL_PLACE,
+  CORAL_SKY,
+  coralReach,
+} from '@/app/world/stage/engine/coral';
 import { BAY_ISLANDS, CONTENT_TOWN, SETTINGS_TOWN } from '@/app/world/stage/engine/sdf';
+import { MARSH_ZONE } from '@/app/world/stage/shaders/marshZone';
 
 describe('Sunken Sun coral sunset', () => {
   it('is centred on the village', () => {
@@ -23,5 +30,13 @@ describe('Sunken Sun coral sunset', () => {
       last = now;
     }
     expect(last).toBe(1);
+  });
+});
+
+describe('the lit cliff behind Sunken Sun', () => {
+  it('stays on the east wall, far from the other places', () => {
+    const lastWatch = BAY_ISLANDS.find((i) => i.id === 'bell-rise') ?? SETTINGS_TOWN;
+    for (const place of [SETTINGS_TOWN, CONTENT_TOWN, lastWatch, MARSH_ZONE])
+      expect(Math.hypot(place.x - CORAL_CLIFF.x, place.z - CORAL_CLIFF.z)).toBeGreaterThan(CORAL_CLIFF.outer);
   });
 });
