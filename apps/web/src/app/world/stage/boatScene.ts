@@ -1122,7 +1122,10 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
 
     const drawCalls = renderer.info?.render?.drawCalls ?? 0;
     // Look-dev captures read this to compare draw calls between builds (lookdev-snap.mjs).
-    if (lookdev) document.documentElement.dataset.drawCalls = String(drawCalls);
+    if (lookdev) {
+      document.documentElement.dataset.drawCalls = String(drawCalls);
+      document.documentElement.dataset.triangles = String(renderer.info?.render?.triangles ?? 0);
+    }
     const snap: SceneTelemetry = {
       backend,
       fps: currentFps,
