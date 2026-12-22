@@ -54,7 +54,7 @@ function hash21(p: Vec2Node): FloatNode {
   return fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453123));
 }
 
-function valueNoise2D(p: Vec2Node): FloatNode {
+export function valueNoise2D(p: Vec2Node): FloatNode {
   const i = floor(p);
   const f = fract(p);
   const u = f.mul(f).mul(vec2(3, 3).sub(f.mul(2)));

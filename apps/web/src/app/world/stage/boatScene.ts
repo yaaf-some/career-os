@@ -124,7 +124,7 @@ import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
 import { createSeaLife } from './shaders/seaLife';
 import type { SeaPropsRig } from './shaders/seaProps';
-import { createSkyAndBeam } from './shaders/skyAndBeams';
+import { createSkyAndBeam, valueNoise2D } from './shaders/skyAndBeams';
 import { createBrushstrokeTexture, createStylizedMaterial } from './shaders/stylizedMaterial';
 import { type GlbTrawler, swapInGlbTrawler } from './shaders/trawlerGlb';
 import { createTrawlerRig } from './shaders/trawlerMesh';
@@ -313,22 +313,35 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     1.35,
   );
   const walled = mix(hazed, rockTone.mul(grain), wallReach.mul(0.85));
-  // Broken warm lamp light on the water under the three arches and the lantern.
-  const offQuay = smoothstep(18.5, 23.6, positionWorld.x).mul(smoothstep(24, 23.7, positionWorld.x));
-  const ripple = sin(positionWorld.x.mul(5.3).add(uMarshDrift.mul(9)))
-    .mul(sin(positionWorld.x.mul(2.1).sub(uMarshDrift.mul(5))))
-    .mul(0.5)
-    .add(0.5);
-  const sway = sin(positionWorld.x.mul(3.4).add(uMarshDrift.mul(7))).mul(0.12);
-  const streak = (z: number) => smoothstep(0.36, 0, abs(positionWorld.z.add(sway).sub(z)));
-  const streaks = clamp(streak(7.75).add(streak(8.4)).add(streak(9.15)).add(streak(10.1)), 0, 1)
-    .mul(offQuay)
-    .mul(smoothstep(0.15, 0.85, ripple))
+  // Warm lamp light on the water under the arches and the lantern, torn by two drifting noise fields
+  // of unlike scale so no patch or gap repeats. Each column has its own width and dies out on the way.
+  const wander = valueNoise2D(vec2(positionWorld.x.mul(0.9).sub(uMarshDrift.mul(2)), float(7)));
+  const shardZ = positionWorld.z.add(wander.sub(0.5).mul(0.9));
+  const column = (z: number, half: number, gain: number) => smoothstep(half, 0, abs(shardZ.sub(z))).mul(gain);
+  const columns = column(7.7, 0.34, 0.8)
+    .add(column(8.45, 0.52, 1))
+    .add(column(9.3, 0.4, 0.7))
+    .add(column(10.2, 0.26, 0.55));
+  const shards = valueNoise2D(
+    vec2(shardZ.mul(1.3).add(uMarshDrift.mul(1.7)), positionWorld.x.mul(3.9).sub(uMarshDrift.mul(5))),
+  )
+    .mul(0.65)
+    .add(
+      valueNoise2D(
+        vec2(shardZ.mul(3.1).sub(uMarshDrift.mul(2.3)), positionWorld.x.mul(1.4).add(uMarshDrift)),
+      ).mul(0.35),
+    );
+  // Fades with distance from the quay face.
+  const fromQuay = smoothstep(18.8, 23.8, positionWorld.x);
+  const streaks = clamp(columns, 0, 1)
+    .mul(smoothstep(0.46, 0.72, shards))
+    .mul(fromQuay.mul(fromQuay))
+    .mul(smoothstep(24, 23.7, positionWorld.x))
     .mul(float(1).sub(dryLand))
     .mul(uCoralDusk);
   (scene as Scene & { fogNode?: Node<'vec4'> | null }).fogNode = opts.lookdev?.fogOff
     ? null
-    : vec4(walled.add(vec3(0.5, 0.22, 0.05).mul(streaks)), output.a);
+    : vec4(walled.add(vec3(0.8, 0.35, 0.08).mul(streaks)), output.a);
 
   // One-time procedural sky PMREM IBL (`ADR-050`, zero external HDRI)
   const iblScene = new Scene();
