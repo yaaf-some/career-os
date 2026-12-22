@@ -90,6 +90,7 @@ export function stepBoat(
   t: number,
   swell: number,
   tuning: BoatTuning = DEFAULT_WORLD_TUNING.boat,
+  fields: readonly import('./collision').KitCollision[] = [],
 ): BoatState {
   const clampDt = Math.min(0.05, Math.max(0, dt));
   let wantVx = 0;
@@ -177,6 +178,10 @@ export function stepBoat(
       vz -= vn * nz;
     }
   }
+
+  const hull = { x, z, vx, vz };
+  for (const field of fields) field.slide(hull, state, HULL_RADIUS);
+  ({ x, z, vx, vz } = hull);
 
   // 3-point visual slope-tracking (zero vertical spring lag, smoothly damped tilt).
   const { hBow, hSternPort, hSternStbd } = sampleThreeHullPoints(x, z, yaw, t, swell);

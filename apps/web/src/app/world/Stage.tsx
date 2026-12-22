@@ -690,6 +690,8 @@ export default function Stage() {
             if (stats && stageRef.current) {
               stageRef.current.dataset.heading = String(bState.yaw);
               stageRef.current.dataset.speed = String(bState.speed);
+              stageRef.current.dataset.boatX = bState.x.toFixed(4);
+              stageRef.current.dataset.boatZ = bState.z.toFixed(4);
             }
             const inSea = bState.x >= OPEN_WATER_THRESHOLD_X && bState.z >= 3.0;
             const nextTown: 'settings' | 'content' | null = isInSettingsTown(bState.x, bState.z)
