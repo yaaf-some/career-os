@@ -17,7 +17,7 @@ Agent PR (`.github/workflows/agent-pr.yml`) opens the PR as the `career-os-agent
 
 - How code reaches production: `.github/`.
 - Trust boundaries: `apps/worker/src/{access,env,security,csrf,app}.ts`, `apps/worker/src/guard/`, `apps/worker/migrations/`, `apps/web/cloudflare.config.ts`, `docs/trust.md`.
-- The root `package.json` (the scripts CI runs).
+- The root `package.json` (the scripts CI runs), and the change gate's reviewer guidelines (`docs/change-gate/`).
 - Agent safety rails that software enforces (the `#! rails` section): `REVIEW.md`, `.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`, `.codex/`, and the gates agents must pass: `scripts/check.sh` and `apps/web/e2e/acceptance/`.
 
 Everything else auto-merges on `CI Gate`, the written rules and the roadmap included (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/studio/`, ADR-052): `apps/web/` outside the acceptance tests, Worker routes and domain modules, `widget/`, `docs/` except `trust.md`, every `CONTEXT.md`, `.agents/skills/`, `.claude/skills/`, other tests, `biome.json`, `pnpm-workspace.yaml`, app `package.json` files and `pnpm-lock.yaml`.
@@ -41,6 +41,10 @@ If Deploy refuses a release ("did not come from a merged pull request"), nothing
 ### Where work comes from
 
 Work starts as a row in [`docs/studio/ROADMAP.md`](../studio/ROADMAP.md): goal, what done means, the acceptance check. An agent takes the next ready row with `pnpm roadmap next`, and its PR title carries the row's ID (`[S1-03] ...`). See [the operating model](../studio/OPERATING-MODEL.md).
+
+## Change gate (report only)
+
+After CI, `change-gate-report.yml` scores every PR that touches protected files and posts a neutral check, "Change gate (report only)": what an automated approval would decide, and why. It blocks and approves nothing. Rules are in `.github/scripts/change-gate.py`, reviewer guidelines in [docs/change-gate/guidelines.md](../change-gate/guidelines.md), the plan in [ADR-053](../adr/ADR-053-change-gate.md). Score any range locally with `python3 -I .github/scripts/change-gate.py report BASE HEAD`; score an open PR by running the workflow with its number.
 
 ## Approving a protected-path PR
 

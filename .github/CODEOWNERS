@@ -18,6 +18,8 @@
 /apps/worker/migrations/ @yaaf-some
 /apps/web/cloudflare.config.ts @yaaf-some
 /docs/trust.md @yaaf-some
+# The reviewer's guidelines (ADR-053)
+/docs/change-gate/ @yaaf-some
 
 # The scripts CI runs
 /package.json @yaaf-some

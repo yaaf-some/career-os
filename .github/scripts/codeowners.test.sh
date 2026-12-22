@@ -27,6 +27,7 @@ for doc in AGENTS.md CLAUDE.md GEMINI.md docs/studio/ROADMAP.md docs/studio/OPER
   expect "$doc merges on CI"           ""                                "$doc"
 done
 expect "rails: review rules"          "REVIEW.md"                       "REVIEW.md" rails
+expect "gate guidelines are protected" "docs/change-gate/guidelines.md" "docs/change-gate/guidelines.md"
 expect "web is not"                   ""                                "apps/web/src/main.tsx"
 expect "a route is not"               ""                                "apps/worker/src/routes/jobs.ts"
 expect "docs are not"                 ""                                "docs/status.md"
