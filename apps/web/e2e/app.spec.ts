@@ -143,8 +143,8 @@ test.describe('The Boat', () => {
     const label = page.locator('.wl-harbour-tag span').first();
     await expect(label).toHaveCSS('opacity', '0');
     await expect(page.locator('.wl-jobs')).toBeVisible();
-    await expect(page.locator('.wl-fish-spot .wl-fin').first()).toBeVisible();
-    await expect(page.locator('.wl-fish-spot svg').first()).toHaveCSS('animation-name', 'none');
+    await expect(page.locator('.wl-fish-spot .wl-spot-cue').first()).toBeVisible();
+    await expect(page.locator('.wl-fish-spot .wl-spot-cue').first()).toHaveCSS('animation-name', 'none');
     await page.getByRole('button', { name: 'Open your chart' }).click();
     await pulse.click();
     await expect(page.locator('.wl-hud')).toHaveAttribute('data-bearings', 'true');

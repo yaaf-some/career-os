@@ -1268,11 +1268,7 @@ export default function Stage() {
                 }}
                 onClick={() => onBuoyClick(b)}
               >
-                <svg viewBox="0 0 46 46" aria-hidden="true">
-                  <path d="M6 22c3-4 12-5 19-5m6 1q8 1 9 4M5 25q5 5 22 4m5-1 6-2" />
-                  <path d="M13 23q3 3 12 2m4-1 3-1" />
-                  {b.highFit && <path className="wl-fin" d="M17 22q5-1 8-7l2 7Z" />}
-                </svg>
+                <span className="wl-spot-cue" aria-hidden="true" />
               </button>
             );
           })}
