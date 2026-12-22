@@ -8,7 +8,7 @@ Cloudflare resources (Access app & MFA policy, WAF rate limit, D1 database `care
 2. **Zone hardening & DNSSEC** on the domain (`TLS 1.2` floor, `0-RTT` off, HTTPS redirect, HSTS, DNSSEC active, null SPF, reject DMARC).
 3. **Cloudflare Access (`career-os` and `career-os-release` apps):**
    - Allow **Biometrics** and **Security key** in Zero Trust → Settings → Authentication → Multifactor authentication (enroll via `https://<team>.cloudflareaccess.com/AddMfaDevice`).
-   - Owner policy allows your email with MFA; non-identity policy admits `career-os-widget` and `career-os-operator`; `career-os-release` admits `career-os-deploy-token`.
+   - Owner policy allows your email with MFA, with a one-week session and MFA session (step-up stays 5 minutes; the owner accepted the longer window on 2026-12-22); non-identity policy admits `career-os-widget` and `career-os-operator`; `career-os-release` admits `career-os-deploy-token`.
 4. **API token `career-os-deploy` (1-year expiry):**
    - Account: `Workers Scripts Edit`, `D1 Edit`, `Access: Apps and Policies Read`, `Access: Organizations Read`, `Access: Service Tokens Read`.
    - Zone (single zone): `Workers Routes Edit`, `DNS Edit`.
