@@ -13,9 +13,8 @@ discussion, this file keeps the order and the "Done when".
 
 How to read a row:
 
-- **Pool:** who should do it. `cloud` = needs no Mac hardware (a Duet
-  cloud thread until Jan 8 2027, then `scripts/loop.sh --pool mac,cloud`
-  on the Mac), `mac` = Claude Code on the owner's Mac (GPU, Safari,
+- **Pool:** who should do it. `cloud` = needs no Mac hardware (a Claude
+  Code Project thread), `mac` = Claude Code on the owner's Mac (GPU, Safari,
   iPhone, image tools), `codex` = `codex exec`, `owner` = only the owner
   can do it.
 - **⚑** in the task means the owner decides. Agents prepare, never pick.
@@ -65,14 +64,14 @@ moved to S6, at the end, and no longer blocks later stages.
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
 | S2-01 | Bellwatch entirely on tidal pilings ([#576](https://github.com/yaaf-some/career-os/issues/576)) | cloud | S1-06 | done | Matched concept and game shots offshore and dockside at play size, phone cost recorded |
-| S2-02 | Steam trawler: a GLB shipped in #600; the design is still undecided, moved to S5-05 | mac | S2-01 | dropped | The owner picks a model; it ships as one optimized GLB with its source and provenance |
+| S2-02 | Steam trawler: a GLB shipped in #600; the design is still undecided, moved to S5-06 | mac | S2-01 | dropped | The owner picks a model; it ships as one optimized GLB with its source and provenance |
 | S2-03 | Millhaven's broad working coast and public berth ([#575](https://github.com/yaaf-some/career-os/issues/575)) | cloud | S2-02 | done | Real approach and return, collision and hull contact, phone cost recorded |
 | S2-04 | Sea props kit on by default (can buoy, flotsam, markers), replacing the lathe buoy and bottle ([#593](https://github.com/yaaf-some/career-os/pull/593)) | mac | S2-03 | done | The `?props=sea` flag is gone and the kit shows in every preset |
 | S2-05 | The catch: a fish kit (silver school, gilded fish, a few species) in place of the stretched octahedron | mac | S2-04 | done | Fish read as fish at play size and the school stays one draw call |
 | S2-06 | The leviathan: a segmented body with a head and fins in place of the octahedron chain | mac | S2-05 | done | The body keeps its glow and dusk opacity and reads as one creature |
 | S2-07 | Other boats: a rowing skiff, a ferry and a moored fleet for the towns | mac | S2-02 | done | Three hulls in the towns, one atlas each, under budget |
 | S2-08 | Docks and piers: plank, post and ladder kit replacing the extruded dock | mac | S2-01 | done | Bellwatch and Millhaven berths use the kit |
-| S2-09 | Millhaven dressing: the kit town shipped; primitive cleanup moved to S5-04 | mac | S2-03 | dropped | No box or cylinder primitives left in `waterfront.ts` |
+| S2-09 | Millhaven dressing: the kit town shipped; primitive cleanup moved to S5-05 | mac | S2-03 | dropped | No box or cylinder primitives left in `waterfront.ts` |
 | S2-10 | Island dressing: pines, rock clusters and the lighthouse in place of the generated pine and faceted rock geometry | mac | S2-04 | done | Pines and rocks come from the kit and the cove cliffs keep their silhouette |
 
 ## S3 · Expand the voyage (backlog)
@@ -94,21 +93,27 @@ moved to S6, at the end, and no longer blocks later stages.
 
 ## S5 · Make the world worn and finish the voyage (active)
 
-In order. The look follows Dredge: intense, dreary, old and worn, never
-smooth. Field Notes and the concept art are final, and every 3D model is
-still a placeholder. New pieces are small reusable kits. Checks use iPhone
-portrait in WebKit, 1440 and 1920; live iPhone testing waits for S6. S5-06
-and S5-07 touch different code and may run beside the look work.
+The look follows Dredge: intense, dreary, old and worn, never smooth. Field
+Notes and the concept art are final, and every 3D model is still a
+placeholder. New pieces are small reusable kits. Checks use iPhone portrait
+in WebKit, 1440 and 1920; live iPhone testing of the voyage waits for S6.
+S5-09 to S5-12 (the career track) may run beside the look work. S5-09 is a
+one-tap passkey check on the phone, not a test of the game.
 
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
-| S5-01 | Prove Jobs stays one tap away during a cast and when graphics fail ([#553](https://github.com/yaaf-some/career-os/issues/553)) | cloud | - | todo | An e2e test opens Jobs during a cast and another opens it with the renderer failed |
+| S5-01 | Prove Jobs stays one tap away during a cast and when graphics fail | cloud | - | todo | An e2e test opens Jobs during a cast and another opens it with the renderer failed |
 | S5-02 | Let the render scale recover on a 60 Hz screen, so one slow moment no longer leaves the picture blurry ([#549](https://github.com/yaaf-some/career-os/issues/549)) | cloud | - | todo | A unit test steps the governor down and back up at 16.7 ms frames without oscillating; look-dev frames in the PR |
-| S5-03 | The worn look pass: stone, timber, metal, water and sky read old and weathered at all five concept places, with no smooth "play-dough" surfaces | cloud | - | todo | Concept art beside before and after shots of Last Watch, Sunken Sun, Bell Marsh, Bellwatch and Millhaven, with draw calls and triangles; the owner picks |
-| S5-04 | Replace the leftover plain shapes still seen in normal play (dock milestone crate and mast, bottle cork and note, buoy beacons) with kit pieces | cloud | S5-03 | todo | A test lists no box, cylinder, cone or sphere primitive on those objects once models load; load-failure fallbacks may stay |
-| S5-05 | Offer trawler designs with a working chimney to replace the placeholder ([#554](https://github.com/yaaf-some/career-os/issues/554)) | cloud | S5-03 | todo | Two or three designs shot side by side in the game; the owner picks one and it ships with its source |
-| S5-06 | A passkey re-check before owner changes ([#459](https://github.com/yaaf-some/career-os/issues/459)) | cloud | - | todo | Tests cover pass, fail and expired; a failed check fails closed; the owner approves the Access plan at release |
-| S5-07 | Profile editor in the Boathouse, and edit any letter line ([#457](https://github.com/yaaf-some/career-os/issues/457)) | cloud | S5-06 | todo | An e2e test edits the profile behind the re-check and a letter line, and both are stored as new versions |
+| S5-03 | The worn look pass: stone, timber, metal, water and sky read old and weathered at all five concept places, with no smooth "play-dough" surfaces | cloud | S5-02 | todo | Concept art beside before and after shots of Last Watch, Sunken Sun, Bell Marsh, Bellwatch and Millhaven, with draw calls and triangles |
+| S5-04 | ⚑ Accept the worn look or send it back | owner | S5-03 | todo | The owner's decision on the S5-03 shots |
+| S5-05 | Replace the leftover plain shapes still seen in normal play (dock milestone crate, lantern, mast and pennant, bottle cork and note, buoy beacons) with kit pieces | cloud | S5-04 | todo | A test finds no primitive geometry on those objects once models load; load-failure fallbacks, the hidden procedural towns included, may stay |
+| S5-06 | Offer trawler designs with a working chimney to replace the placeholder ([#554](https://github.com/yaaf-some/career-os/issues/554)) | cloud | S5-04 | todo | Two or three designs shot side by side in the game |
+| S5-07 | ⚑ Pick the trawler | owner | S5-06 | todo | The owner's pick from the S5-06 shots |
+| S5-08 | Ship the picked trawler | cloud | S5-07 | todo | The picked model is in the game with its source and provenance |
+| S5-09 | ⚑ Tap "Test the passkey check" in the installed iPhone app ([#459](https://github.com/yaaf-some/career-os/issues/459), ADR-029 stage 1) | owner | - | todo | The owner sees "passed" |
+| S5-10 | ⚑ Add the owner-change routes to the `career-os-step-up` Access app | owner | S5-09 | todo | The Access app covers the paths ADR-029 lists |
+| S5-11 | The Worker refuses owner changes without the passkey re-check ([#459](https://github.com/yaaf-some/career-os/issues/459)) | cloud | S5-10 | todo | Tests cover pass, fail and expired; a failed check fails closed |
+| S5-12 | Profile editor in the Boathouse, and edit any letter line ([#457](https://github.com/yaaf-some/career-os/issues/457)) | cloud | S5-11 | todo | An e2e test edits the profile behind the re-check and a letter line, and both are stored as new versions |
 
 ## S6 · Accept the voyage on the iPhone (backlog)
 
@@ -118,8 +123,8 @@ supplies the numbers.
 
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
-| S6-01 | Measure one named build on the Mac's Safari with the real GPU: time to steering, time to Jobs, frame p50 and p95 over ten minutes | mac | S5-02, S5-03 | todo | A dated measurement note in `docs/research` with the build SHA |
-| S6-02 | ⚑ Play the voyage on the iPhone and accept or send it back | owner | S5-01, S5-02, S5-03 | todo | The owner's recorded run and decision on #547 |
+| S6-01 | Measure one named build on the Mac's Safari with the real GPU: time to steering, time to Jobs, frame p50 and p95 over ten minutes | mac | S5-02, S5-04 | todo | A dated measurement note in `docs/research` with the build SHA |
+| S6-02 | ⚑ Play the voyage on the iPhone and accept or send it back | owner | S5-01, S5-02, S5-05, S5-08 | todo | The owner's recorded run and decision on #547 |
 
 ## S7 · Wheelhouse, on hold (backlog)
 

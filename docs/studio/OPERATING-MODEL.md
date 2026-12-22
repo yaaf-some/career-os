@@ -58,8 +58,9 @@ and keep going.
 - **Irreversible or outward-facing steps:** production data writes,
   deploys outside the existing pipeline, secrets, rulesets, anything
   public, anything sent to another person.
-- **Phone acceptance:** a stage is accepted only on the owner's iPhone.
-  Local tests, CI and previews are evidence, not acceptance.
+- **Phone acceptance:** the voyage is accepted only on the owner's iPhone,
+  as the last step (roadmap S6). It does not block earlier stages. Local
+  tests, CI and previews are evidence, not acceptance.
 
 Batch these. One message with every open owner decision beats five
 interruptions. Mark them with ⚑ in the roadmap so the board shows them.

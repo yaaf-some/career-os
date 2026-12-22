@@ -113,8 +113,8 @@ Usage is the studio's real budget, so pick the cheapest model that does the job 
   builds wait on; revoking three old access tokens (he has the list); whether to move cron work
   to a paid Workers plan, after the free CPU probe he runs once on his Mac.
 - The joystick e2e test takes about 1.9 of its 2 minutes, and the e2e suite grew from 5.8 to 9.0
-  minutes; timing it is offered, not started. Making timing-sensitive tests deterministic is
-  roadmap row S0-08.
+  minutes; timing it is offered, not started. Making timing-sensitive tests deterministic
+  (roadmap row S0-08) is done.
 - About 30 open issues are in the backlog.
 - Cloud migration pilot (PR #669): studio kits, Blender builders and a WebKit look-dev view all run
   in a cloud thread; once it merges and the environment runs the new setup script, studio work no
