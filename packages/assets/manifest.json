@@ -90,6 +90,35 @@
         "textures": 0
       }
     },
+    "fittings": {
+      "title": "Harbour fittings: buoy lamp, bottle cork and note, dock crate, lamp, mast and pennant",
+      "version": 2,
+      "source": {
+        "file": "src/fittings/fittings.studio.mjs",
+        "sha256": "6f794fa464c89e7cea33a30879c3dd704ec428cd2636ed825bdfcd8eb2113550"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "e254a738cc7016d848937f6f38d112af6544c214271222cf8d0afdf631c26339"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/fittings/fittings.bb2723274ae6.glb",
+        "sha256": "bb2723274ae697115418cf64048a6cb573e722d5c9ac27a34c66897cc2f5095d",
+        "bytes": 39184,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 8,
+        "primitives": 9,
+        "textures": 0
+      }
+    },
     "landscape": {
       "title": "Landscape kit: boulders, sea stacks, drift logs, marsh tufts, shingle",
       "version": 10,

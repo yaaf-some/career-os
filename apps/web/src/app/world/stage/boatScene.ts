@@ -5,6 +5,7 @@
  */
 
 import {
+  attribute,
   cameraPosition,
   clamp,
   densityFogFactor,
@@ -103,6 +104,7 @@ import { createTownBoats, type TownBoats } from './shaders/boatsGlb';
 import { createBoidsSystem } from './shaders/boidsCompute';
 import { buildDryHullMask } from './shaders/dryHullMask';
 import { loadFishGeometry } from './shaders/fishGlb';
+import { fitOut, loadFittings } from './shaders/fittingsGlb';
 import { loadLeviathanParts } from './shaders/leviathanGlb';
 import { createMarsh, type Marsh } from './shaders/marsh';
 import { marshMask } from './shaders/marshZone';
@@ -111,7 +113,7 @@ import { createBayRenderPipeline } from './shaders/renderPipeline';
 import { createSeaLife } from './shaders/seaLife';
 import type { SeaPropsRig } from './shaders/seaProps';
 import { createSkyAndBeam } from './shaders/skyAndBeams';
-import { createBrushstrokeTexture } from './shaders/stylizedMaterial';
+import { createBrushstrokeTexture, createStylizedMaterial } from './shaders/stylizedMaterial';
 import { type GlbTrawler, swapInGlbTrawler } from './shaders/trawlerGlb';
 import { createTrawlerRig } from './shaders/trawlerMesh';
 import { createWakeSonarSystem } from './shaders/wakeSonarCompute';
@@ -565,6 +567,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     seen.add(kind);
     opts.onSighting?.(kind);
   }
+  // The kit pieces for the buoy lamps, bottle stoppers and notes, and the dock milestones.
+  const fittings = await loadFittings();
+  if (fittings) for (const g of Object.values(fittings)) trackGeo(g);
   const corkMat = trackMat(new MeshStandardNodeMaterial({ color: 0xd8c8a2, roughness: 0.75 }));
   const fishMat = trackMat(new MeshStandardNodeMaterial({ color: 0x6baeb0, roughness: 0.6 }));
   const buoyHotMat = trackMat(new MeshBasicNodeMaterial({ color: 0xf3a73c }));
@@ -718,6 +723,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     tiltGroup: Group;
     glass: Mesh;
     halo: Mesh;
+    cork: Mesh;
+    note: Mesh;
     data: BayBottle | null;
   };
   const bottlePool: BottleVisual[] = [];
@@ -741,7 +748,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     group.visible = false;
     group.renderOrder = 3;
     scene.add(group);
-    bottlePool.push({ group, tiltGroup, glass, halo, data: null });
+    bottlePool.push({ group, tiltGroup, glass, halo, cork, note: noteRoll, data: null });
   }
 
   function applyBottles(list: readonly BayBottle[]) {
@@ -758,6 +765,35 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     }
   }
   applyBottles(opts.bottles ?? []);
+
+  if (fittings) {
+    const fittingPaint = trackMat(
+      createStylizedMaterial({
+        baseColor: attribute('aPaint', 'vec3'),
+        roughness: 0.82,
+        brushTex,
+        brushStrength: 0.4,
+        uSunDir,
+        uSkyHor,
+        uDay,
+        rimStrength: 0.18,
+        useVertexAo: true,
+        marshMoss: false,
+      }),
+    );
+    fitOut(
+      fittings,
+      {
+        buoys: buoyPool,
+        lampHeight: seaProps ? 0.795 : 0.3,
+        bottles: bottlePool.map((b) => ({ cork: b.cork, note: b.note })),
+        dock: arch.dockFittings,
+        boatPennant: pennant,
+      },
+      fittingPaint,
+      arch.dockPaint,
+    );
+  }
 
   // 3D Arcing Cast Line during buoy catch
   const castLineGeo = trackGeo(new BufferGeometry());
@@ -1042,7 +1078,10 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       slot.group.position.set(slot.data.x, by, slot.data.z);
       slot.group.rotation.z = Math.sin(s * 1.8 + slot.data.slotIndex) * 0.09;
       // a slow-blinking beacon light
-      slot.beacon.scale.setScalar(0.65 + 0.7 * Math.max(0, Math.sin(s * 1.4 + slot.data.slotIndex * 2.1)));
+      const blink = Math.max(0, Math.sin(s * 1.4 + slot.data.slotIndex * 2.1));
+      // the glass swells a little under its hood; the bare fallback light can swell further
+      if (fittings) slot.beacon.scale.set(0.8 + 0.35 * blink, 1, 0.8 + 0.35 * blink);
+      else slot.beacon.scale.setScalar(0.65 + 0.7 * blink);
       for (let f = 0; f < slot.fish.length; f++) {
         const fm = slot.fish[f];
         if (!fm.visible) continue;

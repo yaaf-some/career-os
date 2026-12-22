@@ -28,6 +28,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
+  type MeshStandardNodeMaterial,
   type Node,
   OctahedronGeometry,
   PlaneGeometry,
@@ -566,6 +567,9 @@ export type ArchipelagoRig = {
   contentGroup: Group;
   dockMilestone: Group;
   dockPennant: Group;
+  /** The milestone meshes and the paint their kit pieces wear (`fitOut`). */
+  dockFittings: { crate: Mesh; lantern: Mesh; mast: Mesh; pennant: Mesh };
+  dockPaint: MeshStandardNodeMaterial;
   lighthouseBeamPivot: Group;
   winMat: MeshBasicNodeMaterial;
   setBuildingGlow: (opts: {
@@ -1044,7 +1048,7 @@ export function createArchipelago(
   const crateMesh = new Mesh(trackGeo(new CylinderGeometry(0.15, 0.17, 0.22, 4)), dockMat);
   crateMesh.castShadow = true;
   const crateLantern = new Mesh(trackGeo(new OctahedronGeometry(0.09, 0)), offWinMat);
-  crateLantern.position.set(-0.22, 0.15, 0);
+  crateLantern.position.set(-0.22, -0.02, 0);
   dockMilestone.add(crateMesh, crateLantern);
   dockMilestone.visible = sentCount >= 1;
   contentGroup.add(dockMilestone);
@@ -1153,6 +1157,9 @@ export function createArchipelago(
       for (let i = town; i < town + 6; i++) pineInstances.setMatrixAt(i, mat4.makeScale(0, 0, 0));
       pineInstances.instanceMatrix.needsUpdate = true;
       for (const m of [...settingsStreet, ...contentStreet, sDock, sPosts, cDock, cPosts]) m.visible = false;
+      // The milestones move from the old dock onto Millhaven's deck (0.445 above the water).
+      dockMilestone.position.set(cDockOffX + 0.55, 0.55, cDockOffZ - 0.45);
+      dockPennant.position.set(cDockOffX + 0.3, 0.445, cDockOffZ - 0.9);
 
       add(settingsGroup, models.bellwatch.paint, models.bellwatch.glow, winMat);
       add(contentGroup, models.millhaven.paint, models.millhaven.glow, bhWinMat);
@@ -1363,6 +1370,8 @@ export function createArchipelago(
     collision,
     dockMilestone,
     dockPennant,
+    dockFittings: { crate: crateMesh, lantern: crateLantern, mast, pennant },
+    dockPaint: townPaint,
     lighthouseBeamPivot,
     winMat,
     setBuildingGlow: (o) => {
