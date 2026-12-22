@@ -40,7 +40,7 @@ For each open PR with `[ID]` in its title:
 
 ## 4. When a stage runs out
 
-If the active game stage has no `todo` rows left that agents can do, draft the next stage from the backlog and the open issues (Sonnet for this step), as a draft PR that marks it `active`. Keep it a draft until the owner says yes on the Studio status issue or in chat. Do not start the stage before that.
+If the active game stage has no `todo` rows left that agents can do, draft the next stage from the backlog and the open issues (Sonnet for this step), as a draft PR that marks it `active`. Keep it a draft until the owner says yes on the Studio status issue or in chat. To ask, merge a ⚑ row that names the draft PR (it shows under "Waiting on you"). Do not start the stage before the yes.
 
 ## 5. Stop
 

@@ -53,7 +53,7 @@ Pictures that judge the look come from the owner's Mac (`docs/runbooks/shots.md`
 - Open through Agent PR, with the body in a scratch file: `gh workflow run agent-pr.yml --ref main -f head=<branch> -f "title=…" -F body=@<file>`. Draft first, ready once checks, review and evidence are in; merging follows `docs/studio/OPERATING-MODEL.md` ("Merging"). Never push to `main` or force-push.
 - Commit message in a scratch file (`git commit -F`), ending `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`; PR body ending `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 - Before committing: `git diff --cached -U0 | grep -i -E "/Users/|gmail|192\.168|icloud"` must print nothing (no PII or paths in a public repo). Commit as the GitHub noreply identity (already configured).
-- `CLAUDE.md`, `AGENTS.md`, `.github/`, `.claude/hooks/`, `docs/studio/ROADMAP.md` and `OPERATING-MODEL.md` are owner-only: put edits to them in their own PR and say so.
+- `REVIEW.md`, `.github/`, `.claude/hooks/` and the other paths in `.github/CODEOWNERS` are owner-only: put edits to them in their own PR and say so.
 
 ## Look (summary; full brief in `look.md`)
 

@@ -23,9 +23,10 @@ expect "access.ts is protected"       "apps/worker/src/access.ts"       "apps/wo
 expect "a migration is protected"     "apps/worker/migrations/0001.sql" "apps/worker/migrations/0001.sql"
 expect "trust doc is protected"       "docs/trust.md"                   "docs/trust.md"
 expect "agent hook is protected"      ".claude/hooks/guard.sh"          ".claude/hooks/guard.sh"
-for doc in AGENTS.md CLAUDE.md GEMINI.md REVIEW.md docs/studio/ROADMAP.md docs/studio/OPERATING-MODEL.md; do
+for doc in AGENTS.md CLAUDE.md GEMINI.md docs/studio/ROADMAP.md docs/studio/OPERATING-MODEL.md; do
   expect "$doc merges on CI"           ""                                "$doc"
 done
+expect "rails: review rules"          "REVIEW.md"                       "REVIEW.md" rails
 expect "web is not"                   ""                                "apps/web/src/main.tsx"
 expect "a route is not"               ""                                "apps/worker/src/routes/jobs.ts"
 expect "docs are not"                 ""                                "docs/status.md"

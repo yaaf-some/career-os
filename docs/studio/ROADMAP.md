@@ -1,6 +1,7 @@
 # Studio roadmap
 
-The owner approves a stage by merging the PR that marks it `active`. From
+The owner approves a stage by saying yes in the project chat or on the Studio
+status issue; then the PR that marks it `active` merges. From
 then on, agents work its tasks without asking again, following
 [OPERATING-MODEL.md](OPERATING-MODEL.md). Only one stage of game work is
 active at a time; Stage 0 (the studio itself) can run beside it.

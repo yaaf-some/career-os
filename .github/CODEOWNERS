@@ -22,9 +22,11 @@
 # The scripts CI runs
 /package.json @yaaf-some
 
-# Agent safety rails that software enforces. The written rules and the roadmap (AGENTS.md,
-# CLAUDE.md, GEMINI.md, REVIEW.md, docs/studio/) merge on CI Gate like other docs (ADR-052).
+# Agent safety rails, and the review bar that stands in for the owner (REVIEW.md). The other
+# written rules and the roadmap (AGENTS.md, CLAUDE.md, GEMINI.md, docs/studio/) merge on CI Gate
+# like other docs (ADR-052).
 #! rails
+/REVIEW.md @yaaf-some
 /.claude/hooks/ @yaaf-some
 /.claude/settings.json @yaaf-some
 /.claude/agents/ @yaaf-some

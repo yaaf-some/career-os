@@ -37,9 +37,8 @@ review, CODEOWNERS) now carry the weight that per-step approval used to.
 7. **Fresh review.** A reviewer that did not write the code reads the diff
    against [REVIEW.md](../../REVIEW.md) (see "Review"). Fix what it finds or
    answer it in the thread; GitHub requires every thread resolved.
-8. **Mark ready and see it merged.** Mark it ready while CI is still running
-   if the review is in: a PR marked ready after CI has finished may sit
-   unarmed. The auto-merge sweep arms it and GitHub merges it when CI Gate is
+8. **Mark ready and see it merged.** Marking it ready starts a CI run, and the
+   auto-merge sweep arms it after that run. GitHub merges it when CI Gate is
    green and any required owner review is in. The PR is yours until it has
    merged ([Merging](#merging)). Art taste or direction stays a draft until
    the owner approves it in the project chat.
@@ -106,7 +105,7 @@ The tier comes from the paths a PR touches, never from who wrote it.
 |------|-------|-------------------|
 | 0 | Docs, copy, roadmap status, research notes | CI Gate and automated review. No human. |
 | 1 | App, worker, wheelhouse code, tests, assets | CI Gate (the lanes the change touches: lint, types, unit, e2e, plus the rules lane on every PR), the task's checks, fresh review, verify screenshots in the PR. No human. |
-| 2 | Anything in CODEOWNERS: `.github/`, `.claude/settings.json`, `.claude/agents/`, `.codex/`, hooks, `scripts/check.sh`, `apps/web/e2e/acceptance/`, `package.json`, trust-boundary worker files and `docs/trust.md` | Everything in Tier 1 plus the owner's review, enforced by the `main` ruleset. |
+| 2 | Anything in CODEOWNERS: `.github/`, `.claude/settings.json`, `.claude/agents/`, `.codex/`, hooks, `REVIEW.md`, `scripts/check.sh`, `apps/web/e2e/acceptance/`, `package.json`, trust-boundary worker files and `docs/trust.md` | Everything in Tier 1 plus the owner's review, enforced by the `main` ruleset. |
 
 Agents cannot lower a tier: CODEOWNERS and the ruleset are themselves
 Tier 2, and the hooks refuse edits to them in Claude sessions.
@@ -183,7 +182,7 @@ plans, with no chat in the middle. The Claude Code Project above took over in De
 | Job | Until Jan 8 (Duet) | From Jan 8 |
 |-----|--------------------|------------|
 | Where the owner sees progress | Duet chat, Wheelhouse | The **Studio status** issue on GitHub (phone notifications from the GitHub app), and the Wheelhouse |
-| Where he answers decisions | Duet chat | A comment on the Studio status issue, or approving the PR that asks |
+| Where he answers decisions | Duet chat | A comment on the Studio status issue |
 | Picking the next task | Coordinator chat | `scripts/roadmap.mjs next` (no model) |
 | Doing tasks | Duet cloud threads; Mac for `mac` rows | `scripts/loop.sh --pool mac,cloud` on the Mac; Codex for `codex` rows |
 | Judging results | Coordinator chat | CI Gate, acceptance tests, Codex review, then a fresh Claude `/code-review` |

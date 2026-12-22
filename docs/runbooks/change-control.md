@@ -18,9 +18,9 @@ Agent PR (`.github/workflows/agent-pr.yml`) opens the PR as the `career-os-agent
 - How code reaches production: `.github/`.
 - Trust boundaries: `apps/worker/src/{access,env,security,csrf,app}.ts`, `apps/worker/src/guard/`, `apps/worker/migrations/`, `apps/web/cloudflare.config.ts`, `docs/trust.md`.
 - The root `package.json` (the scripts CI runs).
-- Agent safety rails that software enforces (the `#! rails` section): `.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`, `.codex/`, and the gates agents must pass: `scripts/check.sh` and `apps/web/e2e/acceptance/`.
+- Agent safety rails that software enforces (the `#! rails` section): `REVIEW.md`, `.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`, `.codex/`, and the gates agents must pass: `scripts/check.sh` and `apps/web/e2e/acceptance/`.
 
-Everything else auto-merges on `CI Gate`, the written rules and the roadmap included (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md`, `docs/studio/`, ADR-052): `apps/web/` outside the acceptance tests, Worker routes and domain modules, `widget/`, `docs/` except `trust.md`, every `CONTEXT.md`, `.agents/skills/`, `.claude/skills/`, other tests, `biome.json`, `pnpm-workspace.yaml`, app `package.json` files and `pnpm-lock.yaml`.
+Everything else auto-merges on `CI Gate`, the written rules and the roadmap included (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/studio/`, ADR-052): `apps/web/` outside the acceptance tests, Worker routes and domain modules, `widget/`, `docs/` except `trust.md`, every `CONTEXT.md`, `.agents/skills/`, `.claude/skills/`, other tests, `biome.json`, `pnpm-workspace.yaml`, app `package.json` files and `pnpm-lock.yaml`.
 
 The edit hook (`.claude/hooks/protected-paths.sh`) reads this file through `.github/scripts/codeowners.sh`: the hook asks before an agent edits a rail, and notes the owner review for any other listed path. There is no second list to keep in step.
 

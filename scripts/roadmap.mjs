@@ -175,7 +175,7 @@ export function statusMarkdown(stages, pulls, updatedAt = new Date().toISOString
     `${done} of ${b.jobs.length} tasks done. Updated ${updatedAt.slice(0, 16).replace('T', ' ')} UTC.`,
     '',
     section('Waiting on you', jobs('owner'), 'Nothing.'),
-    'Answer a decision with a comment here, or by approving its PR.',
+    'Answer a decision with a comment here.',
     '',
     section('In flight', jobs('in-flight'), 'No open PRs.'),
     section('Ready next', jobs('ready').slice(0, 5), 'Nothing ready.'),

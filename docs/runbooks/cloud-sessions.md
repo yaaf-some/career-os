@@ -31,7 +31,7 @@ If the App is unavailable or the observed PR does not match the approval, stop a
 sha=$(git rev-parse HEAD)
 gh api repos/$REPO/commits/$sha/check-runs --jq '.check_runs[] | "\(.name): \(.status) \(.conclusion)"'
 ```
-Wait for it by polling that call every 10 to 15 seconds until `CI Gate` is `completed`; do not sleep for long fixed times.
+Wait for it by polling that call every 10 to 15 seconds until the newest `CI Gate` is `completed` (marking ready starts a second run on the same commit); do not sleep for long fixed times.
 
 ## Merging is GitHub's job
 A session never turns auto-merge on or off, and merges only in the one Project-thread case in the [operating model](../studio/OPERATING-MODEL.md#merging). In sessions that run the hooks, the guard refuses `gh pr merge`, `pulls/N/merge` and `ccr/auto_merge` (ADR-041). For ready agent PRs, Agent PR arms squash auto-merge on creation and the Auto-merge workflow re-arms it where that failed (after each CI run and on a schedule GitHub often delays, ADR-036). GitHub merges when the `main` ruleset is satisfied: `CI Gate` is green, every review thread is resolved and, on a CODEOWNERS path, the owner has approved. Check and report those states; do not bypass a blocker. If a PR sits open, read why:

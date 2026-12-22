@@ -1,5 +1,7 @@
 # ADR-040: Scoped CODEOWNERS, informational Risk label, instant auto-merge, runtime-scoped release
 
+> Amended by ADR-052 (2026-12-22): most written rules and the roadmap leave CODEOWNERS.
+
 > Amended by ADR-041 (2026-12-13): the informational Risk label, `approved-diff.sh` and the Deploy approval re-check are removed, and the ruleset is applied and proven by workflows instead of an owner rollout order.
 
 - **Status:** accepted, 2026-12-13.

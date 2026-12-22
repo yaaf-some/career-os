@@ -19,7 +19,7 @@ Cloudflare Worker (Hono 5 + D1 + Workers AI) serving the authenticated API, stat
 
 ## Write Scope
 - Handlers in `src/routes/`, domain logic in `src/{discovery,extract,guard,intake,mail,scoring,tailor,usage}/`, SQL in `migrations/`, tests in `test/`.
-- Edits to `src/{access,env,security,csrf,app}.ts`, `src/guard/*`, `migrations/*`, `../web/cloudflare.config.ts` (the Worker's one Cloudflare config, ADR-042), or `CONTEXT.md` are owner-gated (CODEOWNERS, `ADR-041`).
+- Edits to `src/{access,env,security,csrf,app}.ts`, `src/guard/*`, `migrations/*`, or `../web/cloudflare.config.ts` (the Worker's one Cloudflare config, ADR-042) are owner-gated (CODEOWNERS, `ADR-041`).
 
 ## Verification Gate
 ```sh
