@@ -6,6 +6,21 @@ Ratings: **Adopt** (switch or keep now), **Benchmark** (try against the current 
 
 Read-only survey: no Cloudflare resource, repo setting or device was changed.
 
+## Status, 2026-12-22
+
+The tables and lists below are the 20 December baseline. Since then:
+
+| Switch-now item | State |
+|---|---|
+| 1. Agent model routing | Done: `.claude/agents/Explore.md` uses Haiku; `.claude/settings.json` sets Sonnet and three concurrent subagents |
+| 2. PR review on Codex | Owner's switch, roadmap task S0-02 |
+| 3. meshopt for web models | Done: CSP and asset pipeline, [ADR-051](../adr/ADR-051-asset-pipeline.md) |
+| 4. Models as Worker static assets | Done: `apps/web/public/models/` |
+| 5. Local music and texture tools | Not checked from the repo; wear textures came from CC0 scans ([wear-textures.md](wear-textures.md)) |
+| 6. Antigravity CLI | Not checked from the repo |
+
+Correction to the Cloudflare table's "Docs fix" row: `docs/costs.md` needs no change. D1 on Workers Free allows 5 GB of storage per account and 500 MB per database ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)).
+
 ## Switch now
 
 1. **Agent model routing.** Claude Code 2.1.280 made Opus the Pro default, and subagents inherit it. Add `.claude/agents/Explore.md` with `model: haiku`, keep Sonnet as the session default in `/config`, and set `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=3`.
