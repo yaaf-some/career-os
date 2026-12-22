@@ -11,7 +11,7 @@ The owner asked for deploy, security, database and test-gate changes to be appro
 
 One required check, "Change Gate", eventually judges protected changes for every author:
 
-1. Deterministic rules classify the diff: `BLOCK > OWNER > REVIEW > AUTO`, strictest wins, unknown goes to the owner.
+1. Deterministic rules classify the diff: `BLOCK > OWNER > REVIEW > AUTO`, strictest wins, unknown goes to the owner. `AUTO` is deliberately narrow: a migration made only of plain new tables, indexes and nullable or defaulted columns, or a new gate test file. Workflow changes go to the owner, except pinned-commit bumps, which are `REVIEW`.
 2. A model reviewer with no tools reads only computed facts and the diff, never the PR's text. It can only hold a pass back; code checks its quotes against the diff.
 3. A dedicated GitHub App posts the check, from a workflow that runs `main`'s copy, with its key in a `main`-only environment. The ruleset pins the check to that App, so no session or branch workflow can forge it.
 4. The gate, the CODEOWNERS list, `REVIEW.md` and these guidelines always go to the owner.
