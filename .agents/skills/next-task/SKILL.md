@@ -44,6 +44,6 @@ Wait for the Codex review (up to about 20 minutes). If none comes, run `/code-re
 
 ## 7. Mark ready, see it merged, move on
 
-Cloud: `gh api -X POST repos/yaaf-some/career-os/pulls/N/ccr/ready_for_review`. Mac: `gh pr ready N`. The sweep arms auto-merge; GitHub merges when CI Gate (and the owner, for Tier 2 paths) agree. Mark it ready before CI finishes if the review is in, and stay responsible until it merges. Don't merge yourself, except as `docs/studio/OPERATING-MODEL.md` ("Merging") allows a Project thread. Art taste or direction stays draft until the owner approves it in the project chat.
+Cloud: `gh api -X POST repos/yaaf-some/career-os/pulls/N/ccr/ready_for_review`. Mac: `gh pr ready N`. The sweep arms auto-merge; GitHub merges when CI Gate (and the owner, for Tier 2 paths) agree. Marking it ready starts CI again. Stay responsible until it merges. Don't merge yourself, except as `docs/studio/OPERATING-MODEL.md` ("Merging") allows a Project thread. Art taste or direction stays draft until the owner approves it in the project chat.
 
 Then go back to step 1, or stop if a usage limit, a repeated failure, or an owner decision is next. Write a handoff (`handoff` skill) when you stop with work unfinished.

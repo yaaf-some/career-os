@@ -22,8 +22,10 @@ expect "workflow is protected"        ".github/workflows/ci.yml"        ".github
 expect "access.ts is protected"       "apps/worker/src/access.ts"       "apps/worker/src/access.ts"
 expect "a migration is protected"     "apps/worker/migrations/0001.sql" "apps/worker/migrations/0001.sql"
 expect "trust doc is protected"       "docs/trust.md"                   "docs/trust.md"
-expect "root AGENTS.md is protected"  "AGENTS.md"                       "AGENTS.md"
 expect "agent hook is protected"      ".claude/hooks/guard.sh"          ".claude/hooks/guard.sh"
+for doc in AGENTS.md CLAUDE.md GEMINI.md REVIEW.md docs/studio/ROADMAP.md docs/studio/OPERATING-MODEL.md; do
+  expect "$doc merges on CI"           ""                                "$doc"
+done
 expect "web is not"                   ""                                "apps/web/src/main.tsx"
 expect "a route is not"               ""                                "apps/worker/src/routes/jobs.ts"
 expect "docs are not"                 ""                                "docs/status.md"
@@ -33,10 +35,7 @@ expect "a lockfile is not"            ""                                "pnpm-lo
 expect "nested AGENTS.md is not"      ""                                "apps/web/AGENTS.md"
 expect "rails: a hook"                ".claude/hooks/guard.sh"          ".claude/hooks/guard.sh" rails
 expect "rails: settings"              ".claude/settings.json"           ".claude/settings.json" rails
-expect "rails: AGENTS.md"             "AGENTS.md"                       "AGENTS.md" rails
 expect "rails: not a workflow"        ""                                ".github/workflows/ci.yml" rails
-expect "roadmap is protected"         "docs/studio/ROADMAP.md"          "docs/studio/ROADMAP.md"
-expect "roadmap is not a rail"        ""                                "docs/studio/ROADMAP.md" rails
 expect "other studio docs are not"    ""                                "docs/studio/mac-work.md"
 expect "root package.json"            "package.json"                    "package.json"
 expect "app package.json is not"      ""                                "apps/web/package.json"
@@ -45,8 +44,6 @@ expect "rails: roadmap script is not" ""                                "scripts
 expect "rails: acceptance test"       "apps/web/e2e/acceptance/stage-1.spec.ts" "apps/web/e2e/acceptance/stage-1.spec.ts" rails
 expect "other e2e tests are not"      ""                                "apps/web/e2e/app.spec.ts"
 expect "rails: Codex rules"           ".codex/rules/waterline.rules"    ".codex/rules/waterline.rules" rails
-expect "rails: review rules"          "REVIEW.md"                       "REVIEW.md" rails
-expect "rails: GEMINI.md"             "GEMINI.md"                       "GEMINI.md" rails
 
 tmp="$(mktemp)"
 printf '# c\n/a/ @o\n*.sql @o\n#! rails\n/b.md @o\n' > "$tmp"

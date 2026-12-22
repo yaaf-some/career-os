@@ -12,6 +12,9 @@ name: CI
 
 on:
   pull_request:
+    # The defaults plus ready_for_review: the Auto-merge sweep runs after CI and skips drafts, and
+    # its schedule often runs hours late, so marking a PR ready must start a run to get it armed.
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
   workflow_dispatch:
 
@@ -103,11 +106,16 @@ jobs:
         run: pnpm --filter @career-os/web build && pnpm --filter @career-os/web build:check
 
   e2e:
-    name: Web (WebKit on iPhone sizes)
+    name: Web (WebKit on iPhone sizes, ${{ matrix.shard }}/3)
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Three machines each run a third of the tests (free on a public repository).
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     # Playwright's own image ships the browsers and their system libraries. Installing those with
     # apt on the runner could take 13 minutes on a slow mirror and ran this job out of time.
     container:
@@ -131,7 +139,10 @@ jobs:
           path: apps/web/dist-demo
           key: demo-build-${{ runner.os }}-${{ hashFiles('apps/web/src/**', 'apps/web/public/**', 'apps/web/index.html', 'apps/web/vite.config.ts', 'apps/web/package.json', 'apps/worker/src/csp.ts', 'pnpm-lock.yaml') }}
       - name: Run the WebKit and Chromium suite against the demo build
-        run: pnpm --filter @career-os/web e2e -- --trace off
+        env:
+          SHARD: ${{ matrix.shard }}
+        # exec, not "e2e --": pnpm passes the "--" on, and Playwright would then ignore --shard.
+        run: pnpm --filter @career-os/web exec playwright test --trace off --shard="$SHARD/3"
 
   assets:
     name: Assets (manifest, exports, loaders)

@@ -57,13 +57,15 @@ GitHub does the merging, through auto-merge. Keep it on; never switch it on or
 off yourself, and never force-push or push to `main`. Don't ask the owner to
 open, ready or approve a PR if it can be avoided. A CODEOWNERS path cannot
 avoid it: batch those files into one PR and tell the owner which and why.
+Ask only when the review is done and CI is green, then push nothing: a push
+drops the approval.
 
 One exception, for Claude Code Project threads only (owner, 2026-12-22): a
 thread may squash-merge its own PR when all of these hold.
 
 - The PR is ready, its review is done and every thread is resolved.
 - Every check on the current head is green (skipped is fine), `CI Gate` included.
-- Auto-merge did not arm, even after the 15-minute sweep had its turn, and not because `.github/scripts/ruleset.sh ready`
+- Auto-merge did not arm, even after a sweep ran, and not because `.github/scripts/ruleset.sh ready`
   fails (then nothing merges until the rules are fixed).
 - Nothing in it waits on the owner: no open taste or direction question, and
   any CODEOWNERS approval is already given.
@@ -104,7 +106,7 @@ The tier comes from the paths a PR touches, never from who wrote it.
 |------|-------|-------------------|
 | 0 | Docs, copy, roadmap status, research notes | CI Gate and automated review. No human. |
 | 1 | App, worker, wheelhouse code, tests, assets | CI Gate (the lanes the change touches: lint, types, unit, e2e, plus the rules lane on every PR), the task's checks, fresh review, verify screenshots in the PR. No human. |
-| 2 | Anything in CODEOWNERS: `.github/`, `.claude/`, `.codex/`, hooks, `AGENTS.md`, `REVIEW.md`, `scripts/check.sh`, `apps/web/e2e/acceptance/`, `package.json`, trust-boundary worker files, `docs/studio/ROADMAP.md` and this page | Everything in Tier 1 plus the owner's review, enforced by the `main` ruleset. |
+| 2 | Anything in CODEOWNERS: `.github/`, `.claude/settings.json`, `.claude/agents/`, `.codex/`, hooks, `scripts/check.sh`, `apps/web/e2e/acceptance/`, `package.json`, trust-boundary worker files and `docs/trust.md` | Everything in Tier 1 plus the owner's review, enforced by the `main` ruleset. |
 
 Agents cannot lower a tier: CODEOWNERS and the ruleset are themselves
 Tier 2, and the hooks refuse edits to them in Claude sessions.
@@ -126,10 +128,10 @@ with `[ID]` in the title, so nobody has to remember to tick a box. Status
 `dropped` or `done` in the table overrides that for tasks finished outside a
 PR.
 
-Roadmap edits: agents may change a task's Status column and add notes
-(Tier 0 in spirit, but the file is owner-owned so the edit rides along in
-the owner's next review). Adding, removing or redefining tasks is the
-owner's.
+Roadmap edits merge on CI Gate. Agents may change a task's Status column and
+add notes. Adding, removing or redefining tasks, and marking a stage `active`,
+is the owner's decision: get a yes in the project chat or on the Studio
+status issue first, keep the PR a draft until then, and quote it there.
 
 ## Review
 

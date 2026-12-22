@@ -34,13 +34,13 @@ gh api repos/$REPO/commits/$sha/check-runs --jq '.check_runs[] | "\(.name): \(.s
 Wait for it by polling that call every 10 to 15 seconds until `CI Gate` is `completed`; do not sleep for long fixed times.
 
 ## Merging is GitHub's job
-A session never turns auto-merge on or off, and merges only in the one Project-thread case in the [operating model](../studio/OPERATING-MODEL.md#merging). In sessions that run the hooks, the guard refuses `gh pr merge`, `pulls/N/merge` and `ccr/auto_merge` (ADR-041). For ready agent PRs, Agent PR arms squash auto-merge on creation and the Auto-merge workflow re-arms it where that failed (every 15 minutes and after each CI run, ADR-036). GitHub merges when the `main` ruleset is satisfied: `CI Gate` is green, every review thread is resolved and, on a CODEOWNERS path, the owner has approved. Check and report those states; do not bypass a blocker. If a PR sits open, read why:
+A session never turns auto-merge on or off, and merges only in the one Project-thread case in the [operating model](../studio/OPERATING-MODEL.md#merging). In sessions that run the hooks, the guard refuses `gh pr merge`, `pulls/N/merge` and `ccr/auto_merge` (ADR-041). For ready agent PRs, Agent PR arms squash auto-merge on creation and the Auto-merge workflow re-arms it where that failed (after each CI run and on a schedule GitHub often delays, ADR-036). GitHub merges when the `main` ruleset is satisfied: `CI Gate` is green, every review thread is resolved and, on a CODEOWNERS path, the owner has approved. Check and report those states; do not bypass a blocker. If a PR sits open, read why:
 ```sh
 gh api repos/$REPO/pulls/$N --jq '{state: .mergeable_state, auto: (.auto_merge != null)}'
 ```
-`blocked` on a CODEOWNERS path means it waits for the owner; `blocked` elsewhere means `CI Gate` has not passed. If `auto` is false on a ready agent PR, the sweep arms it within 15 minutes unless `ruleset.sh ready` fails.
+`blocked` on a CODEOWNERS path means it waits for the owner; `blocked` elsewhere means `CI Gate` has not passed. If `auto` is false on a ready agent PR, the next sweep arms it unless `ruleset.sh ready` fails.
 
-A roadmap task's draft is marked ready once its checks, review and evidence are in, ideally while CI is still running so auto-merge arms (`gh api -X POST repos/$REPO/pulls/N/ccr/ready_for_review`). Work nobody asked for stays draft until the owner approves that exact head. Recheck the PR head before changing its status, then report CI, any pending CODEOWNERS review, and Release separately.
+A roadmap task's draft is marked ready once its checks, review and evidence are in, which starts a CI run that gets auto-merge armed (`gh api -X POST repos/$REPO/pulls/N/ccr/ready_for_review`). Work nobody asked for stays draft until the owner approves that exact head. Recheck the PR head before changing its status, then report CI, any pending CODEOWNERS review, and Release separately.
 
 ## Read a failed CI log
 ```sh

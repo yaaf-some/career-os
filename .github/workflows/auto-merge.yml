@@ -7,7 +7,7 @@ name: Auto-merge
 # Auto-merge is turned on as the agent App, whose merges start the release; a merge by this
 # workflow's own GITHUB_TOKEN would not.
 #
-# When: after every CI run, plus every 15 minutes. workflow_run runs the copy on main,
+# When: after every CI run, plus a schedule (asked for every 15 minutes; GitHub often runs it hours late). workflow_run runs the copy on main,
 # never the PR's. Not pull_request_target: GitHub blocks it by default on public
 # repositories (2026-12-02). Each run sweeps every open PR.
 # Also Dependabot's grouped minor/patch PRs (heads dependabot/npm_and_yarn/workspace-deps-*
