@@ -27,6 +27,9 @@ import { getWearTexture } from './wearTexture';
  * thinner than a pixel, so distant cliffs and towns don't shimmer on a phone.
  */
 
+/** How far stone, boards, water and sky go from clean toward fully weathered (0 to 1). */
+export const WEAR_STRENGTH = 0.65;
+
 const hash = (n: Node<'float'>) => fract(sin(n.mul(127.1)).mul(43758.5453));
 
 /** A dark seam at every integer of `q`, `width` cells wide on each side. */
@@ -83,7 +86,8 @@ export function weatheredStone(colour: Node<'vec3'>): Node<'vec3'> {
     .mul(float(0.55).add(patch.g.mul(0.95)));
   const grown = mix(cut, vec3(0.13, 0.14, 0.095), lichen.mul(0.5));
   // Turf and rock tops keep their colour and only take the grain.
-  return mix(colour.mul(float(0.7).add(patch.g.mul(0.6))), grown, face);
+  const worn = mix(colour.mul(float(0.7).add(patch.g.mul(0.6))), grown, face);
+  return mix(colour, worn, float(WEAR_STRENGTH));
 }
 
 /**
@@ -103,5 +107,5 @@ export function weatheredBoards(colour: Node<'vec3'>): Node<'vec3'> {
   // A few boards have gone grey and bare.
   const bare = smoothstep(float(0.84), float(0.9), board);
   const aged = colour.mul(float(0.74).add(board.mul(0.5))).add(vec3(0.028, 0.03, 0.027).mul(bare));
-  return aged.mul(float(1).sub(gap));
+  return mix(colour, aged.mul(float(1).sub(gap)), float(WEAR_STRENGTH));
 }

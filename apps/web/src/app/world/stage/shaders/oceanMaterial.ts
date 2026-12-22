@@ -12,6 +12,7 @@ import {
   max,
   mix,
   mrt,
+  mx_noise_float,
   normalize,
   positionLocal,
   positionWorld,
@@ -52,6 +53,7 @@ import {
   SDF_LUT_RANGE,
   SDF_LUT_SPAN_WORLD,
 } from './oceanLuts';
+import { WEAR_STRENGTH } from './wornSurfaces';
 
 /**
  * Crisp Stylized *Dredge* / *Wind Waker* Gerstner TSL Ocean (`ADR-049`, `ADR-050`, `exp/ocean-lut-gpu-opt`):
@@ -397,20 +399,36 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
 
   // Worn water (S5-03): short wind-cut strokes and angular seabed plates replace the smooth wash.
   // Strokes lie across the wind, stretched four to one, and fade out before they can shimmer.
-  const rippled = fragXZ.add(warp.mul(0.22));
-  const strokeUv = vec2(rippled.x.mul(1 / 5.5), rippled.y.mul(1 / 1.35)).add(
-    vec2(u.uTime.mul(0.006), u.uTime.mul(-0.021)),
+  // Procedural noise, not the tiled LUT: at stroke size a tile repeats every few units and reads as
+  // ruled lines. Two layers at different sizes, headings and drifts never line up twice.
+  const flow = fragXZ.add(warp.mul(0.45)).add(vec2(u.uTime.mul(0.11), u.uTime.mul(-0.07)));
+  const long = mx_noise_float(vec2(flow.x.mul(1 / 3.1), flow.y.mul(1 / 0.95)));
+  const short = mx_noise_float(
+    vec2(
+      flow.x
+        .mul(0.91)
+        .sub(flow.y.mul(0.41))
+        .add(u.uTime.mul(0.09))
+        .mul(1 / 1.45),
+      flow.x
+        .mul(0.41)
+        .add(flow.y.mul(0.91))
+        .mul(1 / 0.6),
+    ),
   );
-  const strokes = texture(seaNoise, strokeUv);
+  const stroke = long.mul(0.68).add(short.mul(0.5));
+  // Gusts: some stretches are ruffled hard, others lie almost flat.
+  const gust = smoothstep(float(0.3), float(0.72), nA.y.mul(0.55).add(nB.x.mul(0.45))).add(0.15);
   const near = float(1).sub(smoothstep(float(22), float(60), length(cameraPosition.sub(positionWorld))));
-  const trough = smoothstep(float(0.56), float(0.66), strokes.r).mul(near);
-  const crest = smoothstep(float(0.42), float(0.34), strokes.r)
+  const trough = smoothstep(float(0.06), float(0.38), stroke).mul(gust).mul(near);
+  const crest = smoothstep(float(0.1), float(0.42), stroke.negate())
+    .mul(gust)
     .mul(smoothstep(float(0.35), float(0.75), nB.y))
     .mul(near);
   // Triangular plates of rock seen through the shallows, each its own tone.
-  const plate = vec2(warped.x.mul(0.8).add(warped.y.mul(0.6)), warped.x.mul(-0.6).add(warped.y.mul(0.8))).mul(
-    0.62,
-  );
+  // Bent by the same noise, so the plates' edges never rule straight lines across the shallows.
+  const bent = warped.add(vec2(long.mul(0.9), short.mul(0.7)));
+  const plate = vec2(bent.x.mul(0.8).add(bent.y.mul(0.6)), bent.x.mul(-0.6).add(bent.y.mul(0.8))).mul(0.62);
   const corner = floor(plate);
   const half = step(float(1), fract(plate.x).add(fract(plate.y)));
   const plateTone = fract(
@@ -423,13 +441,14 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     .mul(float(1).sub(marsh))
     .mul(u.uDay.mul(0.8).add(0.2));
   const worn = waterLit
-    .mul(float(1).sub(trough.mul(0.14)))
-    .add(u.uSkyHor.mul(crest.mul(0.09)))
+    .mul(float(1).sub(trough.mul(0.24)))
+    .add(u.uSkyHor.mul(crest.mul(0.12)))
     .add(vec3(0.016, 0.05, 0.036).mul(plates));
 
   const marshLight = u.uDay.mul(0.8).add(0.2);
   const marshWater = mix(vec3(0.022, 0.06, 0.028), vec3(0.085, 0.14, 0.036), weed).mul(marshLight);
-  const surface = mix(worn, marshWater.add(worn.mul(0.3)), marsh.mul(0.82));
+  const sea = mix(waterLit, worn, float(WEAR_STRENGTH));
+  const surface = mix(sea, marshWater.add(sea.mul(0.3)), marsh.mul(0.82));
   // Pale facets of the seabed show through where the water is thin, close under the rocks.
   const facets = smoothstep(0.2, 0.3, ridge)
     .mul(float(1).sub(smoothstep(1.5, 7, fragSdf)))
