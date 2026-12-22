@@ -1,6 +1,7 @@
-// S5-06: three steam trawler designs for the owner to choose between. Nothing here is registered in
-// the manifest or shipped; S5-08 moves the picked one into src/trawler/. To look at one in the game,
-// point trawler.studio.mjs at `design('<id>')`, build, and undo.
+// S5-06: three steam trawler designs offered to the owner, who picked A (`harbour`) on 2026-12-22
+// (S5-07). Nothing here is registered in the manifest or shipped; S5-08 moves the pick into
+// src/trawler/. To look at one in the game, point trawler.studio.mjs at `design('<id>')`, build,
+// and undo.
 //
 // Same axes, units and anchors as src/trawler/trawler.studio.mjs: +X bow, +Z up, waterline at z = 0,
 // hull about 2 units long; `lantern`, `smoke`, `pennant`, `line_tip`.
