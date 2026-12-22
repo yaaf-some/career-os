@@ -97,15 +97,28 @@ export async function loadProfile(
   // Stored tags plus whatever the current vocabulary finds in the statement, so a new tag
   // reaches the facts without a re-import. A vocabulary change bumps ENGINE_VERSION, which
   // already rescores everything.
-  const bank: Fact[] = rows.map((r) => ({
-    id: r.id,
-    tags: factTags(r.tags, r.statement),
-    kind: r.kind,
-    status: r.status,
-    allowedUses: parseList(r.uses),
-  }));
+  // Built on first use: tagging runs some 40 regexes a fact, and most scheduled ticks find nothing
+  // to score, so they must not pay for it out of the 10 ms CPU budget.
+  let tagged: Fact[] | undefined;
   const factsHash = await sha256(JSON.stringify(rows.map((r) => [r.id, r.version])));
-  return { profile: { config, configHash: cfg.hash, bank, factsHash }, stoppedFor: null };
+  return {
+    profile: {
+      config,
+      configHash: cfg.hash,
+      get bank(): Fact[] {
+        tagged ??= rows.map((r) => ({
+          id: r.id,
+          tags: factTags(r.tags, r.statement),
+          kind: r.kind,
+          status: r.status,
+          allowedUses: parseList(r.uses),
+        }));
+        return tagged;
+      },
+      factsHash,
+    },
+    stoppedFor: null,
+  };
 }
 
 interface Candidate {
