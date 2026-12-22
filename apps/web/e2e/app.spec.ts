@@ -252,6 +252,32 @@ test.describe('The Boat', () => {
     await expect(dialog).toBeHidden();
   });
 
+  test('Jobs is one tap away when the renderer fails to start', async ({ page }) => {
+    // The browser claims a GPU but hands out no context, so the scene starts to boot and fails.
+    await page.addInitScript(() => {
+      if (!('gpu' in navigator)) {
+        Object.defineProperty(navigator, 'gpu', { value: { requestAdapter: async () => null } });
+      }
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest) {
+        return /webgl|webgpu/.test(id) ? null : Reflect.apply(getContext, this, [id, ...rest]);
+      } as typeof getContext;
+    });
+    const gaveUp = page.waitForEvent('console', {
+      predicate: (m) => m.text().includes('The Boat stays a still picture'),
+      timeout: SCENE_MS,
+    });
+    await page.goto('/?stats');
+    await gaveUp;
+    await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'fallback');
+    await expect(page.locator('.wl-stats')).toContainText('still picture');
+
+    await page.getByRole('button', { name: 'Jobs', exact: true }).click();
+    const jobs = page.getByRole('dialog', { name: 'Jobs' });
+    await jobs.locator('.w-page-line').first().click();
+    await expect(jobs.getByRole('button', { name: 'Back to Jobs' })).toBeVisible();
+  });
+
   test('fishing spots carry zero job cards on the water and cast into the wet note, which turns straight into the logbook job page', async ({
     page,
   }) => {
@@ -458,6 +484,26 @@ test.describe('The Boat with motion allowed', () => {
     await expect(page.locator('.wl-ring-veil')).toBeVisible({ timeout: SAIL_MS });
     await page.getByRole('button', { name: 'Hang back' }).click();
     await expect(page.locator('.wl-ring-veil')).toBeHidden();
+  });
+
+  test('Jobs is one tap away during a cast', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto('/');
+    await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: SCENE_MS });
+    // The timing ring only runs with a live scene and motion on; Reduce Motion goes straight to the note.
+    expect(await settle(page)).toBe(true);
+    // The spot is a moving, projected target, so use its keyboard action.
+    await page.getByRole('button', { name: 'Cast at ripples with fish' }).first().press('Enter');
+    const ring = page.getByRole('dialog', { name: 'Fishing line' });
+    await expect(ring).toBeVisible({ timeout: SAIL_MS });
+
+    await ring.getByRole('button', { name: 'Jobs', exact: true }).click();
+    const jobs = page.getByRole('dialog', { name: 'Jobs' });
+    await expect(jobs.locator('.w-page-line').first()).toBeVisible();
+    await expect(ring).toBeHidden();
+    await jobs.getByRole('button', { name: 'Close Jobs' }).click();
+    await expect(jobs).toBeHidden();
+    await expect(ring).toBeHidden();
   });
 
   // Both approaches start in open water outside the procedural island SDF.
