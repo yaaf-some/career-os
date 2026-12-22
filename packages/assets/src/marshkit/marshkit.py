@@ -39,42 +39,48 @@ def emit(name, tris):
     bpy.context.collection.objects.link(obj)
 
 
-def strand(rng, tris, x, width, length, y, sway):
-    """A ragged ribbon that narrows to a point, with a kink at each of its joints."""
+def strand(rng, tris, x, width, length, y, sway, tone):
+    """A narrow hank that bows out from the rock and curls to a point."""
+    stops = (0.0, 0.25, 0.5, 0.76)
+    bow = rng.uniform(0.03, 0.11)
     rows = []
-    for i, t in enumerate((0.0, 0.34, 0.66)):
-        w = width * (1.0 - 0.5 * t) * rng.uniform(0.8, 1.2)
-        cx = x + sway * t + (rng.uniform(-0.03, 0.03) if i else 0.0)
+    for i, t in enumerate(stops):
+        w = width * (1.0 - 0.65 * t * t) * rng.uniform(0.85, 1.15)
+        cx = x + sway * t * t + (rng.uniform(-0.022, 0.022) if i else 0.0)
+        yy = y - bow * (4.0 * t * (1.0 - t)) - 0.05 * t
         z = -length * t
-        yy = y - 0.05 * t + rng.uniform(-0.025, 0.025)
-        rows.append(((cx - w / 2, yy, z + rng.uniform(-0.03, 0.03)), (cx + w / 2, yy, z)))
-    shade = [DARK, lerp(DARK, MID, rng.uniform(0.7, 1.0)), lerp(MID, LIGHT, rng.uniform(0.2, 0.9))]
-    for i in range(2):
+        rows.append(((cx - w / 2, yy, z), (cx + w / 2, yy - 0.012, z)))
+    ramp = [DARK, lerp(DARK, MID, 0.8), MID, lerp(MID, LIGHT, tone)]
+    ramp = [lerp(DARK, c, 0.55 + 0.45 * tone) for c in ramp]
+    for i in range(len(stops) - 1):
         (a, b), (c, d) = rows[i], rows[i + 1]
-        tris.append([(a, shade[i]), (c, shade[i + 1]), (d, shade[i + 1])])
-        tris.append([(a, shade[i]), (d, shade[i + 1]), (b, shade[i])])
-    a, b = rows[2]
-    tip = (x + sway + rng.uniform(-0.03, 0.03), y - 0.06, -length)
-    tris.append([(a, shade[2]), (tip, LIGHT), (b, shade[2])])
+        tris.append([(a, ramp[i]), (c, ramp[i + 1]), (d, ramp[i + 1])])
+        tris.append([(a, ramp[i]), (d, ramp[i + 1]), (b, ramp[i])])
+    a, b = rows[-1]
+    tip = (x + sway + rng.uniform(-0.02, 0.02), y - 0.05, -length)
+    tris.append([(a, ramp[-1]), (tip, lerp(MID, LIGHT, tone)), (b, ramp[-1])])
 
 
 def drape(name, seed, count, sway):
     rng = random.Random(seed)
     tris = []
-    for i in range(count):
-        x = -0.46 + 0.92 * (i + rng.uniform(0.1, 0.9)) / count
-        # longest near the middle, so the curtain's hem is a ragged V and never a straight edge
-        reach = 1.0 - abs(x) * 0.8
-        length = max(0.22, reach * rng.uniform(0.45, 1.05))
-        strand(rng, tris, x, rng.uniform(0.055, 0.12), min(1.0, length), rng.uniform(-0.05, 0.03), sway * rng.random())
-    # the mat on the lip the strands grow from
-    edge = [-0.5, -0.26, -0.02, 0.23, 0.5]
+    # three layers, dark and short against the rock, bright and ragged in front
+    for layer, (depth, tone, share) in enumerate(((0.03, 0.15, 0.7), (-0.04, 0.55, 1.0), (-0.11, 1.0, 0.8))):
+        n = count - layer * 2
+        for i in range(n):
+            x = -0.47 + 0.94 * (i + rng.uniform(0.0, 1.0)) / n
+            reach = 1.0 - abs(x) * 0.9
+            length = min(1.0, max(0.18, reach * share * rng.uniform(0.5, 1.15)))
+            strand(rng, tris, x, rng.uniform(0.065, 0.115), length, depth + rng.uniform(-0.02, 0.02),
+                   sway * rng.uniform(-0.3, 1.0), tone * rng.uniform(0.75, 1.0))
+    # a lumpy cushion on the lip the hanks grow from
+    edge = [-0.5, -0.33, -0.15, 0.03, 0.2, 0.36, 0.5]
     for i in range(len(edge) - 1):
-        a = (edge[i], -0.04, rng.uniform(0.0, 0.06))
-        b = (edge[i + 1], -0.04, rng.uniform(0.0, 0.06))
-        c = ((edge[i] + edge[i + 1]) / 2, -0.08, -rng.uniform(0.1, 0.2))
+        a = (edge[i], -0.06, rng.uniform(0.0, 0.07))
+        b = (edge[i + 1], -0.06, rng.uniform(0.0, 0.07))
+        c = ((edge[i] + edge[i + 1]) / 2, -0.13, -rng.uniform(0.08, 0.22))
         tris.append([(a, MID), (c, DARK), (b, MID)])
-        tris.append([(a, MID), (b, MID), ((c[0], 0.06, 0.03), LIGHT)])
+        tris.append([(a, MID), (b, MID), ((c[0], 0.05, 0.04), LIGHT)])
     emit(name, tris)
 
 
@@ -116,8 +122,8 @@ def ledge():
 def main():
     out = sys.argv[sys.argv.index("--") + 1]
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    drape("drape_a", 11, 12, 0.05)
-    drape("drape_b", 23, 9, -0.09)
+    drape("drape_a", 11, 11, 0.07)
+    drape("drape_b", 23, 9, -0.11)
     ledge()
     bpy.ops.export_scene.gltf(
         filepath=out,

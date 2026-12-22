@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COVE_WALL_RADIUS } from '../app/world/stage/engine/sdf';
 import { buildCoveCliffRingGeometry } from '../app/world/stage/shaders/archipelago';
-import { type Lip, lipDrapes, marshLedges } from '../app/world/stage/shaders/marshCliffs';
+import { FALLS, type Lip, lipDrapes, marshLedges } from '../app/world/stage/shaders/marshCliffs';
 
 describe('Bell Marsh cliff dressing', () => {
   const lips: Lip[] = [];
@@ -14,6 +14,14 @@ describe('Bell Marsh cliff dressing', () => {
       expect(top.x).toBeLessThan(0);
       expect(top.y).toBeGreaterThan(3);
       expect(Math.hypot(top.x, top.z)).toBeGreaterThan(COVE_WALL_RADIUS - 1);
+    }
+  });
+
+  it('leaves the western falls uncovered', () => {
+    for (const { top } of lipDrapes(lips)) {
+      for (const [bearing, width] of FALLS) {
+        expect(Math.abs(top.x * Math.sin(bearing) - top.z * Math.cos(bearing))).toBeGreaterThan(width);
+      }
     }
   });
 
