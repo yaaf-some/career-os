@@ -39,9 +39,24 @@ export default function build() {
     for (const y of [-0.6, 0.6])
       p.box(PAL.timber_dark, [0, y, DECK - 0.08], [2.04, 0.08, 0.1], { jit: 0.04 });
     if (edge) {
-      // Leave the tyre and the top of the coping clear.
-      p.moss(-0.98, -0.15, -0.64, DECK - 0.07, { side: -1, drop: 0.39, gap: 0.14 });
-      p.moss(0.24, 0.96, -0.64, DECK - 0.07, { side: -1, drop: 0.28, gap: 0.15 });
+      // Two uneven clumps drape over the deck edge, clear of the tyre.
+      for (const [cx, long] of [
+        [-0.74, 0.3],
+        [0.42, 0.19],
+      ]) {
+        p.box(PAL.moss_light, [cx, -0.646, DECK + 0.035], [0.34, 0.035, 0.045], { jit: 0.1 });
+        for (const [dx, w, h] of [
+          [-0.1, 0.14, long * 0.45],
+          [0.01, 0.12, long],
+          [0.11, 0.09, long * 0.3],
+        ]) {
+          p.box(PAL.moss, [cx + dx, -0.652, DECK + 0.045 - h / 2], [w, 0.03, h], {
+            taper: 0.55,
+            rot: [Math.PI, 0, 0],
+            jit: 0.1,
+          });
+        }
+      }
       // the quay edge: trim board, bollards, a tyre fender and one braced bay
       p.box(PAL.trim, [0, -0.62, DECK + 0.01], [2.04, 0.04, 0.08], { jit: 0.05 });
       for (const x of [-0.55, 0.6]) {
@@ -190,22 +205,6 @@ export default function build() {
         });
       }
     }
-    // Painted sheer strakes pick out the open hull against the dark doorway.
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 3; i++) {
-        const t = (i + 0.5) / 3;
-        p.box(
-          PAL.red_cloth,
-          [side * 0.38 * (1 - 0.75 * t ** 2), 0.6 - t * 1.68, 0.78 + 0.12 * t],
-          [0.065, 0.6, 0.085],
-          {
-            rot: [-0.071, 0, -side * 0.34 * t],
-          },
-        );
-      }
-    }
-    p.box(PAL.trim, [0, -1.09, 0.6], [0.09, 0.1, 0.77], { jit: 0.04 });
-    p.box(PAL.trim, [0, -1.09, 0.89], [0.25, 0.1, 0.08]);
     // planking on the stern half only: still being built
     for (const sx of [-1, 1])
       [0.38, 0.52].forEach((z, k) => {

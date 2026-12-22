@@ -6,6 +6,7 @@ import {
   dot,
   exp,
   float,
+  floor,
   fract,
   length,
   max,
@@ -247,11 +248,9 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const bed = texture(seaNoise, fragXZ.mul(1 / 39).add(vorCellVec.mul(0.012)));
   const ridge = max(abs(bed.x.sub(0.5)), abs(bed.y.sub(0.5)).mul(0.8));
   const stones = smoothstep(0.035, 0.27, ridge).mul(shelf).mul(0.72);
-  const inlet = float(1).sub(smoothstep(2, 9, length(fragXZ.sub(vec2(-13, -21))).add(nB.y.mul(3))));
   const shallowCaustic = smoothstep(0.075, 0.008, vorEdge).mul(shelf).mul(u.uDay.mul(0.12).add(0.02));
   const deepMix = mix(u.uWaterShallow, u.uWaterDeep, shallowToDeep);
-  const shoals = mix(deepMix, vec3(0.032, 0.068, 0.032), inlet.mul(0.78));
-  const rockBed = mix(shoals, vec3(0.008, 0.032, 0.036), stones.mul(0.76));
+  const rockBed = mix(deepMix, vec3(0.008, 0.032, 0.036), stones.mul(0.76));
   // Bell Marsh: silted bottle-green water with drifting rafts of duckweed.
   const marsh = marshMask(fragXZ);
   const weed = smoothstep(0.6, 0.68, nB.x.mul(0.3).add(rippleNoise.r.mul(0.7)))
@@ -306,14 +305,19 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
         .mul(0.14)
         .add(0.21),
     );
-  // A feeding fish breaks the surface twice. The rings die away before each cycle restarts.
-  const age = fract(u.uTime.mul(0.19).add(0.12));
-  const ripple = length(fragXZ.sub(vec2(2.2, -4.5))).sub(age.mul(1.65));
-  const rings = smoothstep(0.048, 0.008, abs(ripple))
-    .add(smoothstep(0.038, 0.004, abs(ripple.add(0.32))).mul(0.6))
+  // A feeding fish breaks the surface twice, somewhere new each time. The water noise breaks the
+  // rings up, and they die away before the next cycle starts.
+  const clock = u.uTime.mul(0.19).add(0.12);
+  const age = fract(clock);
+  const hop = fract(sin(vec2(127.1, 311.7).mul(floor(clock))).mul(43758.5453)).sub(0.5);
+  const spot = vec2(2.2, -4.5).add(hop.mul(vec2(11, 8)));
+  const ripple = length(fragXZ.sub(spot)).sub(age.mul(1.65)).add(rippleNoise.r.sub(0.5).mul(0.3));
+  const rings = smoothstep(0.07, 0.01, abs(ripple))
+    .add(smoothstep(0.055, 0.008, abs(ripple.add(0.32))).mul(0.6))
     .mul(sin(age.mul(Math.PI)))
     .mul(float(1).sub(u.uSwell))
-    .mul(0.54);
+    .mul(smoothstep(0.3, 0.62, rippleNoise.g))
+    .mul(0.3);
   const foamAmt = clamp(
     breaking
       .add(rings)
@@ -392,8 +396,18 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const marshLight = u.uDay.mul(0.8).add(0.2);
   const marshWater = mix(vec3(0.022, 0.06, 0.028), vec3(0.085, 0.14, 0.036), weed).mul(marshLight);
   const surface = mix(waterLit, marshWater.add(waterLit.mul(0.3)), marsh.mul(0.82));
+  // Pale facets of the seabed show through where the water is thin, close under the rocks.
+  const facets = smoothstep(0.2, 0.3, ridge)
+    .mul(float(1).sub(smoothstep(1.5, 7, fragSdf)))
+    .mul(float(1).sub(marsh))
+    .mul(u.uDay.mul(0.8).add(0.2));
+  const bedShow = vec3(0.035, 0.12, 0.085).mul(facets);
   const wallLight = smoothstep(0.45, 2.6, positionWorld.y);
-  material.colorNode = mix(surface.add(vec3(0.012, 0.068, 0.072).mul(wallLight)), foamColor, foamAmt);
+  material.colorNode = mix(
+    surface.add(bedShow).add(vec3(0.012, 0.068, 0.072).mul(wallLight)),
+    foamColor,
+    foamAmt,
+  );
   // Dense murky shallows darkening smoothly into opaque ink navy abyss
   const depthOpacity = mix(float(0.88), float(0.99), shallowToDeep);
   material.opacityNode = clamp(
