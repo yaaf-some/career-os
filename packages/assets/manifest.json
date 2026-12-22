@@ -177,6 +177,35 @@
         "textures": 0
       }
     },
+    "marshkit": {
+      "title": "Bell Marsh cliff kit: moss drapes and overhang ledge",
+      "version": 3,
+      "source": {
+        "file": "src/marshkit/marshkit.py",
+        "sha256": "84b145b15239876d2a107248504ca242a538c14f96348103222d132b7624b9cb"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Blender 5.3.1",
+        "rawSha256": "0bdcee6854e77f09832627476d9bf552cb31ae6ee81090159e2f548904e44ca0"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/marshkit/marshkit.01f74d1f3873.glb",
+        "sha256": "01f74d1f38731b9cc31a62b48c117f0ed4dd267016c44e266b6025f48844e485",
+        "bytes": 6108,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 3,
+        "primitives": 3,
+        "textures": 0
+      }
+    },
     "millhaven": {
       "title": "Millhaven working shore kit: deck tiles, boatshed, crane, mill wheel, stacks, houses (approved Field Notes plate)",
       "version": 9,
