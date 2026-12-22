@@ -83,8 +83,21 @@ export default function build() {
   v.box(CORAL_DARK, [0, 0, -0.6], [0.88, 0.88, 1.22]);
   v.box(OCHRE, [0, 0, 1.2], [0.7, 0.7, 2.4], { taper: 0.9, jit: 0.03 });
   v.box(WHITE_SHADE, [0, 0, 2.45], [0.82, 0.82, 0.1], { jit: 0.02 });
-  v.box(PAL.glow, [0, 0, 2.68], [0.4, 0.4, 0.4], { mat: 'glow', jit: 0 });
-  v.prism(TILE, [0, 0, 2.86], 0.62, 0.3, 0.62, { jit: 0.02 });
+  // Lantern room: a lamp behind slim mullions, a gallery rail, then an eight-sided cap and finial.
+  v.box(PAL.glow, [0, 0, 2.7], [0.3, 0.3, 0.34], { mat: 'glow', jit: 0 });
+  for (const x of [-1, 1])
+    for (const y of [-1, 1]) {
+      v.box(PAL.iron, [x * 0.17, y * 0.17, 2.7], [0.05, 0.05, 0.42], { jit: 0 });
+      v.box(PAL.iron, [x * 0.37, y * 0.37, 2.6], [0.035, 0.035, 0.22], { jit: 0 });
+    }
+  for (const side of [-1, 1]) {
+    v.box(PAL.iron, [0, side * 0.17, 2.7], [0.035, 0.035, 0.42], { jit: 0 });
+    v.box(PAL.iron, [0, side * 0.37, 2.71], [0.77, 0.03, 0.03], { jit: 0 });
+    v.box(PAL.iron, [side * 0.37, 0, 2.71], [0.03, 0.77, 0.03], { jit: 0 });
+  }
+  v.box(PAL.iron, [0, 0, 2.93], [0.5, 0.5, 0.06], { jit: 0.02 });
+  v.cyl(TILE, [0, 0, 3.09], 0.3, 0.05, 0.26, { seg: 8, jit: 0.04 });
+  v.cyl(PAL.iron, [0, 0, 3.29], 0.025, 0.01, 0.16, { seg: 5, jit: 0 });
   v.anchor('door', [0, -0.36, 0]);
   v.anchor('beacon', [0, 0, 2.68]);
   v.box(DARK, [0, -0.36, 0.5], [0.24, 0.02, 0.5], { jit: 0 });
@@ -183,40 +196,41 @@ export default function build() {
   // --- Waterfront kit: quay, arcade, climb, great arch, crags and trees -------------------------
   // Reusable by prefix (ss:) from any layout. Each starts at its own local origin.
 
-  // A quay run 2.4 long. The origin is the walking line at its left end; the wall reaches 1.0 toward
-  // the bay and 0.3 back into the rock, and its foot stays under water.
-  v = new Piece('quay', 51);
-  pieces.push(v);
-  v.box(0x9a7260, [1.2, -0.33, -0.53], [2.42, 1.3, 0.94], { jit: 0.04 });
-  // Separate cap stones and face blocks, so no two stretches read the same.
-  for (let k = 0, x = 0; x < 2.39; k++) {
-    const w = Math.min(v.uniform(0.28, 0.52), 2.4 - x);
-    v.box(
-      k % 3 ? 0xd9b792 : 0xc59c7c,
-      [x + w / 2, -0.93 + v.uniform(-0.02, 0.01), -0.05],
-      [w * 0.95, 0.2, 0.1],
-      {
+  // Quay runs, 2.4 and 1.8 long. The origin is the walking line at the left end; the wall reaches 1.0
+  // toward the bay and 0.3 back into the rock, and its foot stays under water. Caps and posts share
+  // one front line, so a hull slides along the face without catching.
+  for (const [name, len, posts, seed] of [
+    ['quay', 2.4, [0.22, 0.94, 1.55, 2.2], 51],
+    ['quay_end', 1.8, [0.3, 0.95, 1.6], 58],
+  ]) {
+    v = new Piece(name, seed);
+    pieces.push(v);
+    v.box(0x9a7260, [len / 2, -0.33, -0.53], [len + 0.02, 1.3, 0.94], { jit: 0.04 });
+    // Separate cap stones and face blocks, so no two stretches read the same.
+    for (let k = 0, x = 0; x < len - 0.01; k++) {
+      const w = Math.min(v.uniform(0.28, 0.52), len - x);
+      v.box(k % 3 ? 0xd9b792 : 0xc59c7c, [x + w / 2, -0.945, -0.05 + v.uniform(-0.02, 0.01)], [w, 0.2, 0.1], {
         jit: 0.09,
-      },
-    );
-    v.box(
-      k % 2 ? 0xb98d72 : 0xa87c66,
-      [x + w / 2, -0.985, -0.22 + v.uniform(-0.03, 0.02)],
-      [w * 0.92, 0.04, 0.2],
-      {
-        jit: 0.1,
-      },
-    );
-    x += w;
+      });
+      v.box(
+        k % 2 ? 0xb98d72 : 0xa87c66,
+        [x + w / 2, -0.985, -0.22 + v.uniform(-0.03, 0.02)],
+        [w * 0.92, 0.04, 0.2],
+        {
+          jit: 0.1,
+        },
+      );
+      x += w;
+    }
+    // A dark weed line at the tide, then the mooring posts set flush under the caps.
+    v.box(0x3d4630, [len / 2, -0.99, -0.45], [len + 0.02, 0.03, 0.2], { jit: 0.1 });
+    for (const x of posts) {
+      const top = v.uniform(0.14, 0.3);
+      v.box(PAL.timber_dark, [x, -0.99, (top - 0.8) / 2], [0.09, 0.11, top + 0.8], { jit: 0.08 });
+    }
+    v.anchor('start', [0, 0, 0]);
+    v.anchor('end', [len, 0, 0]);
   }
-  // A dark weed line at the tide, then the mooring posts standing off the face.
-  v.box(0x3d4630, [1.2, -0.99, -0.45], [2.42, 0.03, 0.2], { jit: 0.1 });
-  for (const x of [0.22, 0.94, 1.55, 2.2]) {
-    const top = v.uniform(0.14, 0.3);
-    v.box(PAL.timber_dark, [x, -1.07, (top - 0.8) / 2], [0.09, 0.11, top + 0.8], { lean: 0.04, jit: 0.08 });
-  }
-  v.anchor('start', [0, 0, 0]);
-  v.anchor('end', [2.4, 0, 0]);
 
   // Arched boat sheds standing on the quay, lit from inside. Origin = the middle of the front sill.
   v = new Piece('arcade', 52);
@@ -235,8 +249,11 @@ export default function build() {
     v.box(0xc59c7c, [x, -0.005, h / 2], [2 * r + 0.14, 0.04, h], { jit: 0.07 });
     v.halfDisc(DARK, [x, -0.02, h], r, 0.04, { seg: 7, jit: 0 });
     v.box(DARK, [x, -0.02, h / 2], [2 * r, 0.04, h], { jit: 0 });
-    v.halfDisc(PAL.glow, [x, -0.04, h * 0.45], r * 0.55, 0.02, { seg: 5, mat: 'glow', jit: 0 });
-    v.box(PAL.glow, [x, -0.04, h * 0.22], [r * 1.1, 0.02, h * 0.44], { mat: 'glow', jit: 0 });
+    // A low doorway of lamplight behind two bars: the mouth stays dark by day.
+    v.halfDisc(PAL.glow, [x, -0.04, h * 0.4], r * 0.36, 0.02, { seg: 4, mat: 'glow', jit: 0 });
+    v.box(PAL.glow, [x, -0.04, h * 0.2], [r * 0.72, 0.02, h * 0.4], { mat: 'glow', jit: 0 });
+    for (const bar of [-1, 1])
+      v.box(DARK, [x + bar * r * 0.15, -0.055, h * 0.35], [0.025, 0.01, h * 0.7], { jit: 0 });
   }
   v.anchor('door', [-0.48, 0, 0]);
 
