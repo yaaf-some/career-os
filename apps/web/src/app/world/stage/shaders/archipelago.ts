@@ -45,6 +45,7 @@ import {
   SETTINGS_TOWN,
 } from '../engine/sdf';
 import { loadPineGeometry } from './pinesGlb';
+import { seeThrough } from './seeThrough';
 import { createStylizedMaterial } from './stylizedMaterial';
 import { BEACON, buildWaterfront, buildWaterwheel, CHIMNEYS, WHEEL } from './waterfront';
 
@@ -573,10 +574,11 @@ export function createArchipelago(
     return m;
   };
 
-  // At hull contact the last few metres of the orbit can be inside a rock.
-  // Only clip scenery closer to the eye than the hull, never the sea.
+  // At hull contact the last few metres of the orbit can be inside a rock, and rock
+  // further out can hide the hull. Clip scenery only, never the sea or its shadows.
   const nearHull = length(cameraPosition.xz.sub(uBoatPos)).sub(0.55).min(2.1);
-  const visible = length(positionWorld.xz.sub(cameraPosition.xz)).greaterThan(nearHull);
+  const clearOfEye = length(positionWorld.xz.sub(cameraPosition.xz)).greaterThan(nearHull);
+  const visible = clearOfEye.and(seeThrough(uBoatPos));
 
   // --- Sculpted Terraced Basalt Cliffs, Headlands & Sea Stacks (baked aAo + wet waterline) ---
   const wy = positionWorld.y;
@@ -982,6 +984,7 @@ export function createArchipelago(
     puffMat,
   ]) {
     material.maskNode = visible;
+    material.maskShadowNode = clearOfEye;
   }
   const pennant = new Mesh(trackGeo(new ConeGeometry(0.12, 0.3, 3)), pennantMat);
   pennant.rotation.z = -Math.PI / 2;
@@ -1007,6 +1010,7 @@ export function createArchipelago(
     useVertexAo: true,
   });
   townPaint.maskNode = visible;
+  townPaint.maskShadowNode = clearOfEye;
   late.mats.push(townPaint);
   let gone = false;
   void import('./landmarks')
@@ -1118,6 +1122,7 @@ export function createArchipelago(
         .mul(vec3(0.095, 0.092, 0.088))
         .mul(mix(float(0.04), float(1), smoothstep(float(0.05), float(0.3), uDay)));
       mat.maskNode = visible;
+      mat.maskShadowNode = clearOfEye;
       late.mats.push(mat);
     }
     const body = new Mesh(model.paint, mat);
