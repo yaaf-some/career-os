@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { makeClient } from './api-helpers';
 
 const posting = {
@@ -8,6 +8,19 @@ const posting = {
 };
 
 describe('jobs', () => {
+  it('reads the list in index order, with no temporary sort (#574)', async () => {
+    const c = await makeClient();
+    const prepare = vi.spyOn(c.db, 'prepare');
+    await c.get('/api/jobs');
+    const sql = prepare.mock.calls.map(([s]) => s).find((s) => s.includes('LEFT JOIN applications'));
+    prepare.mockRestore();
+    // The score cutoff is the statement's only bind.
+    const plan = c.db.sqlite.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(65) as { detail: string }[];
+    const details = plan.map((p) => p.detail).join('\n');
+    expect(details).toContain('USING INDEX idx_jobs_list');
+    expect(details).not.toContain('TEMP B-TREE');
+  });
+
   it('quick-adds a job as pending triage and audits it', async () => {
     const c = await makeClient();
     const res = await c.post('/api/jobs', posting);
