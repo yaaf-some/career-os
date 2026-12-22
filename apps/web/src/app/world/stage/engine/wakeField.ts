@@ -43,8 +43,8 @@ export class CpuWakeField {
     const decayR = Math.exp(-dt * 1.45);
     const decayG = Math.exp(-dt * 4.2);
 
-    const cosY = Math.cos(boat.yaw);
-    const sinY = Math.sin(boat.yaw);
+    const cosY = boat.speed > 0 ? boat.vx / boat.speed : 0;
+    const sinY = boat.speed > 0 ? -boat.vz / boat.speed : 0;
     const sternX = boat.x - cosY * 0.65;
     const sternZ = boat.z + sinY * 0.65;
     // Port & starboard V-wake emitters slightly aft of midship

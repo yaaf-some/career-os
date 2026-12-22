@@ -684,6 +684,10 @@ export default function Stage() {
           onHudUpdate: (spots) => applyHudRef.current(spots),
           onBoatUpdate: (bState) => {
             boatPosRef.current = bState;
+            if (stats && stageRef.current) {
+              stageRef.current.dataset.heading = String(bState.yaw);
+              stageRef.current.dataset.speed = String(bState.speed);
+            }
             const inSea = bState.x >= OPEN_WATER_THRESHOLD_X && bState.z >= 3.0;
             const nextTown: 'settings' | 'content' | null = isInSettingsTown(bState.x, bState.z)
               ? 'settings'
@@ -779,7 +783,7 @@ export default function Stage() {
       sceneRef.current = null;
       live?.dispose();
     };
-  }, [forceWebGL, still, lookdev, startCatchRingFor]);
+  }, [forceWebGL, still, lookdev, startCatchRingFor, stats]);
 
   // Animate active Dredge catch timing ring smoothly via RAF.
   const ringJobId = ring?.job.id ?? null;
