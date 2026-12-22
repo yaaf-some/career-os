@@ -58,8 +58,9 @@ and keep going.
 - **Irreversible or outward-facing steps:** production data writes,
   deploys outside the existing pipeline, secrets, rulesets, anything
   public, anything sent to another person.
-- **Phone acceptance:** a stage is accepted only on the owner's iPhone.
-  Local tests, CI and previews are evidence, not acceptance.
+- **Phone acceptance:** the voyage is accepted only on the owner's iPhone,
+  as the last step (roadmap S6). It does not block earlier stages. Local
+  tests, CI and previews are evidence, not acceptance.
 
 Batch these. One message with every open owner decision beats five
 interruptions. Mark them with ⚑ in the roadmap so the board shows them.
@@ -145,7 +146,7 @@ A Claude Code Project can take the coordinator's place instead of the loop below
 
 The owner stops using Claude Duet on January 8, 2027, on cost. From then
 the studio runs on GitHub, the owner's Mac and his existing Pro and Plus
-plans, with no chat in the middle. Roadmap task S0-12 is the cutover.
+plans, with no chat in the middle. The Claude Code Project above took over in December 2026.
 
 | Job | Until Jan 8 (Duet) | From Jan 8 |
 |-----|--------------------|------------|

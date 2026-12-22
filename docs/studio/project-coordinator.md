@@ -113,15 +113,15 @@ Usage is the studio's real budget, so pick the cheapest model that does the job 
   builds wait on; revoking three old access tokens (he has the list); whether to move cron work
   to a paid Workers plan, after the free CPU probe he runs once on his Mac.
 - The joystick e2e test takes about 1.9 of its 2 minutes, and the e2e suite grew from 5.8 to 9.0
-  minutes; timing it is offered, not started. Making timing-sensitive tests deterministic is
-  roadmap row S0-08.
+  minutes; timing it is offered, not started. Making timing-sensitive tests deterministic
+  (roadmap row S0-08) is done.
 - About 30 open issues are in the backlog.
 - Cloud migration pilot (PR #669): studio kits, Blender builders and a WebKit look-dev view all run
   in a cloud thread; once it merges and the environment runs the new setup script, studio work no
   longer needs the Mac.
 - Wheelhouse (`apps/wheelhouse`): the foreman's hut that shows the studio's state; it should feel
   like a dock worker managing the project, fun to use, not a static page. Open note from the
-  owner: the edge lights are overdone and should be toned down. Row S0-11 moves its board onto
-  the Studio status issue.
+  owner: the edge lights are overdone and should be toned down. Wheelhouse work is on hold (owner,
+  December 22); its board row is S7-01.
 - A weekly frontier scan ran in Duet on Mondays. It does not carry over; recreate it as a
   scheduled task in the Project if the owner wants it.
