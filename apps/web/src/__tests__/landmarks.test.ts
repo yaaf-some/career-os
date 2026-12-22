@@ -100,14 +100,36 @@ describe('Last Watch model', () => {
     const m = await buildLastWatch(new Uint8Array(readFileSync(resolve(MODELS, file))));
     expect(m.paint.getAttribute('aPaint')).toBeDefined();
     expect(m.glow).not.toBeNull();
-    expect(m.beacon?.[1]).toBeCloseTo(3.23);
+    expect(m.beacon?.[1]).toBeCloseTo(5.53);
     expect(m.far.beacon).toEqual(m.beacon);
-    expect(m.triangles).toBeLessThanOrEqual(1760);
+    expect(m.triangles).toBeLessThanOrEqual(8000);
     expect(m.far.triangles).toBeLessThan(m.triangles);
-    expect(m.far.perPiece.ramp.count).toBe(1);
+    expect(m.far.perPiece.climb_far.count).toBe(1);
     expect(m.far.perPiece.distant_tower.count).toBe(1);
     for (const level of [m, m.far]) {
       expect((level.paint.index?.count ?? 0) + (level.glow.index?.count ?? 0)).toBe(level.triangles * 3);
+    }
+  });
+
+  it('steps a hamlet down the rise to two sheds on a wharf beside the stair landing', async () => {
+    const layout = (await import('@/app/world/stage/models/lastwatch-layout.json')).default.pieces;
+    const homes = layout.filter((p) => p.piece.startsWith('cottage_'));
+    expect(homes.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(homes.map((p) => p.at[1])).size).toBeGreaterThanOrEqual(3);
+    const sheds = layout.filter((p) => p.piece.startsWith('shed_'));
+    expect(sheds).toHaveLength(2);
+    const landing = layout.find((p) => p.piece === 'landing');
+    const wharf = layout.find((p) => p.piece === 'wharf');
+    if (!landing || !wharf) throw new Error('no landing or wharf');
+    // The wharf deck runs 4 units left of its origin and 0.66 either side, level with the landing.
+    expect(wharf.at[1]).toBe(landing.at[1]);
+    expect(Math.abs(wharf.at[0] - (landing.at[0] - 0.47))).toBeLessThan(0.05);
+    expect(wharf.at[2] - 0.66).toBeLessThan(landing.at[2] + 0.56);
+    for (const shed of sheds) {
+      expect(shed.at[1]).toBe(wharf.at[1]);
+      expect(shed.at[0]).toBeGreaterThan(wharf.at[0] - 4);
+      expect(shed.at[0]).toBeLessThan(wharf.at[0]);
+      expect(Math.abs(shed.at[2] - wharf.at[2])).toBeLessThan(0.3);
     }
   });
 });

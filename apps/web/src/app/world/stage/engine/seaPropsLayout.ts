@@ -89,7 +89,6 @@ export const SEA_PROPS: readonly SeaPropPlacement[] = [
   p('rock_a', 25.5, 10.3, 3.0, 1.0),
   p('rock_b', -15.2, 24.7, 0.3, 1.2),
   p('rock_c', 16.3, 23.7, 2.4, 1.3),
-  p('rock_a', -12.2, -23.2, 1.7, 0.9),
   p('rock_b', 13.6, -24.9, 0.9, 1.0),
   p('rock_c', -19.2, -26.9, 4.1, 1.6),
   p('rock_a', -20.4, 24.0, 5.2, 1.1),
