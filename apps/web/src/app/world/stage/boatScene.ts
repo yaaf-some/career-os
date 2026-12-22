@@ -781,7 +781,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         marshMoss: false,
       }),
     );
-    fitOut(
+    const flag = fitOut(
       fittings,
       {
         buoys: buoyPool,
@@ -793,6 +793,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       fittingPaint,
       arch.dockPaint,
     );
+    trackGeo(flag);
   }
 
   // 3D Arcing Cast Line during buoy catch

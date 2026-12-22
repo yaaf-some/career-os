@@ -64,8 +64,16 @@ export type FittingTargets = {
   boatPennant: Mesh;
 };
 
-/** Swaps every target over to its kit piece. `dockPaint` carries the town's see-through mask. */
-export function fitOut(kit: Fittings, t: FittingTargets, paint: Material, dockPaint: Material): void {
+/**
+ * Swaps every target over to its kit piece. `dockPaint` carries the town's see-through mask.
+ * Returns the one geometry it makes itself (the masthead flag), for the caller to dispose.
+ */
+export function fitOut(
+  kit: Fittings,
+  t: FittingTargets,
+  paint: Material,
+  dockPaint: Material,
+): BufferGeometry {
   const wear = (mesh: Mesh, geometry: BufferGeometry, material: Material) => {
     mesh.geometry = geometry;
     mesh.material = material;
@@ -85,7 +93,7 @@ export function fitOut(kit: Fittings, t: FittingTargets, paint: Material, dockPa
 
   const { crate, lantern, mast, pennant } = t.dock;
   wear(crate, kit.crate, dockPaint);
-  lantern.geometry = kit.lampGlass; // keeps the office window material, so it lights at dusk
+  lantern.geometry = kit.lampGlass; // keeps the office window material, so it follows that window
   const lampFrame = new Mesh(kit.lamp, dockPaint);
   lampFrame.castShadow = true;
   lantern.add(lampFrame);
@@ -96,12 +104,12 @@ export function fitOut(kit: Fittings, t: FittingTargets, paint: Material, dockPa
   pennant.rotation.set(0, 0, 0);
   pennant.position.set(0.028, 0.72, 0);
 
-  // The trawler turns this mesh a quarter turn about Z and places its middle on the masthead, so
-  // the flag is laid along local Y to fly aft from there.
+  // The trawler turns this mesh a quarter turn about Z and places it on the masthead, so the flag
+  // is laid along local Y to fly aft with its hoist on the mast.
   const flag = kit.pennant
     .clone()
-    .translate(-0.155, 0, 0)
     .rotateZ(Math.PI / 2)
     .scale(0.85, 0.85, 0.85);
   t.boatPennant.geometry = flag; // keeps its bright cloth material: it must read against the sky
+  return flag;
 }

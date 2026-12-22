@@ -1,12 +1,13 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildFittings,
   FITTINGS_URL,
   type FittingTargets,
   fitOut,
+  loadFittings,
 } from '@/app/world/stage/shaders/fittingsGlb';
 
 const shipped = () => new Uint8Array(readFileSync(resolve(__dirname, '../../public', FITTINGS_URL.slice(1))));
@@ -52,6 +53,15 @@ describe('harbour fittings', () => {
     expect(buoy.group.children).toHaveLength(1); // the lamp's collar and hood
     expect(dock.lantern.children).toHaveLength(1); // the hurricane lamp's frame
     expect(found.filter((t) => t !== 'BufferGeometry')).toEqual([]);
+  });
+
+  it('resolves null when the kit cannot be fetched, so the primitives stay', async () => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 404 }));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await loadFittings()).toBeNull();
+    expect(warn).toHaveBeenCalled();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('is applied by the scene to every one of those objects', () => {
