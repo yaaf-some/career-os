@@ -383,10 +383,10 @@
     },
     "trawler": {
       "title": "Working steam trawler (design A, harbour boat)",
-      "version": 7,
+      "version": 8,
       "source": {
         "file": "src/trawler/trawler.studio.mjs",
-        "sha256": "7fd8d63d0ae5c259406a3cdf407830b31b71f505bd7a3d17f9ce77a2014d6533"
+        "sha256": "f83be54dbb2cce02cc15981d55ed69ecc616e0ce39520f9df30f9bedb333813d"
       },
       "masters": [],
       "consumers": [
@@ -394,13 +394,13 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "956614617843957e0f926a3cf76f977f07f4135861c41b7cd6e9a300774c965b"
+        "rawSha256": "1f21155934421dadcf4238369cdc8a8764c71c48588840d51e812ca259acf8b2"
       },
       "export": {
         "store": "repo",
-        "file": "exports/trawler/trawler.7e49fb7df0bc.glb",
-        "sha256": "7e49fb7df0bc65b19eee2ea9ab38a793a86cdcae2b964ee4f8a75a55dd81bb23",
-        "bytes": 72580,
+        "file": "exports/trawler/trawler.22df4db0b15f.glb",
+        "sha256": "22df4db0b15fab1c5b6ddaa9d707356cea558d36c9bd4a6e06e48fc190c00ffd",
+        "bytes": 72400,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
