@@ -56,9 +56,10 @@ Usage is the studio's real budget, so pick the cheapest model that does the job 
   and studio assets. The cloud environment's setup script (`scripts/cloud/setup.sh`) installs
   Sculta, Hullyeah, Jolteon and Blender (the `bpy` wheel), so `bash scripts/assets/build.sh <id>`
   works in a thread. See [docs/runbooks/cloud-sessions.md](../runbooks/cloud-sessions.md).
-- The owner's Mac is for what a cloud machine can't do: Safari with a real GPU and the iPhone on
-  the cable. A Project can run a thread on his Mac through Remote Control; that spends his plan
-  and needs him to allow the folder, so ask first.
+- Screenshots and graphics work come from the owner's Mac (real GPU and Safari): screenshots,
+  judging looks, frame timing and the iPhone on the cable. They run through a thread on his Mac
+  (Remote Control); that spends his plan and needs him to allow the folder, so ask before starting
+  one. Don't spend cloud time on screenshots for judging looks.
 - Live iPhone testing is the very last step of the plan. Until then the evidence is the iPhone
   simulator sizes in WebKit, draw calls and triangles (the `lookdev-webkit` e2e test logs both),
   and screenshots. Game screenshots come from the Mac, not the cloud
@@ -89,11 +90,17 @@ Usage is the studio's real budget, so pick the cheapest model that does the job 
 
 - Branch off `main` with an agent prefix (`feat/`, `fix/`, `docs/`, `chore/`, `refactor/`,
   `platform/`, `claude/`) and open a draft PR only through the Agent PR workflow
-  (docs/runbooks/cloud-sessions.md). Auto-merge stays on; no thread merges or toggles it.
+  (docs/runbooks/cloud-sessions.md).
+- Threads own their PRs through to merge and don't ask the owner to open, ready or approve one if
+  it can be avoided. Where a CODEOWNERS path needs his approval, say so plainly and why.
+- Mark a PR ready before CI finishes so auto-merge arms. If it doesn't arm and every check is
+  green, the thread may merge ([OPERATING-MODEL.md](OPERATING-MODEL.md#merging) has the conditions).
+- Art taste or direction stays a draft until the owner approves it in the project chat.
+- Keep auto-merge on. Never force-push, push to `main` or toggle auto-merge.
 - No credentials in the repo, no `sudo` or password prompts in any brief.
 - Project threads don't run this repository's `.claude/settings.json` hooks or permission rules.
-  The limits still hold because CI Gate, the `main` ruleset and CODEOWNERS check every PR; a
-  thread follows them by instruction.
+  CI Gate, the `main` ruleset and CODEOWNERS still check every PR; the other limits a thread
+  follows by instruction.
 
 ## Lessons the studio paid for
 
@@ -109,17 +116,14 @@ Usage is the studio's real budget, so pick the cheapest model that does the job 
 
 - Merged that day: the Bell Marsh look, drapes, cliffs, night and waterfalls (#658 to #661), their
   review fixes (#659) and the waterfall rework (#665).
-- Waiting on the owner: his review of the CI fix in #662; whether to add the token controller
-  (a private-repo workflow with its own narrow token and a weekly drift check), which preview
-  builds wait on; revoking three old access tokens (he has the list); whether to move cron work
-  to a paid Workers plan, after the free CPU probe he runs once on his Mac.
+- Waiting on the owner: revoking three old access tokens (he has the list); whether to move cron
+  work to a paid Workers plan, after the free CPU probe he runs once on his Mac.
+- Dropped: the token controller and PR previews.
 - The joystick e2e test takes about 1.9 of its 2 minutes, and the e2e suite grew from 5.8 to 9.0
   minutes; timing it is offered, not started. Making timing-sensitive tests deterministic
   (roadmap row S0-08) is done.
 - About 30 open issues are in the backlog.
-- Cloud migration pilot (PR #669): studio kits, Blender builders and a WebKit look-dev view all run
-  in a cloud thread; once it merges and the environment runs the new setup script, studio work no
-  longer needs the Mac.
+- Cloud setup is merged (#669): studio kits and Blender builders build in a cloud thread.
 - Wheelhouse (`apps/wheelhouse`): the foreman's hut that shows the studio's state; it should feel
   like a dock worker managing the project, fun to use, not a static page. Open note from the
   owner: the edge lights are overdone and should be toned down. Wheelhouse work is on hold (owner,

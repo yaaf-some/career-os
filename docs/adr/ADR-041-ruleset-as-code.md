@@ -21,6 +21,7 @@ ADR-040 moved the owner's review to GitHub's own mechanism (CODEOWNERS plus a ru
    - `ruleset-conformance.yml` diffs the live ruleset and settings against the files and runs a **canary**: two throwaway PRs as the agent App, never armed for auto-merge, excluded from the sweep. The PR touching a CODEOWNERS path must be `blocked` once `CI Gate` is green; the PR touching none must be `clean`. Failures open one issue labelled `ruleset`; a green run closes it.
 4. **No custom approval machinery.** The ruleset already decides whether a PR can merge, so Deploy only checks that every commit it ships came from exactly one merged PR (`release-provenance.sh pr`). Approval re-checks, patch-ids and `approved-diff.sh` are deleted. Manual releases still wait in `production-approval`; infra applies keep ADR-033.
 5. **Sessions never merge.** The guard refuses `gh pr merge`, `pulls/N/merge` and turning on `ccr/auto_merge`; Agent PR arms auto-merge and GitHub merges. The guard is a seatbelt; the ruleset is the gate.
+   Amended 2026-12-22 (owner): a Claude Code Project thread may merge its own green PR when auto-merge did not arm ([operating model](../studio/OPERATING-MODEL.md#merging)). The ruleset still applies.
 
 ## Consequences
 
