@@ -446,6 +446,7 @@ test.describe('The Boat with motion allowed', () => {
     { name: 'cannery pier', x: 29.92, z: -15.39, clearance: 0.85 },
   ]) {
     test(`the boat makes contact with the ${obstacle.name} and stays outside`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 360 });
       await page.clock.install();
       await page.goto('/?lookdev=saltworks-cannery-day&live=1&hud=1&stats');
       await expect(page.locator('html')).toHaveAttribute('data-pois', 'ready', { timeout: SCENE_MS });
@@ -482,7 +483,9 @@ test.describe('The Boat with motion allowed', () => {
           x + (50 * (dx * Math.cos(yaw) - dz * Math.sin(yaw))) / lastDistance,
           y + (50 * (dx * Math.sin(yaw) + dz * Math.cos(yaw))) / lastDistance,
         );
-        await page.clock.runFor(200);
+        // Each render can advance three 60 Hz physics steps. Give software WebKit
+        // the same 200 ms of sailing time with four renders instead of twelve.
+        for (let frame = 0; frame < 4; frame++) await page.clock.fastForward(50);
       }
       await page.mouse.up();
       expect(closest).toBeLessThan(3.5);
