@@ -11,7 +11,7 @@ Every PR branches off `main` and merges alone (squash, no stacks). Two GitHub-na
 1. **`CI Gate`** (`.github/workflows/ci.yml`) is the only required status check. It always reports, and passes when every job that ran passed.
 2. **Code-owner review.** `.github/CODEOWNERS` lists the protected paths. A PR that touches one shows GitHub's "Review required from code owner" and merges the moment the owner approves. A PR that touches none needs no review.
 
-Agent PR (`.github/workflows/agent-pr.yml`) opens the PR as the `career-os-agent-ys[bot]` App. Opened ready, it arms squash auto-merge in the same step; opened as a draft (the studio loop's default, `docs/studio/OPERATING-MODEL.md`), the auto-merge sweep arms it once the session marks it ready. So a non-protected PR merges itself when `CI Gate` turns green, and a protected one merges itself when the owner approves. Sessions never merge and never switch auto-merge; the guard refuses it (ADR-041).
+Agent PR (`.github/workflows/agent-pr.yml`) opens the PR as the `career-os-agent-ys[bot]` App. Opened ready, it arms squash auto-merge in the same step; opened as a draft (the studio loop's default, `docs/studio/OPERATING-MODEL.md`), the auto-merge sweep arms it once the session marks it ready. So a non-protected PR merges itself when `CI Gate` turns green, and a protected one merges itself when the owner approves. Sessions never switch auto-merge. The one case where a Project thread merges is in the [operating model](../studio/OPERATING-MODEL.md#merging); the guard refuses merges in sessions that run the hooks (ADR-041).
 
 ### What needs the owner (`.github/CODEOWNERS`, the one list)
 
@@ -52,7 +52,7 @@ GitHub does not hold a PR for code-owner review when its author is the code owne
 
 ### Agent PRs
 
-Agents open PRs only through Agent PR (ADR-030), always from a branch off `main`. There are no stacked PRs (ADR-040): a second step is a second branch off `main` once the first merges, or part of the same PR. The guard refuses any merge or auto-merge toggle from a session.
+Agents open PRs only through Agent PR (ADR-030), always from a branch off `main`. There are no stacked PRs (ADR-040): a second step is a second branch off `main` once the first merges, or part of the same PR. The guard refuses any merge or auto-merge toggle from a session that runs the hooks; Project threads don't run them and follow the [operating model](../studio/OPERATING-MODEL.md#merging).
 
 GitHub's closing keywords ("Closes #n") leave the issue open when the App's auto-merge merges the PR, so **Close linked issues** (`close-linked.yml`) closes them on merge: every open issue in this repository that the PR body names after close, fix or resolve (`.github/scripts/close-linked.sh`). It holds no secret and never closes a pull request. If an issue stays open after a merge, check that run.
 

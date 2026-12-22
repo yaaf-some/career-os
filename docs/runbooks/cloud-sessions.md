@@ -8,7 +8,9 @@ Set once: `REPO=yaaf-some/career-os` (the repository path, never an email).
 
 A task in an active stage of [the studio roadmap](../studio/ROADMAP.md) is already authorized: the owner's approval of the stage covers pushing its branch, opening it as a draft, and marking it ready once `scripts/check.sh`, the fresh review and the evidence are in ([operating model](../studio/OPERATING-MODEL.md)). Put the task ID in the title (`[S1-02] …`). Mark it ready with `gh api -X POST repos/$REPO/pulls/N/ccr/ready_for_review` in a cloud session, or `gh pr ready N` on the Mac.
 
-For anything outside the roadmap, start only after the owner explicitly authorizes the remote action on the exact candidate SHA. Before asking, state the head/base, verification gaps, public visibility, whether the PR will be draft or ready, and any automatic merge or deployment consequences. Recheck `HEAD` against the approved SHA before pushing. If the candidate changes, verify it again and obtain approval before publishing the new SHA.
+A Claude Code Project thread also treats a task the owner asked for in the project chat as authorized, and may take other reversible work as far as a draft PR. Art taste or direction stays a draft until the owner approves it there.
+
+Otherwise, for anything outside the roadmap, start only after the owner explicitly authorizes the remote action on the exact candidate SHA. Before asking, state the head/base, verification gaps, public visibility, whether the PR will be draft or ready, and any automatic merge or deployment consequences. Recheck `HEAD` against the approved SHA before pushing. If the candidate changes, verify it again and obtain approval before publishing the new SHA.
 
 After approval for the branch push and draft PR, push the branch off `main` and write `pr.md` with the editor file tool. Follow `.github/pull_request_template.md` (including `Made by`). Dispatch explicitly as draft:
 ```sh
@@ -31,14 +33,14 @@ gh api repos/$REPO/commits/$sha/check-runs --jq '.check_runs[] | "\(.name): \(.s
 ```
 Wait for it by polling that call every 10 to 15 seconds until `CI Gate` is `completed`; do not sleep for long fixed times.
 
-## Merging is not a session's job
-A session never merges and never turns auto-merge on or off; the guard refuses `gh pr merge`, `pulls/N/merge` and `ccr/auto_merge` (ADR-041). For ready agent PRs, Agent PR arms squash auto-merge on creation and the Auto-merge workflow re-arms it where that failed (every 15 minutes and after each CI run, ADR-036). GitHub merges when the `main` ruleset is satisfied: `CI Gate` is green and, on a CODEOWNERS path, the owner has approved. Check and report those states; do not bypass a blocker. If a PR sits open, read why:
+## Merging is GitHub's job
+A session never turns auto-merge on or off, and merges only in the one Project-thread case in the [operating model](../studio/OPERATING-MODEL.md#merging). In sessions that run the hooks, the guard refuses `gh pr merge`, `pulls/N/merge` and `ccr/auto_merge` (ADR-041). For ready agent PRs, Agent PR arms squash auto-merge on creation and the Auto-merge workflow re-arms it where that failed (every 15 minutes and after each CI run, ADR-036). GitHub merges when the `main` ruleset is satisfied: `CI Gate` is green and, on a CODEOWNERS path, the owner has approved. Check and report those states; do not bypass a blocker. If a PR sits open, read why:
 ```sh
 gh api repos/$REPO/pulls/$N --jq '{state: .mergeable_state, auto: (.auto_merge != null)}'
 ```
 `blocked` on a CODEOWNERS path means it waits for the owner; `blocked` elsewhere means `CI Gate` has not passed. If `auto` is false on a ready agent PR, the sweep arms it within 15 minutes unless `ruleset.sh ready` fails.
 
-A roadmap task's draft is marked ready once its checks, review and evidence are in (`gh api -X POST repos/$REPO/pulls/N/ccr/ready_for_review`). Work outside the roadmap stays draft until the owner approves that exact head. Recheck the PR head before changing its status, then report CI, any pending CODEOWNERS review, and Release separately.
+A roadmap task's draft is marked ready once its checks, review and evidence are in, ideally while CI is still running so auto-merge arms (`gh api -X POST repos/$REPO/pulls/N/ccr/ready_for_review`). Work nobody asked for stays draft until the owner approves that exact head. Recheck the PR head before changing its status, then report CI, any pending CODEOWNERS review, and Release separately.
 
 ## Read a failed CI log
 ```sh

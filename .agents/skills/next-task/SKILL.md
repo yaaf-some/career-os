@@ -42,8 +42,8 @@ Title starts with the task ID: `[S1-02] Give the trawler momentum through a turn
 
 Wait for the Codex review (up to about 20 minutes). If none comes, run `/code-review` in a fresh session on the PR and say so in the body. Fix P0 and P1 findings, answer the rest, resolve every thread.
 
-## 7. Mark ready and move on
+## 7. Mark ready, see it merged, move on
 
-Cloud: `gh api -X POST repos/yaaf-some/career-os/pulls/N/ccr/ready_for_review`. Mac: `gh pr ready N`. The sweep arms auto-merge; GitHub merges when CI Gate (and the owner, for Tier 2 paths) agree. Never merge yourself.
+Cloud: `gh api -X POST repos/yaaf-some/career-os/pulls/N/ccr/ready_for_review`. Mac: `gh pr ready N`. The sweep arms auto-merge; GitHub merges when CI Gate (and the owner, for Tier 2 paths) agree. Mark it ready before CI finishes if the review is in, and stay responsible until it merges. Don't merge yourself, except as `docs/studio/OPERATING-MODEL.md` ("Merging") allows a Project thread. Art taste or direction stays draft until the owner approves it in the project chat.
 
 Then go back to step 1, or stop if a usage limit, a repeated failure, or an owner decision is next. Write a handoff (`handoff` skill) when you stop with work unfinished.

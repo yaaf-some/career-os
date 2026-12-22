@@ -1,6 +1,6 @@
 # WaterLine Studio Playbook
 
-Status: draft for Yaaf's review, written 2026-12-20. Nothing in this file is approved policy until Yaaf says so.
+Status: draft for Yaaf's review, written 2026-12-20. Nothing in this file is approved policy until Yaaf says so. Its publishing and merge rules are out of date: follow [OPERATING-MODEL.md](OPERATING-MODEL.md).
 
 ## Scope and rules
 
