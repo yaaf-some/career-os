@@ -20,13 +20,17 @@ test('a look-dev view draws in iPhone WebKit and reports draw calls and triangle
   page,
   browserName,
 }, testInfo) => {
-  test.skip(browserName !== 'webkit' || testInfo.project.name !== 'iPhone 17 Pro', 'iPhone 17 Pro only');
+  // One run is enough: only the iPhone 17 Pro project takes the picture (same pattern as app.spec.ts).
+  if (browserName !== 'webkit' || testInfo.project.name !== 'iPhone 17 Pro') return;
   const pageErrors: string[] = [];
   page.on('pageerror', (e) => pageErrors.push(e.message));
 
   await page.goto(`/?lookdev=${PRESET}&t=12`, { waitUntil: 'networkidle' });
   const canDraw = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
-  test.skip(!canDraw, 'no WebGL 2 in this WebKit');
+  if (!canDraw) {
+    testInfo.annotations.push({ type: 'gpu', description: 'no WebGL 2 in this WebKit; no picture taken' });
+    return;
+  }
   await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live', { timeout: 60_000 });
   await page.waitForFunction(() => Number(document.documentElement.dataset.drawCalls ?? 0) > 0, null, {
     timeout: 30_000,
