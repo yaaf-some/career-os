@@ -218,15 +218,16 @@ export function createSkyAndBeam(
   beamParent.add(beamMesh);
 
   // Last Watch's lantern throws the long soft shaft of its concept board.
-  const shaftGeo = trackGeo(new ConeGeometry(2.1, 26, 24, 1, true));
-  shaftGeo.translate(0, -13, 0);
+  const shaftGeo = trackGeo(new ConeGeometry(1.9, 13, 32, 1, true));
+  shaftGeo.translate(0, -6.5, 0);
   shaftGeo.rotateZ(Math.PI / 2);
-  shaftGeo.rotateZ(-0.05);
+  shaftGeo.rotateZ(-0.17);
   const shaftMat = trackMat(beamMat.clone());
-  shaftMat.opacityNode = pow(clamp(uv().y, float(0), float(1)), float(0.9))
-    .mul(smoothstep(float(1.0), float(0.97), uv().y))
-    .mul(edgeFade)
-    .mul(mix(float(0.55), float(0.0), clamp(uDay.mul(1.25), 0, 1)));
+  // Soft at the sides (a steep edge fade) and gone well before the cone ends, so it has no rim.
+  shaftMat.opacityNode = pow(smoothstep(float(0.22), float(1.0), uv().y), float(1.3))
+    .mul(smoothstep(float(1.0), float(0.96), uv().y))
+    .mul(pow(edgeFade, float(1.8)))
+    .mul(mix(float(0.62), float(0.0), clamp(uDay.mul(1.25), 0, 1)));
   const shaftMesh = new Mesh(shaftGeo, shaftMat);
 
   let cloudPhase = 0;

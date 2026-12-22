@@ -131,7 +131,7 @@ function hamlet(pieces) {
       jit: 0.05,
       rot: [0, 0, i * 1.3],
     });
-    p.cyl(i % 2 ? PAL.moss : PAL.moss_light, [x, back, top - 0.02], r * 1.14, r * 0.8, 0.14, {
+    p.cyl(i % 2 ? PAL.moss : PAL.moss_light, [x, back, top - 0.02], r * 1.34, r * 0.9, 0.18, {
       seg: 5,
       jit: 0.08,
       rot: [0, 0, i * 1.3],
@@ -173,7 +173,7 @@ function hamlet(pieces) {
     [0.95, 0.35, 1.95],
     [1.6, 0.75, 2.68],
   ];
-  const flight = (q, a, b, n, i0) => {
+  const flight = (q, a, b, n) => {
     const yaw = Math.atan2(b[1] - a[1], b[0] - a[0]);
     const run = Math.hypot(b[0] - a[0], b[1] - a[1]) / n;
     const rise = (b[2] - a[2]) / n;
@@ -181,15 +181,11 @@ function hamlet(pieces) {
       const t = (i + 0.5) / n;
       const at = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
       const top = a[2] + rise * (i + 1);
-      q.box(
-        (i + i0) % 2 ? PAL.stone : PAL.plaster,
-        [...at, top - rise / 2 - 0.08],
-        [run + 0.07, 0.46, rise + 0.16],
-        {
-          rot: [0, 0, yaw],
-          jit: 0.02,
-        },
-      );
+      // Two near-identical tones keep each tread its own box (one colour unions into more triangles).
+      q.box(i % 2 ? 0x9a8f78 : 0x938871, [...at, top - rise / 2 - 0.08], [run + 0.14, 0.46, rise + 0.2], {
+        rot: [0, 0, yaw],
+        jit: 0,
+      });
     }
   };
   // The open (bay) side of a flight: offset toward smaller `back`.
@@ -205,23 +201,23 @@ function hamlet(pieces) {
   const part = (i) => (i < 3 ? lower : upper);
   PATH.slice(1).forEach((b, i) => {
     const a = PATH[i];
-    const n = Math.max(3, Math.round(Math.abs(b[2] - a[2]) / 0.13));
+    const n = Math.max(3, Math.round(Math.abs(b[2] - a[2]) / 0.14));
     const stair = part(i);
-    flight(stair, a, b, n, i);
+    flight(stair, a, b, n);
     const [ra, rb] = side(a, b, 0.34);
-    stair.cylBetween(PAL.timber, ra, rb, 0.028, 0.028, { seg: 4, jit: 0.01 });
+    stair.cylBetween(PAL.rope, ra, rb, 0.05, 0.05, { seg: 4, jit: 0.01 });
     for (const t of [0, 0.5, 1]) {
       const at = ra.map((v, k) => v + (rb[k] - v) * t);
-      stair.box(PAL.timber_dark, [at[0], at[1], at[2] - 0.2], [0.05, 0.05, 0.44], { jit: 0.02 });
+      stair.box(PAL.timber_dark, [at[0], at[1], at[2] - 0.2], [0.085, 0.085, 0.44], { jit: 0.02 });
     }
     // a pier of rock under the middle of the flight
     const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 - 0.12];
     stair.cyl(PAL.stone_dark, [mid[0], mid[1], (mid[2] - 3.6) / 2], 0.24, 0.18, mid[2] + 3.6, { seg: 5 });
   });
   // the walk out to the low ledge
-  flight(lower, [-0.55, -3.95, -1.05], [-1.6, -3.6, -1.06], 5, 0);
+  flight(lower, [-0.55, -3.95, -1.05], [-1.6, -3.6, -1.06], 5);
   // Lamp posts stand in the rail line, so the rail holds them.
-  for (const i of [1, 2, 4]) {
+  for (const i of [3, 5]) {
     const [[x, back, z]] = side(PATH[i], PATH[i + 1], 0);
     const stair = part(i);
     stair.box(PAL.iron, [x, back, z + 0.35], [0.05, 0.05, 0.9]);
