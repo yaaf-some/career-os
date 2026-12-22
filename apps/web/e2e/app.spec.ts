@@ -33,6 +33,25 @@ async function settle(page: Page) {
 }
 
 /**
+ * Keeps the game loop running and throws the drawing away, for checks that read only the sailing
+ * telemetry. On a CI runner the GPU is software, so each drawn frame costs a large part of a second
+ * and a few hundred stepped frames do not fit in a test's time limit. The loop, the physics and the
+ * scene's own code still run for every frame; only the draw calls do nothing.
+ */
+const stopPainting = (page: Page) =>
+  page.evaluate(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    for (const name of [
+      'drawArrays',
+      'drawElements',
+      'drawArraysInstanced',
+      'drawElementsInstanced',
+    ] as const) {
+      gl[name] = () => undefined;
+    }
+  });
+
+/**
  * A picture of the stage, for telling a moving scene from a still one. Chromium only: in WebKit
  * every Playwright screenshot first adds a `<style>` to sync animations
  * (`shouldToggleStyleSheetToSyncAnimations`), which the app's CSP (no inline style) refuses with a
@@ -56,6 +75,7 @@ test.describe('The Boat', () => {
     expect(await settle(page)).toBe(true);
     const stage = page.locator('.wl-stage');
     await expect(stage).toHaveAttribute('data-speed', '0');
+    await stopPainting(page);
     // Jump once to a fixed virtual instant after boot, even on a slow software renderer.
     await page.clock.pauseAt(new Date('2026-06-01T13:00:00Z'));
     const box = (await page.locator('.wl-bay-touch').boundingBox())!;
@@ -607,9 +627,9 @@ test.describe('The Boat with motion allowed', () => {
     const step = () =>
       page.evaluate((ms) => (window as unknown as { __step: (ms: number) => Snap }).__step(ms), STEP_MS);
     /** Steps frames until `done` holds; a stuck ring fails here after `max` frames. */
-    async function framesUntil(done: (s: Snap) => boolean, max: number, what: string) {
+    async function framesUntil(done: (s: Snap) => boolean | Promise<boolean>, max: number, what: string) {
       for (let i = 0; i < max; i++) {
-        if (done(await step())) return;
+        if (await done(await step())) return;
       }
       throw new Error(`${what} did not happen within ${max} frames`);
     }
@@ -630,13 +650,10 @@ test.describe('The Boat with motion allowed', () => {
     // Allow three times that while telemetry keeps re-rendering the Stage.
     const before = await commits();
     await framesUntil((s) => s.label === 'Tap to catch', 24, 'the retry after a miss');
-    // Telemetry arrives on real time, not on our hand-fed frames, so a slow renderer can finish the
-    // frames before it has sent three updates: wait for the commits themselves.
-    await page.waitForFunction(
-      (floor) => (window as unknown as { __commits: number }).__commits > floor,
-      before + 2,
-      { polling: 100, timeout: SAIL_MS },
-    );
+    // The scene sends telemetry from its frame loop, which now runs only when we step it, and React
+    // may fold several updates into one commit. Waiting alone can therefore never reach the count:
+    // keep handing out frames until it does. The sweep is a circle, so the tap below still finds it.
+    await framesUntil(async () => (await commits()) > before + 2, 90, 'three telemetry re-renders');
 
     // The needle reaches the gold arc about 0.9 s later. A hit flashes "Caught!" for
     // 0.24 s, then the Wet Note replaces the ring.
