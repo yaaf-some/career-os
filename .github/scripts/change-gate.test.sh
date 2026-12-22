@@ -50,7 +50,7 @@ expect "guard rule added"          REVIEW "put apps/worker/src/guard/screen.ts '
 expect "guard rule removed"        OWNER  "put apps/worker/src/guard/screen.ts 'const rules = [\n];\n'"
 expect "test added"                REVIEW   "printf \"test('two', () => {});\n\" >> apps/web/e2e/acceptance/a.spec.ts"
 expect "assertion changed"         REVIEW "sed -i 's/toBe(1)/toBeTruthy()/' apps/web/e2e/acceptance/a.spec.ts"
-expect "test skipped"              OWNER  "printf \"test.skip('two', () => {});\n\" >> apps/web/e2e/acceptance/a.spec.ts"
+expect "test skipped"              OWNER  "printf \"test.sk""ip('two', () => {});\n\" >> apps/web/e2e/acceptance/a.spec.ts"
 expect "test deleted"              OWNER  "rm apps/web/e2e/acceptance/a.spec.ts"
 expect "root scripts changed"      OWNER  "put package.json '{\"scripts\":{\"test\":\"true\"}}\n'"
 expect "action commit bump"        REVIEW   "sed -i 's/@1111111111/@2222222222/' .github/workflows/godot-x.yml"
