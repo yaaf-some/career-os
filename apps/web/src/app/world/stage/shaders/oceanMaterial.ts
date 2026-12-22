@@ -484,14 +484,19 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     .mul(HULL_HALF_BEAM);
   const hullDist = length(vec2(along.sub(hx), max(across.sub(halfWidth), float(0))));
   const shade = smoothstep(0.34, 0.02, hullDist);
-  // Broken by the same ripples as the rest of the sea, so it never reads as a drawn ring.
-  const wetLip = smoothstep(0.11, 0.025, hullDist.add(rippleNoise.r.sub(0.5).mul(0.09))).mul(
-    smoothstep(0.1, 0.6, rippleNoise.r.add(short.mul(0.4))),
-  );
-  const lipTint = mix(u.uSkyHor, foamColor, float(0.35)).mul(u.uDay.mul(0.45).add(0.55));
+  // Worn, not a drawn ring: patches along the hull swell the lip, thin it or leave a gap, the ripples
+  // tear its edge, and its colour goes from grey to a silty olive.
+  const patch = mx_noise_float(fragXZ.mul(4.6).add(vec2(u.uTime.mul(0.23), u.uTime.mul(-0.17))));
+  const reachOut = patch.mul(0.09).add(0.085);
+  const torn = hullDist.add(rippleNoise.r.sub(0.5).mul(0.11));
+  const wetLip = smoothstep(reachOut, reachOut.mul(0.25), torn)
+    .mul(smoothstep(-0.22, 0.2, patch.add(short.mul(0.25))))
+    .mul(rippleNoise.r.mul(0.7).add(0.5));
+  const silt = mix(foamColor, vec3(0.2, 0.22, 0.15), smoothstep(-0.3, 0.45, short));
+  const lipTint = mix(u.uSkyHor, silt, float(0.45)).mul(u.uDay.mul(0.4).add(0.5));
 
   const open = mix(surface.add(bedShow).add(vec3(0.012, 0.068, 0.072).mul(wallLight)), foamColor, foamAmt);
-  material.colorNode = mix(open.mul(float(1).sub(shade.mul(0.45))), lipTint, wetLip.mul(0.75));
+  material.colorNode = mix(open.mul(float(1).sub(shade.mul(0.45))), lipTint, wetLip.mul(0.7));
   // Dense murky shallows darkening smoothly into opaque ink navy abyss
   const depthOpacity = mix(float(0.88), float(0.99), shallowToDeep);
   material.opacityNode = clamp(
