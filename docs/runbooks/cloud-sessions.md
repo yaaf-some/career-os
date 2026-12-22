@@ -76,7 +76,7 @@ Secrets go in **Network secrets**: the proxy adds the header to requests for tha
 
 ### Deliberately absent
 - **A Workers AI token:** model tests run in the Worker, through its own AI binding, on the owner's route (`docs/runbooks/golden-set.md`, ADR-046). If an older environment still has an `Authorization` network secret on `api.cloudflare.com` or a `CLOUDFLARE_ACCOUNT_ID` variable, delete them and revoke that token.
-- **Write-scoped Cloudflare tokens** (deploy, D1 edit). Deploys go through CI (rule 4). D1 reads and audits use the Cloudflare connector, which is already linked. A D1 write the owner approves (import, restore) uses the connector, or a short-lived D1 Edit token the owner creates for that one job and revokes afterwards.
+- **Write-scoped Cloudflare tokens** (deploy, D1 edit). Deploys go through CI (rule 4). D1 reads and audits use the Cloudflare connector ([cloudflare.md](cloudflare.md)). A D1 write the owner approves (import, restore) uses the connector, or a short-lived D1 Edit token the owner creates for that one job and revokes afterwards.
 - **GitHub tokens:** the session's GitHub access covers git and `gh api`.
 - **An Anthropic API key:** the session is the Claude reader; the operator lane needs only the service token.
 
