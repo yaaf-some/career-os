@@ -11,13 +11,13 @@ import {
   densityFogFactor,
   exponentialHeightFogFactor,
   float,
-  fog,
   fract,
   length,
   max,
   mix,
   mrt,
   normalize,
+  output,
   positionLocal,
   positionWorld,
   sin,
@@ -25,6 +25,7 @@ import {
   uniform,
   vec2,
   vec3,
+  vec4,
 } from 'three/tsl';
 import {
   BackSide,
@@ -85,6 +86,7 @@ import {
 import { bootRenderer } from './engine/boot';
 import { breachHeight, surfacedBody } from './engine/breaching';
 import { type Backend, createTelemetryBridge, type SceneTelemetry } from './engine/bridge';
+import { CORAL_CENTRE, CORAL_PLACE, CORAL_SKY, coralReach } from './engine/coral';
 import { createSonarState } from './engine/sonar';
 import {
   BoatTrait,
@@ -261,9 +263,20 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     (uFogColor as unknown as Node<'vec3'>).mul(vec3(2.1, 2.7, 2.2)).add(vec3(0.012, 0.022, 0.016)),
     marshBank,
   );
-  (scene as Scene & { fogNode?: ReturnType<typeof fog> | null }).fogNode = opts.lookdev?.fogOff
+  // Sunken Sun's own dusk: warm light and pink haze on whatever stands near the village.
+  const uCoralDusk = uniform(0);
+  const uCoralSky = uniform(new Vector3());
+  const coral = smoothstep(
+    CORAL_PLACE.outer,
+    CORAL_PLACE.inner,
+    length(positionWorld.xz.sub(vec2(CORAL_CENTRE.x, CORAL_CENTRE.z))),
+  ).mul(uCoralDusk);
+  const lit = output.rgb.mul(mix(vec3(1, 1, 1), vec3(2.1, 1.18, 0.95), coral));
+  const haze = mix(mistColor, vec3(0.5, 0.17, 0.14), coral);
+  const thickness = max(mistFactor, coral.mul(0.16));
+  (scene as Scene & { fogNode?: Node<'vec4'> | null }).fogNode = opts.lookdev?.fogOff
     ? null
-    : fog(mistColor, mistFactor);
+    : vec4(mix(lit, haze, thickness), output.a);
 
   // One-time procedural sky PMREM IBL (`ADR-050`, zero external HDRI)
   const iblScene = new Scene();
@@ -404,6 +417,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uStarAlpha,
     uLampColor,
     uDay,
+    uCoralSky,
   );
   geos.push(...skyRig.geos);
   mats.push(...skyRig.mats);
@@ -954,6 +968,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     const phase = dayMix < 0.82 ? Math.max(0, Math.sin(clamp01(dayMix / 0.82) * Math.PI)) ** 1.8 : 0;
     const twilightMix = applySolarColors(dayMix, swell, baseStarry, phase);
     skyRig.update(s, frozen ? 0 : dt, dayMix, twilightMix, swell);
+    uCoralDusk.value = twilightMix;
     renderPipe.setDread(swell);
 
     if (flareLeft > 0) {
@@ -1141,6 +1156,10 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     camera.fov = pose.fov;
     camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
     camera.lookAt(pose.targetX, pose.targetY, pose.targetZ);
+    const toX = CORAL_CENTRE.x - camera.position.x;
+    const toZ = CORAL_CENTRE.z - camera.position.z;
+    const toLen = Math.hypot(toX, toZ) || 1;
+    uCoralSky.value.set(toX / toLen, toZ / toLen, twilightMix * coralReach(boat.x, boat.z, CORAL_SKY));
     seaLife.update(
       s,
       dayMix,

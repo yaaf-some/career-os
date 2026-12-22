@@ -91,6 +91,8 @@ export function createSkyAndBeam(
   uStarAlpha: ReturnType<typeof uniform<'float'>>,
   uLampColor: ReturnType<typeof uniform<'color'>>,
   uDay: ReturnType<typeof uniform<'float'>>,
+  /** xy: flat direction toward Sunken Sun, z: how far its coral sunset has risen (`engine/coral.ts`). */
+  uCoralSky: ReturnType<typeof uniform<'vec3'>>,
 ): SkyRig {
   const geos: BufferGeometry[] = [];
   const mats: { dispose: () => void }[] = [];
@@ -145,9 +147,15 @@ export function createSkyAndBeam(
     .mul(smoothstep(float(0.74), float(0.56), torn))
     .mul(horizonFade);
   const cloudShade = mix(uSkyHor, uCloudColor, smoothstep(float(0.46), float(0.86), torn));
-  skyDomeMat.colorNode = mix(skyGrad, cloudShade, cloudMask).mul(
-    float(1).sub(belly.mul(0.34 * WEAR_STRENGTH)),
-  );
+  // Sunken Sun's sunset fills only the sky behind the village and fades round to the bay's own.
+  const facing = smoothstep(float(-0.1), float(0.95), dot(normalize(skyDir.xz), uCoralSky.xy));
+  const coralGrad = mix(vec3(0.78, 0.23, 0.15), vec3(0.3, 0.09, 0.14), pow(skyH, float(1.3)));
+  const coralSky = mix(coralGrad, coralGrad.mul(1.45), cloudMask);
+  skyDomeMat.colorNode = mix(
+    mix(skyGrad, cloudShade, cloudMask),
+    coralSky,
+    facing.mul(uCoralSky.z).mul(0.85),
+  ).mul(float(1).sub(belly.mul(0.34 * WEAR_STRENGTH)));
 
   const skyDome = new Mesh(skyDomeGeo, skyDomeMat);
   scene.add(skyDome);
