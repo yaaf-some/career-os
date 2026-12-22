@@ -729,7 +729,7 @@ export function createArchipelago(
     vec3(0.5, 0.76, 0.82)
       .mul(float(1).sub(uDay).mul(marshWall).mul(0.2))
       .add(
-        vec3(0.16, 0.09, 0.075)
+        vec3(0.36, 0.2, 0.16)
           .mul(coralZone)
           .mul(smoothstep(float(0.05), float(0.3), uDay)),
       ),
@@ -1231,7 +1231,7 @@ export function createArchipelago(
       // and salt crust stay readable while dark openings remain dark.
       mat.emissiveNode = paint
         .mul(mat.colorNode as Node<'vec3'>)
-        .mul(vec3(0.095, 0.092, 0.088))
+        .mul(vec3(0.21, 0.19, 0.17))
         .mul(mix(float(0.04), float(1), smoothstep(float(0.05), float(0.3), uDay)));
       mat.maskNode = visible;
       mat.maskShadowNode = clearOfEye;

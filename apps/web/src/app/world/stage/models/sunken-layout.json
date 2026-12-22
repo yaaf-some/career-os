@@ -39,7 +39,7 @@
     { "piece": "brace", "at": [2.66, 0.04, 2.75], "yaw": -0.69, "far": "brace" },
     { "piece": "quay", "at": [-3.12, -3.55, 3.49], "far": "quay" },
     { "piece": "quay", "at": [-0.72, -3.55, 3.49], "far": "quay" },
-    { "piece": "quay", "at": [1.68, -3.55, 3.49], "far": "quay", "scale": 0.75 },
+    { "piece": "quay_end", "at": [1.68, -3.55, 3.49], "far": "quay_end" },
     { "piece": "arcade", "at": [0.55, -3.55, 4.02], "far": "arcade" },
     { "piece": "climb", "at": [-3.12, -3.55, 3.49], "far": "climb_slope" },
     { "piece": "great_arch", "at": [1.9, 0.6, -0.45], "far": "great_arch", "scale": 0.95 },
