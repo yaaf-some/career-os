@@ -6,8 +6,8 @@ import { expect, test } from '@playwright/test';
  *
  * Cloud sessions have no Safari, so this is how they see the scene in the iPhone's engine: the
  * counts go to the log as one `WL_LOOKDEV {json}` line, and the picture is saved as
- * `lookdev-webkit.jpg` in the test's output folder. With `WL_PRINT_SHOTS=1`, or on a `cloud/`
- * branch in CI, the picture is also printed as base64 between `WL_B64_BEGIN` and `WL_B64_END`,
+ * `lookdev-webkit.jpg` in the test's output folder. With `WL_PRINT_SHOTS=1`, or in CI on a branch
+ * named like `feat/cloud-…`, the picture is also printed as base64 between `WL_B64_BEGIN` and `WL_B64_END`,
  * because sessions can read job logs but not download artifacts (docs/runbooks/cloud-sessions.md).
  *
  * This file uses the plain Playwright `test`, not ./fixtures: in WebKit every screenshot adds a
@@ -43,7 +43,7 @@ test('a look-dev view draws in iPhone WebKit and reports draw calls and triangle
   const jpg = await page.screenshot({ type: 'jpeg', quality: 70, scale: 'css' });
   const file = testInfo.outputPath('lookdev-webkit.jpg');
   writeFileSync(file, jpg);
-  if (process.env.WL_PRINT_SHOTS === '1' || process.env.GITHUB_HEAD_REF?.startsWith('cloud/')) {
+  if (process.env.WL_PRINT_SHOTS === '1' || /(^|\/)cloud-/.test(process.env.GITHUB_HEAD_REF ?? '')) {
     console.log(`WL_B64_BEGIN ${PRESET}.jpg\n${jpg.toString('base64')}\nWL_B64_END ${PRESET}.jpg`);
   }
 
