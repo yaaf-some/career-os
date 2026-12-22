@@ -44,6 +44,7 @@ import {
   MOUTH_HALF_ANGLE,
   SETTINGS_TOWN,
 } from '../engine/sdf';
+import { type Lip, lipDrapes, loadMarshKit, marshLedges, moundDrapes } from './marshCliffs';
 import { MARSH_ZONE } from './marshZone';
 import { loadPineGeometry } from './pinesGlb';
 import { seeThrough } from './seeThrough';
@@ -226,6 +227,18 @@ export function buildSculptedIslandGeometry(isl: IslandDisk): BufferGeometry {
 
 type PineSpot = [number, number, number, number];
 
+function lipBetween(a: TriVert, b: TriVert, footA: TriVert, footB: TriVert): Lip {
+  return {
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
+    z: (a.z + b.z) / 2,
+    footX: (footA.x + footB.x) / 2,
+    footY: (footA.y + footB.y) / 2,
+    footZ: (footA.z + footB.z) / 2,
+    width: Math.hypot(a.x - b.x, a.z - b.z),
+  };
+}
+
 // Broken hexagonal prisms lean out of the continuous wall. Their narrow feet
 // disappear into the slope. Every tier stays on the land side of the wet ring.
 function addButtress(
@@ -236,6 +249,7 @@ function addButtress(
   width: number,
   pines?: PineSpot[],
   overhang = 0,
+  lips?: Lip[],
 ) {
   const ca = Math.cos(angle);
   const sa = Math.sin(angle);
@@ -273,6 +287,8 @@ function addButtress(
       pushRockQuad(tris, lo[j], lo[i], hi[i], hi[j]);
     }
     tris.push([rings[3][j], rings[3][i], cap]);
+    const edge = lipBetween(rings[3][i], rings[3][j], rings[2][i], rings[2][j]);
+    if (Math.hypot(edge.x, edge.z) < Math.hypot(cap.x, cap.z) - width * 0.5) lips?.push(edge);
     // The toe is buried inside the continuous bank. Hang split mats of moss
     // from the sea-facing cap edges, in the same opaque mesh as the stone.
     if (turf > 0.48 && Math.cos((i * Math.PI) / 3 + 0.8) < 0) {
@@ -301,7 +317,7 @@ function addButtress(
 }
 
 /** Continuous basalt wall. Only the submerged strip and the shore share a fixed radius. */
-export function buildCoveCliffRingGeometry(rimPines?: PineSpot[]): BufferGeometry {
+export function buildCoveCliffRingGeometry(rimPines?: PineSpot[], lips?: Lip[]): BufferGeometry {
   const radialSegs = 240;
   const cut = Math.round((MOUTH_HALF_ANGLE * radialSegs) / (2 * Math.PI));
   const west = radialSegs / 4 + cut;
@@ -379,6 +395,15 @@ export function buildCoveCliffRingGeometry(rimPines?: PineSpot[]): BufferGeometr
     });
   }
 
+  // Ledge fronts and the crown edge, two columns wide, for whatever hangs off them.
+  for (let u = 0; u < radialSegs; u += 2) {
+    const next = (u + 2) % radialSegs;
+    if (inPassage(u) || inPassage(next)) continue;
+    for (const row of [4, 6, 8]) {
+      lips?.push(lipBetween(grid[row][u], grid[row][next], grid[row - 1][u], grid[row - 1][next]));
+    }
+  }
+
   const tris: [TriVert, TriVert, TriVert][] = [];
   for (let v = 0; v < heightSegs; v++) {
     for (let u = 0; u < radialSegs; u++) {
@@ -430,7 +455,7 @@ export function buildCoveCliffRingGeometry(rimPines?: PineSpot[]): BufferGeometr
     const stream = z < 0 && (Math.abs(x * 54 + 6.7) < 4.2 || Math.abs(x * 54 - 10.8) < 2.6);
     if (!stream && (u % 3 === 0 || (z < 0 && x > 0 && x < 0.32))) {
       const height = 1.25 + valueNoise2(x * 16, z * 16) * 1.8 + hash2(u, 68) ** 2 * 4;
-      addButtress(tris, theta, u + radialSegs, height, 1.3 + hash2(u, 7), rimPines);
+      addButtress(tris, theta, u + radialSegs, height, 1.3 + hash2(u, 7), rimPines, 0, lips);
     }
     if (mass < 0.22 || (z < 0 && x > -0.18 && x < 0.25)) continue;
     // West of the broad fall, undercut a high shelf. Across the channel
@@ -438,7 +463,7 @@ export function buildCoveCliffRingGeometry(rimPines?: PineSpot[]): BufferGeometr
     const spur = z < 0 ? Math.max(0, 1 - Math.abs(x + 0.26) * 6) : 0;
     const east = z < 0 ? Math.max(0, 1 - Math.abs(x - 0.29) * 5) : 0;
     const height = Math.max(2, 2 + mass * 10 + hash2(u, 44) * 7 + spur * 15 - east * 4);
-    addButtress(tris, theta, u, height, 0.65 + hash2(u, 5) * 1.12, rimPines, spur * 3.7);
+    addButtress(tris, theta, u, height, 0.65 + hash2(u, 5) * 1.12, rimPines, spur * 3.7, lips);
   }
 
   return createFacetedRockGeometry(tris);
@@ -606,7 +631,16 @@ export function createArchipelago(
         smoothstep(east.radius * 2, east.radius, length(positionWorld.xz.sub(vec2(east.x, east.z)))),
       )
     : basalt;
-  const turf = attribute('aMoss', 'float').add(slopeUp.mul(0.65)).add(grain.mul(2.5));
+  // The wall behind the marsh is green-grey wet stone with turf on every shelf, not bare slate.
+  const marshWall = float(1).sub(smoothstep(24, 44, length(positionWorld.xz.sub(vec2(-50, -10)))));
+  const greenStone = mix(vec3(0.038, 0.062, 0.044), vec3(0.25, 0.32, 0.22), smoothstep(0.2, 0.88, stone));
+  const seep = texture(brushTex, vec2(x.sub(z).mul(0.07), wy.mul(0.012))).x;
+  const stain = smoothstep(0.48, 0.62, seep.add(grain.mul(0.3)));
+  const wallStone = mix(bedrock, mix(greenStone, vec3(0.07, 0.12, 0.028), stain.mul(0.7)), marshWall);
+  const turf = attribute('aMoss', 'float')
+    .add(slopeUp.mul(0.65))
+    .add(grain.mul(2.5))
+    .add(marshWall.mul(0.12));
   const moss = smoothstep(0.43, 0.74, turf).mul(smoothstep(0.7, 1.8, wy));
   const lichen = mix(vec3(0.036, 0.068, 0.024), vec3(0.145, 0.185, 0.072), slopeUp.add(grain));
   // The high-tide moss follows the fractures and stays put between swells.
@@ -622,7 +656,7 @@ export function createArchipelago(
   const hanging = smoothstep(0.4, 0.56, strand.add(grain.mul(0.4)))
     .mul(float(1).sub(smoothstep(4, 13, wy.add(grain.mul(9)))))
     .mul(nearMarsh);
-  const tide = mix(mix(bedrock, lichen, moss), vec3(0.17, 0.24, 0.03), fringe.mul(0.9));
+  const tide = mix(mix(wallStone, lichen, moss), vec3(0.17, 0.24, 0.03), fringe.mul(0.9));
   const mossed = mix(tide, vec3(0.12, 0.18, 0.024), hanging.mul(0.9));
   const rock = mix(mossed, vec3(0.016, 0.043, 0.065), wetBand);
 
@@ -686,9 +720,18 @@ export function createArchipelago(
   }
 
   const rimPines: PineSpot[] = [];
-  const coveRingMesh = new Mesh(trackGeo(buildCoveCliffRingGeometry(rimPines)), cliffMat);
+  const lips: Lip[] = [];
+  const coveRingMesh = new Mesh(trackGeo(buildCoveCliffRingGeometry(rimPines, lips)), cliffMat);
   coveRingMesh.receiveShadow = true;
   scene.add(coveRingMesh);
+
+  // Bell Marsh: overhanging ledges with pines, and moss drapes off them, the wall's lips and the mound.
+  const ledges = marshLedges(coveRingMesh.geometry);
+  rimPines.push(...ledges.pines);
+  const drapes = [...ledges.drapes, ...lipDrapes(lips)];
+  const moundIsle = BAY_ISLANDS.find((island) => island.id === 'stack-nw');
+  const mound = islandMeshes.get('stack-nw');
+  if (moundIsle && mound) drapes.push(...moundDrapes(mound.geometry, moundIsle, moundIsle.height));
 
   // --- Instanced 3-Tier Coastal Pines across towns & sea stack ledges (1 draw call!) ---
   const pineGeo = trackGeo(buildPineGeometry());
@@ -1178,6 +1221,21 @@ export function createArchipelago(
       .then(({ loadLastWatch }) => loadLastWatch())
       .then((model) => addSite(model, rise))
       .catch((err: unknown) => console.warn('Last Watch did not load', err));
+  void loadMarshKit(drapes, ledges.matrices, cliffMat, { uDay, uSunDir, uSkyHor, brushTex })
+    .then(({ meshes, material }) => {
+      if (gone) return;
+      material.maskNode = visible;
+      late.mats.push(material);
+      for (const mesh of meshes) {
+        const group = new Group();
+        group.add(mesh);
+        scene.add(group);
+        late.groups.push(group);
+        late.geos.push(mesh.geometry);
+      }
+      onLandmarksReady?.();
+    })
+    .catch((err: unknown) => console.warn('marsh kit did not load', err));
   // Landscape kit: boulders, sea stacks, cliffs, beaches, pines, tufts, drift logs and shingle around the islands.
   const lodUpdaters: Array<(cam: { x: number; y: number; z: number }) => void> = [];
   let lastCam: { x: number; y: number; z: number } | null = null;
