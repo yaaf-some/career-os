@@ -77,6 +77,8 @@ export type SkyRig = {
   moonMesh: Mesh;
   sunMesh: Mesh;
   beamMesh: Mesh;
+  /** Not yet in the scene: the caller hangs it on Last Watch's lantern. */
+  shaftMesh: Mesh;
   bgColor: Color;
   update: (s: number, dt: number, dayMix: number, twilightMix: number, swell: number) => void;
   geos: BufferGeometry[];
@@ -215,6 +217,18 @@ export function createSkyAndBeam(
   const beamMesh = new Mesh(beamGeo, beamMat);
   beamParent.add(beamMesh);
 
+  // Last Watch's lantern throws the long soft shaft of its concept board.
+  const shaftGeo = trackGeo(new ConeGeometry(2.1, 26, 24, 1, true));
+  shaftGeo.translate(0, -13, 0);
+  shaftGeo.rotateZ(Math.PI / 2);
+  shaftGeo.rotateZ(-0.05);
+  const shaftMat = trackMat(beamMat.clone());
+  shaftMat.opacityNode = pow(clamp(uv().y, float(0), float(1)), float(0.9))
+    .mul(smoothstep(float(1.0), float(0.97), uv().y))
+    .mul(edgeFade)
+    .mul(mix(float(0.55), float(0.0), clamp(uDay.mul(1.25), 0, 1)));
+  const shaftMesh = new Mesh(shaftGeo, shaftMat);
+
   let cloudPhase = 0;
 
   return {
@@ -223,6 +237,7 @@ export function createSkyAndBeam(
     moonMesh,
     sunMesh,
     beamMesh,
+    shaftMesh,
     bgColor,
     update: (s, dt, d, tw, sw) => {
       if (dt > 0) {

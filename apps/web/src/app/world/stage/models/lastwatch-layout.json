@@ -12,42 +12,47 @@
     },
     {
       "piece": "lighthouse",
-      "at": [1.9, 2.0, -1.35],
+      "at": [1.9, 2.68, -1.35],
       "far": "distant_tower"
     },
     {
-      "piece": "keeper",
-      "at": [0.65, 1.45, -1.2],
-      "scale": 0.85,
-      "far": "distant_keeper"
-    },
-    {
-      "piece": "cottage_big",
-      "at": [-0.45, 0.95, 0.55],
-      "yaw": 0.12,
-      "scale": 0.8,
+      "piece": "cottage_small",
+      "at": [0.45, 1.95, -1.2],
+      "scale": 0.95,
       "far": "distant_cottage"
     },
     {
       "piece": "cottage_big",
-      "at": [-1.4, 0.45, 1.65],
+      "at": [-0.6, 1.25, 0.7],
+      "yaw": 0.14,
+      "scale": 0.82,
+      "far": "distant_cottage"
+    },
+    {
+      "piece": "cottage_big",
+      "at": [-1.75, 0.45, 1.7],
       "yaw": 0.3,
       "far": "distant_cottage"
     },
     {
       "piece": "cottage_small",
-      "at": [1.8, 0.45, 0.3],
-      "yaw": -0.2,
+      "at": [-2.05, -1.08, 3.8],
+      "yaw": 0.22,
       "far": "distant_cottage"
     },
     {
       "piece": "cottage_small",
-      "at": [1.5, 0.45, 1.6],
-      "yaw": -0.34,
+      "at": [1.65, 0.45, 0.9],
+      "yaw": -0.3,
       "far": "distant_cottage"
     },
     {
       "piece": "climb",
+      "at": [0, 0, 0],
+      "far": "climb_far"
+    },
+    {
+      "piece": "climb_top",
       "at": [0, 0, 0],
       "far": null
     },
@@ -57,19 +62,9 @@
       "far": null
     },
     {
-      "piece": "path",
-      "at": [-1.83, 0.38, 2.45],
-      "far": "path"
-    },
-    {
       "piece": "landing",
       "at": [1.54, -2.22, 4.51],
       "far": "landing"
-    },
-    {
-      "piece": "stair",
-      "at": [-2, 0.38, 2.84],
-      "far": "ramp"
     },
     {
       "piece": "wharf",

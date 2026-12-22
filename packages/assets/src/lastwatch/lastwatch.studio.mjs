@@ -8,7 +8,7 @@
 import { PAL, Piece } from '../../studio/kit.mjs';
 
 const CHALK = 0xb9b4a4;
-const SLATE = 'tar';
+const SLATE = 'stone';
 const FRONT = Math.PI;
 
 export default function build() {
@@ -55,41 +55,24 @@ export default function build() {
   lw = new Piece('keeper', 24);
   pieces.push(lw);
   lw.house(0, 0, 0, 1.3, 1.0, 0.95, {
-    wall: 'timber_dark',
-    roof: SLATE,
-    pitch: 1,
+    wall: 'timber',
+    roof: 'copper',
     facing: FRONT,
     floors: 1,
     windows: 2,
   });
+  // A paved lamp stand; the Galewatch wreck uses it.
   lw = new Piece('path', 25);
   pieces.push(lw);
   lw.box(PAL.stone, [0, 0, -0.19], [0.88, 1.1, 0.4], { jit: 0.03 });
   lw.lamppost(-0.32, -0.25, 0, 0.75);
 
-  // Inward ends of the treads sit in the rock. The outer edge follows the
-  // widening shoulder, turning back toward the berth below.
+  // A slab ramp down a shoulder of rock; the Galewatch wreck uses it.
   const offsets = [
     0, 0.14, 0.31, 0.45, 0.58, 0.74, 0.95, 1.13, 1.24, 1.29, 1.32, 1.36, 1.44, 1.52, 1.55, 1.51,
   ];
   const run = 0.217;
   const fall = 2.6 / 16;
-  lw = new Piece('stair', 26);
-  pieces.push(lw);
-  let previous;
-  for (const [i, offset] of offsets.entries()) {
-    const top = -(i + 1) * fall;
-    const x = run * i;
-    lw.box(i % 2 ? 0xb29a7a : 0xceba96, [x, 0.12 - offset, top - 0.106], [run + 0.01, 1.01, 0.212], {
-      jit: 0.018,
-    });
-    if (i % 3 === 0) {
-      const end = [x, -offset - 0.32, top + 0.3];
-      lw.box(PAL.iron, [x, end[1], top + 0.14], [0.048, 0.048, 0.34]);
-      if (previous) lw.cylBetween(0x705342, previous, end, 0.027, 0.027, { seg: 4, jit: 0.01 * i });
-      previous = end;
-    }
-  }
   lw = new Piece('ramp', 27);
   pieces.push(lw);
   for (let i = 0; i < 16; i += 2) {
@@ -125,10 +108,6 @@ export default function build() {
   lw.cyl(PAL.glow, [0, 0, 2.85], 0.24, 0.24, 0.36, { seg: 6, mat: 'glow' });
   lw.cyl(PAL.copper_dark, [0, 0, 3.17], 0.3, 0.04, 0.36, { seg: 6 });
   lw.anchor('beacon', [0, 0, 2.85]);
-  lw = new Piece('distant_keeper', 30);
-  pieces.push(lw);
-  lw.box(PAL.timber_dark, [0, 0, 0.48], [1.3, 1, 0.96]);
-  lw.prism(PAL.tar, [0, 0, 0.94], 1.48, 0.7, 1.14);
   hamlet(pieces);
   return pieces;
 }
@@ -143,34 +122,125 @@ function hamlet(pieces) {
     return p;
   };
 
-  // Three stone shelves that lift the upper houses and the tower, mossed on top.
+  // Basalt ledges with grass on top, so the houses climb the rock a few at a time. Columns are
+  // [x, back, top, radius]; each runs down into the rise or the sea.
   let p = add('terraces', 31);
-  for (const [x, back, w, d, top] of [
-    [-0.6, -0.35, 1.2, 1.0, 0.95],
-    [0.45, 1.25, 1.5, 1.2, 1.45],
-    [1.85, 1.35, 1.3, 1.3, 2.0],
-  ]) {
-    p.box(PAL.stone_dark, [x, back, top / 2], [w, d, top], { jit: 0.09, taper: 0.9 });
-    p.box(PAL.moss, [x, back, top - 0.03], [w * 0.84, d * 0.84, 0.07], { jit: 0.08 });
+  const column = (x, back, top, r, foot, i) => {
+    p.cyl(i % 3 === 1 ? PAL.stone : PAL.stone_dark, [x, back, (top + foot) / 2], r * 1.12, r, top - foot, {
+      seg: 5,
+      jit: 0.05,
+      rot: [0, 0, i * 1.3],
+    });
+    p.cyl(i % 2 ? PAL.moss : PAL.moss_light, [x, back, top - 0.02], r * 1.14, r * 0.8, 0.14, {
+      seg: 5,
+      jit: 0.08,
+      rot: [0, 0, i * 1.3],
+    });
+  };
+  [
+    // the low ledge over the wharf, and the broken rock stepping down beside it
+    [-2.0, -3.45, -1.08, 0.62, -3.6],
+    [-2.65, -3.2, -0.75, 0.4, -3.6],
+    [-1.4, -3.7, -1.75, 0.34, -3.6],
+    [-3.15, -3.6, -2.0, 0.42, -3.6],
+    // shoulders either side of the stair
+    [-3.0, -2.05, 0.42, 0.5, -3.6],
+    [-3.45, -1.0, 0.95, 0.42, -3.6],
+    [-0.75, -3.05, -0.72, 0.34, -3.6],
+    [0.95, -3.25, -0.95, 0.38, -3.6],
+    [1.45, -2.75, -0.25, 0.32, -3.6],
+    [2.45, -2.05, 0.18, 0.4, -3.6],
+    // the middle shelf, the upper shelf and the tower's crag
+    [-0.85, -0.45, 1.25, 0.66, 0],
+    [-0.2, -0.05, 0.95, 0.4, 0],
+    [0.3, 1.25, 1.95, 0.72, 0],
+    [1.0, 1.55, 1.7, 0.46, 0],
+    [1.9, 1.35, 2.68, 0.72, 0],
+    [2.45, 0.8, 2.05, 0.4, 0],
+    [1.35, 1.9, 2.25, 0.4, 0],
+  ].forEach(([x, back, top, r, foot], i) => {
+    column(x, back, top, r, foot, i);
+  });
+
+  // One stair from the landing to the tower: stone treads that overlap, a rail on the open side
+  // and three lamps. Points are [x, back, height].
+  const PATH = [
+    [1.25, -4.5, -2.22],
+    [-0.55, -3.95, -1.05],
+    [0.35, -2.75, 0.45],
+    [-0.05, -1.45, 0.75],
+    [0.45, -0.5, 1.6],
+    [0.95, 0.35, 1.95],
+    [1.6, 0.75, 2.68],
+  ];
+  const flight = (q, a, b, n, i0) => {
+    const yaw = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const run = Math.hypot(b[0] - a[0], b[1] - a[1]) / n;
+    const rise = (b[2] - a[2]) / n;
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n;
+      const at = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      const top = a[2] + rise * (i + 1);
+      q.box(
+        (i + i0) % 2 ? PAL.stone : PAL.plaster,
+        [...at, top - rise / 2 - 0.08],
+        [run + 0.07, 0.46, rise + 0.16],
+        {
+          rot: [0, 0, yaw],
+          jit: 0.02,
+        },
+      );
+    }
+  };
+  // The open (bay) side of a flight: offset toward smaller `back`.
+  const side = (a, b, up) => {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const k = (dx > 0 ? 0.25 : -0.25) / Math.hypot(dx, dy);
+    return [a, b].map(([x, y, z]) => [x + dy * k, y - dx * k, z + up]);
+  };
+  // Two pieces, to stay under the per-piece triangle cap.
+  const lower = add('climb', 26);
+  const upper = add('climb_top', 28);
+  const part = (i) => (i < 3 ? lower : upper);
+  PATH.slice(1).forEach((b, i) => {
+    const a = PATH[i];
+    const n = Math.max(3, Math.round(Math.abs(b[2] - a[2]) / 0.13));
+    const stair = part(i);
+    flight(stair, a, b, n, i);
+    const [ra, rb] = side(a, b, 0.34);
+    stair.cylBetween(PAL.timber, ra, rb, 0.028, 0.028, { seg: 4, jit: 0.01 });
+    for (const t of [0, 0.5, 1]) {
+      const at = ra.map((v, k) => v + (rb[k] - v) * t);
+      stair.box(PAL.timber_dark, [at[0], at[1], at[2] - 0.2], [0.05, 0.05, 0.44], { jit: 0.02 });
+    }
+    // a pier of rock under the middle of the flight
+    const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 - 0.12];
+    stair.cyl(PAL.stone_dark, [mid[0], mid[1], (mid[2] - 3.6) / 2], 0.24, 0.18, mid[2] + 3.6, { seg: 5 });
+  });
+  // the walk out to the low ledge
+  flight(lower, [-0.55, -3.95, -1.05], [-1.6, -3.6, -1.06], 5, 0);
+  // Lamp posts stand in the rail line, so the rail holds them.
+  for (const i of [1, 2, 4]) {
+    const [[x, back, z]] = side(PATH[i], PATH[i + 1], 0);
+    const stair = part(i);
+    stair.box(PAL.iron, [x, back, z + 0.35], [0.05, 0.05, 0.9]);
+    stair.lantern([x, back, z + 0.85], 0.1);
   }
 
-  // The upper flight, from the yard to the top shelf, with a lamp at its foot and its head.
-  p = add('climb', 32);
-  for (let i = 0; i < 8; i++) {
-    const top = 0.45 + (i + 1) * 0.125;
-    p.box(i % 2 ? PAL.stone : PAL.stone_dark, [0.35, -1.55 + i * 0.28, top / 2], [0.56, 0.31, top], {
-      jit: 0.025,
-    });
-  }
-  p.lamppost(0.7, -1.55, 0, 1.05);
-  p.lamppost(-0.12, 0.6, 0, 2.0);
+  // Far off the stair is one slab per flight.
+  const ramp = add('climb_far', 27);
+  PATH.slice(1).forEach((b, i) => {
+    const a = PATH[i];
+    ramp.cylBetween(PAL.stone, [a[0], a[1], a[2] - 0.05], [b[0], b[1], b[2] - 0.05], 0.2, 0.2, { seg: 4 });
+  });
 
   // Nets drying at the left edge of the yard.
   p = add('rack', 33);
-  for (const x of [-2.85, -2.2]) p.box(PAL.timber_dark, [x, -1.55, 0.72], [0.07, 0.07, 1.44]);
-  p.box(PAL.timber_dark, [-2.52, -1.55, 1.4], [0.82, 0.05, 0.05]);
-  [-2.72, -2.52, -2.32].forEach((x, i) => {
-    p.box(i % 2 ? PAL.rope : PAL.timber_grey, [x, -1.55, 1.17 - 0.04 * i], [0.17, 0.03, 0.38 + 0.08 * i], {
+  for (const x of [-3.3, -2.65]) p.box(PAL.timber_dark, [x, -2.05, 0.8], [0.07, 0.07, 1.6]);
+  p.box(PAL.timber_dark, [-2.97, -2.05, 1.58], [0.82, 0.05, 0.05]);
+  [-3.17, -2.97, -2.77].forEach((x, i) => {
+    p.box(i % 2 ? PAL.rope : PAL.timber_grey, [x, -2.05, 1.35 - 0.04 * i], [0.17, 0.03, 0.38 + 0.08 * i], {
       jit: 0.05,
     });
   });
@@ -186,10 +256,10 @@ function hamlet(pieces) {
       ...extra,
     });
   };
-  house('cottage_big', 34, 1.15, 1.0, 0.85, 'timber_dark');
-  house('cottage_small', 35, 0.85, 0.8, 0.68, 'timber_dark', { windows: 1, chimneySide: -1 });
+  house('cottage_big', 34, 1.15, 1.0, 0.85, 'timber_grey');
+  house('cottage_small', 35, 0.85, 0.8, 0.68, 'timber_grey', { windows: 1, chimneySide: -1 });
   house('shed_red', 36, 1.0, 0.8, 0.72, 'brick', { pitch: 0.95, windows: 1 });
-  house('shed_tar', 37, 0.85, 0.72, 0.58, 'timber_dark', { pitch: 0.95, windows: 1, chimney: false });
+  house('shed_tar', 37, 0.85, 0.72, 0.58, 'timber_grey', { pitch: 0.95, windows: 1, chimney: false });
 
   // The wharf: origin on its deck, beside the stair landing, running left under the stair.
   p = add('wharf', 38);
@@ -208,10 +278,10 @@ function hamlet(pieces) {
   const far = (name, seed, w, d, h, wall) => {
     const q = add(name, seed);
     q.box(wall, [0, 0, h / 2], [w, d, h]);
-    q.prism(PAL.tar, [0, 0, h], w + 0.14, (w / 2) * 1.15, d + 0.14);
+    q.prism(PAL.stone, [0, 0, h], w + 0.14, (w / 2) * 1.15, d + 0.14);
     q.box(PAL.glow, [0, -d / 2 - 0.01, h * 0.55], [0.18, 0.02, 0.18], { mat: 'glow', jit: 0 });
   };
-  far('distant_cottage', 39, 1.0, 0.9, 0.76, PAL.timber_dark);
+  far('distant_cottage', 39, 1.0, 0.9, 0.76, PAL.timber_grey);
   far('distant_shed', 40, 0.95, 0.76, 0.66, PAL.brick);
   p = add('distant_wharf', 41);
   p.box(PAL.timber_dark, [-2.0, 0, -0.1], [4.0, 1.32, 0.12]);

@@ -407,7 +407,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   );
   geos.push(...skyRig.geos);
   mats.push(...skyRig.mats);
-  arch.watchBeamPivot.add(skyRig.beamMesh.clone());
+  arch.watchBeamPivot.add(skyRig.shaftMesh);
 
   // --- 3. 128x128 Wake & Sonar Compute Field + Boat-Following Ocean ---
   const initBoat = bayWorld.boatEntity.get(BoatTrait)!;
@@ -1015,7 +1015,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     // Lighthouse sweep rotation & independent Two-Town building window glows (#450 W5, #537)
     const lhPulse = harbourLitState.urgent ? 1.5 + 0.45 * Math.sin(s * 3.4) : 1.35;
     arch.lighthouseBeamPivot.rotation.y = s * (harbourLitState.lighthouse ? 0.92 : 0.65);
-    arch.watchBeamPivot.rotation.y = 2.4 + s * 0.42;
+    // Sweeps across the sky to the tower's right, where the bay cameras can always see it.
+    arch.watchBeamPivot.rotation.y = 0.45 * Math.sin(s * 0.3) - 0.1;
     arch.wheel.rotation.z = -s * 0.19;
     arch.setBuildingGlow({
       lighthouse: harbourLitState.lighthouse ? lhPulse : 0.65,

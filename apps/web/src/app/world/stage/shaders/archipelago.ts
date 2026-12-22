@@ -237,6 +237,25 @@ export function buildSculptedIslandGeometry(isl: IslandDisk): BufferGeometry {
 
 type PineSpot = [number, number, number, number];
 
+/** `aSpill`: how much window or lamp light reaches each vertex, from the nearest glowing triangles. */
+export function bakeSpill(paint: BufferGeometry, glow: BufferGeometry, reach = 0.9) {
+  const lamps = glow.getAttribute('position');
+  const at = paint.getAttribute('position');
+  const spill = new Float32Array(at.count);
+  for (let i = 0; i < at.count; i++) {
+    let near = reach * reach;
+    for (let j = 0; j < lamps.count; j += 3) {
+      const d =
+        (at.getX(i) - lamps.getX(j)) ** 2 +
+        (at.getY(i) - lamps.getY(j)) ** 2 +
+        (at.getZ(i) - lamps.getZ(j)) ** 2;
+      if (d < near) near = d;
+    }
+    spill[i] = (1 - Math.sqrt(near) / reach) ** 2;
+  }
+  paint.setAttribute('aSpill', new BufferAttribute(spill, 1));
+}
+
 function lipBetween(a: TriVert, b: TriVert, footA: TriVert, footB: TriVert): Lip {
   return {
     x: (a.x + b.x) / 2,
@@ -1210,6 +1229,7 @@ export function createArchipelago(
     sunken = false,
     yaw = 0,
     scale = 1,
+    lit = false,
   ) {
     const { far } = model;
     const geometries = [model.paint, model.glow, far.paint, far.glow];
@@ -1222,7 +1242,26 @@ export function createArchipelago(
     group.rotation.y = yaw;
     group.scale.setScalar(scale);
     let mat = townPaint;
-    if (sunken) {
+    if (lit) {
+      // Lamp and window light caught on the walls and roofs around them, plus a little cool fill, so
+      // the dark houses keep their shapes on a small screen. Baked per vertex: no lights, no draws.
+      bakeSpill(model.paint, model.glow);
+      bakeSpill(far.paint, far.glow);
+      mat = createStylizedMaterial({
+        ...stylizedOpts,
+        baseColor: attribute('aPaint', 'vec3'),
+        brushStrength: 0.56,
+        roughness: 0.8,
+        useVertexAo: true,
+        boards: true,
+      });
+      const night = float(1).sub(smoothstep(float(0.35), float(0.9), uDay).mul(0.85));
+      const warm = vec3(1.0, 0.56, 0.24).mul(attribute('aSpill', 'float')).mul(night).mul(0.38);
+      mat.emissiveNode = (mat.colorNode as Node<'vec3'>).mul(warm.mul(5).add(vec3(0.1, 0.13, 0.17)));
+      mat.maskNode = visible;
+      mat.maskShadowNode = clearOfEye;
+      late.mats.push(mat);
+    } else if (sunken) {
       const paint = attribute('aPaint', 'vec3');
       mat = createStylizedMaterial({
         ...stylizedOpts,
@@ -1272,7 +1311,7 @@ export function createArchipelago(
     void import('./landmarks')
       .then(({ loadLastWatch }) => loadLastWatch())
       .then((model) => {
-        addSite(model, rise);
+        addSite(model, rise, false, 0, 1, true);
         if (gone || !model.beacon) return;
         const [x, y, z] = model.beacon;
         watchBeamPivot.position.set(rise.x + x, rise.height + y, rise.z + z);

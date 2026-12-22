@@ -100,11 +100,11 @@ describe('Last Watch model', () => {
     const m = await buildLastWatch(new Uint8Array(readFileSync(resolve(MODELS, file))));
     expect(m.paint.getAttribute('aPaint')).toBeDefined();
     expect(m.glow).not.toBeNull();
-    expect(m.beacon?.[1]).toBeCloseTo(4.85);
+    expect(m.beacon?.[1]).toBeCloseTo(5.53);
     expect(m.far.beacon).toEqual(m.beacon);
     expect(m.triangles).toBeLessThanOrEqual(8000);
     expect(m.far.triangles).toBeLessThan(m.triangles);
-    expect(m.far.perPiece.ramp.count).toBe(1);
+    expect(m.far.perPiece.climb_far.count).toBe(1);
     expect(m.far.perPiece.distant_tower.count).toBe(1);
     for (const level of [m, m.far]) {
       expect((level.paint.index?.count ?? 0) + (level.glow.index?.count ?? 0)).toBe(level.triangles * 3);
@@ -113,7 +113,7 @@ describe('Last Watch model', () => {
 
   it('steps a hamlet down the rise to two sheds on a wharf beside the stair landing', async () => {
     const layout = (await import('@/app/world/stage/models/lastwatch-layout.json')).default.pieces;
-    const homes = layout.filter((p) => p.piece.startsWith('cottage_') || p.piece === 'keeper');
+    const homes = layout.filter((p) => p.piece.startsWith('cottage_'));
     expect(homes.length).toBeGreaterThanOrEqual(4);
     expect(new Set(homes.map((p) => p.at[1])).size).toBeGreaterThanOrEqual(3);
     const sheds = layout.filter((p) => p.piece.startsWith('shed_'));
