@@ -36,10 +36,9 @@ async function loadSharp() {
 
 /**
  * @param {Uint8Array} rawGlb raw export from Blender
- * @param {{ keepUvs?: boolean }} [options] keepUvs: keep UVs that no embedded texture uses
  * @returns {Promise<{ glb: Uint8Array, stats: { meshes: number, primitives: number, textures: number } }>}
  */
-export async function optimize(rawGlb, { keepUvs = false } = {}) {
+export async function optimize(rawGlb) {
   const nodeIO = await getIO();
   const doc = await nodeIO.readBinary(rawGlb);
   doc.getRoot().getAsset().generator = 'career-os assets (glTF Transform)';
@@ -47,7 +46,7 @@ export async function optimize(rawGlb, { keepUvs = false } = {}) {
   // keepExtras: named anchor empties (a lamp, a chimney top, a wheel axle) carry extras so the
   // game can find them, and named empties (lantern pivot, smoke, line tip) are attachment points;
   // plain prune() drops empty leaf nodes.
-  const steps = [dedup(), weld(), prune({ keepExtras: true, keepLeaves: true, keepAttributes: keepUvs })];
+  const steps = [dedup(), weld(), prune({ keepExtras: true, keepLeaves: true })];
   if (doc.getRoot().listTextures().length > 0) {
     steps.push(
       textureCompress({

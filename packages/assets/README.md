@@ -41,21 +41,6 @@ Run from the repo root, on a machine with Blender (`brew install --cask blender`
 `pnpm assets list` shows versions and sizes. `pnpm assets fetch <id>` pulls masters back from R2 on a
 new machine. `--raw file.glb` skips Blender when a raw export already exists.
 
-## Unwrap an outside model
-
-```
-blender -b --factory-startup -P packages/assets/blender/uv_wear.py -- --in model.stl --out model.glb --fit 2.0 --preview shots/
-```
-
-`uv_wear.py` takes a GLB, OBJ or STL, unwraps it with Smart UV Project, turns each island so rain
-streaks run down, and sets the texel density the game uses for `wear.png`. It writes an optimized GLB
-that keeps the UVs, and with `--preview` renders clay, UV wear and the game's projection side by side.
-It refuses a model that already has UVs (`seaprops` samples an atlas) unless given `--replace-uvs`.
-
-The game does not need this for wear: `stylizedMaterial.ts` projects `wear.png` from object space,
-and the two look almost the same. Do not run it over the existing models. Use it when a model needs
-real UVs, such as for a painted atlas or a baked map.
-
 ## The export
 
 One file per model, built for the Three.js game: deduplicated, welded, pruned, reordered, quantized
