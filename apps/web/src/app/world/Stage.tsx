@@ -356,11 +356,14 @@ export default function Stage() {
   const [adding, setAdding] = useState(shared !== null);
   assistRef.current = autoCast && !still && !logbook.open && !chart && !adding && !activeBuilding;
 
-  // Split-screen joystick & upper camera orbit gesture tracking.
+  // Split-screen joystick, upper camera orbit, and two-finger pinch zoom gesture tracking.
   const [joyVisual, setJoyVisual] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const touchRef = useRef<HTMLDivElement>(null);
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const gestureRef = useRef<
     | { kind: 'joy'; id: number; ox: number; oy: number }
     | { kind: 'orbit'; id: number; lx: number; ly: number }
+    | { kind: 'pinch'; dist: number; midX: number; midY: number }
     | null
   >(null);
 
@@ -917,11 +920,45 @@ export default function Stage() {
     setCaught(null);
   }, []);
 
-  // Split-screen touch surface: bottom 1/3 floating joystick, upper 2/3 full 3D camera orbit.
+  // Wheel & trackpad pinch zoom (non-passive listener so preventDefault blocks page zoom/scroll).
+  useEffect(() => {
+    const el = touchRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const unitScale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 320 : 1;
+      const deltaY = e.deltaY * unitScale * (e.ctrlKey ? 2.2 : 1);
+      sceneRef.current?.zoomByWheel(deltaY);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  // Split-screen touch surface: bottom 1/3 floating joystick, upper 2/3 orbit, 2-finger pinch zoom.
   const onTouchDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const yRel = e.clientY - rect.top;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    const pointers = pointersRef.current;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic or already-released pointers (e.g. rapid multi-touch on WebKit).
+    }
+    if (pointers.size >= 2) {
+      if (gestureRef.current?.kind === 'joy') {
+        sceneRef.current?.setJoystick({ active: false, dx: 0, dy: 0 });
+        setJoyVisual(null);
+      }
+      const [p1, p2] = Array.from(pointers.values());
+      gestureRef.current = {
+        kind: 'pinch',
+        dist: Math.max(12, Math.hypot(p1.x - p2.x, p1.y - p2.y)),
+        midX: (p1.x + p2.x) * 0.5,
+        midY: (p1.y + p2.y) * 0.5,
+      };
+      return;
+    }
     if (yRel >= rect.height * 0.66) {
       pendingCastRef.current = null;
       pendingBottleRef.current = null;
@@ -934,8 +971,30 @@ export default function Stage() {
   };
 
   const onTouchMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const pointers = pointersRef.current;
+    if (pointers.has(e.pointerId)) {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
     const g = gestureRef.current;
-    if (!g || g.id !== e.pointerId) return;
+    if (!g) return;
+    if (g.kind === 'pinch') {
+      if (pointers.size < 2) return;
+      const [p1, p2] = Array.from(pointers.values());
+      const nextDist = Math.max(12, Math.hypot(p1.x - p2.x, p1.y - p2.y));
+      const midX = (p1.x + p2.x) * 0.5;
+      const midY = (p1.y + p2.y) * 0.5;
+      sceneRef.current?.zoomBy(g.dist / nextDist);
+      const midDx = midX - g.midX;
+      const midDy = midY - g.midY;
+      if (midDx !== 0 || midDy !== 0) {
+        sceneRef.current?.setOrbit(-midDx * 0.0055, midDy * 0.0045);
+      }
+      g.dist = nextDist;
+      g.midX = midX;
+      g.midY = midY;
+      return;
+    }
+    if (g.id !== e.pointerId) return;
     if (g.kind === 'joy') {
       const maxR = 46;
       const rawX = e.clientX - g.ox;
@@ -957,8 +1016,22 @@ export default function Stage() {
   };
 
   const onTouchEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const pointers = pointersRef.current;
+    pointers.delete(e.pointerId);
     const g = gestureRef.current;
-    if (!g || g.id !== e.pointerId) return;
+    if (!g) return;
+    if (g.kind === 'pinch') {
+      if (pointers.size === 1) {
+        const entry = pointers.entries().next().value;
+        if (entry) {
+          gestureRef.current = { kind: 'orbit', id: entry[0], lx: entry[1].x, ly: entry[1].y };
+          return;
+        }
+      }
+      gestureRef.current = null;
+      return;
+    }
+    if (g.id !== e.pointerId) return;
     if (g.kind === 'joy') {
       sceneRef.current?.setJoystick({ active: false, dx: 0, dy: 0 });
       setJoyVisual(null);
@@ -1127,8 +1200,9 @@ export default function Stage() {
       <div className="wl-xfade">
         <div className="wl-stage" ref={stageRef} aria-hidden="true" />
 
-        {/* Full-screen split touch controller (bottom 1/3 floating joystick, upper 2/3 camera orbit). */}
+        {/* Full-screen split touch controller (bottom 1/3 floating joystick, upper 2/3 camera orbit, 2-finger pinch zoom). */}
         <div
+          ref={touchRef}
           className="wl-bay-touch"
           aria-hidden="true"
           onPointerDown={onTouchDown}
