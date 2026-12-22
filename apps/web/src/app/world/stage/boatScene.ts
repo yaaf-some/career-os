@@ -12,8 +12,10 @@ import {
   densityFogFactor,
   dot,
   exponentialHeightFogFactor,
+  Fn,
   float,
   fract,
+  If,
   length,
   max,
   mix,
@@ -315,30 +317,47 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const walled = mix(hazed, rockTone.mul(grain), wallReach.mul(0.85));
   // Warm lamp light on the water under the arches and the lantern, torn by two drifting noise fields
   // of unlike scale so no patch or gap repeats. Each column has its own width and dies out on the way.
-  const wander = valueNoise2D(vec2(positionWorld.x.mul(0.9).sub(uMarshDrift.mul(2)), float(7)));
-  const shardZ = positionWorld.z.add(wander.sub(0.5).mul(0.9));
-  const column = (z: number, half: number, gain: number) => smoothstep(half, 0, abs(shardZ.sub(z))).mul(gain);
-  const columns = column(7.7, 0.34, 0.8)
-    .add(column(8.45, 0.52, 1))
-    .add(column(9.3, 0.4, 0.7))
-    .add(column(10.2, 0.26, 0.55));
-  const shards = valueNoise2D(
-    vec2(shardZ.mul(1.3).add(uMarshDrift.mul(1.7)), positionWorld.x.mul(3.9).sub(uMarshDrift.mul(5))),
-  )
-    .mul(0.65)
-    .add(
-      valueNoise2D(
-        vec2(shardZ.mul(3.1).sub(uMarshDrift.mul(2.3)), positionWorld.x.mul(1.4).add(uMarshDrift)),
-      ).mul(0.35),
-    );
-  // Fades with distance from the quay face.
-  const fromQuay = smoothstep(18.8, 23.8, positionWorld.x);
-  const streaks = clamp(columns, 0, 1)
-    .mul(smoothstep(0.46, 0.72, shards))
-    .mul(fromQuay.mul(fromQuay))
-    .mul(smoothstep(24, 23.7, positionWorld.x))
-    .mul(float(1).sub(dryLand))
-    .mul(uCoralDusk);
+  // The noise is worked out only on the patch of water in front of the quay, at dusk: every other
+  // fogged fragment in the bay skips it.
+  const lampLight = Fn(() => {
+    const wander = valueNoise2D(vec2(positionWorld.x.mul(0.9).sub(uMarshDrift.mul(2)), float(7)));
+    const shardZ = positionWorld.z.add(wander.sub(0.5).mul(0.9));
+    const column = (z: number, half: number, gain: number) =>
+      smoothstep(half, 0, abs(shardZ.sub(z))).mul(gain);
+    const columns = column(7.7, 0.34, 0.8)
+      .add(column(8.45, 0.52, 1))
+      .add(column(9.3, 0.4, 0.7))
+      .add(column(10.2, 0.26, 0.55));
+    const shards = valueNoise2D(
+      vec2(shardZ.mul(1.3).add(uMarshDrift.mul(1.7)), positionWorld.x.mul(3.9).sub(uMarshDrift.mul(5))),
+    )
+      .mul(0.65)
+      .add(
+        valueNoise2D(
+          vec2(shardZ.mul(3.1).sub(uMarshDrift.mul(2.3)), positionWorld.x.mul(1.4).add(uMarshDrift)),
+        ).mul(0.35),
+      );
+    // Fades with distance from the quay face.
+    const fromQuay = smoothstep(18.8, 23.8, positionWorld.x);
+    return clamp(columns, 0, 1)
+      .mul(smoothstep(0.46, 0.72, shards))
+      .mul(fromQuay.mul(fromQuay))
+      .mul(smoothstep(24, 23.7, positionWorld.x))
+      .mul(float(1).sub(dryLand))
+      .mul(uCoralDusk);
+  });
+  const streaks = Fn(() => {
+    const out = float(0).toVar();
+    const nearQuay = positionWorld.x
+      .greaterThan(18.8)
+      .and(positionWorld.x.lessThan(24))
+      .and(positionWorld.z.greaterThan(6.5))
+      .and(positionWorld.z.lessThan(11.4));
+    If(uCoralDusk.greaterThan(0).and(nearQuay), () => {
+      out.assign(lampLight());
+    });
+    return out;
+  })();
   (scene as Scene & { fogNode?: Node<'vec4'> | null }).fogNode = opts.lookdev?.fogOff
     ? null
     : vec4(walled.add(vec3(0.8, 0.35, 0.08).mul(streaks)), output.a);
@@ -879,6 +898,14 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const castLineGeo = trackGeo(new BufferGeometry());
   const castPts = new Float32Array(12 * 3);
   castLineGeo.setAttribute('position', new BufferAttribute(castPts, 3));
+  // The scene fog reads a surface normal (the lit cliff), so the line carries an upward one.
+  castLineGeo.setAttribute(
+    'normal',
+    new BufferAttribute(
+      Float32Array.from(castPts, (_, i) => +(i % 3 === 1)),
+      3,
+    ),
+  );
   const castLineMat = trackMat(
     new LineBasicNodeMaterial({ color: 0xdff1ec, transparent: true, opacity: 0.85 }),
   );
