@@ -123,6 +123,7 @@ export function createBrushstrokeTexture(): Texture {
 
 import { marshMask } from './marshZone';
 import { getWearTexture } from './wearTexture';
+import { weatheredBoards } from './wornSurfaces';
 
 export type StylizedMaterialOptions = {
   baseColor: number | Color | Node<'vec3'>;
@@ -140,6 +141,8 @@ export type StylizedMaterialOptions = {
   side?: Side;
   /** Set false to keep a surface clean (glass, lamps). Default: worn when the wear texture is loaded. */
   worn?: boolean;
+  /** Timber and sheet: draw boards, gaps and butt joints (see `wornSurfaces.ts`). */
+  boards?: boolean;
   /** False for things that travel (the boats): they don't grow moss on entering Bell Marsh. */
   marshMoss?: boolean;
 };
@@ -237,6 +240,8 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions): MeshStand
       shaded = mix(shaded, vec3(0.17, 0.25, 0.04).mul(lum.add(0.32)), hanging.mul(0.85));
     }
   }
+
+  if (wearTex && opts.boards) shaded = weatheredBoards(shaded);
 
   // Baked vertex AO (`aAo`) darkens crevices & waterline overhangs toward cold deep slate
   if (opts.useVertexAo) {

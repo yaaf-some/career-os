@@ -72,6 +72,7 @@ export async function swapInGlbTrawler(
 
   const paint = createStylizedMaterial({
     marshMoss: false,
+    boards: true,
     baseColor: attribute('color', 'vec3'),
     roughness: 0.9,
     metalness: 0,
