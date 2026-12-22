@@ -9,7 +9,7 @@
 | **3 · Expand the voyage — backlog** | #558 (shipped) extended exploration. #453 sightings and phenomena come after routes read reliably; original concept art before each production asset. #454 sound and #455 tablet coverage are separate. | Compare outward/return time, navigation, refuge and visual cues; run complete voyages in dusk and contrasting weather. Verify silence and Reduce Motion. |
 | **4 · Integrate the career work — backlog** | #573, with #553 always preserved: in-world entry, genuine evidence-backed notes, then a clean editor. Independent D1 work #574 is not a condition for the visual slice. | One supported fit point, one explicit gap, one grounded writing angle; both entrances reach the same working document. No fabricated claims, automatic applying or scoring changes. |
 
-Since December 22, 2026 the iPhone acceptance below is the last step (roadmap S6) and blocks no other stage. The work in hand is roadmap S5.
+Since December 22, 2026 the iPhone acceptance below is the last step (roadmap S6) and blocks no other stage. The next world work is roadmap S8.
 
 ## Stage 1 acceptance
 

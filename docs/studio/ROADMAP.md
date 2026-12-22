@@ -101,31 +101,71 @@ in WebKit, 1440 and 1920; live iPhone testing of the voyage waits for S6.
 S5-09 to S5-12 (the career track) may run beside the look work. S5-09 is a
 one-tap passkey check on the phone, not a test of the game.
 
+The world half (S5-01 to S5-08) finished on December 22, 2026; only the career
+track is left here. The next world work is planned in S8.
+
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
-| S5-01 | Prove Jobs stays one tap away during a cast and when graphics fail | cloud | - | todo | An e2e test opens Jobs during a cast and another opens it with the renderer failed |
-| S5-02 | Let the render scale recover on a 60 Hz screen, so one slow moment no longer leaves the picture blurry ([#549](https://github.com/yaaf-some/career-os/issues/549)) | cloud | - | todo | A unit test steps the governor down and back up at 16.7 ms frames without oscillating; look-dev frames in the PR |
-| S5-03 | The worn look pass: stone, timber, metal, water and sky read old and weathered at all five concept places, with no smooth "play-dough" surfaces | cloud | S5-02 | todo | Concept art beside before and after shots of Last Watch, Sunken Sun, Bell Marsh, Bellwatch and Millhaven, with draw calls and triangles |
-| S5-04 | ⚑ Accept the worn look or send it back | owner | S5-03 | todo | The owner's decision on the S5-03 shots |
-| S5-05 | Replace the leftover plain shapes still seen in normal play (dock milestone crate, lantern, mast and pennant, bottle cork and note, buoy beacons) with kit pieces | cloud | S5-04 | todo | A test finds no primitive geometry on those objects once models load; load-failure fallbacks, the hidden procedural towns included, may stay |
-| S5-06 | Offer trawler designs with a working chimney to replace the placeholder ([#554](https://github.com/yaaf-some/career-os/issues/554)) | cloud | S5-04 | todo | Two or three designs shot side by side in the game |
-| S5-07 | ⚑ Pick the trawler | owner | S5-06 | todo | The owner's pick from the S5-06 shots |
-| S5-08 | Ship the picked trawler | cloud | S5-07 | todo | The picked model is in the game with its source and provenance |
+| S5-01 | Prove Jobs stays one tap away during a cast and when graphics fail | cloud | - | done | An e2e test opens Jobs during a cast and another opens it with the renderer failed |
+| S5-02 | Let the render scale recover on a 60 Hz screen, so one slow moment no longer leaves the picture blurry ([#549](https://github.com/yaaf-some/career-os/issues/549)) | cloud | - | done | A unit test steps the governor down and back up at 16.7 ms frames without oscillating; look-dev frames in the PR |
+| S5-03 | The worn look pass: stone, timber, metal, water and sky read old and weathered at all five concept places, with no smooth "play-dough" surfaces | cloud | S5-02 | done | Concept art beside before and after shots of Last Watch, Sunken Sun, Bell Marsh, Bellwatch and Millhaven, with draw calls and triangles |
+| S5-04 | ⚑ Accept the worn look or send it back | owner | S5-03 | done | The owner's decision on the S5-03 shots |
+| S5-05 | Replace the leftover plain shapes still seen in normal play (dock milestone crate, lantern, mast and pennant, bottle cork and note, buoy beacons) with kit pieces | cloud | S5-04 | done | A test finds no primitive geometry on those objects once models load; load-failure fallbacks, the hidden procedural towns included, may stay |
+| S5-06 | Offer trawler designs with a working chimney to replace the placeholder ([#554](https://github.com/yaaf-some/career-os/issues/554)) | cloud | S5-04 | done | Two or three designs shot side by side in the game |
+| S5-07 | ⚑ Pick the trawler | owner | S5-06 | done | The owner's pick from the S5-06 shots |
+| S5-08 | Ship the picked trawler | cloud | S5-07 | done | The picked model is in the game with its source and provenance |
 | S5-09 | ⚑ Tap "Test the passkey check" in the installed iPhone app ([#459](https://github.com/yaaf-some/career-os/issues/459), ADR-029 stage 1) | owner | - | todo | The owner sees "passed" |
 | S5-10 | ⚑ Add the owner-change routes to the `career-os-step-up` Access app | owner | S5-09 | todo | The Access app covers the paths ADR-029 lists |
 | S5-11 | The Worker refuses owner changes without the passkey re-check ([#459](https://github.com/yaaf-some/career-os/issues/459)) | cloud | S5-10 | todo | Tests cover pass, fail and expired; a failed check fails closed |
 | S5-12 | Profile editor in the Boathouse, and edit any letter line ([#457](https://github.com/yaaf-some/career-os/issues/457)) | cloud | S5-11 | todo | An e2e test edits the profile behind the re-check and a letter line, and both are stored as new versions |
 
-## S6 · Accept the voyage on the iPhone (backlog)
+## S8 · Match the five places to the concept art (backlog)
 
-The last step, after S5. The Mac will be removed at some point: if it is
-gone by then, S6-01 is dropped and the game's stats line on the iPhone
-supplies the numbers.
+The owner saw this plan and its order in the project chat on December 22, 2026
+and answered the sunset question (S8-01). They have not said yes to the stage as a
+whole in words, so it isn't marked active. Its rows are built as draft PRs meanwhile:
+S8-02 is [#687](https://github.com/yaaf-some/career-os/pull/687), S8-03 is
+[#688](https://github.com/yaaf-some/career-os/pull/688), and S8-06 is being built.
+
+All five places are in the world. Compared with the concept boards in
+`docs/design/art-references` on December 22, 2026 (S5-03 shots and the Mac set):
+
+- **Sunken Sun:** Furthest off. The village sits on top of a grey rock with no quay at the water; the coral headland and cypresses are missing, the umbrella pines hardly show, and dusk is grey-brown instead of coral.
+- **Last Watch:** Well short. One cottage and a lighthouse, where the board has a hillside of cottages, lit steps, and sheds on a pier.
+- **Millhaven:** Partly there. The crane, boatyard shed and wheel exist, but the shore is short, has one arched shed instead of two, and the red wheel is lost against a bare grey rock.
+- **Bellwatch:** Close. Missing the long lamp reflections.
+- **Bell Marsh:** Close. No model work planned.
+
+Every place also lacks the broken amber lamp light on the water that all four
+boards show: today only the two town landings have it, close in.
+
+How the rows run: build in a cloud thread with the studio kits, then take the
+shots on the owner's Mac ([shots runbook](../runbooks/shots.md)) before the PR
+is marked ready. Rows with `-` under Needs wait on no other row and touch separate
+layouts, so two can run at once. None of them edits the trawler. The wear stays
+at the accepted strength (0.65) and no texture may visibly repeat. All models
+together stay under the 2,000 KB budget (1,009 KB today).
 
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
-| S6-01 | Measure one named build on the Mac's Safari with the real GPU: time to steering, time to Jobs, frame p50 and p95 over ten minutes | mac | S5-02, S5-04 | todo | A dated measurement note in `docs/research` with the build SHA |
-| S6-02 | ⚑ Play the voyage on the iPhone and accept or send it back | owner | S5-01, S5-02, S5-05, S5-08 | todo | The owner's recorded run and decision on #547 |
+| S8-01 | ⚑ Choose how far the coral sunset goes. Owner, December 22, 2026: "Yes coral around sunken sun". The rest of the bay keeps its dreary dusk | owner | - | done | The owner's choice is quoted here |
+| S8-02 | Sunken Sun meets the sea: a coral headland, a stone quay with arches at the waterline, umbrella pines and cypresses, as kit pieces (Sculta and Hullyeah through `scripts/assets/build.sh`) | cloud | - | todo | `landmarkClearance.test.ts` also proves the quay stands at the waterline and joins the village stairs; hull contact works at the quay; the new triangle cap is written in `kits.md`; concept beside before and after shots, day and dusk |
+| S8-03 | Last Watch becomes a hillside settlement: more cottages at different heights, lamps up the stair, and two sheds on a short pier, reusing the Bellwatch and Millhaven kits before modelling anything new | cloud | - | todo | A layout test finds at least four cottages and two pier sheds, all clear of the rock and reachable from the stair; the Bellwatch landing stays navigable; the new triangle cap is written in `kits.md`; concept beside before and after shots, day and storm |
+| S8-04 | Lamp light on the water: broken amber paths under the lit windows of all five places from dusk to dawn, in the existing three.js TSL ocean shader | cloud | - | todo | A unit test finds a light path for each place and none by day; no added draw calls; no repeating pattern in shots taken near and far; both WebGPU and WebGL2 checked |
+| S8-05 | Millhaven as the larger working shore: a longer pier, a second arched shed, a fish shed with its awning, and the red wheel standing clear of the rock behind it, from the existing kit | cloud | - | todo | A layout test finds both arched sheds and a longer quay than today, within `TOWN_BUDGET`; the public berth stays navigable; the wheel reads red in the portrait shot; concept beside before and after shots |
+| S8-06 | Coral sunset around Sunken Sun only (S8-01), in the existing sky, fog and light shaders | cloud | S8-01, S8-02 | todo | Dusk shots of Sunken Sun beside its board, and of the other four places unchanged; the change fades in and out while sailing with no visible edge |
+| S8-07 | One full Mac set of the finished world: each place beside its board, by day and dusk, at iPhone portrait, 1440 and 1920 (`apps/web/scripts/shots.mjs`) | mac | S8-02, S8-03, S8-04, S8-05, S8-06 | todo | One comparison sheet with draw calls and triangles, and no console errors |
+| S8-08 | ⚑ Accept the five places or send one back | owner | S8-07 | todo | The owner's decision on the S8-07 sheet |
+
+## S6 · Accept the voyage on the iPhone (backlog)
+
+The last step, after S5 and S8. If the Mac is ever unavailable, S6-01 is
+dropped and the game's stats line on the iPhone supplies the numbers.
+
+| ID | Task | Pool | Needs | Status | Done when |
+|----|------|------|-------|--------|-----------|
+| S6-01 | Measure one named build on the Mac's Safari with the real GPU: time to steering, time to Jobs, frame p50 and p95 over ten minutes | mac | S5-02, S5-04, S8-08 | todo | A dated measurement note in `docs/research` with the build SHA |
+| S6-02 | ⚑ Play the voyage on the iPhone and accept or send it back | owner | S5-01, S5-02, S5-05, S5-08, S8-08 | todo | The owner's recorded run and decision on #547 |
 
 ## S7 · Wheelhouse, on hold (backlog)
 
