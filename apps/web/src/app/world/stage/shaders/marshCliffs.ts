@@ -1,5 +1,5 @@
 import manifest from '@career-os/assets/manifest.json';
-import { attribute } from 'three/tsl';
+import { attribute, float, positionGeometry, positionLocal, sin, vec3 } from 'three/tsl';
 import {
   type BufferGeometry,
   DoubleSide,
@@ -42,6 +42,20 @@ const hash = (n: number) => {
 const WALL_BEARING = 3.3;
 const WALL_SPREAD = 0.95;
 
+/** Western cascades: [bearing from the bay centre, half width, height they start at]. */
+export const FALLS: readonly (readonly [number, number, number])[] = [
+  [3.42, 2.1, 20],
+  [3.12, 1.1, 14],
+  [3.82, 1.7, 18],
+];
+
+/** True where a drape would hang across one of the falls. */
+const inFall = (x: number, z: number) =>
+  FALLS.some(([bearing, width]) => {
+    const across = x * Math.sin(bearing) - z * Math.cos(bearing);
+    return x * Math.cos(bearing) + z * Math.sin(bearing) > 0 && Math.abs(across) < width + 1;
+  });
+
 const offBearing = (x: number, z: number) => {
   const d = Math.atan2(z, x) - WALL_BEARING;
   return Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
@@ -62,7 +76,7 @@ function hang(top: Vector3, down: Vector3, front: Vector3, width: number, length
 export function lipDrapes(lips: readonly Lip[], limit = 46): Drape[] {
   const out: Drape[] = [];
   const order = lips
-    .filter((l) => l.y > 3 && offBearing(l.x, l.z) < WALL_SPREAD)
+    .filter((l) => l.y > 3 && offBearing(l.x, l.z) < WALL_SPREAD && !inFall(l.x, l.z))
     .map((lip, i) => ({ lip, key: hash(i) }))
     .sort((a, b) => a.key - b.key);
   for (const { lip, key } of order) {
@@ -78,7 +92,7 @@ export function lipDrapes(lips: readonly Lip[], limit = 46): Drape[] {
       .multiplyScalar(Math.max(0, out0) / drop)
       .setY(-1);
     const length = Math.min(lip.y - 0.8, 1.6 + hash(out.length + 40) ** 2 * 7);
-    const width = Math.min(3, Math.max(1.3, lip.width * (0.6 + key)));
+    const width = Math.min(3.6, Math.max(1.7, lip.width * (0.8 + key)));
     out.push({ top, matrix: hang(top, down, inward, width, length), variant: out.length % 2 ? 1 : 0 });
   }
   return out;
@@ -189,6 +203,7 @@ type Uniforms = {
   uDay: Node<'float'>;
   uSunDir: Node<'vec3'>;
   uSkyHor: Node<'color'>;
+  uTime: Node<'float'>;
   brushTex: Texture;
 };
 
@@ -241,6 +256,13 @@ export async function loadMarshKit(
     marshMoss: false,
     side: DoubleSide,
   });
+  // The hems stir in the wind; the lip stays put. After dark the moss keeps a little of its own colour.
+  const hem = positionGeometry.y.negate().max(0);
+  const gust = sin(u.uTime.mul(0.9).add(positionLocal.x.mul(0.7)).add(positionLocal.z.mul(0.5)));
+  material.positionNode = positionLocal.add(vec3(0, 0, gust.mul(hem).mul(0.12)));
+  material.emissiveNode = attribute('color', 'vec3')
+    .mul(vec3(0.55, 0.8, 0.75))
+    .mul(float(1).sub(u.uDay).mul(0.22));
 
   const instanced = (geo: BufferGeometry, mat: MeshStandardNodeMaterial, matrices: readonly Matrix4[]) => {
     const mesh = new InstancedMesh(geo, mat, matrices.length);
@@ -261,16 +283,26 @@ export async function loadMarshKit(
   ledgeGeo.setAttribute('aAo', new Float32BufferAttribute(ao, 1));
   ledgeGeo.setAttribute('aMoss', new Float32BufferAttribute(moss, 1));
 
+  // Faceted normals make each hank a hard strip. One soft normal lets a clump shade as a mass.
+  const drapeGeo = (name: string) => {
+    const geo = part(name);
+    const soft = new Vector3(0, 0.45, 1).normalize();
+    const normals = new Float32Array(geo.getAttribute('position').count * 3);
+    for (let i = 0; i < normals.length; i += 3) soft.toArray(normals, i);
+    geo.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+    return geo;
+  };
+
   return {
     material,
     meshes: [
       instanced(
-        part('drape_a'),
+        drapeGeo('drape_a'),
         material,
         drapes.filter((d) => d.variant === 0).map((d) => d.matrix),
       ),
       instanced(
-        part('drape_b'),
+        drapeGeo('drape_b'),
         material,
         drapes.filter((d) => d.variant === 1).map((d) => d.matrix),
       ),

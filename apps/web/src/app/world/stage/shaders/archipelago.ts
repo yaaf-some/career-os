@@ -44,7 +44,7 @@ import {
   MOUTH_HALF_ANGLE,
   SETTINGS_TOWN,
 } from '../engine/sdf';
-import { type Lip, lipDrapes, loadMarshKit, marshLedges, moundDrapes } from './marshCliffs';
+import { FALLS, type Lip, lipDrapes, loadMarshKit, marshLedges, moundDrapes } from './marshCliffs';
 import { MARSH_ZONE } from './marshZone';
 import { loadPineGeometry } from './pinesGlb';
 import { seeThrough } from './seeThrough';
@@ -681,7 +681,34 @@ export function createArchipelago(
     .mul(fan)
     .mul(billows);
   const cascade = clamp(flow.add(spray), 0, 1).mul(north);
-  const falls = mix(rock, vec3(0.52, 0.62, 0.68), cascade);
+  // Western cascades behind the marsh: the same broken water, laid along three bearings.
+  const westFlow = FALLS.reduce<Node<'float'>>((sum, [bearing, halfWidth, top]) => {
+    const across = x
+      .mul(Math.sin(bearing))
+      .sub(z.mul(Math.cos(bearing)))
+      .add(sin(wy.mul(0.42).add(bearing)).mul(0.35))
+      .add(grain.mul(0.8));
+    const facing = smoothstep(36, 41, x.mul(Math.cos(bearing)).add(z.mul(Math.sin(bearing))));
+    const spread = smoothstep(5, 0, wy).mul(0.9).add(1);
+    const sheet = smoothstep(spread.mul(halfWidth), 0.05, abs(across))
+      .mul(smoothstep(top, top - 3, wy.add(grain.mul(3))))
+      .mul(
+        sin(across.mul(15).add(wy.mul(0.85)).add(uTime.mul(3.2)))
+          .mul(0.24)
+          .add(0.74),
+      )
+      .mul(smoothstep(0, 1.1, wy));
+    const foot = smoothstep(halfWidth * 3, 0, abs(across))
+      .mul(smoothstep(4.5, 0.2, wy))
+      .mul(
+        grain
+          .mul(3)
+          .add(sin(uTime.mul(0.9).add(wy.mul(2))).mul(0.15))
+          .add(0.7),
+      );
+    return sum.add(sheet.add(foot).mul(facing));
+  }, float(0));
+  const falls = mix(mix(rock, vec3(0.52, 0.62, 0.68), cascade), vec3(0.7, 0.83, 0.85), clamp(westFlow, 0, 1));
 
   // Paint low banks of cold spray on opaque rock, avoiding transparent fog planes.
   const range = length(cameraPosition.sub(positionWorld));
@@ -709,6 +736,10 @@ export function createArchipelago(
       useVertexAo: true,
     }),
   );
+  // Night and storm swallow the marsh wall. Let its stone, moss and water hold a faint cold light.
+  cliffMat.emissiveNode = cliffColorNode
+    .mul(vec3(0.5, 0.76, 0.82))
+    .mul(float(1).sub(uDay).mul(marshWall).mul(0.2));
 
   const islandMeshes = new Map<string, Mesh>();
   for (const isl of BAY_ISLANDS) {
@@ -1221,7 +1252,7 @@ export function createArchipelago(
       .then(({ loadLastWatch }) => loadLastWatch())
       .then((model) => addSite(model, rise))
       .catch((err: unknown) => console.warn('Last Watch did not load', err));
-  void loadMarshKit(drapes, ledges.matrices, cliffMat, { uDay, uSunDir, uSkyHor, brushTex })
+  void loadMarshKit(drapes, ledges.matrices, cliffMat, { uDay, uSunDir, uSkyHor, uTime, brushTex })
     .then(({ meshes, material }) => {
       if (gone) return;
       material.maskNode = visible;
