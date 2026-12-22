@@ -15,7 +15,7 @@ export const CORAL_CLIFF = { x: 50, z: 8, inner: 16, outer: 36, wall: 42 } as co
 export const CORAL_FROM_AFAR = 0.35;
 /** The low sun: flat bearing (east, a little north) and height, in radians. It sits on the cliff rim
  * to the left of the lantern, where an upright phone can see it. */
-export const CORAL_SUN = { bearing: 0.14, elevation: 0.255, radius: 0.045 } as const;
+export const CORAL_SUN = { bearing: -0.15, elevation: 0.288, radius: 0.05 } as const;
 
 /** 1 near the village, easing to 0 at `outer` with no step at either end. */
 export function coralReach(x: number, z: number, range: { inner: number; outer: number }): number {
