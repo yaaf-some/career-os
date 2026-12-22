@@ -56,7 +56,7 @@ import {
 } from './marshCliffs';
 import { MARSH_ZONE } from './marshZone';
 import { loadPineGeometry } from './pinesGlb';
-import { seeThrough } from './seeThrough';
+import { seeThrough, seeThroughFade } from './seeThrough';
 import { createStylizedMaterial } from './stylizedMaterial';
 import { BEACON, buildWaterfront, buildWaterwheel, CHIMNEYS, WHEEL } from './waterfront';
 import { weatheredStone } from './wornSurfaces';
@@ -996,7 +996,8 @@ export function createArchipelago(
     .mul(softEdge)
     .mul(0.3)
     .mul(smoothstep(0.3, 0.68, tear).mul(1.2).add(0.2))
-    .mul(mix(float(1), bankStrength, lowBank));
+    .mul(mix(float(1), bankStrength, lowBank))
+    .mul(seeThroughFade(uBoatPos));
   puffMat.colorNode = mix(
     uSkyHor.rgb.mul(vec3(0.58, 0.64, 0.68)),
     vec3(0.48, 0.54, 0.56),
@@ -1078,11 +1079,11 @@ export function createArchipelago(
     bhWinMat,
     offWinMat,
     pennantMat,
-    puffMat,
   ]) {
     material.maskNode = visible;
     material.maskShadowNode = clearOfEye;
   }
+  puffMat.maskNode = clearOfEye; // its window is the soft fade in `opacityNode`
   const pennant = new Mesh(trackGeo(new ConeGeometry(0.12, 0.3, 3)), pennantMat);
   pennant.rotation.z = -Math.PI / 2;
   pennant.position.set(0.14, 0.74, 0);
