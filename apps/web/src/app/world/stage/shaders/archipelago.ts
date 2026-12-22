@@ -237,6 +237,25 @@ export function buildSculptedIslandGeometry(isl: IslandDisk): BufferGeometry {
 
 type PineSpot = [number, number, number, number];
 
+/** `aSpill`: how much window or lamp light reaches each vertex, from the nearest glowing triangles. */
+export function bakeSpill(paint: BufferGeometry, glow: BufferGeometry, reach = 0.9) {
+  const lamps = glow.getAttribute('position');
+  const at = paint.getAttribute('position');
+  const spill = new Float32Array(at.count);
+  for (let i = 0; i < at.count; i++) {
+    let near = reach * reach;
+    for (let j = 0; j < lamps.count; j += 3) {
+      const d =
+        (at.getX(i) - lamps.getX(j)) ** 2 +
+        (at.getY(i) - lamps.getY(j)) ** 2 +
+        (at.getZ(i) - lamps.getZ(j)) ** 2;
+      if (d < near) near = d;
+    }
+    spill[i] = (1 - Math.sqrt(near) / reach) ** 2;
+  }
+  paint.setAttribute('aSpill', new BufferAttribute(spill, 1));
+}
+
 function lipBetween(a: TriVert, b: TriVert, footA: TriVert, footB: TriVert): Lip {
   return {
     x: (a.x + b.x) / 2,
@@ -571,6 +590,7 @@ export type ArchipelagoRig = {
   dockFittings: { crate: Mesh; lantern: Mesh; mast: Mesh; pennant: Mesh };
   dockPaint: MeshStandardNodeMaterial;
   lighthouseBeamPivot: Group;
+  watchBeamPivot: Group;
   winMat: MeshBasicNodeMaterial;
   setBuildingGlow: (opts: {
     lighthouse: number;
@@ -790,8 +810,14 @@ export function createArchipelago(
     [-26.1, 3.65, 5.9, 1.28],
     [-18.0, 3.1, 26.0, 1.12],
     [-17, 6.4, -32, 1.36],
-    [-12.6, 3.18, -29, 1.3],
-    [-13.6, 3.17, -29.3, 1.1],
+    // Last Watch's firs, climbing the rock behind the hamlet.
+    [-15.7, 6.3, -29.4, 1.3],
+    [-14.9, 6.3, -30.0, 1.7],
+    [-14.1, 6.4, -30.5, 1.35],
+    [-14.5, 6.55, -31.4, 1.9],
+    [-15.8, 6.65, -30.9, 1.15],
+    [-13.3, 5.5, -31.5, 1.4],
+    [-16.2, 6.3, -28.9, 1.0],
     [11.6, 1.64, -29.5, 1.4],
     [12.8, 1.64, -29, 1.15],
     [10.6, 1.64, -30.3, 0.92],
@@ -941,6 +967,10 @@ export function createArchipelago(
   const lighthouseBeamPivot = new Group();
   lighthouseBeamPivot.position.set(...BEACON);
   settingsGroup.add(lighthouseBeamPivot);
+  // Last Watch's lantern, placed once its model loads; the scene hangs a second beam on it.
+  const watchBeamPivot = new Group();
+  watchBeamPivot.visible = false;
+  scene.add(watchBeamPivot);
 
   // --- Town 2: Millhaven (East Cove: Boathouse + Harbour Office + Timber Dock + Milestones) ---
   const contentGroup = new Group();
@@ -1207,6 +1237,7 @@ export function createArchipelago(
     sunken = false,
     yaw = 0,
     scale = 1,
+    lit = false,
   ) {
     const { far } = model;
     const geometries = [model.paint, model.glow, far.paint, far.glow];
@@ -1219,7 +1250,26 @@ export function createArchipelago(
     group.rotation.y = yaw;
     group.scale.setScalar(scale);
     let mat = townPaint;
-    if (sunken) {
+    if (lit) {
+      // Lamp and window light caught on the walls and roofs around them, plus a little cool fill, so
+      // the dark houses keep their shapes on a small screen. Baked per vertex: no lights, no draws.
+      bakeSpill(model.paint, model.glow);
+      bakeSpill(far.paint, far.glow);
+      mat = createStylizedMaterial({
+        ...stylizedOpts,
+        baseColor: attribute('aPaint', 'vec3'),
+        brushStrength: 0.56,
+        roughness: 0.8,
+        useVertexAo: true,
+        boards: true,
+      });
+      const night = float(1).sub(smoothstep(float(0.35), float(0.9), uDay).mul(0.85));
+      const warm = vec3(1.0, 0.56, 0.24).mul(attribute('aSpill', 'float')).mul(night).mul(0.38);
+      mat.emissiveNode = (mat.colorNode as Node<'vec3'>).mul(warm.mul(5).add(vec3(0.1, 0.13, 0.17)));
+      mat.maskNode = visible;
+      mat.maskShadowNode = clearOfEye;
+      late.mats.push(mat);
+    } else if (sunken) {
       const paint = attribute('aPaint', 'vec3');
       mat = createStylizedMaterial({
         ...stylizedOpts,
@@ -1268,7 +1318,13 @@ export function createArchipelago(
   if (rise)
     void import('./landmarks')
       .then(({ loadLastWatch }) => loadLastWatch())
-      .then((model) => addSite(model, rise))
+      .then((model) => {
+        addSite(model, rise, false, 0, 1, true);
+        if (gone || !model.beacon) return;
+        const [x, y, z] = model.beacon;
+        watchBeamPivot.position.set(rise.x + x, rise.height + y, rise.z + z);
+        watchBeamPivot.visible = true;
+      })
       .catch((err: unknown) => console.warn('Last Watch did not load', err));
   void loadMarshKit(drapes, ledges.matrices, cliffMat, { uDay, uSunDir, uSkyHor, uTime, brushTex })
     .then(({ meshes, material }) => {
@@ -1381,6 +1437,7 @@ export function createArchipelago(
     dockFittings: { crate: crateMesh, lantern: crateLantern, mast, pennant },
     dockPaint: townPaint,
     lighthouseBeamPivot,
+    watchBeamPivot,
     winMat,
     setBuildingGlow: (o) => {
       uLighthouseLit.value = o.lighthouse;

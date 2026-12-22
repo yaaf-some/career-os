@@ -43,7 +43,11 @@ export async function checkLandmarkClearance(
     const kit = readKit(bytes[id], MeshoptDecoder);
     for (const placement of placements) {
       // Footings, terrace walls and piles deliberately seat into the supporting rock.
-      if (!/^(house_|bell_tower|lighthouse|keeper|villa|high_house|belfry|loggia)/.test(placement.piece))
+      if (
+        !/^(house_|bell_tower|lighthouse|keeper|cottage_|shed_|villa|high_house|belfry|loggia)/.test(
+          placement.piece,
+        )
+      )
         continue;
       for (const piece of new Set([placement.piece, placement.far])) {
         if (!piece) continue;
