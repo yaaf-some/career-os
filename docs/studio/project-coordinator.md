@@ -121,7 +121,7 @@ Usage is the studio's real budget, so pick the cheapest model that does the job 
   longer needs the Mac.
 - Wheelhouse (`apps/wheelhouse`): the foreman's hut that shows the studio's state; it should feel
   like a dock worker managing the project, fun to use, not a static page. Open note from the
-  owner: the edge lights are overdone and should be toned down. Row S0-11 moves its board onto
-  the Studio status issue.
+  owner: the edge lights are overdone and should be toned down. Wheelhouse work is on hold (owner,
+  December 22); its board row is S7-01.
 - A weekly frontier scan ran in Duet on Mondays. It does not carry over; recreate it as a
   scheduled task in the Project if the owner wants it.

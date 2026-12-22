@@ -145,7 +145,7 @@ A Claude Code Project can take the coordinator's place instead of the loop below
 
 The owner stops using Claude Duet on January 8, 2027, on cost. From then
 the studio runs on GitHub, the owner's Mac and his existing Pro and Plus
-plans, with no chat in the middle. Roadmap task S0-12 is the cutover.
+plans, with no chat in the middle. The Claude Code Project above took over in December 2026.
 
 | Job | Until Jan 8 (Duet) | From Jan 8 |
 |-----|--------------------|------------|

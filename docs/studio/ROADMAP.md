@@ -32,57 +32,55 @@ How to read a row:
 
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
-| S0-01 | ⚑ Approve this operating model and land its PR | owner | - | todo | The operating-model PR is merged |
+| S0-01 | ⚑ Approve this operating model and land its PR | owner | - | done | The operating-model PR is merged |
 | S0-02 | ⚑ Switch on Codex automatic code review for career-os in ChatGPT's code review settings | owner | - | todo | A new PR shows a review from Codex |
-| S0-03 | Land the studio playbook (local commit 6803c31 on the Mac) with the Duet credit line corrected and the six Dec 20 frontier-scan findings logged | mac | S0-01 | todo | `docs/studio/waterline-studio-playbook.md` is on main with both fixes |
-| S0-04 | Reopen the toolchain survey from draft #582 through the Agent PR workflow, rebased on main | cloud | S0-01 | todo | The survey is merged and #582 is closed |
-| S0-05 | Record the Godot verdict (slim web build 3.7 MB, over the 3 MB bar: stay on Three.js) in `docs/research` and close draft #584 | cloud | - | todo | The verdict doc is merged and #584 is closed |
-| S0-06 | ⚑ Decide Babylon.js against Three.js from the `?bench=1` pages: Mac Safari numbers from the agents, iPhone run by the owner | owner | - | todo | An ADR with both runs and the decision is merged |
-| S0-07 | Finish the native iPhone engine test (Bevy, then Godot, then Unity) and write up size, frame times and build steps | mac | - | todo | A results doc in `docs/research` is merged |
-| S0-08 | Make the timing-sensitive e2e tests deterministic (controlled clock instead of wall time) so flakes don't stop the loop | cloud | S0-01 | todo | The e2e job passes on five reruns of the same commit |
+| S0-03 | Land the studio playbook (local commit 6803c31 on the Mac) with the Duet credit line corrected and the six Dec 20 frontier-scan findings logged | mac | S0-01 | done | `docs/studio/waterline-studio-playbook.md` is on main with both fixes |
+| S0-04 | Reopen the toolchain survey from draft #582 through the Agent PR workflow, rebased on main | cloud | S0-01 | done | The survey is merged and #582 is closed |
+| S0-05 | Record the Godot verdict (slim web build 3.7 MB, over the 3 MB bar: stay on Three.js) in `docs/research` and close draft #584 | cloud | - | done | The verdict doc is merged and #584 is closed |
+| S0-06 | Babylon.js against Three.js: settled without the bench run, three.js stays | owner | - | dropped | An ADR with both runs and the decision is merged |
+| S0-07 | Native iPhone engine test: not needed now; web app first, a native app last as an experiment | mac | - | dropped | A results doc in `docs/research` is merged |
+| S0-08 | Make the timing-sensitive e2e tests deterministic (controlled clock instead of wall time) so flakes don't stop the loop | cloud | S0-01 | done | The e2e job passes on five reruns of the same commit |
 | S0-09 | Read the last 50 merged PRs for bugs that came back and add any missing ones to REVIEW.md | cloud | S0-01 | todo | REVIEW.md lists them with the PR numbers |
 | S0-10 | ⚑ After one week of the loop, review it: merges, reverts, review catches, pool usage; decide whether to widen what merges without the owner | owner | S0-01 | todo | A dated note in this file with the decision |
-| S0-11 | Feed the Wheelhouse board from the board JSON in the Studio status issue instead of the Duet artifact store | cloud | S0-01 | todo | An e2e test with a fixture issue body shows the same jobs on the hut's chalk board, and the deployed hut shows the live issue |
-| S0-12 | ⚑ Cut over from Duet by January 8, 2027: run `scripts/loop.sh --coordinate-only` once on the Mac, then `scripts/loop.sh --pool mac,cloud`, subscribe to the Studio status issue in the GitHub app, and answer one decision there | owner | S0-01, S0-11 | todo | A decision answered on the issue lands as a roadmap PR and one task from the Mac loop is merged, before Jan 8 |
+| S0-11 | On hold (owner, Dec 22): the Wheelhouse board moved to S7-01 | cloud | S0-01 | dropped | An e2e test with a fixture issue body shows the same jobs on the hut's chalk board, and the deployed hut shows the live issue |
+| S0-12 | Cut over from Duet: replaced by the Claude Code Project coordinator (#670) | owner | S0-01, S0-11 | dropped | A decision answered on the issue lands as a roadmap PR and one task from the Mac loop is merged, before Jan 8 |
 
-## S1 · Prove one Bellwatch voyage (active)
+## S1 · Prove one Bellwatch voyage (done)
 
-The gate is [#547](https://github.com/yaaf-some/career-os/issues/547) and
-the acceptance list in
-[waterline-roadmap.md](../design/waterline-roadmap.md#stage-1-acceptance).
-Stage-wide limits: reuse existing geometry, one short route, Three.js with
-the WebGL2 fallback, no new gameplay systems, nothing touches production.
+Closed on December 22, 2026. The voyage is built and tested in the browser.
+The iPhone acceptance on [#547](https://github.com/yaaf-some/career-os/issues/547)
+moved to S6, at the end, and no longer blocks later stages.
 
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
-| S1-01 | Keep every eligible job one tap away, even when graphics fail or during a cast ([#553](https://github.com/yaaf-some/career-os/issues/553)) | cloud | - | todo | Acceptance tests pass for Jobs by keyboard without a cast, Jobs during a cast and Jobs with the renderer failed |
-| S1-02 | Give the trawler momentum through a turn and a believable stop ([#552](https://github.com/yaaf-some/career-os/issues/552)) | cloud | - | todo | An e2e test steers a sharp turn and a stop with a controlled clock and checks heading and speed curves; verify shots at 390, 1440 and 1920 |
-| S1-03 | A forgiving fishing loop: read the water, miss, retry, catch ([#555](https://github.com/yaaf-some/career-os/issues/555)) | cloud | S1-01 | todo | An e2e test completes an intentional miss, a retry and a catch, then finds the same job in the Logbook; no "dialog opened" proxy |
-| S1-04 | Compose a readable dusk departure and measure the renderer ([#549](https://github.com/yaaf-some/career-os/issues/549)) | cloud | - | todo | `lookdev:snap` frames for the departure in the PR, no black flashes, renderer and render scale shown in the stats line |
-| S1-05 | Measure one named build on the Mac's Safari with the real GPU: time to steering, time to Jobs, frame p50 and p95 over ten minutes | mac | S1-01, S1-02, S1-03, S1-04 | todo | A dated measurement note in `docs/research` with the build SHA |
-| S1-06 | ⚑ Play the voyage on the iPhone and accept or send back Stage 1 | owner | S1-05 | todo | The owner's recorded run and decision on #547 |
+| S1-01 | Jobs one tap away: shipped in #546; the two missing checks moved to S5-01 | cloud | - | dropped | Acceptance tests pass for Jobs by keyboard without a cast, Jobs during a cast and Jobs with the renderer failed |
+| S1-02 | Give the trawler momentum through a turn and a believable stop ([#552](https://github.com/yaaf-some/career-os/issues/552)) | cloud | - | done | An e2e test steers a sharp turn and a stop with a controlled clock and checks heading and speed curves; verify shots at 390, 1440 and 1920 |
+| S1-03 | A forgiving fishing loop: read the water, miss, retry, catch ([#555](https://github.com/yaaf-some/career-os/issues/555)) | cloud | S1-01 | done | An e2e test completes an intentional miss, a retry and a catch, then finds the same job in the Logbook; no "dialog opened" proxy |
+| S1-04 | Readable departure: no rendering failure reproduced (#648); the blur it found moved to S5-02 | cloud | - | dropped | `lookdev:snap` frames for the departure in the PR, no black flashes, renderer and render scale shown in the stats line |
+| S1-05 | Mac Safari measurement: moved to S6-01 | mac | S1-01, S1-02, S1-03, S1-04 | dropped | A dated measurement note in `docs/research` with the build SHA |
+| S1-06 | ⚑ iPhone acceptance: moved to the end, S6-02 | owner | S1-05 | dropped | The owner's recorded run and decision on #547 |
 
-## S2 · Build the approved landmarks (blocked by S1)
+## S2 · Build the approved landmarks (done)
 
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
-| S2-01 | Bellwatch entirely on tidal pilings ([#576](https://github.com/yaaf-some/career-os/issues/576)) | cloud | S1-06 | todo | Matched concept and game shots offshore and dockside at play size, phone cost recorded |
-| S2-02 | ⚑ Swap the game trawler for the approved steam trawler with a working chimney ([#554](https://github.com/yaaf-some/career-os/issues/554)); the Blender version read as too CG, so the owner picks the model from side-by-side shots | mac | S2-01 | todo | The owner picks a model; it ships as one optimized GLB with its source and provenance |
-| S2-03 | Millhaven's broad working coast and public berth ([#575](https://github.com/yaaf-some/career-os/issues/575)) | cloud | S2-02 | todo | Real approach and return, collision and hull contact, phone cost recorded |
-| S2-04 | Sea props kit on by default (can buoy, flotsam, markers), replacing the lathe buoy and bottle ([#593](https://github.com/yaaf-some/career-os/pull/593)) | mac | S2-03 | todo | The `?props=sea` flag is gone and the kit shows in every preset |
-| S2-05 | The catch: a fish kit (silver school, gilded fish, a few species) in place of the stretched octahedron | mac | S2-04 | todo | Fish read as fish at play size and the school stays one draw call |
-| S2-06 | The leviathan: a segmented body with a head and fins in place of the octahedron chain | mac | S2-05 | todo | The body keeps its glow and dusk opacity and reads as one creature |
-| S2-07 | Other boats: a rowing skiff, a ferry and a moored fleet for the towns | mac | S2-02 | todo | Three hulls in the towns, one atlas each, under budget |
-| S2-08 | Docks and piers: plank, post and ladder kit replacing the extruded dock | mac | S2-01 | todo | Bellwatch and Millhaven berths use the kit |
-| S2-09 | Millhaven buildings and dressing: houses, sheds, crates, nets and barrels beyond the current kit | mac | S2-03 | todo | No box or cylinder primitives left in `waterfront.ts` |
-| S2-10 | Island dressing: pines, rock clusters and the lighthouse in place of the generated pine and faceted rock geometry | mac | S2-04 | todo | Pines and rocks come from the kit and the cove cliffs keep their silhouette |
+| S2-01 | Bellwatch entirely on tidal pilings ([#576](https://github.com/yaaf-some/career-os/issues/576)) | cloud | S1-06 | done | Matched concept and game shots offshore and dockside at play size, phone cost recorded |
+| S2-02 | Steam trawler: a GLB shipped in #600; the design is still undecided, moved to S5-05 | mac | S2-01 | dropped | The owner picks a model; it ships as one optimized GLB with its source and provenance |
+| S2-03 | Millhaven's broad working coast and public berth ([#575](https://github.com/yaaf-some/career-os/issues/575)) | cloud | S2-02 | done | Real approach and return, collision and hull contact, phone cost recorded |
+| S2-04 | Sea props kit on by default (can buoy, flotsam, markers), replacing the lathe buoy and bottle ([#593](https://github.com/yaaf-some/career-os/pull/593)) | mac | S2-03 | done | The `?props=sea` flag is gone and the kit shows in every preset |
+| S2-05 | The catch: a fish kit (silver school, gilded fish, a few species) in place of the stretched octahedron | mac | S2-04 | done | Fish read as fish at play size and the school stays one draw call |
+| S2-06 | The leviathan: a segmented body with a head and fins in place of the octahedron chain | mac | S2-05 | done | The body keeps its glow and dusk opacity and reads as one creature |
+| S2-07 | Other boats: a rowing skiff, a ferry and a moored fleet for the towns | mac | S2-02 | done | Three hulls in the towns, one atlas each, under budget |
+| S2-08 | Docks and piers: plank, post and ladder kit replacing the extruded dock | mac | S2-01 | done | Bellwatch and Millhaven berths use the kit |
+| S2-09 | Millhaven dressing: the kit town shipped; primitive cleanup moved to S5-04 | mac | S2-03 | dropped | No box or cylinder primitives left in `waterfront.ts` |
+| S2-10 | Island dressing: pines, rock clusters and the lighthouse in place of the generated pine and faceted rock geometry | mac | S2-04 | done | Pines and rocks come from the kit and the cove cliffs keep their silhouette |
 
 ## S3 · Expand the voyage (backlog)
 
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
-| S3-01 | Distance from the two towns carries the voyage from shallows to abyss ([#558](https://github.com/yaaf-some/career-os/issues/558)) | cloud | S2-03 | todo | Outward and return times and navigation cues compared in a recorded run |
-| S3-02 | ⚑ The mood of WaterLine and the two towns: dawn, dusk, rough weather ([#572](https://github.com/yaaf-some/career-os/issues/572)) | cloud | S2-03 | todo | Complete voyages in each condition, owner picks the look |
+| S3-01 | Distance from the two towns carries the voyage from shallows to abyss ([#558](https://github.com/yaaf-some/career-os/issues/558)) | cloud | S2-03 | done | Outward and return times and navigation cues compared in a recorded run |
+| S3-02 | Mood pass (#572): closed as superseded; the look is now S5-03 | cloud | S2-03 | dropped | Complete voyages in each condition, owner picks the look |
 | S3-03 | Rare delights: sightings and phenomena ([#453](https://github.com/yaaf-some/career-os/issues/453)) | cloud | S3-01 | todo | Original concept art approved before each production asset |
 | S3-04 | Sound ([#454](https://github.com/yaaf-some/career-os/issues/454)) | cloud | S3-01 | todo | Silence and Reduce Motion paths verified |
 | S3-05 | iPad layout ([#455](https://github.com/yaaf-some/career-os/issues/455)) | cloud | S3-01 | todo | Verify shots at iPad sizes in the PR |
@@ -91,5 +89,42 @@ the WebGL2 fallback, no new gameplay systems, nothing touches production.
 
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
-| S4-01 | Job search, Logbook and usable documents ([#573](https://github.com/yaaf-some/career-os/issues/573)) | cloud | S1-06 | todo | One supported fit point, one explicit gap, one grounded writing angle; both entrances reach the same document |
-| S4-02 | Measure Jobs list reads on local D1 ([#574](https://github.com/yaaf-some/career-os/issues/574)) | cloud | - | todo | A measurement note with the query plan and timings |
+| S4-01 | Job search, Logbook and usable documents ([#573](https://github.com/yaaf-some/career-os/issues/573)) | cloud | - | todo | One supported fit point, one explicit gap, one grounded writing angle; both entrances reach the same document |
+| S4-02 | Measure Jobs list reads on local D1 ([#574](https://github.com/yaaf-some/career-os/issues/574)) | cloud | - | done | A measurement note with the query plan and timings |
+
+## S5 · Make the world worn and finish the voyage (active)
+
+In order. The look follows Dredge: intense, dreary, old and worn, never
+smooth. Field Notes and the concept art are final, and every 3D model is
+still a placeholder. New pieces are small reusable kits. Checks use iPhone
+portrait in WebKit, 1440 and 1920; live iPhone testing waits for S6. S5-06
+and S5-07 touch different code and may run beside the look work.
+
+| ID | Task | Pool | Needs | Status | Done when |
+|----|------|------|-------|--------|-----------|
+| S5-01 | Prove Jobs stays one tap away during a cast and when graphics fail ([#553](https://github.com/yaaf-some/career-os/issues/553)) | cloud | - | todo | An e2e test opens Jobs during a cast and another opens it with the renderer failed |
+| S5-02 | Let the render scale recover on a 60 Hz screen, so one slow moment no longer leaves the picture blurry ([#549](https://github.com/yaaf-some/career-os/issues/549)) | cloud | - | todo | A unit test steps the governor down and back up at 16.7 ms frames without oscillating; look-dev frames in the PR |
+| S5-03 | The worn look pass: stone, timber, metal, water and sky read old and weathered at all five concept places, with no smooth "play-dough" surfaces | cloud | - | todo | Concept art beside before and after shots of Last Watch, Sunken Sun, Bell Marsh, Bellwatch and Millhaven, with draw calls and triangles; the owner picks |
+| S5-04 | Replace the leftover plain shapes still seen in normal play (dock milestone crate and mast, bottle cork and note, buoy beacons) with kit pieces | cloud | S5-03 | todo | A test lists no box, cylinder, cone or sphere primitive on those objects once models load; load-failure fallbacks may stay |
+| S5-05 | Offer trawler designs with a working chimney to replace the placeholder ([#554](https://github.com/yaaf-some/career-os/issues/554)) | cloud | S5-03 | todo | Two or three designs shot side by side in the game; the owner picks one and it ships with its source |
+| S5-06 | A passkey re-check before owner changes ([#459](https://github.com/yaaf-some/career-os/issues/459)) | cloud | - | todo | Tests cover pass, fail and expired; a failed check fails closed; the owner approves the Access plan at release |
+| S5-07 | Profile editor in the Boathouse, and edit any letter line ([#457](https://github.com/yaaf-some/career-os/issues/457)) | cloud | S5-06 | todo | An e2e test edits the profile behind the re-check and a letter line, and both are stored as new versions |
+
+## S6 · Accept the voyage on the iPhone (backlog)
+
+The last step, after S5. The Mac will be removed at some point: if it is
+gone by then, S6-01 is dropped and the game's stats line on the iPhone
+supplies the numbers.
+
+| ID | Task | Pool | Needs | Status | Done when |
+|----|------|------|-------|--------|-----------|
+| S6-01 | Measure one named build on the Mac's Safari with the real GPU: time to steering, time to Jobs, frame p50 and p95 over ten minutes | mac | S5-02, S5-03 | todo | A dated measurement note in `docs/research` with the build SHA |
+| S6-02 | ⚑ Play the voyage on the iPhone and accept or send it back | owner | S5-01, S5-02, S5-03 | todo | The owner's recorded run and decision on #547 |
+
+## S7 · Wheelhouse, on hold (backlog)
+
+On hold by the owner since December 22, 2026.
+
+| ID | Task | Pool | Needs | Status | Done when |
+|----|------|------|-------|--------|-----------|
+| S7-01 | Feed the Wheelhouse board from the board JSON in the Studio status issue instead of the Duet artifact store (was S0-11) | cloud | - | todo | An e2e test with a fixture issue body shows the same jobs on the hut's chalk board, and the deployed hut shows the live issue |
