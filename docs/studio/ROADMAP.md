@@ -102,7 +102,7 @@ S5-09 to S5-12 (the career track) may run beside the look work. S5-09 is a
 one-tap passkey check on the phone, not a test of the game.
 
 The world half (S5-01 to S5-08) finished on December 22, 2026; only the career
-track is left here. World work continues in S8.
+track is left here. The next world work is planned in S8.
 
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
@@ -119,7 +119,13 @@ track is left here. World work continues in S8.
 | S5-11 | The Worker refuses owner changes without the passkey re-check ([#459](https://github.com/yaaf-some/career-os/issues/459)) | cloud | S5-10 | todo | Tests cover pass, fail and expired; a failed check fails closed |
 | S5-12 | Profile editor in the Boathouse, and edit any letter line ([#457](https://github.com/yaaf-some/career-os/issues/457)) | cloud | S5-11 | todo | An e2e test edits the profile behind the re-check and a letter line, and both are stored as new versions |
 
-## S8 · Match the five places to the concept art (active)
+## S8 · Match the five places to the concept art (backlog)
+
+The owner saw this plan and its order in the project chat on December 22, 2026
+and answered the sunset question (S8-01). They have not said yes to the stage as a
+whole in words, so it isn't marked active. Its rows are built as draft PRs meanwhile:
+S8-02 is [#687](https://github.com/yaaf-some/career-os/pull/687), S8-03 is
+[#688](https://github.com/yaaf-some/career-os/pull/688), and S8-06 is being built.
 
 All five places are in the world. Compared with the concept boards in
 `docs/design/art-references` on December 22, 2026 (S5-03 shots and the Mac set):
@@ -142,12 +148,12 @@ together stay under the 2,000 KB budget (1,009 KB today).
 
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
-| S8-01 | ⚑ Choose how far the coral sunset goes: only around Sunken Sun (recommended), over the whole bay, or not at all | owner | - | todo | The owner's choice is quoted here |
+| S8-01 | ⚑ Choose how far the coral sunset goes. Owner, December 22, 2026: "Yes coral around sunken sun". The rest of the bay keeps its dreary dusk | owner | - | done | The owner's choice is quoted here |
 | S8-02 | Sunken Sun meets the sea: a coral headland, a stone quay with arches at the waterline, umbrella pines and cypresses, as kit pieces (Sculta and Hullyeah through `scripts/assets/build.sh`) | cloud | - | todo | `landmarkClearance.test.ts` also proves the quay stands at the waterline and joins the village stairs; hull contact works at the quay; the new triangle cap is written in `kits.md`; concept beside before and after shots, day and dusk |
 | S8-03 | Last Watch becomes a hillside settlement: more cottages at different heights, lamps up the stair, and two sheds on a short pier, reusing the Bellwatch and Millhaven kits before modelling anything new | cloud | - | todo | A layout test finds at least four cottages and two pier sheds, all clear of the rock and reachable from the stair; the Bellwatch landing stays navigable; the new triangle cap is written in `kits.md`; concept beside before and after shots, day and storm |
 | S8-04 | Lamp light on the water: broken amber paths under the lit windows of all five places from dusk to dawn, in the existing three.js TSL ocean shader | cloud | - | todo | A unit test finds a light path for each place and none by day; no added draw calls; no repeating pattern in shots taken near and far; both WebGPU and WebGL2 checked |
 | S8-05 | Millhaven as the larger working shore: a longer pier, a second arched shed, a fish shed with its awning, and the red wheel standing clear of the rock behind it, from the existing kit | cloud | - | todo | A layout test finds both arched sheds and a longer quay than today, within `TOWN_BUDGET`; the public berth stays navigable; the wheel reads red in the portrait shot; concept beside before and after shots |
-| S8-06 | Build the sunset the owner chose in S8-01, in the existing sky, fog and light shaders; dropped if the choice is "not at all" | cloud | S8-01, S8-02 | todo | Dusk shots of all five places beside the Sunken Sun and Bay at Dusk boards; the change fades in and out while sailing with no visible edge |
+| S8-06 | Coral sunset around Sunken Sun only (S8-01), in the existing sky, fog and light shaders | cloud | S8-01, S8-02 | todo | Dusk shots of Sunken Sun beside its board, and of the other four places unchanged; the change fades in and out while sailing with no visible edge |
 | S8-07 | One full Mac set of the finished world: each place beside its board, by day and dusk, at iPhone portrait, 1440 and 1920 (`apps/web/scripts/shots.mjs`) | mac | S8-02, S8-03, S8-04, S8-05, S8-06 | todo | One comparison sheet with draw calls and triangles, and no console errors |
 | S8-08 | ⚑ Accept the five places or send one back | owner | S8-07 | todo | The owner's decision on the S8-07 sheet |
 
