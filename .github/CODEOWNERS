@@ -18,6 +18,9 @@
 /apps/worker/migrations/ @yaaf-some
 /apps/web/cloudflare.config.ts @yaaf-some
 /docs/trust.md @yaaf-some
+# The change gate: rules, reviewer guidelines and Worker, and their tests (ADR-053)
+/gate/ @yaaf-some
+/scripts/gate.test.mjs @yaaf-some
 
 # The scripts CI runs
 /package.json @yaaf-some

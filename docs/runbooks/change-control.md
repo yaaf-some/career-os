@@ -17,7 +17,7 @@ Agent PR (`.github/workflows/agent-pr.yml`) opens the PR as the `career-os-agent
 
 - How code reaches production: `.github/`.
 - Trust boundaries: `apps/worker/src/{access,env,security,csrf,app}.ts`, `apps/worker/src/guard/`, `apps/worker/migrations/`, `apps/web/cloudflare.config.ts`, `docs/trust.md`.
-- The root `package.json` (the scripts CI runs).
+- The root `package.json` (the scripts CI runs) and the change gate (`gate/`, `scripts/gate.test.mjs`).
 - Agent safety rails that software enforces (the `#! rails` section): `REVIEW.md`, `.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`, `.codex/`, and the gates agents must pass: `scripts/check.sh` and `apps/web/e2e/acceptance/`.
 
 Everything else auto-merges on `CI Gate`, the written rules and the roadmap included (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/studio/`, ADR-052): `apps/web/` outside the acceptance tests, Worker routes and domain modules, `widget/`, `docs/` except `trust.md`, every `CONTEXT.md`, `.agents/skills/`, `.claude/skills/`, other tests, `biome.json`, `pnpm-workspace.yaml`, app `package.json` files and `pnpm-lock.yaml`.
@@ -41,6 +41,18 @@ If Deploy refuses a release ("did not come from a merged pull request"), nothing
 ### Where work comes from
 
 Work starts as a row in [`docs/studio/ROADMAP.md`](../studio/ROADMAP.md): goal, what done means, the acceptance check. An agent takes the next ready row with `pnpm roadmap next`, and its PR title carries the row's ID (`[S1-03] ...`). See [the operating model](../studio/OPERATING-MODEL.md).
+
+## Change gate (report only, not deployed yet)
+
+`gate/worker.js` is a Cloudflare Worker of its own that will score open PRs touching protected files and post a neutral check, "Change Gate (report only)": what an automated approval would decide, and why. It blocks and approves nothing. The plan and its limits are in [ADR-053](../adr/ADR-053-change-gate.md). Its tests are `scripts/gate.test.mjs`.
+
+**Deploy (the owner only, never CI or an agent).** A merge changes nothing that is running until the owner deploys.
+
+1. GitHub → Settings → Developer settings → GitHub Apps → New: name `career-os-gate`, Homepage URL (required by the form; the repository URL will do), webhook off, repository permissions Checks *read and write*, Contents *read*, Pull requests *read*. Install it on this repository only. Note the App ID and generate a private key.
+2. Cloudflare dashboard → Workers & Pages → Create → Worker named `change-gate` → Edit code: paste `gate/worker.js`, Deploy.
+3. In its Settings: variables `REPO`, `APP_ID`, `MODEL` (values as in `gate/wrangler.jsonc`), secret `APP_PRIVATE_KEY` (the whole `.pem`), Workers AI binding `AI`, cron trigger `*/5 * * * *`, and turn the `workers.dev` address off.
+
+From a Mac, `npx wrangler deploy -c gate/wrangler.jsonc` does step 2 and most of step 3; still set `APP_ID` and `APP_PRIVATE_KEY` in the dashboard. To stop it, delete the cron trigger (a later deploy adds it back).
 
 ## Approving a protected-path PR
 

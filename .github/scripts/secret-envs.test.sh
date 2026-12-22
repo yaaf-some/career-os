@@ -92,5 +92,14 @@ else
   bad "the real workflows pass (run: python3 .github/scripts/secret-envs.py check)"
 fi
 
+# Deploy's API token is step-scoped: set at job level it would reach install, test and build,
+# which run dependencies' code.
+if awk '/^      - /{step=$0} /secrets\.CLOUDFLARE_API_TOKEN/{n++; if ($0 !~ /^          / || step ~ /setup-workspace|actions\/checkout|Test before|Build the|Check the new|Smoke test/) bad=1} END{exit !(n && !bad)}' \
+  "$here/../workflows/deploy.yml"; then
+  ok "the deploy token stays off install, test and build"
+else
+  bad "the deploy token stays off install, test and build (set it on the Cloudflare steps only)"
+fi
+
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]
