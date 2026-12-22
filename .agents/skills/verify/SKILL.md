@@ -25,4 +25,5 @@ Tests prove behavior; they don't prove it looks right. Agents here have reported
 ## What this is not
 
 - Headless Chromium draws with a software GPU. Frame rates here mean nothing; measure on the Mac pool or the owner's iPhone.
+- For the WaterLine scene, get the pictures from the Mac's GPU: `docs/runbooks/shots.md`.
 - Passing here is evidence, not acceptance. A stage is accepted on the owner's iPhone.
