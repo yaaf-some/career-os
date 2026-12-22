@@ -382,11 +382,11 @@
       }
     },
     "trawler": {
-      "title": "Working steam trawler (approved aft painting and proportion study)",
-      "version": 6,
+      "title": "Working steam trawler (design A, harbour boat)",
+      "version": 7,
       "source": {
         "file": "src/trawler/trawler.studio.mjs",
-        "sha256": "7e8741a1cb4562227e82ceb7d9ba7a7307013ad37417a4392a9750724983ba8f"
+        "sha256": "7fd8d63d0ae5c259406a3cdf407830b31b71f505bd7a3d17f9ce77a2014d6533"
       },
       "masters": [],
       "consumers": [
@@ -394,13 +394,13 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "a9a1529089f8779c4b29708f2ab2554bfffc01d1bbd6b744df58e050e8d181f2"
+        "rawSha256": "956614617843957e0f926a3cf76f977f07f4135861c41b7cd6e9a300774c965b"
       },
       "export": {
         "store": "repo",
-        "file": "exports/trawler/trawler.a6241a624324.glb",
-        "sha256": "a6241a6243246b3b27de5ba99081a2d2f2de3e66d7c9d01d156ebc9c3766c2de",
-        "bytes": 118140,
+        "file": "exports/trawler/trawler.7e49fb7df0bc.glb",
+        "sha256": "7e49fb7df0bc65b19eee2ea9ab38a793a86cdcae2b964ee4f8a75a55dd81bb23",
+        "bytes": 72580,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"

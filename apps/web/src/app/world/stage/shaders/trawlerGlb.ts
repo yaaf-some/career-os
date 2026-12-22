@@ -16,7 +16,7 @@ import { createStylizedMaterial } from './stylizedMaterial';
 import type { TrawlerRig } from './trawlerMesh';
 
 /**
- * The approved steam trawler as one optimized GLB (S2-02, #554).
+ * The steam trawler the owner picked (design A, S5-07) as one optimized GLB (#554).
  *
  * Source: `packages/assets/src/trawler/trawler.studio.mjs` (Sculta geometry, colour fields and ray-cast AO). The file is texture-free:
  * per-face painted colours with baked AO ride in `COLOR_0`, flat facets are rebuilt here, so it
@@ -26,7 +26,7 @@ import type { TrawlerRig } from './trawlerMesh';
  */
 
 /** Hashed name written by `pnpm assets build trawler`; a test keeps it equal to the manifest. */
-export const TRAWLER_GLB_URL = '/models/trawler.a6241a624324.glb';
+export const TRAWLER_GLB_URL = '/models/trawler.7e49fb7df0bc.glb';
 
 /** The GLB hull is about 2.0 long; the procedural one, the dry-hull mask and the camera rig 1.86. */
 const GLB_SCALE = 0.93;
