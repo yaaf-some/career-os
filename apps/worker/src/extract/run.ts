@@ -12,7 +12,6 @@ import { screenPosting } from '../guard/screen';
 import { newId, nowIso } from '../lib/http';
 import { type ProfileConfig, titlePrefilter } from '../scoring/adapter';
 import { loadProfile } from '../scoring/run';
-import { accountMetric } from '../usage/freePlan';
 import {
   type AiBinding,
   ALLOWANCE_USED_UP,
@@ -21,6 +20,7 @@ import {
   estimateTokens,
   runJsonTask,
 } from './ai';
+import { reserveNeurons, settleStatements } from './allowance';
 import {
   FACT_SIGNAL_PREFIX,
   factSignalKind,
@@ -44,15 +44,7 @@ import { classifyRoleFamily, EXTRACT_ENGINE_VERSION, extractSignals } from './si
 
 /** Backstop daily token ceiling, for a reply that reports no Neurons. The Neuron cap below governs. */
 export const DAILY_TOKEN_CAP = 250_000;
-/**
- * Daily Neuron ceiling for the model step: 80% of the 10,000 free Neurons a day (shared by every
- * model, reset at 00:00 UTC), so other work keeps some room. gpt-oss-120b uses about 90 to 110 a
- * posting, so this reads about 75 postings a day. Raised from 6,000 by the owner on 2026-12-10 to
- * clear the backlog sooner; it stays inside the free allowance.
- */
-export const DAILY_NEURON_CAP = 8_000;
-/** Neurons held back for the next call when deciding whether it still fits under the cap. */
-export const NEURON_RESERVE_PER_CALL = 200;
+export { DAILY_NEURON_CAP, NEURON_RESERVE_PER_CALL } from './allowance';
 /** The model step stops at this fraction of the cap, so the day never runs out mid-batch. */
 export const STOP_FRACTION = 0.8;
 /** Model calls in one invocation. Each is a subrequest with wall time, so the number stays small. */
@@ -124,7 +116,6 @@ export { PREFILTER_PREFIX };
 
 interface RunState {
   used: number;
-  neurons: number;
   aiCalls: number;
   stopped: StopReason | null;
 }
@@ -141,19 +132,21 @@ const bump = (db: D1Database, day: string, metric: string, n: number) =>
     )
     .bind(day, metric, n);
 
+/** The latest audit rows of the extraction task, newest first: what `backoffReason` reads. */
+const latestCalls = (db: D1Database) =>
+  db
+    .prepare(
+      'SELECT error_code AS code, created_at AS at FROM ai_audit WHERE task = ? ORDER BY created_at DESC LIMIT ?',
+    )
+    .bind(REQUIREMENTS_TASK, BACKOFF_AFTER_REFUSALS);
+
 /**
- * Whether to skip the model step this run, from the latest audit rows of the extraction task: a
+ * Whether to skip the model step this run, from those rows: a
  * 4006 refusal less than ALLOWANCE_RETRY_MINUTES ago, or BACKOFF_AFTER_REFUSALS refusals in a row,
  * the latest less than BACKOFF_MINUTES ago. Before this, every 15-minute tick asked twice and was
  * refused twice, all day (2026-12-10: 96 refused calls).
  */
-export async function backoffReason(db: D1Database, nowMs: number): Promise<StopReason | null> {
-  const { results } = await db
-    .prepare(
-      'SELECT error_code AS code, created_at AS at FROM ai_audit WHERE task = ? ORDER BY created_at DESC LIMIT ?',
-    )
-    .bind(REQUIREMENTS_TASK, BACKOFF_AFTER_REFUSALS)
-    .all<{ code: string | null; at: string }>();
+function backoffReason(results: { code: string | null; at: string }[], nowMs: number): StopReason | null {
   const latest = results[0];
   if (!latest || latest.code === null) return null;
   const minutesAgo = (nowMs - Date.parse(latest.at)) / 60_000;
@@ -166,7 +159,13 @@ export async function backoffReason(db: D1Database, nowMs: number): Promise<Stop
 
 export async function runExtraction(
   env: Env,
-  options: { limit?: number /** Only these jobs (a job the owner just added). */; jobIds?: string[] } = {},
+  options: {
+    limit?: number;
+    /** Only these jobs (a job the owner just added). */
+    jobIds?: string[];
+    /** The scheduled tick's shared read, so it and scoring load the profile once. */
+    profile?: () => ReturnType<typeof loadProfile>;
+  } = {},
 ): Promise<ExtractionSummary> {
   const requested = Number.isFinite(options.limit) ? Math.trunc(options.limit as number) : MAX_JOBS_PER_RUN;
   const limit = Math.min(MAX_JOBS_PER_RUN, Math.max(1, requested));
@@ -176,31 +175,29 @@ export async function runExtraction(
   const day = nowIso().slice(0, 10);
   const version = EXTRACT_ENGINE_VERSION;
 
-  const kill = await db
-    .prepare('SELECT kill_switch FROM budget WHERE day = ?')
-    .bind(day)
-    .first<{ kill_switch: number }>();
-  const usedRow = await db
-    .prepare("SELECT value FROM usage_daily WHERE day = ? AND metric = 'ai_tokens'")
-    .bind(day)
-    .first<{ value: number }>();
-  // The higher of this Worker's own count and the account's total (all callers, read by the
-  // free-plan meter when its secrets are set): Neurons spent elsewhere count against the same day.
-  const neuronRow = await db
-    .prepare("SELECT max(value) AS value FROM usage_daily WHERE day = ? AND metric IN ('ai_neurons', ?)")
-    .bind(day, accountMetric('workers_ai_neurons'))
-    .first<{ value: number | null }>();
+  // One round trip for the run's three reads: each D1 call costs scheduled CPU (10 ms budget).
+  const [killRes, usedRes, callsRes] = await db.batch([
+    db.prepare('SELECT kill_switch FROM budget WHERE day = ?').bind(day),
+    db.prepare("SELECT value FROM usage_daily WHERE day = ? AND metric = 'ai_tokens'").bind(day),
+    latestCalls(db),
+  ]);
+  const kill = killRes?.results[0] as { kill_switch: number } | undefined;
+  const usedRow = usedRes?.results[0] as { value: number } | undefined;
   // The title gates run before any model call: a posting they drop is not worth reading.
-  const { profile } = await loadProfile(db);
+  const { profile } = await (options.profile?.() ?? loadProfile(db));
 
   const state: RunState = {
     used: usedRow?.value ?? 0,
-    neurons: neuronRow?.value ?? 0,
     aiCalls: 0,
     stopped: env.AI ? null : 'no_ai_binding',
   };
   if (kill?.kill_switch === 1) state.stopped = 'kill_switch';
-  if (state.stopped === null) state.stopped = await backoffReason(db, Date.now());
+  if (state.stopped === null) {
+    state.stopped = backoffReason(
+      (callsRes?.results ?? []) as { code: string | null; at: string }[],
+      Date.now(),
+    );
+  }
 
   // Before the batch is picked, so a posting the sweep marks is not picked as well.
   const swept = profile && only.length === 0 ? await sweepGatedTitles(db, profile.config) : 0;
@@ -459,7 +456,9 @@ async function requirementsForJob(
   for (let attempt = 1; attempt <= MAX_ATTEMPTS && parsed === null; attempt++) {
     const prompt = buildPrompt(cleanedText);
     const reserve = estimateTokens(prompt.system) + estimateTokens(prompt.user) + MAX_REPLY_TOKENS;
-    if (state.used + reserve > cap || state.neurons + NEURON_RESERVE_PER_CALL > DAILY_NEURON_CAP) {
+    // The hold is the Neuron check: shared with every other caller (allowance.ts).
+    const hold = state.used + reserve > cap ? null : await reserveNeurons(db, day, 'extract');
+    if (!hold) {
       state.stopped = 'budget';
       return { kind: 'skipped' };
     }
@@ -474,7 +473,6 @@ async function requirementsForJob(
     const tokens = res.inputTokens + res.outputTokens;
     const neurons = Math.ceil(res.neurons ?? 0);
     state.used += tokens;
-    state.neurons += neurons;
     state.aiCalls++;
     if (res.ok || res.reason !== 'call_failed') answered = true;
     const candidate = res.ok ? parseReply(res.value) : null;
@@ -504,7 +502,7 @@ async function requirementsForJob(
         ),
       bump(db, day, 'ai_calls', 1),
       bump(db, day, 'ai_tokens', tokens),
-      ...(neurons > 0 ? [bump(db, day, 'ai_neurons', neurons)] : []),
+      ...settleStatements(db, hold, { neurons: res.neurons, errorCode }),
     ]);
     if (candidate) parsed = candidate;
     // The account's allowance is used up: a retry would be refused too, so stop asking now.

@@ -24,6 +24,8 @@
  */
 export interface AiRunOptions {
   gateway: { id: string; skipCache: boolean };
+  /** Sent as HTTP headers on the binding's request. */
+  extraHeaders: Record<string, string>;
 }
 
 /** The subset of the Workers AI binding this module uses. */
@@ -34,9 +36,18 @@ export interface AiBinding {
 /**
  * The AI Gateway every call goes through, for its logs and its rate limit (#460). Caching is
  * off on the gateway and skipped here too, so every posting gets a fresh answer.
+ *
+ * A gateway log stores the prompt and reply bodies unless a request says otherwise; skipping the
+ * cache does not change that (#551). The header below asks for a metadata-only entry (tokens,
+ * status, duration). The binding's typed `gateway` options have only `collectLog`, which drops the
+ * whole entry, so the header goes through `extraHeaders`. Cloudflare documents the header for HTTP
+ * requests, not for the binding: docs/architecture.md says how the owner confirms it.
  */
 export const AI_GATEWAY_ID = 'career-os';
-const GATEWAY: AiRunOptions = { gateway: { id: AI_GATEWAY_ID, skipCache: true } };
+const RUN_OPTIONS: AiRunOptions = {
+  gateway: { id: AI_GATEWAY_ID, skipCache: true },
+  extraHeaders: { 'cf-aig-collect-log-payload': 'false' },
+};
 
 export const EXTRACT_MODEL = '@cf/openai/gpt-oss-120b';
 /** How long the extraction model thinks before answering. Its thinking is billed as output. */
@@ -116,7 +127,7 @@ export async function runJsonTask(ai: AiBinding, task: JsonTaskInput): Promise<J
         response_format: { type: 'json_object' },
         ...(task.reasoningEffort ? { reasoning_effort: task.reasoningEffort } : {}),
       },
-      GATEWAY,
+      RUN_OPTIONS,
     );
   } catch (err) {
     // The message can echo the request, so only its code is kept. A refused call read nothing and

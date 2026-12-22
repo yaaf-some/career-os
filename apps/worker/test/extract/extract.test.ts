@@ -692,13 +692,16 @@ describe('reading with a reasoning model', () => {
     expect(await one(d1, 'SELECT neurons FROM ai_audit')).toEqual({ neurons: 112 });
   });
 
-  it('sends every call through the AI Gateway, with its cache skipped (#460)', async () => {
+  it('sends every call through the AI Gateway, cache skipped and no bodies logged (#460, #551)', async () => {
     const ai = fakeAi([ok([])]);
     const { d1, env } = setup(ai.binding);
     await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
     await runExtraction(env);
     expect(ai.calls).toHaveLength(1);
-    expect(ai.calls[0]?.options).toEqual({ gateway: { id: AI_GATEWAY_ID, skipCache: true } });
+    expect(ai.calls[0]?.options).toEqual({
+      gateway: { id: AI_GATEWAY_ID, skipCache: true },
+      extraHeaders: { 'cf-aig-collect-log-payload': 'false' },
+    });
     expect(AI_GATEWAY_ID).toBe('career-os');
   });
 

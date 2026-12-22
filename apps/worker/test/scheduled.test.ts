@@ -126,7 +126,10 @@ describe('the scheduled export', () => {
     expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
     expect(mocks.runDiscoveryTick).toHaveBeenCalledWith(expect.anything(), FREQUENT_CRON, expect.any(Date));
     expect(mocks.runExtraction).toHaveBeenCalledTimes(1);
-    expect(mocks.runExtraction).toHaveBeenCalledWith(expect.anything(), { limit: 2 });
+    expect(mocks.runExtraction).toHaveBeenCalledWith(expect.anything(), {
+      limit: 2,
+      profile: expect.any(Function),
+    });
   });
 
   it('on the daily cron runs only the discovery tick', async () => {
@@ -139,7 +142,12 @@ describe('the scheduled export', () => {
   it('scores after extraction on the frequent cron, even when extraction failed', async () => {
     mocks.runExtraction.mockRejectedValue(new Error('boom'));
     await fire(FREQUENT_CRON);
-    expect(mocks.runScoring).toHaveBeenCalledWith(expect.anything(), { limit: 20 });
+    expect(mocks.runScoring).toHaveBeenCalledWith(expect.anything(), {
+      limit: 20,
+      profile: expect.any(Function),
+    });
+    // Both steps share one profile read.
+    expect(mocks.runScoring.mock.calls[0]![1].profile).toBe(mocks.runExtraction.mock.calls[0]![1].profile);
     expect(mocks.runScoring.mock.invocationCallOrder[0]!).toBeGreaterThan(
       mocks.runExtraction.mock.invocationCallOrder[0]!,
     );
