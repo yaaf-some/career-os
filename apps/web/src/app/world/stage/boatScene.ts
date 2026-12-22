@@ -5,10 +5,12 @@
  */
 
 import {
+  abs,
   attribute,
   cameraPosition,
   clamp,
   densityFogFactor,
+  dot,
   exponentialHeightFogFactor,
   float,
   fract,
@@ -17,6 +19,7 @@ import {
   mix,
   mrt,
   normalize,
+  normalWorld,
   output,
   positionLocal,
   positionWorld,
@@ -86,7 +89,14 @@ import {
 import { bootRenderer } from './engine/boot';
 import { breachHeight, surfacedBody } from './engine/breaching';
 import { type Backend, createTelemetryBridge, type SceneTelemetry } from './engine/bridge';
-import { CORAL_CENTRE, CORAL_PLACE, CORAL_SKY, coralReach } from './engine/coral';
+import {
+  CORAL_CENTRE,
+  CORAL_CLIFF,
+  CORAL_FROM_AFAR,
+  CORAL_PLACE,
+  CORAL_SKY,
+  coralReach,
+} from './engine/coral';
 import { createSonarState } from './engine/sonar';
 import {
   BoatTrait,
@@ -271,12 +281,54 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     CORAL_PLACE.inner,
     length(positionWorld.xz.sub(vec2(CORAL_CENTRE.x, CORAL_CENTRE.z))),
   ).mul(uCoralDusk);
-  const lit = output.rgb.mul(mix(vec3(1, 1, 1), vec3(2.1, 1.18, 0.95), coral));
-  const haze = mix(mistColor, vec3(0.5, 0.17, 0.14), coral);
-  const thickness = max(mistFactor, coral.mul(0.16));
+  // The sea takes far less of it than stone does: a pink sea only reads as mud.
+  const dryLand = smoothstep(0.08, 0.4, positionWorld.y);
+  const stoneCoral = coral.mul(mix(float(0.18), float(1), dryLand));
+  const lit = output.rgb.mul(mix(vec3(1, 1, 1), vec3(2.1, 1.18, 0.95), stoneCoral));
+  const haze = mix(mistColor, vec3(0.5, 0.17, 0.14), stoneCoral);
+  const thickness = max(mistFactor, stoneCoral.mul(0.12));
+  const hazed = mix(lit, haze, thickness);
+  // The cove wall behind the village catches the low sun: coral on the faces turned to it, violet on
+  // the rest and toward the crown. The rock's own shade stays in, so it keeps its worn grain.
+  const uCoralArrive = uniform(0);
+  const wallReach = smoothstep(
+    CORAL_CLIFF.outer,
+    CORAL_CLIFF.inner,
+    length(positionWorld.xz.sub(vec2(CORAL_CLIFF.x, CORAL_CLIFF.z))),
+  )
+    .mul(smoothstep(CORAL_CLIFF.wall, CORAL_CLIFF.wall + 5, length(positionWorld.xz)))
+    .mul(dryLand)
+    .mul(uCoralArrive);
+  const sunlit = smoothstep(0.35, 0.95, dot(normalWorld, normalize(vec3(-0.8, 0.25, 0.55))));
+  const rockTone = mix(
+    mix(vec3(0.12, 0.05, 0.11), vec3(0.46, 0.14, 0.08), sunlit),
+    vec3(0.13, 0.065, 0.15),
+    smoothstep(4, 17, positionWorld.y),
+  );
+  const grain = clamp(
+    dot(output.rgb, vec3(0.3, 0.6, 0.1))
+      .mul(9)
+      .add(0.45),
+    0.45,
+    1.35,
+  );
+  const walled = mix(hazed, rockTone.mul(grain), wallReach.mul(0.85));
+  // Broken warm lamp light on the water under the three arches and the lantern.
+  const offQuay = smoothstep(18.5, 23.6, positionWorld.x).mul(smoothstep(24, 23.7, positionWorld.x));
+  const ripple = sin(positionWorld.x.mul(5.3).add(uMarshDrift.mul(9)))
+    .mul(sin(positionWorld.x.mul(2.1).sub(uMarshDrift.mul(5))))
+    .mul(0.5)
+    .add(0.5);
+  const sway = sin(positionWorld.x.mul(3.4).add(uMarshDrift.mul(7))).mul(0.12);
+  const streak = (z: number) => smoothstep(0.3, 0.04, abs(positionWorld.z.add(sway).sub(z)));
+  const streaks = clamp(streak(7.75).add(streak(8.4)).add(streak(9.15)).add(streak(10.1)), 0, 1)
+    .mul(offQuay)
+    .mul(smoothstep(0.3, 0.7, ripple))
+    .mul(float(1).sub(dryLand))
+    .mul(uCoralDusk);
   (scene as Scene & { fogNode?: Node<'vec4'> | null }).fogNode = opts.lookdev?.fogOff
     ? null
-    : vec4(mix(lit, haze, thickness), output.a);
+    : vec4(walled.add(vec3(0.75, 0.33, 0.07).mul(streaks)), output.a);
 
   // One-time procedural sky PMREM IBL (`ADR-050`, zero external HDRI)
   const iblScene = new Scene();
@@ -1159,7 +1211,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     const toX = CORAL_CENTRE.x - camera.position.x;
     const toZ = CORAL_CENTRE.z - camera.position.z;
     const toLen = Math.hypot(toX, toZ) || 1;
-    uCoralSky.value.set(toX / toLen, toZ / toLen, twilightMix * coralReach(boat.x, boat.z, CORAL_SKY));
+    const arrived = coralReach(boat.x, boat.z, CORAL_SKY);
+    uCoralSky.value.set(toX / toLen, toZ / toLen, twilightMix * arrived);
+    uCoralArrive.value = twilightMix * (CORAL_FROM_AFAR + (1 - CORAL_FROM_AFAR) * arrived);
     seaLife.update(
       s,
       dayMix,

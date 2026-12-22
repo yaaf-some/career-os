@@ -9,6 +9,13 @@ export const CORAL_PLACE = { inner: 8, outer: 32 } as const;
 /** Boat distance over which the sky turns. */
 export const CORAL_SKY = { inner: 9, outer: 28 } as const;
 
+/** The cove wall behind the village: the middle of the lit stretch and how far it carries. */
+export const CORAL_CLIFF = { x: 50, z: 8, inner: 16, outer: 36, wall: 42 } as const;
+/** How much of the lit cliff already shows before the boat arrives. */
+export const CORAL_FROM_AFAR = 0.35;
+/** The low sun: flat bearing (east, a little south) and height above the horizon, in radians. */
+export const CORAL_SUN = { bearing: 0.14, elevation: 0.255, radius: 0.045 } as const;
+
 /** 1 near the village, easing to 0 at `outer` with no step at either end. */
 export function coralReach(x: number, z: number, range: { inner: number; outer: number }): number {
   const d = Math.hypot(x - CORAL_CENTRE.x, z - CORAL_CENTRE.z);
