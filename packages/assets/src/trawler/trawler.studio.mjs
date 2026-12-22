@@ -3,7 +3,8 @@
 // apps/wheelhouse/source/trawler/v1/trawler-painting.png. The other two designs are in git history
 // (PR #677).
 //
-// Axes and units are the game's: +X bow, +Z up, waterline at z = 0, hull about 2 units long.
+// Axes and units are the game's: +X bow, +Z up, hull about 2 units long. The game floats it with the
+// water at z = WATERLINE (BOAT_WATERLINE_OFFSET / the loader's scale), so paint and fenders follow that.
 // Pieces and anchors (read by apps/web/src/app/world/stage/shaders/trawlerGlb.ts):
 //   trawler   hull, deck, bulwark, cabins, chimney, mast, derrick, gear (paint) and windows (glow)
 //   lantern   built around its own origin at the bow lamp's hang point (the game swings it)
@@ -47,6 +48,7 @@ const K = {
 };
 
 // ---- kit: hull ---------------------------------------------------------------------------------
+const WATERLINE = 0.12;
 const S = [0, 0.11, 0.23, 0.36, 0.49, 0.61, 0.73, 0.85, 1];
 
 function hullKit(h) {
@@ -154,13 +156,13 @@ function hullField(h, look) {
       return tone(deck, 0.8 + hash(lane) * 0.22 + blotch(c, 5) * 0.16);
     }
     if (inside && c[2] > h.floorZ(c[0]) - 0.001) return tone(inner, 0.85 + blotch(c) * 0.25);
-    let base = c[2] < (look.boot ?? 0.02) ? low : top;
+    let base = c[2] < WATERLINE + 0.02 ? low : top;
     if (look.stripe && Math.abs(c[2] - (rail - 0.085)) < 0.028) base = hex(look.stripe);
     base = tone(base, 0.86 + hash(Math.floor((c[2] + 0.2) * 14)) * 0.16 + blotch(c, 7) * 0.14);
     // rust bleeding from the scuppers, then weed at the waterline
-    if (hash(Math.floor(c[0] * 13)) > 0.74 && c[2] < rail - 0.06 && c[2] > 0)
+    if (hash(Math.floor(c[0] * 13)) > 0.74 && c[2] < rail - 0.06 && c[2] > WATERLINE)
       base = mix(base, hex(K.rust), 0.55 * blotch(c, 15));
-    if (c[2] < 0.05) base = mix(base, hex(K.moss), 0.2 + 0.55 * blotch(c, 17));
+    if (c[2] < WATERLINE + 0.05) base = mix(base, hex(K.moss), 0.2 + 0.55 * blotch(c, 17));
     return base;
   };
 }
@@ -300,7 +302,8 @@ function bollards(t, list, h) {
 function fenders(t, h, xs) {
   for (const side of [-1, 1])
     for (const x of xs) {
-      const p = h.point(x, 0.6, side);
+      // high on the side, so the tyre's lower edge meets the water and stays inside the hull outline
+      const p = h.point(x, 0.85, side);
       t.ring(K.tyre, [x, p[1] + side * 0.028, p[2]], 0.056, 0.023, {
         seg: 10,
         tseg: 5,
