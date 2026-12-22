@@ -337,23 +337,12 @@ export function computeCameraPose(
   const sz = Math.cos(yaw);
   const pitch = Math.max(0.16, Math.min(0.75, orbitPitch));
 
-  // Retract along the orbit instead of tilting over foreground rock. Fade the
-  // correction across grazing angles so passing a tangent never snaps the view.
+  // Retract only to stay inside the cove wall. Island rock never moves the camera:
+  // `shaders/seeThrough.ts` opens a window through it instead.
   const along = boatX * sx + boatZ * sz;
   const across = boatX * sz - boatZ * sx;
   let reach = Math.sqrt(Math.max(0, COVE_WALL_RADIUS ** 2 - across ** 2)) - along - 0.5;
   if (boatZ + sz * reach > 0 && Math.abs(boatX + sx * reach) < MOUTH_WIDTH) reach = boom;
-  for (const island of BAY_ISLANDS) {
-    const dx = island.x - boatX;
-    const dz = island.z - boatZ;
-    const forward = dx * sx + dz * sz;
-    if (forward <= 0) continue;
-    const side = Math.abs(dx * sz - dz * sx);
-    const radius = island.radius + (island.kind === 'stack' ? 0.4 : 0.95);
-    const weight = smoothstep(radius + 2, radius, side) * smoothstep(0, 2, forward);
-    const entry = forward - Math.sqrt(Math.max(0, radius ** 2 - side ** 2));
-    reach = Math.min(reach, boom + weight * (entry - boom));
-  }
   const distance = Math.min(boom, Math.max(2.65, reach / Math.cos(pitch)));
   const closeEdge = Math.min(boom, 6.2);
   const close = closeEdge > 2.65 ? 1 - smoothstep(2.65, closeEdge, distance) : 0;

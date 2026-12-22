@@ -124,6 +124,16 @@ describe('camera zoom clamp and pose composition (#647)', () => {
     }
   });
 
+  it('holds its distance with island rock behind the boat', () => {
+    const open = computeCameraPose(BOAT_START.x, BOAT_START.z, 0, DEFAULT_ORBIT.pitch, 393 / 852);
+    for (const island of BAY_ISLANDS.filter((i) => i.kind === 'stack' && i.z > 0)) {
+      const boatZ = island.z - island.radius - HULL_RADIUS;
+      const pose = computeCameraPose(island.x, boatZ, 0, DEFAULT_ORBIT.pitch, 393 / 852);
+      expect(pose.distance).toBeCloseTo(open.distance);
+      expect(pose.fov).toBeCloseTo(open.fov);
+    }
+  });
+
   it('keeps portrait near-rock retraction bounded and prevents excessive FOV jumps when orbiting', () => {
     const portraitAspect = 393 / 852;
     const basePose = computeCameraPose(
