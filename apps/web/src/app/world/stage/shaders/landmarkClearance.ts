@@ -73,6 +73,21 @@ export async function checkLandmarkClearance(
   check('bellwatch', town.pieces, { ...SETTINGS_TOWN, height: 0 });
   return problems;
 }
+/** World heights of each quay run: the bottom of its wall and its walking deck. */
+export async function quayHeights(bytes: Uint8Array) {
+  await MeshoptDecoder.ready;
+  const kit = readKit(bytes, MeshoptDecoder);
+  const { height } = island(SUNKEN_SITE.islandId);
+  const toWorld = (y: number) => height + y * SUNKEN_SITE.scale;
+  return village.pieces
+    .filter((p) => p.piece === 'quay')
+    .map((run) => {
+      let foot = Infinity;
+      for (const part of Object.values(mergeKit(kit, [run]).parts))
+        for (let i = 1; i < part.position.length; i += 3) foot = Math.min(foot, toWorld(part.position[i]));
+      return { foot, deck: toWorld(run.at[1]) };
+    });
+}
 /** Endpoints in the village frame, decoded from the shipped kit. */
 export async function villagePaths(bytes: Uint8Array, distant: boolean) {
   await MeshoptDecoder.ready;

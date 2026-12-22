@@ -18,5 +18,5 @@ export async function loadSunken() {
 
 export async function buildSunken(bytes: Uint8Array) {
   await MeshoptDecoder.ready;
-  return planLandmark(readKit(bytes, MeshoptDecoder), layout.pieces, 3500);
+  return planLandmark(readKit(bytes, MeshoptDecoder), layout.pieces, 6500);
 }
