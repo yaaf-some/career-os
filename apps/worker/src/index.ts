@@ -3,7 +3,7 @@ import { runCredentialsCheckIfDue } from './credentials/run';
 import { FREQUENT_CRON, runDiscoveryTick } from './discovery';
 import type { Env } from './env';
 import { type ExtractionSummary, runExtraction } from './extract/run';
-import { runScoring, type ScoringSummary } from './scoring/run';
+import { loadProfile, runScoring, type ScoringSummary } from './scoring/run';
 import { pausedFor, readFreePlan, refreshAccountUsage } from './usage/freePlan';
 
 /** Postings scored per tick: four queries whatever the number, so it can catch up after a profile change. */
@@ -51,12 +51,19 @@ function logTickSummary(extraction: ExtractionSummary | null, scoring: ScoringSu
 
 /** Extraction, then scoring (it reads what extraction wrote), then the one summary line. */
 async function extractAndScore(env: Env) {
-  const extraction = await runExtraction(env, { limit: SCHEDULED_EXTRACT_LIMIT }).catch(() => {
+  // Read once for both steps: each D1 call and config parse costs CPU out of the tick's 10 ms.
+  // Only a successful read is kept, so a failed one is tried again by scoring.
+  let loaded: Awaited<ReturnType<typeof loadProfile>> | undefined;
+  const profile = async () => {
+    loaded ??= await loadProfile(env.DB);
+    return loaded;
+  };
+  const extraction = await runExtraction(env, { limit: SCHEDULED_EXTRACT_LIMIT, profile }).catch(() => {
     logTickFailed('extraction')();
     return null;
   });
   // A failed extraction still lets scoring run.
-  const scoring = await runScoring(env, { limit: SCHEDULED_SCORE_LIMIT }).catch(() => {
+  const scoring = await runScoring(env, { limit: SCHEDULED_SCORE_LIMIT, profile }).catch(() => {
     logTickFailed('scoring')();
     return null;
   });

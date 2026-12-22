@@ -149,10 +149,15 @@ function gatesOff(c: ProfileConfig): ProfileConfig {
 
 export async function runScoring(
   env: Pick<Env, 'DB'>,
-  opts: { limit?: number; jobIds?: string[] } = {},
+  opts: {
+    limit?: number;
+    jobIds?: string[];
+    /** The scheduled tick's shared read (see `runExtraction`). */
+    profile?: () => ReturnType<typeof loadProfile>;
+  } = {},
 ): Promise<ScoringSummary> {
   const db = env.DB;
-  const { profile, stoppedFor } = await loadProfile(db);
+  const { profile, stoppedFor } = await (opts.profile?.() ?? loadProfile(db));
   if (!profile) return { scored: 0, dropped: 0, stoppedFor };
   const limit = Math.min(Math.max(opts.limit ?? MAX_SCORED_PER_RUN, 1), MAX_SCORED_PER_RUN);
   const only = (opts.jobIds ?? []).slice(0, MAX_SCORED_PER_RUN);

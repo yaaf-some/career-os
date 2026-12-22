@@ -141,19 +141,21 @@ const bump = (db: D1Database, day: string, metric: string, n: number) =>
     )
     .bind(day, metric, n);
 
+/** The latest audit rows of the extraction task, newest first: what `backoffReason` reads. */
+const latestCalls = (db: D1Database) =>
+  db
+    .prepare(
+      'SELECT error_code AS code, created_at AS at FROM ai_audit WHERE task = ? ORDER BY created_at DESC LIMIT ?',
+    )
+    .bind(REQUIREMENTS_TASK, BACKOFF_AFTER_REFUSALS);
+
 /**
- * Whether to skip the model step this run, from the latest audit rows of the extraction task: a
+ * Whether to skip the model step this run, from those rows: a
  * 4006 refusal less than ALLOWANCE_RETRY_MINUTES ago, or BACKOFF_AFTER_REFUSALS refusals in a row,
  * the latest less than BACKOFF_MINUTES ago. Before this, every 15-minute tick asked twice and was
  * refused twice, all day (2026-12-10: 96 refused calls).
  */
-export async function backoffReason(db: D1Database, nowMs: number): Promise<StopReason | null> {
-  const { results } = await db
-    .prepare(
-      'SELECT error_code AS code, created_at AS at FROM ai_audit WHERE task = ? ORDER BY created_at DESC LIMIT ?',
-    )
-    .bind(REQUIREMENTS_TASK, BACKOFF_AFTER_REFUSALS)
-    .all<{ code: string | null; at: string }>();
+function backoffReason(results: { code: string | null; at: string }[], nowMs: number): StopReason | null {
   const latest = results[0];
   if (!latest || latest.code === null) return null;
   const minutesAgo = (nowMs - Date.parse(latest.at)) / 60_000;
@@ -166,7 +168,13 @@ export async function backoffReason(db: D1Database, nowMs: number): Promise<Stop
 
 export async function runExtraction(
   env: Env,
-  options: { limit?: number /** Only these jobs (a job the owner just added). */; jobIds?: string[] } = {},
+  options: {
+    limit?: number;
+    /** Only these jobs (a job the owner just added). */
+    jobIds?: string[];
+    /** The scheduled tick's shared read, so it and scoring load the profile once. */
+    profile?: () => ReturnType<typeof loadProfile>;
+  } = {},
 ): Promise<ExtractionSummary> {
   const requested = Number.isFinite(options.limit) ? Math.trunc(options.limit as number) : MAX_JOBS_PER_RUN;
   const limit = Math.min(MAX_JOBS_PER_RUN, Math.max(1, requested));
@@ -176,22 +184,22 @@ export async function runExtraction(
   const day = nowIso().slice(0, 10);
   const version = EXTRACT_ENGINE_VERSION;
 
-  const kill = await db
-    .prepare('SELECT kill_switch FROM budget WHERE day = ?')
-    .bind(day)
-    .first<{ kill_switch: number }>();
-  const usedRow = await db
-    .prepare("SELECT value FROM usage_daily WHERE day = ? AND metric = 'ai_tokens'")
-    .bind(day)
-    .first<{ value: number }>();
-  // The higher of this Worker's own count and the account's total (all callers, read by the
-  // free-plan meter when its secrets are set): Neurons spent elsewhere count against the same day.
-  const neuronRow = await db
-    .prepare("SELECT max(value) AS value FROM usage_daily WHERE day = ? AND metric IN ('ai_neurons', ?)")
-    .bind(day, accountMetric('workers_ai_neurons'))
-    .first<{ value: number | null }>();
+  // One round trip for the run's four reads: each D1 call costs scheduled CPU (10 ms budget).
+  const [killRes, usedRes, neuronRes, callsRes] = await db.batch([
+    db.prepare('SELECT kill_switch FROM budget WHERE day = ?').bind(day),
+    db.prepare("SELECT value FROM usage_daily WHERE day = ? AND metric = 'ai_tokens'").bind(day),
+    // The higher of this Worker's own count and the account's total (all callers, read by the
+    // free-plan meter when its secrets are set): Neurons spent elsewhere count against the same day.
+    db
+      .prepare("SELECT max(value) AS value FROM usage_daily WHERE day = ? AND metric IN ('ai_neurons', ?)")
+      .bind(day, accountMetric('workers_ai_neurons')),
+    latestCalls(db),
+  ]);
+  const kill = killRes?.results[0] as { kill_switch: number } | undefined;
+  const usedRow = usedRes?.results[0] as { value: number } | undefined;
+  const neuronRow = neuronRes?.results[0] as { value: number | null } | undefined;
   // The title gates run before any model call: a posting they drop is not worth reading.
-  const { profile } = await loadProfile(db);
+  const { profile } = await (options.profile?.() ?? loadProfile(db));
 
   const state: RunState = {
     used: usedRow?.value ?? 0,
@@ -200,7 +208,12 @@ export async function runExtraction(
     stopped: env.AI ? null : 'no_ai_binding',
   };
   if (kill?.kill_switch === 1) state.stopped = 'kill_switch';
-  if (state.stopped === null) state.stopped = await backoffReason(db, Date.now());
+  if (state.stopped === null) {
+    state.stopped = backoffReason(
+      (callsRes?.results ?? []) as { code: string | null; at: string }[],
+      Date.now(),
+    );
+  }
 
   // Before the batch is picked, so a posting the sweep marks is not picked as well.
   const swept = profile && only.length === 0 ? await sweepGatedTitles(db, profile.config) : 0;
