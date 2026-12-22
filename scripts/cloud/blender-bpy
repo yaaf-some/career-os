@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# `blender` for cloud sessions: runs a script inside the bpy wheel from PyPI (no Blender app).
+# Covers what the asset pipeline calls: `blender -b [--factory-startup] -P script.py [-- args]`
+# and `blender --version`. Installed to /usr/local/bin/blender by scripts/cloud/setup.sh.
+set -euo pipefail
+PY="${BPY_PYTHON:-/opt/studio/bpy/bin/python}"
+if [ "${1:-}" = "--version" ]; then exec "$PY" -c 'import bpy; print("Blender", bpy.app.version_string)'; fi
+script=""
+rest=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -b | --background | --factory-startup) shift ;;
+    -P | --python) script="$2"; shift 2 ;;
+    --) rest=("$@"); break ;;
+    *) echo "blender (bpy): unsupported argument $1" >&2; exit 2 ;;
+  esac
+done
+[ -n "$script" ] || { echo "blender (bpy): needs -P script.py" >&2; exit 2; }
+# Blender passes its whole command line in sys.argv; scripts read what follows `--`.
+exec "$PY" -c 'import runpy, sys; s = sys.argv[1]; sys.argv = ["blender"] + sys.argv[2:]; runpy.run_path(s, run_name="__main__")' \
+  "$script" "${rest[@]+"${rest[@]}"}"

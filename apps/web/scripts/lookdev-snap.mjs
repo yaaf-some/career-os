@@ -168,8 +168,9 @@ async function main() {
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
       const backend = await page.getAttribute('main.wl', 'data-backend');
-      const { drawCalls, landmarkTris } = await page.evaluate(() => ({
+      const { drawCalls, triangles, landmarkTris } = await page.evaluate(() => ({
         drawCalls: Number(document.documentElement.dataset.drawCalls ?? 0),
+        triangles: Number(document.documentElement.dataset.triangles ?? 0),
         landmarkTris: Number(document.documentElement.dataset.landmarksTris ?? 0),
       }));
       const jpeg = opts.format === 'jpeg';
@@ -177,7 +178,7 @@ async function main() {
       await page.screenshot(jpeg ? { path: outPath, type: 'jpeg', quality: 80 } : { path: outPath });
       await page.close();
 
-      results.push({ preset, backend, drawCalls, landmarkTris, file: outPath, errors });
+      results.push({ preset, backend, drawCalls, triangles, landmarkTris, file: outPath, errors });
       console.log(
         `Captured ${preset} (${backend}, ${drawCalls} draws) -> ${outPath}${errors.length ? ` [${errors.length} errors]` : ''}`,
       );
