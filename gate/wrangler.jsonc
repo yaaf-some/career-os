@@ -13,6 +13,6 @@
   "keep_vars": true,
   "vars": {
     "REPO": "yaaf-some/career-os",
-    "MODEL": "@cf/nvidia/nemotron-3-120b-a12b"
+    "MODEL": "@cf/openai/gpt-oss-120b"
   }
 }

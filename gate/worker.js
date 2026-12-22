@@ -254,13 +254,17 @@ async function review(env, result, files) {
         ],
         max_tokens: 2000,
         temperature: 0,
+        // Thinking is billed and counts against max_tokens (the app uses the same setting).
+        reasoning_effort: 'low',
       });
       const text = out?.choices?.[0]?.message?.content ?? out?.response;
       if (readReply(text, result, files) !== 'pass') return { verdict: 'owner', note: env.MODEL };
     }
     return { verdict: 'pass', note: env.MODEL };
   } catch (e) {
-    return { verdict: 'owner', note: `model call failed (${e?.name ?? 'error'})` };
+    // Only the numeric code: the message can echo the request.
+    const code = /^\s*(?:\w*Error:\s*)?(\d{3,5})\b/.exec(e?.message ?? '')?.[1] ?? 'unknown';
+    return { verdict: 'owner', note: `model call failed (${code})` };
   }
 }
 

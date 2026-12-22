@@ -48,7 +48,7 @@ Work starts as a row in [`docs/studio/ROADMAP.md`](../studio/ROADMAP.md): goal, 
 
 **Deploy (the owner only, never CI or an agent).** A merge changes nothing that is running until the owner deploys.
 
-1. GitHub → Settings → Developer settings → GitHub Apps → New: name `career-os-gate`, webhook off, repository permissions Checks *read and write*, Contents *read*, Pull requests *read*. Install it on this repository only. Note the App ID and generate a private key.
+1. GitHub → Settings → Developer settings → GitHub Apps → New: name `career-os-gate`, Homepage URL (required by the form; the repository URL will do), webhook off, repository permissions Checks *read and write*, Contents *read*, Pull requests *read*. Install it on this repository only. Note the App ID and generate a private key.
 2. Cloudflare dashboard → Workers & Pages → Create → Worker named `change-gate` → Edit code: paste `gate/worker.js`, Deploy.
 3. In its Settings: variables `REPO`, `APP_ID`, `MODEL` (values as in `gate/wrangler.jsonc`), secret `APP_PRIVATE_KEY` (the whole `.pem`), Workers AI binding `AI`, cron trigger `*/5 * * * *`, and turn the `workers.dev` address off.
 

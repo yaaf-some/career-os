@@ -113,7 +113,7 @@ jobs:
     timeout-minutes: 15
     environment: production
     # The API token is set only on the steps that call Cloudflare, so install, test and build
-    # code (every dependency's scripts included) never receives it.
+    # code is not handed it. That code still runs earlier in this job, so this narrows exposure only.
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
     steps:
