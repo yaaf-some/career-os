@@ -1,5 +1,23 @@
 import manifest from '@career-os/assets/manifest.json';
-import { attribute, float, positionGeometry, positionLocal, sin, vec3 } from 'three/tsl';
+import {
+  abs,
+  attribute,
+  clamp,
+  float,
+  floor,
+  fract,
+  length,
+  mix,
+  positionGeometry,
+  positionLocal,
+  positionWorld,
+  sin,
+  smoothstep,
+  texture,
+  uv,
+  vec2,
+  vec3,
+} from 'three/tsl';
 import {
   type BufferGeometry,
   DoubleSide,
@@ -8,13 +26,17 @@ import {
   Matrix4,
   type Mesh,
   MeshBasicMaterial,
+  MeshBasicNodeMaterial,
   type MeshStandardNodeMaterial,
   type Node,
+  Object3D,
+  PlaneGeometry,
   Mesh as Probe,
   Raycaster,
   type Texture,
   Vector3,
 } from 'three/webgpu';
+import { COVE_WALL_RADIUS } from '../engine/sdf';
 import { createStylizedMaterial } from './stylizedMaterial';
 
 /** Bell Marsh (concept board C): long moss drapes and overhanging ledges on the cliffs round the marsh. */
@@ -44,10 +66,118 @@ const WALL_SPREAD = 0.95;
 
 /** Western cascades: [bearing from the bay centre, half width, height they start at]. */
 export const FALLS: readonly (readonly [number, number, number])[] = [
-  [3.42, 2.1, 20],
-  [3.12, 1.1, 14],
-  [3.82, 1.7, 18],
+  [3.42, 2.4, 21],
+  [3.12, 1.35, 15],
+  [3.82, 2, 19],
 ];
+
+/** Height between the rock steps a fall breaks over. */
+const STEP = 5.2;
+
+/**
+ * The western cascades, painted on the cliff: broken white strands over a thinner blue sheet, thrown
+ * sideways and into foam at each ledge step, boiling where they meet the water.
+ */
+export function westFalls(uTime: Node<'float'>, brushTex: Texture) {
+  const x = positionWorld.x;
+  const y = positionWorld.y;
+  const z = positionWorld.z;
+  let cover: Node<'float'> = float(0);
+  let white: Node<'float'> = float(0);
+  for (const [bearing, halfWidth, top] of FALLS) {
+    const ragged = texture(brushTex, vec2(x.add(z).mul(0.11), y.mul(0.09))).x.sub(0.5);
+    // Each step down the wall knocks the water to one side.
+    const step = floor(y.add(bearing).div(STEP));
+    const fall = fract(y.add(bearing).div(STEP));
+    const knock = sin(step.mul(2.4).add(bearing * 7)).mul(halfWidth * 0.55);
+    const across = x
+      .mul(Math.sin(bearing))
+      .sub(z.mul(Math.cos(bearing)))
+      .add(knock)
+      .add(ragged.mul(1.2));
+    const facing = smoothstep(36, 41, x.mul(Math.cos(bearing)).add(z.mul(Math.sin(bearing))));
+    const crown = smoothstep(top, top - 2.5, y.add(ragged.mul(5)));
+    // Water leaves a lip narrow and white, then fans out as it drops to the next one.
+    const width = mix(float(1.05), float(0.55), fall).mul(halfWidth);
+    const body = smoothstep(width, width.mul(0.65), abs(across));
+    // Separate threads with dark rock between, each broken into falling slugs of water.
+    const threads = sin(across.mul(5.6).add(sin(y.mul(0.8)).mul(0.7)))
+      .mul(0.6)
+      .add(sin(across.mul(11.3).add(1.7)).mul(0.4));
+    const thread = smoothstep(-0.15, 0.55, threads);
+    const slugs = smoothstep(
+      -0.5,
+      0.6,
+      sin(
+        y
+          .mul(1.6)
+          .add(uTime.mul(4.6))
+          .add(sin(across.mul(8)).mul(3)),
+      ),
+    );
+    const lip = smoothstep(0.72, 0.98, fall.add(ragged.mul(0.5)));
+    const sheet = body.mul(crown).mul(facing);
+    const splash = smoothstep(width.mul(1.7), 0, abs(across)).mul(lip).mul(crown).mul(facing);
+    const boil = smoothstep(halfWidth * 2.6, 0, abs(across.add(ragged.mul(3))))
+      .mul(smoothstep(2.8, 0.1, y.add(ragged.mul(4))))
+      .mul(facing);
+    cover = cover
+      .add(sheet.mul(thread.mul(0.72).add(0.16)))
+      .add(splash.mul(0.8))
+      .add(boil);
+    white = white
+      .add(sheet.mul(thread).mul(slugs.mul(0.65).add(0.4)))
+      .add(splash)
+      .add(boil);
+  }
+  return {
+    cover: clamp(cover.mul(smoothstep(0, 0.6, y)), 0, 1),
+    colour: mix(vec3(0.3, 0.45, 0.52), vec3(0.9, 0.97, 0.98), clamp(white, 0, 1)),
+  };
+}
+
+/** Soft spray standing where each fall meets the water: a few cards facing the bay, one draw. */
+export function fallMist(
+  uTime: Node<'float'>,
+  uDay: Node<'float'>,
+  brushTex: Texture,
+): { mesh: InstancedMesh; material: MeshBasicNodeMaterial } {
+  const geometry = new PlaneGeometry(1, 1).translate(0, 0.3, 0);
+  const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
+  const centred = uv().sub(vec2(0.5, 0.4)).mul(vec2(1, 1.35));
+  const curl = texture(
+    brushTex,
+    uv()
+      .mul(0.6)
+      .add(vec2(positionWorld.x.mul(0.07), uTime.mul(-0.05))),
+  ).x;
+  material.colorNode = mix(vec3(0.12, 0.2, 0.25), vec3(0.62, 0.72, 0.75), uDay);
+  material.opacityNode = smoothstep(0.52, 0.05, length(centred)).mul(curl.mul(1.5).sub(0.2)).mul(0.75).max(0);
+  const puffs = FALLS.flatMap(([bearing, halfWidth], i) =>
+    [-0.8, 0.1, 0.9].map((side, k) => ({
+      bearing,
+      side: side * halfWidth,
+      // nearer puffs sit lower and wider, so the foot of the fall has depth
+      radius: COVE_WALL_RADIUS - 1.4 - hash(i * 3 + k) * 1.6,
+      width: halfWidth * (2.4 + hash(i + k * 5)),
+    })),
+  );
+  const mesh = new InstancedMesh(geometry, material, puffs.length);
+  const dummy = new Object3D();
+  puffs.forEach(({ bearing, side, radius, width }, i) => {
+    dummy.position.set(
+      Math.cos(bearing) * radius + Math.sin(bearing) * side,
+      0.15,
+      Math.sin(bearing) * radius - Math.cos(bearing) * side,
+    );
+    dummy.lookAt(0, 0.15, 0);
+    dummy.scale.set(width, width * 0.7, 1);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+  });
+  mesh.renderOrder = 4;
+  return { mesh, material };
+}
 
 /** True where a drape would hang across one of the falls. */
 const inFall = (x: number, z: number) =>
