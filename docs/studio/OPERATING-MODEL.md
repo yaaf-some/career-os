@@ -141,6 +141,8 @@ next session resumes from the branch and that comment.
 
 ## After Duet
 
+A Claude Code Project can take the coordinator's place instead of the loop below: a coordinator in claude.ai/code that starts cloud threads on this repository and is the owner's one contact. Its playbook and paste-ready setup are [project-coordinator.md](project-coordinator.md) and [project-instructions.md](project-instructions.md). The roadmap, the loop's gates and the hard limits stay the same either way.
+
 The owner stops using Claude Duet on January 8, 2027, on cost. From then
 the studio runs on GitHub, the owner's Mac and his existing Pro and Plus
 plans, with no chat in the middle. Roadmap task S0-12 is the cutover.
