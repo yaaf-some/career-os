@@ -471,6 +471,8 @@ test.describe('The Boat with motion allowed', () => {
     await page.goto('/');
     await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: SCENE_MS });
     if (!(await settle(page))) return;
+    // The sail to the spot is paced by frames, and only the page's controls are read from here on.
+    await stopPainting(page);
 
     await page.getByRole('button', { name: 'Open your chart' }).click();
     const assist = page.getByRole('button', { name: /Auto-cast near fishing spots/ });
@@ -492,6 +494,7 @@ test.describe('The Boat with motion allowed', () => {
     await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: SCENE_MS });
     // The timing ring only runs with a live scene and motion on; Reduce Motion goes straight to the note.
     expect(await settle(page)).toBe(true);
+    await stopPainting(page);
     // The spot is a moving, projected target, so use its keyboard action.
     await page.getByRole('button', { name: 'Cast at ripples with fish' }).first().press('Enter');
     const ring = page.getByRole('dialog', { name: 'Fishing line' });
@@ -518,6 +521,8 @@ test.describe('The Boat with motion allowed', () => {
       await expect(page.locator('html')).toHaveAttribute('data-pois', 'ready', { timeout: SCENE_MS });
       const stage = page.locator('.wl-stage');
       await expect(stage).toHaveAttribute('data-boat-x', /./);
+      // Only the boat's telemetry is read from here on.
+      await stopPainting(page);
       await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
       const touch = await page.locator('.wl-bay-touch').boundingBox();
       if (!touch) throw new Error('missing sailing controls');
@@ -631,6 +636,8 @@ test.describe('The Boat with motion allowed', () => {
     });
     await page.goto('/?renderer=webgl');
     test.skip(!(await settle(page)), 'Requires live rendering and its telemetry updates');
+    // The ring and the note are page elements; the frames stepped below need not be drawn.
+    await stopPainting(page);
     const spot = page.getByRole('button', { name: 'Cast at ripples with fish' }).first();
     await expect(spot).toBeVisible();
     // A moving, projected target never settles enough for Playwright's pointer

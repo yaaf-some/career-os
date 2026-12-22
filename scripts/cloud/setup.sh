@@ -31,8 +31,11 @@ pnpm install --frozen-lockfile || warn "pnpm install failed"
 step "apt: gitleaks shellcheck"
 { apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gitleaks shellcheck >/dev/null; } \
   || warn "apt install failed"
-step "Playwright WebKit"
-pnpm --filter @career-os/web exec playwright install webkit >/dev/null || warn "WebKit install failed"
+# Both engines at the lockfile's Playwright version: the image's Chromium can be older than the
+# pinned one, and WebKit needs system libraries the image doesn't have (--with-deps, uses apt).
+step "Playwright Chromium and WebKit, with system libraries"
+pnpm --filter @career-os/web exec playwright install --with-deps webkit chromium >/dev/null \
+  || warn "Playwright browser install failed"
 fi
 
 [ "${1:-}" = "--web" ] && { step "done (web only) in $(( $(date +%s) - start ))s"; exit 0; }

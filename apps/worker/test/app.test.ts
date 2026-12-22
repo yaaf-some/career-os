@@ -41,7 +41,7 @@ describe('worker app', () => {
       (await authed(path, serving(type))).headers.get('cache-control');
     const kept = 'private, max-age=31536000, immutable';
     expect(await cache('/assets/index-CJa5hvgh.js', 'text/javascript')).toBe(kept);
-    expect(await cache('/models/trawler.a6241a624324.glb', 'model/gltf-binary')).toBe(kept);
+    expect(await cache('/models/trawler.7e49fb7df0bc.glb', 'model/gltf-binary')).toBe(kept);
     for (const [path, type] of [
       ['/assets/gone-AAAAAAAA.js', 'text/html'],
       ['/textures/wear.png', 'image/png'],

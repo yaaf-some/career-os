@@ -61,7 +61,7 @@ The game
 - three.js stays the engine.
 - Look: Dredge is the main inspiration, not a real ocean. Intense, dreary, old, worn; not smooth or "play-dough". CC0 textures from ambientCG.
 - Field Notes and the concept art are final. Approved: Bellwatch on stilts, Millhaven as a larger working shore, the steam trawler with a chimney. Every concept-art place must be in the world: Last Watch, Sunken Sun, Bell Marsh, Bellwatch, Millhaven.
-- No 3D model is decided yet, the trawler included; all current models are placeholders. Build models and landscape as small kits and components so the world can grow.
+- The trawler is decided (design A, the harbour boat); no other 3D model is, and those are placeholders. Build models and landscape as small kits and components so the world can grow.
 - No 3D Builds imports or UV work; the code-first asset pipeline is the route.
 - Cloudflare is a full pillar of the stack.
 

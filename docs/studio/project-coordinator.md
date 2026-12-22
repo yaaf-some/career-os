@@ -62,7 +62,8 @@ Usage is the studio's real budget, so pick the cheapest model that does the job 
   one. Don't spend cloud time on screenshots for judging looks.
 - Live iPhone testing is the very last step of the plan. Until then the evidence is the iPhone
   simulator sizes in WebKit, draw calls and triangles (the `lookdev-webkit` e2e test logs both),
-  and screenshots. When a real phone timing is needed, use `scripts/phone-timing.mjs` in one tab.
+  and screenshots. Game screenshots come from the Mac, not the cloud
+  ([docs/runbooks/shots.md](../runbooks/shots.md); owner, 2026-12-22). When a real phone timing is needed, use `scripts/phone-timing.mjs` in one tab.
 
 ## The game: direction that is already decided
 
@@ -78,7 +79,7 @@ Usage is the studio's real budget, so pick the cheapest model that does the job 
   larger working shore, the steam trawler with a chimney.
 - Every concept-art place must be in the world: Last Watch, Sunken Sun, Bell Marsh, Bellwatch
   and Millhaven.
-- No 3D model is decided yet, the trawler included. Every model in the game is a placeholder.
+- The trawler is decided (design A, the harbour boat, December 22). No other 3D model is; those are placeholders.
 - Build models and landscape as small kits and components ([kits.md](kits.md)), so the world can
   grow to more places and points of interest.
 - No more 3D Builds imports or UV work: the code-first pipeline ([asset-pipeline.md](asset-pipeline.md))
