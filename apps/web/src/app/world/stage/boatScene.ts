@@ -5,6 +5,7 @@
  */
 
 import {
+  cameraPosition,
   clamp,
   densityFogFactor,
   exponentialHeightFogFactor,
@@ -17,6 +18,8 @@ import {
   mrt,
   normalize,
   positionLocal,
+  positionWorld,
+  sin,
   smoothstep,
   uniform,
   vec2,
@@ -102,6 +105,7 @@ import { buildDryHullMask } from './shaders/dryHullMask';
 import { loadFishGeometry } from './shaders/fishGlb';
 import { loadLeviathanParts } from './shaders/leviathanGlb';
 import { createMarsh, type Marsh } from './shaders/marsh';
+import { marshMask } from './shaders/marshZone';
 import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
 import { createSeaLife } from './shaders/seaLife';
@@ -234,13 +238,30 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const uFogColor = uniform(new Color(0x1b3644));
   const uFogDensity = uniform(0.019);
   const uHeightFogDensity = uniform(0.019 / 4.8);
-  const mistFactor = max(
+  const openMist = max(
     exponentialHeightFogFactor(uHeightFogDensity, float(4.8)) as unknown as Node<'float'>,
     densityFogFactor(uFogDensity.mul(0.45)),
   );
+  // Bell Marsh: a knee-high bank of pale fog, in drifting patches, that thickens with distance.
+  const uMarshDrift = uniform(0);
+  const billow = sin(positionWorld.x.mul(0.42).add(uMarshDrift))
+    .mul(sin(positionWorld.z.mul(0.33).sub(uMarshDrift.mul(0.7))))
+    .mul(0.3)
+    .add(0.7);
+  const marshBank = marshMask(positionWorld.xz)
+    .mul(float(1).sub(smoothstep(0.1, 3.4, positionWorld.y)))
+    .mul(smoothstep(9, 34, length(cameraPosition.sub(positionWorld))))
+    .mul(billow)
+    .mul(0.72);
+  const mistFactor = max(openMist, marshBank);
+  const mistColor = mix(
+    uFogColor,
+    (uFogColor as unknown as Node<'vec3'>).mul(vec3(2.1, 2.7, 2.2)).add(vec3(0.012, 0.022, 0.016)),
+    marshBank,
+  );
   (scene as Scene & { fogNode?: ReturnType<typeof fog> | null }).fogNode = opts.lookdev?.fogOff
     ? null
-    : fog(uFogColor, mistFactor);
+    : fog(mistColor, mistFactor);
 
   // One-time procedural sky PMREM IBL (`ADR-050`, zero external HDRI)
   const iblScene = new Scene();
@@ -967,6 +988,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     });
 
     marsh.update(s, dayMix);
+    uMarshDrift.value = s * 0.18;
     townBoats?.update(s, swell);
 
     // Articulated abyssal Leviathan patrol + eerie sonar silhouette response

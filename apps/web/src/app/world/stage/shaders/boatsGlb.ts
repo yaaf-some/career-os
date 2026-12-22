@@ -87,6 +87,7 @@ export async function createTownBoats(scene: Scene, u: Uniforms, url = BOATS_URL
     }
 
     const paintMat = createStylizedMaterial({
+      marshMoss: false,
       baseColor: attribute('color', 'vec3'),
       roughness: 0.9,
       metalness: 0,

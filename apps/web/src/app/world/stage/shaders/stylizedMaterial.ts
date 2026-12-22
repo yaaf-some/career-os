@@ -121,6 +121,7 @@ export function createBrushstrokeTexture(): Texture {
   return tex;
 }
 
+import { marshMask } from './marshZone';
 import { getWearTexture } from './wearTexture';
 
 export type StylizedMaterialOptions = {
@@ -139,6 +140,8 @@ export type StylizedMaterialOptions = {
   side?: Side;
   /** Set false to keep a surface clean (glass, lamps). Default: worn when the wear texture is loaded. */
   worn?: boolean;
+  /** False for things that travel (the boats): they don't grow moss on entering Bell Marsh. */
+  marshMoss?: boolean;
 };
 
 /**
@@ -223,6 +226,16 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions): MeshStand
     shaded = mix(shaded, vec3(0.09, 0.14, 0.046).mul(lum.add(0.24)), moss.mul(0.86))
       .mul(float(1).sub(wet.mul(0.52)))
       .add(vec3(0.19, 0.21, 0.18).mul(salt).mul(w.g));
+
+    if (opts.marshMoss !== false) {
+      // Bell Marsh: moss hangs in ragged olive strands from whatever stands in it.
+      const strandUV = vec2(positionWorld.x.add(positionWorld.z).mul(0.21), positionWorld.y.mul(0.03));
+      const strand = texture(opts.brushTex, strandUV).x;
+      const hanging = smoothstep(float(0.47), float(0.62), strand.add(grain.mul(0.3)))
+        .mul(float(1).sub(smoothstep(float(0.5), float(3.2), height)))
+        .mul(marshMask(positionWorld.xz));
+      shaded = mix(shaded, vec3(0.17, 0.25, 0.04).mul(lum.add(0.32)), hanging.mul(0.85));
+    }
   }
 
   // Baked vertex AO (`aAo`) darkens crevices & waterline overhangs toward cold deep slate

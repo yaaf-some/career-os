@@ -268,6 +268,7 @@ export function createTrawlerRig(
 
   // Maritime palette shaded via createStylizedMaterial (warm-key/cool-shadow + brushstroke + rim)
   const matShared = {
+    marshMoss: false,
     brushTex,
     brushScale: 0.95,
     brushStrength: 0.14,
