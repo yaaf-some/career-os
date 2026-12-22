@@ -90,6 +90,7 @@ Both local and cloud sessions share one deterministic look-dev contract (`apps/w
 
 - **Deterministic URL presets:** Load `/?lookdev=<preset>&t=<seconds>` (presets: `cove-night`, `cove-day`, `cove-dusk`, `harbour`, `storm`; add `&hud=1` to keep HUD visible). This freezes the simulation clock and places the boat, camera orbit, solar mix, and swell identically on every machine.
 - **Cloud visual self-check:** Before opening a 3D PR from a cloud session, run `pnpm lookdev:snap` (or `pnpm lookdev:snap -- --presets=cove-night,harbour --no-build`). It serves `dist-demo` on port `4174`, launches headless Chromium (ANGLE/SwiftShader on Linux, ANGLE/Metal on macOS), captures `393×852` DPR `2` PNGs into `/tmp/career-os-lookdev/` alongside `manifest.json` (backend, console errors, page errors), and fails if any scene error occurs. Inspect the PNGs for silhouette, framing, palette, and shader errors — never use cloud SwiftShader FPS as a performance metric.
+- **Screenshots to judge the look:** they come from the Mac, not the cloud: [shots.md](shots.md).
 - **Local Mac + iPhone feel & GPU profiling:** Run `pnpm --filter @career-os/web dev -- --host` over LAN/Tailscale and open `/?debug` on iPhone Safari to tune boat heft, drag, turn rate, and fog live, then tap **Copy Preset JSON** to paste locked values back into `worldConfig.ts`. Profile frame time, draw calls, and WebGPU/WebGL memory via macOS Safari Develop → Web Inspector → Graphics tab.
 
 ## Tools

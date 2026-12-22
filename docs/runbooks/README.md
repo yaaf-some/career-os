@@ -14,6 +14,7 @@
 | Stay inside the free plan: the usage meter, paused scans, refused AI calls, the plan check | [free-plan.md](free-plan.md) |
 | Put the Today briefing on the phone's home or lock screen (Scriptable) | [widget.md](widget.md) |
 | Add a job found on LinkedIn, Indeed or anywhere; share to the app; how duplicates are caught | [add-a-job.md](add-a-job.md) |
+| Screenshot the WaterLine scene on the Mac's GPU, also for a cloud thread | [shots.md](shots.md) |
 
 Each runbook's status is its drill record: a step is verified only when its run was captured; everything else says `UNVERIFIED`.
 

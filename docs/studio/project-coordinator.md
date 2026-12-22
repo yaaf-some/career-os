@@ -61,7 +61,8 @@ Usage is the studio's real budget, so pick the cheapest model that does the job 
   and needs him to allow the folder, so ask first.
 - Live iPhone testing is the very last step of the plan. Until then the evidence is the iPhone
   simulator sizes in WebKit, draw calls and triangles (the `lookdev-webkit` e2e test logs both),
-  and screenshots. When a real phone timing is needed, use `scripts/phone-timing.mjs` in one tab.
+  and screenshots. Game screenshots come from the Mac, not the cloud
+  ([docs/runbooks/shots.md](../runbooks/shots.md); owner, 2026-12-22). When a real phone timing is needed, use `scripts/phone-timing.mjs` in one tab.
 
 ## The game: direction that is already decided
 
