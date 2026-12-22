@@ -611,7 +611,7 @@ export function createArchipelago(
   const lichen = mix(vec3(0.036, 0.068, 0.024), vec3(0.145, 0.185, 0.072), slopeUp.add(grain));
   // The high-tide moss follows the fractures and stays put between swells.
   const fringe = smoothstep(0.18, 0.45, wy)
-    .mul(float(1).sub(smoothstep(0.58, 1.26, wy.add(grain.mul(3)))))
+    .mul(float(1).sub(smoothstep(0.9, 2.1, wy.add(grain.mul(3)))))
     .mul(smoothstep(-0.07, 0.06, grain));
   // Bell Marsh moss hangs in long olive strands: noise squeezed sideways and stretched down the face.
   // The cliffs behind the marsh wear it too, so this reach is wider than the water's zone.
@@ -622,7 +622,8 @@ export function createArchipelago(
   const hanging = smoothstep(0.4, 0.56, strand.add(grain.mul(0.4)))
     .mul(float(1).sub(smoothstep(4, 13, wy.add(grain.mul(9)))))
     .mul(nearMarsh);
-  const mossed = mix(mix(bedrock, lichen, moss.max(fringe)), vec3(0.12, 0.18, 0.024), hanging.mul(0.9));
+  const tide = mix(mix(bedrock, lichen, moss), vec3(0.17, 0.24, 0.03), fringe.mul(0.9));
+  const mossed = mix(tide, vec3(0.12, 0.18, 0.024), hanging.mul(0.9));
   const rock = mix(mossed, vec3(0.016, 0.043, 0.065), wetBand);
 
   // Wind carries fine spray east. Both plumes and their broken ribbons live
@@ -910,7 +911,16 @@ export function createArchipelago(
   ];
   const puffMat = trackMat(new MeshBasicNodeMaterial({ transparent: true, depthWrite: false }));
   const softEdge = smoothstep(0.49, 0.04, length(uv().sub(0.5)));
-  puffMat.opacityNode = softEdge.mul(softEdge).mul(0.28);
+  // Noise tears each billow into a ragged shape. The low banks thin out in the day and thicken
+  // towards dusk, night and storm; chimney smoke, higher up, keeps one strength.
+  const tear = texture(brushTex, positionWorld.xy.mul(vec2(0.21, 0.37)).add(positionWorld.z.mul(0.11))).x;
+  const lowBank = float(1).sub(smoothstep(2.4, 3.6, positionWorld.y));
+  const bankStrength = float(1.5).sub(uDay.mul(0.95)).add(uSwell.mul(0.35));
+  puffMat.opacityNode = softEdge
+    .mul(softEdge)
+    .mul(0.3)
+    .mul(smoothstep(0.3, 0.68, tear).mul(1.2).add(0.2))
+    .mul(mix(float(1), bankStrength, lowBank));
   puffMat.colorNode = mix(
     uSkyHor.rgb.mul(vec3(0.58, 0.64, 0.68)),
     vec3(0.48, 0.54, 0.56),
@@ -949,15 +959,15 @@ export function createArchipelago(
         puffs.setMatrixAt(i * count + j, mat4.compose(pos, facing, scl));
       }
     }
-    // Broad, low billows share the spray draw. Keep the channel between the docks clear.
+    // Tall, ragged billows share the spray draw. Keep the channel between the docks clear.
     for (let i = 0; i < banks.length; i++) {
       const [x, z] = banks[i];
       for (let j = 0; j < count; j++) {
         const age = (seconds * (0.029 + wind * 0.018) + j / count + i * 0.27) % 1;
         const fade = Math.sin(age * Math.PI);
         const curl = Math.sin(j * 13 + seconds * 0.23);
-        pos.set(x + (age - 0.5) * 12, 0.32 + 0.24 * curl, z + 1.5 * Math.cos(j * 7));
-        scl.set(10 * fade, (1.35 + 0.46 * curl) * fade, 1);
+        pos.set(x + (age - 0.5) * 12, 0.85 + 0.45 * curl, z + 2.2 * Math.cos(j * 7));
+        scl.set((3.6 + 1.4 * Math.sin(j * 5)) * fade, (2.5 + 1.1 * curl) * fade, 1);
         puffs.setMatrixAt((sources.length + i) * count + j, mat4.compose(pos, facing, scl));
       }
     }
