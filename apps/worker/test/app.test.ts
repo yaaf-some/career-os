@@ -26,6 +26,30 @@ async function setup() {
 }
 
 describe('worker app', () => {
+  it('lets the browser keep hashed files, never the HTML fallback or unhashed ones', async () => {
+    const { authed } = await setup();
+    const serving = (type: string) =>
+      env({
+        ASSETS: {
+          fetch: async () =>
+            new Response('x', {
+              headers: { 'content-type': type, 'cache-control': 'public, max-age=0, must-revalidate' },
+            }),
+        } as unknown as Fetcher,
+      });
+    const cache = async (path: string, type: string) =>
+      (await authed(path, serving(type))).headers.get('cache-control');
+    const kept = 'private, max-age=31536000, immutable';
+    expect(await cache('/assets/index-CJa5hvgh.js', 'text/javascript')).toBe(kept);
+    expect(await cache('/models/trawler.a6241a624324.glb', 'model/gltf-binary')).toBe(kept);
+    for (const [path, type] of [
+      ['/assets/gone-AAAAAAAA.js', 'text/html'],
+      ['/textures/wear.png', 'image/png'],
+      ['/', 'text/html'],
+    ] as const)
+      expect(await cache(path, type)).toBe('public, max-age=0, must-revalidate');
+  });
+
   it('rejects every route without an assertion, assets included', async () => {
     const { app } = await setup();
     for (const path of ['/', '/healthz', '/api/me', '/assets/app.js']) {

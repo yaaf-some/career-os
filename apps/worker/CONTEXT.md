@@ -11,6 +11,7 @@ Cloudflare Worker (Hono 5 + D1 + Workers AI) serving the authenticated API, stat
 ## Invariants
 - **Fail closed:** Every route and asset runs through `verifyAccess` (`src/access.ts`); missing config returns `503`. Writes require `X-CareerOS-Client: web`.
 - **10 ms CPU & 50 subrequest caps:** Batch D1 calls (`db.batch()`), bound cron work per tick, and keep `createApp()` dependency-injected so unit tests run under Node.
+- **Caching:** hashed build files and models are `private, immutable` (`src/security.ts`). The HTML fallback and unhashed files keep the default `must-revalidate`; `/api/` is `no-store`.
 - **Evidence before claims:** Extraction quotes must match raw `jd_text`; tailoring (`src/tailor/`) uses zero model text and re-checks cited fact versions against D1 before approval or freeze.
 - **Forward-only SQL:** `migrations/` must stay backward compatible with the prior deployed Worker version (`docs/runbooks/deploy.md`).
 
