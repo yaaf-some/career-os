@@ -5,8 +5,9 @@
  * ignored, so a short hitch (model decode, shader compile) does not cost resolution.
  *
  * It steps back up after 180 frames on budget. Frames are vsync-capped, so "on budget" is the only
- * sign of headroom a 60 Hz screen gives: each step up is a probe, and one that does not hold makes
- * the next wait four times longer.
+ * sign of headroom a 60 Hz screen gives: each step up is a probe. A step down from a probed tier
+ * makes the next wait four times longer (at most sixteen times the first), and a tier that holds
+ * for 3600 frames earns the short wait back.
  *
  * Pure TypeScript — zero `three` imports.
  */
@@ -16,17 +17,18 @@ const WINDOW_FRAMES = 30;
 const IGNORED_SLOWEST = 3;
 const BUDGET_MS = 17.5;
 const RECOVER_FRAMES = 180;
-const MAX_RECOVER_FRAMES = RECOVER_FRAMES * 64;
-/** A step down this soon after a step up means the higher tier did not hold. */
-const PROBE_FRAMES = 600;
+const MAX_RECOVER_FRAMES = RECOVER_FRAMES * 16;
+const HELD_FRAMES = 3600;
 
 export class ThermalDrsController {
   private readonly tiers: number[];
   private tierIndex = 0;
   private readonly window: number[] = [];
+  private readonly sorted = new Float64Array(WINDOW_FRAMES);
   private goodStreak = 0;
   private recoverAfter = RECOVER_FRAMES;
-  private sinceStepUp = PROBE_FRAMES;
+  /** Frames since a step up that has not yet held; `null` when none is on trial. */
+  private probeAge: number | null = null;
 
   constructor(
     devicePixelRatio: number,
@@ -48,10 +50,14 @@ export class ThermalDrsController {
 
   /** Mean of the window without its slowest frames. */
   get rollingAvgMs(): number {
-    if (this.window.length === 0) return 16.6;
-    const kept = [...this.window].sort((a, b) => a - b);
-    if (kept.length > IGNORED_SLOWEST) kept.length -= IGNORED_SLOWEST;
-    return kept.reduce((sum, ms) => sum + ms, 0) / kept.length;
+    const count = this.window.length;
+    if (count === 0) return 16.6;
+    this.sorted.set(this.window);
+    this.sorted.subarray(0, count).sort();
+    const kept = count > IGNORED_SLOWEST ? count - IGNORED_SLOWEST : count;
+    let sum = 0;
+    for (let i = 0; i < kept; i++) sum += this.sorted[i] ?? 0;
+    return sum / kept;
   }
 
   /**
@@ -61,21 +67,24 @@ export class ThermalDrsController {
   recordFrame(frameMs: number): number | null {
     this.window.push(Math.max(0, Math.min(250, Number.isFinite(frameMs) ? frameMs : 16.6)));
     if (this.window.length > WINDOW_FRAMES) this.window.shift();
-    this.sinceStepUp++;
+    if (this.probeAge !== null && ++this.probeAge >= HELD_FRAMES) {
+      this.probeAge = null;
+      this.recoverAfter = RECOVER_FRAMES;
+    }
     if (this.window.length < WINDOW_FRAMES) return null;
 
     if (this.rollingAvgMs > BUDGET_MS) {
       this.goodStreak = 0;
       if (this.tierIndex >= this.tiers.length - 1) return null;
-      if (this.sinceStepUp < PROBE_FRAMES) {
+      if (this.probeAge !== null) {
         this.recoverAfter = Math.min(MAX_RECOVER_FRAMES, this.recoverAfter * 4);
-        this.sinceStepUp = PROBE_FRAMES;
+        this.probeAge = null;
       }
       return this.step(1);
     }
 
     if (this.tierIndex === 0 || ++this.goodStreak < this.recoverAfter) return null;
-    this.sinceStepUp = 0;
+    this.probeAge = 0;
     return this.step(-1);
   }
 
