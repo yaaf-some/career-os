@@ -320,15 +320,15 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     .mul(0.5)
     .add(0.5);
   const sway = sin(positionWorld.x.mul(3.4).add(uMarshDrift.mul(7))).mul(0.12);
-  const streak = (z: number) => smoothstep(0.3, 0.04, abs(positionWorld.z.add(sway).sub(z)));
+  const streak = (z: number) => smoothstep(0.36, 0, abs(positionWorld.z.add(sway).sub(z)));
   const streaks = clamp(streak(7.75).add(streak(8.4)).add(streak(9.15)).add(streak(10.1)), 0, 1)
     .mul(offQuay)
-    .mul(smoothstep(0.3, 0.7, ripple))
+    .mul(smoothstep(0.15, 0.85, ripple))
     .mul(float(1).sub(dryLand))
     .mul(uCoralDusk);
   (scene as Scene & { fogNode?: Node<'vec4'> | null }).fogNode = opts.lookdev?.fogOff
     ? null
-    : vec4(walled.add(vec3(0.75, 0.33, 0.07).mul(streaks)), output.a);
+    : vec4(walled.add(vec3(0.5, 0.22, 0.05).mul(streaks)), output.a);
 
   // One-time procedural sky PMREM IBL (`ADR-050`, zero external HDRI)
   const iblScene = new Scene();
