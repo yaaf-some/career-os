@@ -8,16 +8,19 @@
  * truncated reply. Only the parsed reply and the usage counts come back; `pnpm test` scores them
  * against the set's expected answers (test/extract/golden.test.ts).
  *
- * Budget: the calls draw on the same 10,000 free Neurons a day as the extraction Cron. They are
- * counted in `usage_daily` as `ai_neurons` (so the Cron sees them) and as `golden_neurons`, which
- * stops golden runs at GOLDEN_DAILY_NEURONS a day.
+ * Budget: the calls draw on the same 10,000 free Neurons a day as the extraction Cron. Each call is
+ * held first (allowance.ts) and counted in `usage_daily` as `ai_neurons` (so the Cron sees them) and
+ * as `golden_neurons`, which stops golden runs at GOLDEN_DAILY_NEURONS a day.
  */
 
 import { screenPosting } from '../guard/screen';
 import { newId, nowIso } from '../lib/http';
 import { type AiBinding, ALLOWANCE_USED_UP, runJsonTask } from './ai';
+import { reserveNeurons, settleStatements } from './allowance';
 import { buildPrompt, MAX_REPLY_TOKENS, parseReply } from './requirements';
-import { DAILY_NEURON_CAP, MAX_ATTEMPTS, NEURON_RESERVE_PER_CALL } from './run';
+import { MAX_ATTEMPTS } from './run';
+
+export { GOLDEN_DAILY_NEURONS } from './allowance';
 
 /** The readers the comparison may run (issue #440). All are on the free plan; nothing else is allowed. */
 export const GOLDEN_MODELS = [
@@ -28,8 +31,6 @@ export const GOLDEN_MODELS = [
 ] as const;
 export type GoldenModel = (typeof GOLDEN_MODELS)[number];
 
-/** Golden runs stop at this many Neurons a day: a quarter of the free allowance, the rest is the Cron's. */
-export const GOLDEN_DAILY_NEURONS = 2_500;
 /** Postings per request. Each is up to two model calls, so a request stays well under a minute or two. */
 export const GOLDEN_MAX_POSTINGS = 5;
 /** Recorded as the ai_audit task, so golden calls never feed the extraction Cron's backoff. */
@@ -58,24 +59,6 @@ export interface GoldenRunResult {
   errorCodes: string[];
 }
 
-const bump = (db: D1Database, day: string, metric: string, n: number) =>
-  db
-    .prepare(
-      'INSERT INTO usage_daily (day, metric, value) VALUES (?, ?, ?) ON CONFLICT (day, metric) DO UPDATE SET value = value + excluded.value',
-    )
-    .bind(day, metric, n);
-
-async function todaysNeurons(db: D1Database, day: string): Promise<{ all: number; golden: number }> {
-  const { results } = await db
-    .prepare(
-      "SELECT metric, value FROM usage_daily WHERE day = ? AND metric IN ('ai_neurons', 'golden_neurons')",
-    )
-    .bind(day)
-    .all<{ metric: string; value: number }>();
-  const get = (m: string) => results.find((r) => r.metric === m)?.value ?? 0;
-  return { all: get('ai_neurons'), golden: get('golden_neurons') };
-}
-
 export async function runGolden(
   db: D1Database,
   ai: AiBinding,
@@ -83,7 +66,6 @@ export async function runGolden(
   options: { model: GoldenModel; effort?: 'low' | 'medium' | 'high' },
 ): Promise<GoldenRunResult> {
   const day = nowIso().slice(0, 10);
-  const spent = await todaysNeurons(db, day);
   const result: GoldenRunResult = { replies: [], neurons: 0, stopped: null, errorCodes: [] };
 
   for (const p of postings) {
@@ -94,12 +76,8 @@ export async function runGolden(
     }
     const reply: RecordedReply = { id: p.id, value: null, inputTokens: 0, outputTokens: 0, neurons: null };
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      const golden = spent.golden + result.neurons;
-      const all = spent.all + result.neurons;
-      if (
-        golden + NEURON_RESERVE_PER_CALL > GOLDEN_DAILY_NEURONS ||
-        all + NEURON_RESERVE_PER_CALL > DAILY_NEURON_CAP
-      ) {
+      const hold = await reserveNeurons(db, day, 'golden');
+      if (!hold) {
         result.stopped = 'budget';
         break;
       }
@@ -137,9 +115,7 @@ export async function runGolden(
             res.neurons === null ? null : neurons,
             nowIso(),
           ),
-        ...(neurons > 0
-          ? [bump(db, day, 'ai_neurons', neurons), bump(db, day, 'golden_neurons', neurons)]
-          : []),
+        ...settleStatements(db, hold, { neurons: res.neurons, errorCode }),
       ]);
       if (parsed !== null) {
         reply.value = res.ok ? res.value : null;
