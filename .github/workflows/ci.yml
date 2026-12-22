@@ -107,26 +107,22 @@ jobs:
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    # Playwright's own image ships the browsers and their system libraries. Installing those with
+    # apt on the runner could take 13 minutes on a slow mirror and ran this job out of time.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-resolute@sha256:b12142793c89073ba625e38174cb5b5b3229b67ab03748cba8e304acf352029b
+      options: --ipc=host
+    env:
+      HOME: /root
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
-      - name: Cache Playwright browsers
-        id: pw-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          # The browsers follow the Playwright version, which the lockfile pins; a script
-          # edit in apps/web/package.json shouldn't throw them away.
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - name: Install Playwright system dependencies (cached browsers)
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: pnpm --filter @career-os/web exec playwright install-deps webkit chromium
-      - name: Install Playwright browsers and dependencies
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: pnpm --filter @career-os/web exec playwright install --with-deps webkit chromium
+      # Does nothing while the image matches the lockfile's Playwright. After an upgrade it fetches
+      # the newer browsers until the image tag above catches up.
+      - run: pnpm --filter @career-os/web exec playwright install webkit chromium
       # ensure-demo-build.mjs rebuilds only when these inputs change, so a test-only PR
       # reuses the last demo build.
       - name: Cache the demo build
