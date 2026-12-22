@@ -58,6 +58,7 @@ import {
   type BoatState,
   boatWaterHeight,
   CONTENT_TOWN,
+  clampCamDistScale,
   computeCameraPose,
   DEFAULT_ORBIT,
   DEFAULT_WORLD_TUNING,
@@ -68,11 +69,14 @@ import {
   leviathanPose,
   nextQueueSearch,
   OPEN_WATER_ANCHOR,
+  resolveLookdevCamDistScale,
   SETTINGS_TOWN,
   SHOAL,
   type Sighting,
   type WorldTuning,
   waveHeight,
+  zoomScaleByFactor,
+  zoomScaleByWheel,
 } from './bay';
 import { bootRenderer } from './engine/boot';
 import { type Backend, createTelemetryBridge, type SceneTelemetry } from './engine/bridge';
@@ -167,6 +171,10 @@ export type BoatScene = {
   setAutoTarget: (target: { x: number; z: number } | null) => void;
   faceDirection: (south: boolean) => void;
   setOrbit: (yawDelta: number, pitchDelta: number) => void;
+  setZoom: (camDistScale: number) => void;
+  zoomBy: (factor: number) => void;
+  zoomByWheel: (deltaY: number) => void;
+  getZoom: () => number;
   setCastLine: (buoyId: string | null) => void;
   triggerPulse: (force?: boolean) => void;
   flare: () => void;
@@ -751,7 +759,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   let height = 1;
   let orbitYaw: number = lookdev ? lookdev.preset.orbitYaw : DEFAULT_ORBIT.yaw;
   let orbitPitch: number = lookdev ? lookdev.preset.orbitPitch : DEFAULT_ORBIT.pitch;
-  let activeCamDistScale: number = lookdev?.preset.camDistScale ?? 1;
+  let activeCamDistScale: number = resolveLookdevCamDistScale(lookdev?.preset.camDistScale);
   if (lookdev) {
     const curBoat = bayWorld.boatEntity.get(BoatTrait);
     if (curBoat) {
@@ -1288,7 +1296,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       baseStarry = preset.starry;
       orbitYaw = preset.orbitYaw;
       orbitPitch = preset.orbitPitch;
-      activeCamDistScale = preset.camDistScale ?? 1;
+      activeCamDistScale = resolveLookdevCamDistScale(preset.camDistScale);
       const curBoat = bayWorld.boatEntity.get(BoatTrait);
       if (curBoat) {
         const snapped = {
@@ -1367,6 +1375,25 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       if (cur) bayWorld.boatEntity.set(InputTrait, { ...cur, camYaw: orbitYaw });
       redraw();
     },
+    setZoom: (camDistScale) => {
+      const next = clampCamDistScale(camDistScale);
+      if (next === activeCamDistScale) return;
+      activeCamDistScale = next;
+      redraw();
+    },
+    zoomBy: (factor) => {
+      const next = zoomScaleByFactor(activeCamDistScale, factor);
+      if (next === activeCamDistScale) return;
+      activeCamDistScale = next;
+      redraw();
+    },
+    zoomByWheel: (deltaY) => {
+      const next = zoomScaleByWheel(activeCamDistScale, deltaY);
+      if (next === activeCamDistScale) return;
+      activeCamDistScale = next;
+      redraw();
+    },
+    getZoom: () => activeCamDistScale,
     setCastLine: (id) => {
       castBuoyId = id;
       redraw();

@@ -257,6 +257,37 @@ export function placeBottles(bottles: readonly Drift[], edge: Drift | null): Bay
 }
 
 export const DEFAULT_ORBIT = { yaw: 0, pitch: 0.22 } as const;
+export const DEFAULT_CAM_DIST_SCALE = 1;
+export const CAM_ZOOM_MIN_SCALE = 0.32;
+export const CAM_ZOOM_MAX_SCALE = 1.65;
+const WHEEL_ZOOM_SPEED = 0.0014;
+const WHEEL_DELTA_CLAMP = 240;
+
+/** Clamps camera distance multiplier to the supported zoom range, defaulting non-finite values to 1. */
+export function clampCamDistScale(scale: number): number {
+  if (!Number.isFinite(scale)) return DEFAULT_CAM_DIST_SCALE;
+  return Math.max(CAM_ZOOM_MIN_SCALE, Math.min(CAM_ZOOM_MAX_SCALE, scale));
+}
+
+/** Resolves a look-dev preset's optional `camDistScale` within the clamped zoom range. */
+export function resolveLookdevCamDistScale(presetScale?: number): number {
+  return clampCamDistScale(presetScale ?? DEFAULT_CAM_DIST_SCALE);
+}
+
+/** Multiplies the current camera distance scale by `factor` (e.g. pinch `prevDist / nextDist`) and clamps. */
+export function zoomScaleByFactor(current: number, factor: number): number {
+  const base = clampCamDistScale(current);
+  if (!Number.isFinite(factor) || factor <= 0) return base;
+  return clampCamDistScale(base * factor);
+}
+
+/** Applies a smooth exponential wheel delta (`deltaY < 0` zooms in, `> 0` zooms out) and clamps. */
+export function zoomScaleByWheel(current: number, deltaY: number): number {
+  const base = clampCamDistScale(current);
+  if (!Number.isFinite(deltaY) || deltaY === 0) return base;
+  const clampedDelta = Math.max(-WHEEL_DELTA_CLAMP, Math.min(WHEEL_DELTA_CLAMP, deltaY));
+  return clampCamDistScale(base * Math.exp(clampedDelta * WHEEL_ZOOM_SPEED));
+}
 
 export type CameraPose = {
   targetX: number;
@@ -291,7 +322,7 @@ export function computeCameraPose(
   orbitYaw: number,
   orbitPitch: number,
   aspect: number,
-  camDistScale = 1,
+  camDistScale = DEFAULT_CAM_DIST_SCALE,
 ): CameraPose {
   const safeAspect = Number.isFinite(aspect) && aspect > 0.1 ? aspect : 0.46;
   const portrait = smoothstep(1, 0.45, safeAspect);
@@ -299,8 +330,9 @@ export function computeCameraPose(
   const settings = smoothstep(8, 2, Math.hypot(boatX - SETTINGS_TOWN.dockX, boatZ - SETTINGS_TOWN.dockZ));
   const content = smoothstep(8, 2, Math.hypot(boatX - CONTENT_TOWN.dockX, boatZ - CONTENT_TOWN.dockZ));
   const town = Math.max(settings, content);
-  const zoom = clamp01((1 - camDistScale) / 0.68);
-  const boom = (11.8 + 1.6 * portrait + town * 1.5) * Math.max(0.2, camDistScale);
+  const distScale = clampCamDistScale(camDistScale);
+  const zoom = clamp01((1 - distScale) / (1 - CAM_ZOOM_MIN_SCALE));
+  const boom = (11.8 + 1.6 * portrait + town * 1.5) * distScale;
   const sx = Math.sin(yaw);
   const sz = Math.cos(yaw);
   const pitch = Math.max(0.16, Math.min(0.75, orbitPitch));
@@ -323,8 +355,9 @@ export function computeCameraPose(
     reach = Math.min(reach, boom + weight * (entry - boom));
   }
   const distance = Math.min(boom, Math.max(2.65, reach / Math.cos(pitch)));
-  const close = 1 - smoothstep(2.65, Math.max(2.66, boom), distance);
-  const fov = 51 + portrait * 18 - zoom * 4 + close * 14;
+  const closeEdge = Math.min(boom, 6.2);
+  const close = closeEdge > 2.65 ? 1 - smoothstep(2.65, closeEdge, distance) : 0;
+  const fov = 51 + portrait * 18 - zoom * 4 + close * 8;
   const framing = (1 - close) * smoothstep(-0.2, 0.9, sz);
   const targetX = boatX + (content - settings) * 1.65 * framing;
   const targetZ = boatZ - town * 2.2 * framing;
