@@ -52,7 +52,7 @@ GitHub does not hold a PR for code-owner review when its author is the code owne
 
 ### Agent PRs
 
-Agents open PRs only through Agent PR (ADR-030), always from a branch off `main`. There are no stacked PRs (ADR-040): a second step is a second branch off `main` once the first merges, or part of the same PR. The guard refuses any merge or auto-merge toggle from a session that runs the hooks; Project threads don't run them and follow the [operating model](../studio/OPERATING-MODEL.md#merging).
+Agents open PRs only through Agent PR (ADR-030), always from a branch off `main`. There are no stacked PRs (ADR-040): a second step is a second branch off `main` once the first merges, or part of the same PR. The guard refuses a merge or turning auto-merge on from a session that runs the hooks; Project threads don't run them and follow the [operating model](../studio/OPERATING-MODEL.md#merging).
 
 GitHub's closing keywords ("Closes #n") leave the issue open when the App's auto-merge merges the PR, so **Close linked issues** (`close-linked.yml`) closes them on merge: every open issue in this repository that the PR body names after close, fix or resolve (`.github/scripts/close-linked.sh`). It holds no secret and never closes a pull request. If an issue stays open after a merge, check that run.
 

@@ -35,7 +35,7 @@ Never comment on the issue yourself: the owner's GitHub login is the one on this
 For each open PR with `[ID]` in its title:
 
 - CI red on the head for over an hour, or a review with findings and no reply: carry it through steps 4 to 7 of the next-task skill.
-- Draft with green CI and a fresh review that passed: mark it ready (`gh api -X POST repos/$REPO/pulls/N/ccr/ready_for_review`).
+- Draft with a fresh review that passed, CI not red, and no open art-taste or direction question: mark it ready (`gh api -X POST repos/$REPO/pulls/N/ccr/ready_for_review`).
 - Waiting on the owner's review (CODEOWNERS path): leave it; it already shows under "Waiting on you".
 
 ## 4. When a stage runs out

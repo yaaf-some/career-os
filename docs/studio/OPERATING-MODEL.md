@@ -28,8 +28,9 @@ review, CODEOWNERS) now carry the weight that per-step approval used to.
 5. **Verify.** `bash scripts/check.sh` must pass. For anything a player or
    the owner sees, run the [verify skill](../../.agents/skills/verify/SKILL.md)
    and look at the screenshots yourself (390 portrait, 1440, 1920).
-   Pictures that judge the WaterLine scene's look come from the owner's Mac
-   ([shots runbook](../runbooks/shots.md)); cloud machines draw in software.
+   Claude Code Project threads get these screenshots taken on the owner's Mac;
+   for the WaterLine scene see the [shots runbook](../runbooks/shots.md)
+   (cloud machines draw in software).
 6. **Open a draft PR** through the Agent PR workflow
    ([cloud-sessions runbook](../runbooks/cloud-sessions.md)), with the
    evidence in the body: checks run, screenshots, what was not verified.
@@ -61,8 +62,8 @@ One exception, for Claude Code Project threads only (owner, 2026-12-22): a
 thread may squash-merge its own PR when all of these hold.
 
 - The PR is ready, its review is done and every thread is resolved.
-- `CI Gate` is `success` on the current head.
-- Auto-merge did not arm, and not because `.github/scripts/ruleset.sh ready`
+- Every check on the current head is green (skipped is fine), `CI Gate` included.
+- Auto-merge did not arm, even after the 15-minute sweep had its turn, and not because `.github/scripts/ruleset.sh ready`
   fails (then nothing merges until the rules are fixed).
 - Nothing in it waits on the owner: no open taste or direction question, and
   any CODEOWNERS approval is already given.
