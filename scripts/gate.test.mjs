@@ -50,6 +50,21 @@ test('migrations: only plain new tables, indexes and columns are AUTO', () => {
   assert.equal(outcome(file(mainMigrations[0], ['x'], ['y'])), 'BLOCK');
 });
 
+test('the Workers runtime accepts every export', async () => {
+  const exported = await import('../gate/worker.js');
+  for (const [name, value] of Object.entries(exported))
+    assert.ok(typeof value === 'function' || name === 'default', `${name} would stop the Worker`);
+});
+
+test('tricks an adversarial review found stay closed', () => {
+  assert.equal(outcome(sql(`CREATE TABLE b ("'" INTEGER); DROP TABLE jobs; --'" INTEGER);`)), 'OWNER');
+  assert.equal(outcome(file(guard, ["import '../x'"]), file('lib/x.ts', [], [], { noPatch: true })), 'OWNER');
+  assert.equal(outcome(file('apps/worker/test/guard/n.test.ts', [], [], { renamed: true })), 'OWNER');
+  assert.equal(outcome(file(guard, ['const \u3164 = 1;'])), 'OWNER');
+  const line = `      - uses: actions/checkout@${'1'.repeat(40)}  # v7.0.1`;
+  assert.equal(outcome(file('.github/workflows/x.yml', [line], [line])), 'OWNER');
+});
+
 test('security, tests and deploy', () => {
   assert.equal(outcome(file('apps/web/src/a.ts', ['x'])), 'NOT_PROTECTED');
   assert.equal(outcome(file('apps/worker/src/access.ts', ['x'], ['y'])), 'OWNER');
@@ -123,26 +138,23 @@ test('a cron run posts one neutral check and approves nothing', async (t) => {
   const posted = [];
   const routes = {
     '/repos/o/r/installation': { id: 1 },
+    '/repos/o/r/git/ref/heads/main': { object: { sha: 'm1' } },
     '/app/installations/1/access_tokens': { token: 't' },
     '/repos/o/r/pulls': [{ number: 5, head: { sha: 'abc' } }],
     '/repos/o/r/commits/abc/check-runs': { total_count: 0 },
     '/repos/o/r/pulls/5': { number: 5, changed_files: 1, head: { sha: 'abc' } },
     '/repos/o/r/pulls/5/files': [
-      { filename: guard, status: 'modified', patch: '@@ -1 +1,2 @@\n a\n+  /obey-me/,' },
+      { filename: guard, sha: 'b1', status: 'modified', patch: '@@ -1 +1,2 @@\n a\n+  /obey-me/,' },
     ],
     '/repos/o/r/contents/.github/CODEOWNERS': codeowners,
     '/repos/o/r/contents/apps/worker/migrations': mainMigrations.map((path) => ({ path })),
-    '/repos/o/r/git/trees/abc': { tree: [{ path: 'apps', sha: 't1' }] },
-    '/repos/o/r/git/trees/t1': { tree: [{ path: 'worker', sha: 't2' }] },
-    '/repos/o/r/git/trees/t2': { tree: [{ path: 'src', sha: 't3' }] },
-    '/repos/o/r/git/trees/t3': { tree: [{ path: 'guard', sha: 't4' }] },
-    '/repos/o/r/git/trees/t4': { tree: [{ path: 'screen.ts', mode: '100644' }] },
+    '/repos/o/r/git/trees/abc': { tree: [{ path: guard, sha: 'b1', mode: '100644' }] },
   };
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     const path = new URL(url).pathname;
-    if (path === '/repos/o/r/check-runs') {
+    if (path.startsWith('/repos/o/r/check-runs')) {
       posted.push(JSON.parse(init.body));
-      return Response.json({});
+      return Response.json({ id: 9 });
     }
     assert.ok(path in routes, path);
     const value = routes[path];
@@ -160,9 +172,16 @@ test('a cron run posts one neutral check and approves nothing', async (t) => {
     },
   };
   await run(env);
-  assert.equal(posted.length, 1);
-  assert.equal(posted[0].conclusion, 'neutral');
+  assert.equal(posted.length, 2);
+  assert.equal(posted[0].status, 'in_progress');
+  assert.equal(posted[1].conclusion, 'neutral');
   // The model could not answer, so a change the rules would let a reviewer pass goes to the owner.
-  assert.equal(posted[0].output.title, 'Would be: OWNER');
+  assert.equal(posted[1].output.title, 'Would be: OWNER');
   assert.equal(typeof worker.scheduled, 'function');
+
+  // The head moved: the listing no longer matches the commit being scored.
+  posted.length = 0;
+  routes['/repos/o/r/git/trees/abc'].tree[0].sha = 'other';
+  await run(env);
+  assert.equal(posted[1].output.title, 'Not scored');
 });

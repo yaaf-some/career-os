@@ -52,7 +52,7 @@ Work starts as a row in [`docs/studio/ROADMAP.md`](../studio/ROADMAP.md): goal, 
 2. Cloudflare dashboard → Workers & Pages → Create → Worker named `change-gate` → Edit code: paste `gate/worker.js`, Deploy.
 3. In its Settings: variables `REPO`, `APP_ID`, `MODEL` (values as in `gate/wrangler.jsonc`), secret `APP_PRIVATE_KEY` (the whole `.pem`), Workers AI binding `AI`, cron trigger `*/5 * * * *`, and turn the `workers.dev` address off.
 
-From a Mac, `npx wrangler deploy -c gate/wrangler.jsonc` does steps 2 and 3 except the secret. To stop it, delete the cron trigger.
+From a Mac, `npx wrangler deploy -c gate/wrangler.jsonc` does step 2 and most of step 3; still set `APP_ID` and `APP_PRIVATE_KEY` in the dashboard. To stop it, delete the cron trigger (a later deploy adds it back).
 
 ## Approving a protected-path PR
 

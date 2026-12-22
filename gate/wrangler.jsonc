@@ -9,9 +9,10 @@
   "triggers": { "crons": ["*/5 * * * *"] },
   "ai": { "binding": "AI" },
   "observability": { "enabled": true },
+  // APP_ID is set in the dashboard; keep_vars stops a deploy from removing it.
+  "keep_vars": true,
   "vars": {
     "REPO": "yaaf-some/career-os",
-    "APP_ID": "",
     "MODEL": "@cf/nvidia/nemotron-3-120b-a12b"
   }
 }

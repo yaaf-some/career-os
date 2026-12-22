@@ -26,8 +26,11 @@ In Actions the gate is a workflow in this repository, and a session that can app
 
 - **Model quality is unmeasured.** Report-only is how it gets measured.
 - **Allowance.** The app's own cap is 8,000 of the 10,000 free Neurons a day, leaving about 2,000 for the gate: a few reviews a day. When it is spent, the answer is "owner".
-- **CPU.** The free plan allows 10 ms a run; not measured on Cloudflare yet. It scores at most two PRs a tick.
+- **CPU.** The free plan allows 10 ms a run; not measured on Cloudflare yet. It scores one PR a tick.
 - It does not check that CI really ran, or run main's tests against the PR's code.
+- There is no daily cap on model calls: many pushes of reviewable changes could use up the free Neurons the app also needs, losing a day of extraction (never a bill). The model is asked only when the rules say `AUTO` or `REVIEW`.
+- A head is scored once. A later change on main, or a passing error, does not rescore it; push again. Enforcement must bind the verdict to main's commit too.
+- One PR a tick, the 30 oldest open ones.
 
 ## Before enforcing
 
