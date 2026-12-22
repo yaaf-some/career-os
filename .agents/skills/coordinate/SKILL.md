@@ -24,7 +24,7 @@ The issue body is the board the studio-status workflow keeps current. The owner'
 
 ## 2. Act on his answers
 
-- A decision on a ⚑ row ("yes", "Three.js", "drop it"): open one PR through the Agent PR workflow (`docs/runbooks/cloud-sessions.md`) that edits `docs/studio/ROADMAP.md` to match, titled `[<that row's ID>] roadmap: <what he decided>` so its merge also finishes the row, with his comment's link and words in the body. The roadmap is under CODEOWNERS, so his approval of that PR is the second look.
+- A decision on a ⚑ row ("yes", "Three.js", "drop it"): open one PR through the Agent PR workflow (`docs/runbooks/cloud-sessions.md`) that edits `docs/studio/ROADMAP.md` to match, titled `[<that row's ID>] roadmap: <what he decided>` so its merge also finishes the row, with his comment's link and words in the body. The owner's comment is the approval, so quote it exactly: the roadmap merges on CI alone.
 - An instruction that is not about a ⚑ row: add it as a new row in the right stage, same PR.
 - Anything unclear: don't guess. Add a ⚑ row that asks the question in one plain sentence; it shows under "Waiting on you" once merged.
 
@@ -40,7 +40,7 @@ For each open PR with `[ID]` in its title:
 
 ## 4. When a stage runs out
 
-If the active game stage has no `todo` rows left that agents can do, draft the next stage from the backlog and the open issues (Sonnet for this step), as a PR that marks it `active`. Merging it is the owner's approval. Do not start the stage before that.
+If the active game stage has no `todo` rows left that agents can do, draft the next stage from the backlog and the open issues (Sonnet for this step), as a draft PR that marks it `active`. Keep it a draft until the owner says yes on the Studio status issue or in chat. To ask, merge a ⚑ row that names the draft PR (it shows under "Waiting on you"). Do not start the stage before the yes.
 
 ## 5. Stop
 

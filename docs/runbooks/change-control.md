@@ -17,10 +17,10 @@ Agent PR (`.github/workflows/agent-pr.yml`) opens the PR as the `career-os-agent
 
 - How code reaches production: `.github/`.
 - Trust boundaries: `apps/worker/src/{access,env,security,csrf,app}.ts`, `apps/worker/src/guard/`, `apps/worker/migrations/`, `apps/web/cloudflare.config.ts`, `docs/trust.md`.
-- The studio plan: `docs/studio/ROADMAP.md`, `docs/studio/OPERATING-MODEL.md`, and the root `package.json` (the scripts CI runs).
-- Agent safety rails (the `#! rails` section): `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md`, `.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`, `.codex/`, and the gates agents must pass: `scripts/check.sh` and `apps/web/e2e/acceptance/`.
+- The root `package.json` (the scripts CI runs).
+- Agent safety rails that software enforces (the `#! rails` section): `REVIEW.md`, `.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`, `.codex/`, and the gates agents must pass: `scripts/check.sh` and `apps/web/e2e/acceptance/`.
 
-Everything else auto-merges on `CI Gate`: `apps/web/` outside the acceptance tests, Worker routes and domain modules, `widget/`, `docs/`, every `CONTEXT.md`, `.agents/skills/`, `.claude/skills/`, other tests, `biome.json`, `pnpm-workspace.yaml`, app `package.json` files and `pnpm-lock.yaml`.
+Everything else auto-merges on `CI Gate`, the written rules and the roadmap included (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/studio/`, ADR-052): `apps/web/` outside the acceptance tests, Worker routes and domain modules, `widget/`, `docs/` except `trust.md`, every `CONTEXT.md`, `.agents/skills/`, `.claude/skills/`, other tests, `biome.json`, `pnpm-workspace.yaml`, app `package.json` files and `pnpm-lock.yaml`.
 
 The edit hook (`.claude/hooks/protected-paths.sh`) reads this file through `.github/scripts/codeowners.sh`: the hook asks before an agent edits a rail, and notes the owner review for any other listed path. There is no second list to keep in step.
 
@@ -44,7 +44,7 @@ Work starts as a row in [`docs/studio/ROADMAP.md`](../studio/ROADMAP.md): goal, 
 
 ## Approving a protected-path PR
 
-Open the PR in GitHub and approve. Auto-merge does the rest. A new push dismisses the approval (`dismiss_stale_reviews_on_push`), so approve the final commit.
+Open the PR in GitHub and approve. Auto-merge does the rest. A new push dismisses the approval (`dismiss_stale_reviews_on_push`). So ask only when the review is done and CI is green, and push nothing afterwards, not even a merge of `main` unless there is a conflict.
 
 ### Owner-authored PRs on a protected path
 
