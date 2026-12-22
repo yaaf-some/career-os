@@ -72,6 +72,7 @@ import {
   waveHeight,
 } from './bay';
 import { bootRenderer } from './engine/boot';
+import { breachHeight, surfacedBody } from './engine/breaching';
 import { type Backend, createTelemetryBridge, type SceneTelemetry } from './engine/bridge';
 import { createSonarState } from './engine/sonar';
 import {
@@ -420,6 +421,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   try {
     const { createSeaProps, SEA_PROPS_URL } = await import('./shaders/seaProps');
     seaProps = await createSeaProps(scene, SEA_PROPS_URL, {
+      collision: arch.collision,
       uTime,
       uSwell,
       uDay,
@@ -831,12 +833,16 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     }
 
     let boat = bayWorld.boatEntity.get(BoatTrait)!;
+    const lSegs = leviathanPose(s, swell, leviathanSegCount);
+    const proximity = Math.hypot(boat.x - lSegs[0].x, boat.z - lSegs[0].z);
+    const breach = Math.max(0, Math.min(1, (12 - proximity) / 5));
     if (!frozen && dt > 0) {
       accum += dt;
       let steps = 0;
+      const fields = [arch.collision, surfacedBody(lSegs, s, breach)];
       while (accum >= FIXED_DT && steps < 3) {
         simTime += FIXED_DT;
-        boat = stepBayWorld(bayWorld, FIXED_DT, simTime);
+        boat = stepBayWorld(bayWorld, FIXED_DT, simTime, fields);
         accum -= FIXED_DT;
         steps++;
       }
@@ -890,9 +896,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     townBoats?.update(s, swell);
 
     // Articulated abyssal Leviathan patrol + eerie sonar silhouette response
-    const lSegs = leviathanPose(s, swell, leviathanSegCount);
-    const proximity = Math.hypot(boat.x - lSegs[0].x, boat.z - lSegs[0].z);
-    const breach = Math.max(0, Math.min(1, (12 - proximity) / 5));
+
     if (proximity < 7) sight('leviathan');
     if (boat.z >= 37 && Math.abs(boat.x) < 16) sight('breakers');
     // A single gilded fish joins the school only during twilight.
@@ -928,11 +932,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     for (let i = 0; i < lSegs.length; i++) {
       const seg = lSegs[i];
       const mesh = leviathanSegs[i];
-      mesh.position.set(
-        seg.x,
-        seg.y * (1 - breach) + breach * (0.08 + Math.sin(s * 1.3 - i * 0.65) * 0.23),
-        seg.z,
-      );
+      mesh.position.set(seg.x, breachHeight(seg, i, s, breach), seg.z);
       mesh.rotation.y = seg.yaw;
       mesh.scale.set(seg.radius * 3.25, seg.radius * 1.2, seg.radius * 1.55);
       mesh.visible = true;

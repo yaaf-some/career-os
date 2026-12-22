@@ -114,7 +114,12 @@ export function pulseBaySonar(bay: BayWorld, force = false): SonarState {
   return next;
 }
 
-export function stepBayWorld(bay: BayWorld, dt: number, elapsedSec: number): BoatState {
+export function stepBayWorld(
+  bay: BayWorld,
+  dt: number,
+  elapsedSec: number,
+  fields: readonly import('./collision').KitCollision[] = [],
+): BoatState {
   const curBoat = bay.boatEntity.get(BoatTrait);
   const input = bay.boatEntity.get(InputTrait);
   const env = bay.boatEntity.get(EnvironmentTrait);
@@ -130,6 +135,7 @@ export function stepBayWorld(bay: BayWorld, dt: number, elapsedSec: number): Boa
     elapsedSec,
     env.swell,
     tuning.boat,
+    fields,
   );
   bay.boatEntity.set(BoatTrait, nextBoat);
   bay.boatEntity.set(EnvironmentTrait, { ...env, timeSec: elapsedSec });

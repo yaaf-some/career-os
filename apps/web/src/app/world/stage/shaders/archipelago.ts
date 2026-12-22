@@ -517,7 +517,11 @@ function buildDockGeometry(): BufferGeometry {
   return geo;
 }
 
+import { KitCollision } from '../engine/collision';
+import { registerKitMesh } from '../engine/kitCollisionMesh';
+
 export type ArchipelagoRig = {
+  collision: KitCollision;
   wheel: Mesh;
   updateLandmarks: (x: number, y: number, z: number) => void;
   updatePlumes: (seconds: number, wind: number, facing: Quaternion) => void;
@@ -557,6 +561,7 @@ export function createArchipelago(
   /** Called once the painted models are in, so a frozen frame can draw again with them. */
   onLandmarksReady?: () => void,
 ): ArchipelagoRig {
+  const collision = new KitCollision();
   const geos: BufferGeometry[] = [];
   const mats: { dispose: () => void }[] = [];
   const trackGeo = <T extends BufferGeometry>(g: T): T => {
@@ -1030,6 +1035,7 @@ export function createArchipelago(
         body.castShadow = true;
         body.receiveShadow = true;
         group.add(body);
+        registerKitMesh(collision, body);
         if (glow) {
           late.geos.push(glow);
           group.add(new Mesh(glow, glowMat));
@@ -1119,6 +1125,7 @@ export function createArchipelago(
     body.receiveShadow = true;
     const glow = new Mesh(model.glow, sunken ? bhWinMat : winMat);
     group.add(body, glow);
+    registerKitMesh(collision, body);
     let distant = false;
     detailUpdates.push((x, y, z) => {
       const next = Math.hypot(x - site.x, y - site.height, z - site.z) > (distant ? 30 : 34);
@@ -1164,6 +1171,7 @@ export function createArchipelago(
         paint: townPaint,
         glow: null,
       });
+      registerKitMesh(collision, group);
       lodUpdaters.push(updateLandscapeLod);
       if (lastCam) updateLandscapeLod(lastCam);
       scene.add(group);
@@ -1179,6 +1187,7 @@ export function createArchipelago(
       const plan = await loadOutposts();
       if (gone) return;
       const { group, geos } = buildKitGroup(plan, { paint: townPaint, glow: winMat });
+      registerKitMesh(collision, group);
       scene.add(group);
       late.groups.push(group);
       late.geos.push(...geos);
@@ -1193,6 +1202,7 @@ export function createArchipelago(
       let totalTris = 0;
       for (const { landmark, plan } of built) {
         const { group, geos } = buildKitGroup(plan, { paint: townPaint, glow: winMat });
+        registerKitMesh(collision, group);
         group.name = `poi:${landmark.id}`;
         scene.add(group);
         late.groups.push(group);
@@ -1232,6 +1242,7 @@ export function createArchipelago(
     },
     settingsGroup,
     contentGroup,
+    collision,
     dockMilestone,
     dockPennant,
     lighthouseBeamPivot,

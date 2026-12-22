@@ -7,6 +7,8 @@ Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r187 (`WebGPU`
 
 ## Bay projection and sailing (#549, #558)
 
+The fixed sailing step resolves the island SDF and hull contact against the loaded kits. Towns, piers, rock props and island dressing register their near geometry once, clipped to the hull's vertical clearance. The leviathan uses the rendered breach pose for contact. Open water between piles and both chart landing approaches remain navigable.
+
 The two towns use original geometry in `stage/shaders/waterfront.ts`. Each street batches painted surfaces separately from its two light circuits. Keep the beacon and beam on the same axis and the rotating wheel on its axle. Two chimneys and the falls share a camera-facing particle batch driven by scene time. The ocean distance texture stores shallow rock patterns in blue, leaving the collision and range channels untouched. Landing reflections are approximate and use the mirrored dock positions.
 
 The basalt rim leaves a 48° southern passage open. Bellwatch joins the western ridge, and Millhaven occupies a larger island with a channel behind it. The remaining wall uses four sectors per crown. The high western overhang and lower eastern outcrops frame two falls. Faceted buttresses, hanging moss and a distant ridge share one opaque mesh. Keep the submerged strip and waterline at the collision radius. The rock material combines baked moss coverage, the brush texture, low mist and animated spray confined to the north channels. The prototype caps the wall at 17,000 triangles and 500 pines sharing the town tree draw. Each wind-shaped pine uses 42 triangles. Compare both backends at matching DPR before increasing either budget.

@@ -45,7 +45,11 @@ export const SEA_PROPS_URL = `/models/${manifest.assets.seaprops.export.file.spl
 
 type U<T extends 'float' | 'vec3' | 'color'> = ReturnType<typeof uniform<T>>;
 
+import type { KitCollision } from '../engine/collision';
+import { registerKitMesh } from '../engine/kitCollisionMesh';
+
 export type SeaPropsUniforms = {
+  collision: KitCollision;
   uTime: U<'float'>;
   uSwell: U<'float'>;
   uDay: U<'float'>;
@@ -240,6 +244,7 @@ export async function createSeaProps(scene: Scene, url: string, u: SeaPropsUnifo
   buoyGeo.computeBoundingSphere();
 
   const mesh = new Mesh(geo, mat);
+  registerKitMesh(u.collision, mesh);
   mesh.name = 'sea-props';
   mesh.castShadow = true;
   mesh.receiveShadow = true;

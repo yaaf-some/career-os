@@ -440,6 +440,56 @@ test.describe('The Boat with motion allowed', () => {
     await expect(page.locator('.wl-ring-veil')).toBeHidden();
   });
 
+  // Both approaches start in open water outside the procedural island SDF.
+  for (const obstacle of [
+    { name: 'rock', x: 26.92, z: -17.07, clearance: 0.65 },
+    { name: 'cannery pier', x: 29.92, z: -15.39, clearance: 0.85 },
+  ]) {
+    test(`the boat makes contact with the ${obstacle.name} and stays outside`, async ({ page }) => {
+      await page.clock.install();
+      await page.goto('/?lookdev=saltworks-cannery-day&live=1&hud=1&stats');
+      await expect(page.locator('html')).toHaveAttribute('data-pois', 'ready', { timeout: SCENE_MS });
+      const stage = page.locator('.wl-stage');
+      await expect(stage).toHaveAttribute('data-boat-x', /./);
+      await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+      const touch = await page.locator('.wl-bay-touch').boundingBox();
+      if (!touch) throw new Error('missing sailing controls');
+      const x = touch.x + touch.width * 0.38,
+        y = touch.y + touch.height * 0.76;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      const yaw = Math.atan2(-8.5, 4);
+      let previous = { x: 22, z: -10.5 };
+      let closest = Infinity;
+      let lastDistance = Infinity;
+      for (let i = 0; i < 35; i++) {
+        const [bx, bz] = await stage.evaluate((el) => [
+          Number(el.getAttribute('data-boat-x')),
+          Number(el.getAttribute('data-boat-z')),
+        ]);
+        const dx = obstacle.x - bx,
+          dz = obstacle.z - bz;
+        lastDistance = Math.hypot(dx, dz);
+        closest = Math.min(closest, lastDistance);
+        expect(lastDistance).toBeGreaterThan(obstacle.clearance);
+        // Check the travel segment too, so one update cannot jump across the solid core.
+        const sx = bx - previous.x;
+        const sz = bz - previous.z;
+        const fraction = Math.max(0, Math.min(1, -(dx * sx + dz * sz) / (sx * sx + sz * sz || 1)));
+        expect(Math.hypot(dx + fraction * sx, dz + fraction * sz)).toBeGreaterThan(obstacle.clearance);
+        previous = { x: bx, z: bz };
+        await page.mouse.move(
+          x + (50 * (dx * Math.cos(yaw) - dz * Math.sin(yaw))) / lastDistance,
+          y + (50 * (dx * Math.sin(yaw) + dz * Math.cos(yaw))) / lastDistance,
+        );
+        await page.clock.runFor(200);
+      }
+      await page.mouse.up();
+      expect(closest).toBeLessThan(3.5);
+      expect(lastDistance).toBeLessThan(3.5);
+    });
+  }
+
   test('a live catch advances through a miss, retry, Wet Note and Logbook', async ({ page }) => {
     test.setTimeout(120_000);
     // The catch ring runs on game time: one step per animation frame, capped at 0.05 s.
