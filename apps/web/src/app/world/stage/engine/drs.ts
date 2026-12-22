@@ -1,20 +1,32 @@
 /**
  * Thermal-aware Dynamic Resolution Scaling (`DRS`, `ADR-049`, `ADR-050`): starts at
- * `min(devicePixelRatio, 2.0)` for native Retina crispness, steps down `2.0 -> 1.5 -> 1.25 -> 1.0`
- * when the 30-frame rolling frame time exceeds `17.5 ms`, and recovers conservatively after
- * 180 consecutive fast frames (`< 12 ms`).
+ * `min(devicePixelRatio, 2.0)` for native Retina crispness and steps down `2.0 -> 1.5 -> 1.25 -> 1.0`
+ * when the 30-frame rolling frame time exceeds `17.5 ms`. The slowest frames of each window are
+ * ignored, so a short hitch (model decode, shader compile) does not cost resolution.
+ *
+ * It steps back up after 180 frames on budget. Frames are vsync-capped, so "on budget" is the only
+ * sign of headroom a 60 Hz screen gives: each step up is a probe, and one that does not hold makes
+ * the next wait four times longer.
  *
  * Pure TypeScript — zero `three` imports.
  */
 
 const DRS_LADDER = [2.0, 1.5, 1.25, 1.0] as const;
+const WINDOW_FRAMES = 30;
+const IGNORED_SLOWEST = 3;
+const BUDGET_MS = 17.5;
+const RECOVER_FRAMES = 180;
+const MAX_RECOVER_FRAMES = RECOVER_FRAMES * 64;
+/** A step down this soon after a step up means the higher tier did not hold. */
+const PROBE_FRAMES = 600;
 
 export class ThermalDrsController {
   private readonly tiers: number[];
   private tierIndex = 0;
   private readonly window: number[] = [];
-  private fastStreak = 0;
-  private rollingSum = 0;
+  private goodStreak = 0;
+  private recoverAfter = RECOVER_FRAMES;
+  private sinceStepUp = PROBE_FRAMES;
 
   constructor(
     devicePixelRatio: number,
@@ -34,8 +46,12 @@ export class ThermalDrsController {
     return this.tiers[this.tierIndex] ?? 1.0;
   }
 
+  /** Mean of the window without its slowest frames. */
   get rollingAvgMs(): number {
-    return this.window.length > 0 ? this.rollingSum / this.window.length : 16.6;
+    if (this.window.length === 0) return 16.6;
+    const kept = [...this.window].sort((a, b) => a - b);
+    if (kept.length > IGNORED_SLOWEST) kept.length -= IGNORED_SLOWEST;
+    return kept.reduce((sum, ms) => sum + ms, 0) / kept.length;
   }
 
   /**
@@ -43,37 +59,30 @@ export class ThermalDrsController {
    * otherwise `null`.
    */
   recordFrame(frameMs: number): number | null {
-    const ms = Math.max(0, Math.min(250, Number.isFinite(frameMs) ? frameMs : 16.6));
-    this.window.push(ms);
-    this.rollingSum += ms;
-    if (this.window.length > 30) {
-      const dropped = this.window.shift() ?? 0;
-      this.rollingSum -= dropped;
+    this.window.push(Math.max(0, Math.min(250, Number.isFinite(frameMs) ? frameMs : 16.6)));
+    if (this.window.length > WINDOW_FRAMES) this.window.shift();
+    this.sinceStepUp++;
+    if (this.window.length < WINDOW_FRAMES) return null;
+
+    if (this.rollingAvgMs > BUDGET_MS) {
+      this.goodStreak = 0;
+      if (this.tierIndex >= this.tiers.length - 1) return null;
+      if (this.sinceStepUp < PROBE_FRAMES) {
+        this.recoverAfter = Math.min(MAX_RECOVER_FRAMES, this.recoverAfter * 4);
+        this.sinceStepUp = PROBE_FRAMES;
+      }
+      return this.step(1);
     }
 
-    if (this.window.length >= 30 && this.rollingAvgMs > 17.5) {
-      this.fastStreak = 0;
-      if (this.tierIndex < this.tiers.length - 1) {
-        this.tierIndex++;
-        this.window.length = 0;
-        this.rollingSum = 0;
-        return this.currentDpr;
-      }
-      return null;
-    }
+    if (this.tierIndex === 0 || ++this.goodStreak < this.recoverAfter) return null;
+    this.sinceStepUp = 0;
+    return this.step(-1);
+  }
 
-    if (ms < 12.0 && this.tierIndex > 0) {
-      this.fastStreak++;
-      if (this.fastStreak >= 180) {
-        this.fastStreak = 0;
-        this.tierIndex--;
-        this.window.length = 0;
-        this.rollingSum = 0;
-        return this.currentDpr;
-      }
-    } else {
-      this.fastStreak = 0;
-    }
-    return null;
+  private step(by: 1 | -1): number {
+    this.tierIndex += by;
+    this.goodStreak = 0;
+    this.window.length = 0;
+    return this.currentDpr;
   }
 }

@@ -194,6 +194,39 @@ describe('Thermal DRS, koota ECS world, and telemetry bridge', () => {
     expect(step3).toBe(1.0);
   });
 
+  const run = (drs: ThermalDrsController, frames: number, ms: number) => {
+    for (let i = 0; i < frames; i++) drs.recordFrame(ms);
+  };
+
+  it('recovers full DPR on a 60 Hz screen, where no frame is ever faster than 16.7ms', () => {
+    const drs = new ThermalDrsController(3);
+    run(drs, 90, 25);
+    expect(drs.currentDpr).toBe(1.0);
+    run(drs, 60 * 15, 1000 / 60);
+    expect(drs.currentDpr).toBe(2.0);
+  });
+
+  it('keeps full DPR through a short hitch such as a model decode', () => {
+    const drs = new ThermalDrsController(3);
+    run(drs, 60, 1000 / 60);
+    run(drs, 1, 250);
+    run(drs, 30, 1000 / 60);
+    run(drs, 2, 100);
+    run(drs, 60, 1000 / 60);
+    expect(drs.currentDpr).toBe(2.0);
+  });
+
+  it('backs off when a step up does not hold, instead of flipping every few seconds', () => {
+    const drs = new ThermalDrsController(2.0);
+    let changes = 0;
+    // A GPU that holds 60 fps at 1.5x and misses it at 2x, for two minutes.
+    for (let i = 0; i < 60 * 120; i++) {
+      if (drs.recordFrame(drs.currentDpr > 1.5 ? 22 : 1000 / 60) !== null) changes++;
+    }
+    expect(changes).toBeLessThanOrEqual(9);
+    expect(drs.currentDpr).toBe(1.5);
+  });
+
   it('updates boat & buoy entities in koota ECS world and throttles telemetry emission', () => {
     const bay = createBayWorld();
     syncBuoyEntities(bay, placeBuoys([makeJob('a', 90), makeJob('b', 72)]));
