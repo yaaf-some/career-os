@@ -26,7 +26,7 @@ lint=false web=false worker=false e2e=false assets=false
 
 # Biome reads the whole tree, so anything it lints runs the lint lane, engine experiments
 # included (a Godot-only PR once skipped it and left main red).
-if has_match "^(apps/|packages/|scripts/|godot/|experiments/|biome\.json$|$shared)"; then
+if has_match "^(apps/|packages/|scripts/|gate/|godot/|experiments/|biome\.json$|$shared)"; then
   lint=true
 fi
 if has_match "^(apps/web/|apps/worker/src/csp\.ts$|packages/|$shared)"; then

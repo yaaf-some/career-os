@@ -1,35 +1,46 @@
-# ADR-053: A change gate that approves protected changes, report-only first
+# ADR-053: A change gate on Cloudflare, report-only first
 
-- **Status:** phase 1 (report only) accepted when the owner approves the pull request that adds it. Enforcement is a separate decision.
+- **Status:** proposed. Phase 1 (report only) is accepted when the owner approves the pull request that adds it and deploys the Worker. Enforcement is a separate decision.
 - **Builds on:** ADR-030, ADR-041, ADR-046.
 
 ## Context
 
-The owner asked for deploy, security, database and test-gate changes to be approved automatically, safely. Today the only control is a code-owner review, and it is weaker than it looks: cloud agent sessions act as the owner's account, and GitHub asks no code-owner review of a PR the owner's account opens.
+The owner asked for deploy, security, database and test-gate changes to be approved automatically and safely, on Cloudflare. Today the only control is a code-owner review, and it is weaker than it looks: cloud agent sessions act as the owner's account, and GitHub asks no code-owner review of a PR that account opens.
 
 ## Decision
 
-One required check, "Change Gate", eventually judges protected changes for every author:
+A separate Worker (`gate/`), deployed by the owner and by nothing else, judges protected changes:
 
-1. Deterministic rules classify the diff: `BLOCK > OWNER > REVIEW > AUTO`, strictest wins, unknown goes to the owner. `AUTO` is deliberately narrow: a migration made only of plain new tables, indexes and nullable or defaulted columns, or a new gate test file. Workflow changes go to the owner, except pinned-commit bumps, which are `REVIEW`.
-2. A model reviewer with no tools reads only computed facts and the diff, never the PR's text. It can only hold a pass back; code checks its quotes against the diff.
-3. A dedicated GitHub App posts the check, from a workflow that runs `main`'s copy, with its key in a `main`-only environment. The ruleset pins the check to that App, so no session or branch workflow can forge it.
-4. The gate, the CODEOWNERS list, `REVIEW.md` and these guidelines always go to the owner.
+1. Fixed rules classify the diff: `BLOCK > OWNER > REVIEW > AUTO`, strictest wins, unknown or any error goes to the owner. `AUTO` is deliberately narrow: a migration made only of plain new tables, indexes and nullable or defaulted columns, or a new gate test file.
+2. A Workers AI model with no tools reads computed facts and diffs, never the PR's text. It runs twice and can only hold a pass back; code checks its quotes.
+3. It posts the result as its own GitHub App. It polls on a cron, so it has no inbound address and one secret.
+4. The gate itself, CODEOWNERS and `REVIEW.md` always go to the owner.
 
-Phase 1, this change, builds the rules, the guidelines, the reply check and a neutral report. No model is called, no secret is added, and the ruleset is unchanged.
+Phase 1 posts a neutral check only.
+
+## Why Cloudflare and not Actions
+
+In Actions the gate is a workflow in this repository, and a session that can approve as the owner can also change it. A hand-deployed Worker keeps its running code and key outside anything a pull request reaches. This holds only while agents have no Cloudflare write access to Workers.
+
+## Limits
+
+- **Model quality is unmeasured.** Report-only is how it gets measured.
+- **Allowance.** The app's own cap is 8,000 of the 10,000 free Neurons a day, leaving about 2,000 for the gate: a few reviews a day. When it is spent, the answer is "owner".
+- **CPU.** The free plan allows 10 ms a run; not measured on Cloudflare yet. It scores at most two PRs a tick.
+- It does not check that CI really ran, or run main's tests against the PR's code.
 
 ## Before enforcing
 
-- Sessions must stop acting as the owner (a separate account), or "the owner approved" proves nothing.
+- A way for the owner to approve that an agent cannot use: an approve button on the Worker behind its own Cloudflare Access application, allowing the owner's email only and no service token (sessions hold one for the app). The other way is for sessions to stop acting as the owner.
+- The ruleset requires "Change Gate" from the gate's App and also targets `refs/heads/main`.
 - The Cloudflare token in `deploy.yml` must not be readable while the build and tests run.
-- The reviewer runs twice, in two file orders, and any disagreement goes to the owner; main's tests run against the PR's code; action tags are checked against their commits.
+- The check confirms a genuine `ci.yml` run for the head.
 - At least 20 protected PRs scored, no `AUTO` the owner would have refused, every planted case refused.
-- The ruleset also targets `refs/heads/main`, not only the default branch.
 
 ## Rejected
 
-GitHub Models (retired 2026-07-30), an agent approving as the owner (that is forgery), `pull_request_target`, ruleset "required reviewers" (not offered on user-owned repositories), Workers AI (its free allowance is the app's).
+A gate workflow in Actions (above), GitHub Models (retired 2026-07-30), an agent approving as the owner, `pull_request_target`, ruleset "required reviewers" (not offered on user-owned repositories).
 
 ## Rollback
 
-Delete `change-gate-report.yml`. Once enforcing: remove the required check from the ruleset and restore the CODEOWNERS lines.
+Delete the Worker's cron trigger. Once enforcing: remove the required check from the ruleset and restore the CODEOWNERS lines.

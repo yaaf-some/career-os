@@ -1,0 +1,17 @@
+// The change gate's own Worker (ADR-053). The owner deploys it by hand; no workflow and no
+// agent does. The one secret, APP_PRIVATE_KEY, is set in the dashboard.
+{
+  "name": "change-gate",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "ai": { "binding": "AI" },
+  "observability": { "enabled": true },
+  "vars": {
+    "REPO": "yaaf-some/career-os",
+    "APP_ID": "",
+    "MODEL": "@cf/nvidia/nemotron-3-120b-a12b"
+  }
+}
