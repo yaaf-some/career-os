@@ -112,8 +112,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
+    # The API token is set only on the steps that call Cloudflare, so install, test and build
+    # code (every dependency's scripts included) never receives it.
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -125,6 +126,8 @@ jobs:
           pnpm --filter @career-os/web typecheck && pnpm --filter @career-os/web test
           pnpm --filter @career-os/worker typecheck && pnpm --filter @career-os/worker test
       - name: Resolve D1 id (found by name in Cloudflare)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
           api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}"
@@ -133,6 +136,8 @@ jobs:
           [ -n "$id" ] || { echo "D1 database career-os not found in Cloudflare"; exit 1; }
           echo "CAREER_OS_D1_ID=$id" >> "$GITHUB_ENV"
       - name: Resolve the public hostname (read from Cloudflare; never written in the repo)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
           api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}"
@@ -160,6 +165,8 @@ jobs:
           grep -q "\"GIT_SHA\":{\"type\":\"text\",\"value\":\"$GIT_SHA\"}" "$cfg" || { echo "::error::The built config does not carry this commit."; exit 1; }
       - name: Record a D1 restore point (Time Travel bookmark) before migrating
         shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
           # A bookmark is a point in time Time Travel can restore to (7 days on the free plan).
@@ -176,6 +183,7 @@ jobs:
       - name: Apply D1 migrations
         working-directory: apps/web
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_SEND_TELEMETRY: "false"
         run: |
           set -euo pipefail
@@ -189,6 +197,7 @@ jobs:
         working-directory: apps/web
         shell: bash
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_SEND_TELEMETRY: "false"
           GIT_SHA: ${{ github.sha }}
           ALLOWED_EMAIL: ${{ secrets.ALLOWED_EMAIL }}
@@ -361,6 +370,7 @@ jobs:
       - name: Promote the version to 100%
         working-directory: apps/web
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_SEND_TELEMETRY: "false"
         run: |
           set -euo pipefail
@@ -410,6 +420,7 @@ jobs:
         # build from `cf build`, so the hostname is the real one.
         working-directory: apps/web
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_SEND_TELEMETRY: "false"
         run: pnpm exec cf workers triggers deploy --prebuilt
       - name: Roll back the Worker if the smoke test failed
@@ -420,6 +431,7 @@ jobs:
         if: ${{ failure() && (steps.smoke.outcome == 'failure' || (env.FORCED_LIVE == 'yes' && steps.smoke.outcome != 'success')) }}
         working-directory: apps/web
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_SEND_TELEMETRY: "false"
         run: |
           echo "::error::The new version failed after it went live. Rolling the Worker back to the previous deployment."
