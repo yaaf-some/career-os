@@ -1,14 +1,14 @@
-// Last Watch: the lighthouse on the cliff above Bellwatch, with its keeper's cottage and the cut
-// stone stair that walks down to the village (approved Field Notes board "Last Watch").
+// Last Watch: the lighthouse above Bellwatch and the hamlet stepping up the rock below it, with the
+// cut stone stair down to two sheds on a short wharf (approved Field Notes board "Last Watch").
 // Origin = the top of the rise (game height 3.2), -Y faces the bay, +X is the right from the bay.
-// 1 unit is about 3.5 m. Weathered on purpose: chalk paint gone grey, a rust-red band, green copper.
+// 1 unit is about 3.5 m. Weathered on purpose: chalk paint gone grey, black slate and tarred boards, green copper.
 //
 // Build: bash scripts/assets/build.sh lastwatch
 
 import { PAL, Piece } from '../../studio/kit.mjs';
 
 const CHALK = 0xb9b4a4;
-const BAND = 0x7e3326;
+const SLATE = 'tar';
 const FRONT = Math.PI;
 
 export default function build() {
@@ -25,7 +25,7 @@ export default function build() {
   pieces.push(lw);
   const [TX, TY] = [0, 0];
   lw.cyl(CHALK, [TX, TY, 0.45], 0.5, 0.44, 0.9, { seg: 8, jit: 0.03 });
-  lw.cyl(BAND, [TX, TY, 1.2], 0.44, 0.4, 0.62, { seg: 8, jit: 0.03 });
+  lw.cyl(CHALK, [TX, TY, 1.2], 0.44, 0.4, 0.62, { seg: 8, jit: 0.03 });
   lw.cyl(CHALK, [TX, TY, 2.05], 0.4, 0.32, 1.1, { seg: 8, jit: 0.03 });
   // gallery, rail and the lantern room
   lw.cyl(PAL.iron, [TX, TY, 2.64], 0.5, 0.5, 0.07, { seg: 8 });
@@ -55,8 +55,9 @@ export default function build() {
   lw = new Piece('keeper', 24);
   pieces.push(lw);
   lw.house(0, 0, 0, 1.3, 1.0, 0.95, {
-    wall: 'timber',
-    roof: 'copper',
+    wall: 'timber_dark',
+    roof: SLATE,
+    pitch: 1,
     facing: FRONT,
     floors: 1,
     windows: 2,
@@ -118,7 +119,7 @@ export default function build() {
   lw = new Piece('distant_tower', 29);
   pieces.push(lw);
   lw.cyl(CHALK, [0, 0, 0.45], 0.5, 0.44, 0.9, { seg: 6 });
-  lw.cyl(BAND, [0, 0, 1.2], 0.44, 0.4, 0.62, { seg: 6 });
+  lw.cyl(CHALK, [0, 0, 1.2], 0.44, 0.4, 0.62, { seg: 6 });
   lw.cyl(CHALK, [0, 0, 2.05], 0.4, 0.32, 1.1, { seg: 6 });
   lw.cyl(PAL.iron, [0, 0, 2.64], 0.5, 0.5, 0.09, { seg: 6 });
   lw.cyl(PAL.glow, [0, 0, 2.85], 0.24, 0.24, 0.36, { seg: 6, mat: 'glow' });
@@ -127,6 +128,94 @@ export default function build() {
   lw = new Piece('distant_keeper', 30);
   pieces.push(lw);
   lw.box(PAL.timber_dark, [0, 0, 0.48], [1.3, 1, 0.96]);
-  lw.prism(PAL.copper_dark, [0, 0, 0.94], 1.48, 0.46, 1.14);
+  lw.prism(PAL.tar, [0, 0, 0.94], 1.48, 0.7, 1.14);
+  hamlet(pieces);
   return pieces;
+}
+
+// --- The hamlet, the wharf and their distant silhouettes ---------------------------------------
+// The `terraces`, `climb` and `rack` pieces are placed at the rise's origin, so their coordinates
+// are the layout's own: x right from the bay, y = minus the layout's z, z up.
+function hamlet(pieces) {
+  const add = (name, seed) => {
+    const p = new Piece(name, seed);
+    pieces.push(p);
+    return p;
+  };
+
+  // Three stone shelves that lift the upper houses and the tower, mossed on top.
+  let p = add('terraces', 31);
+  for (const [x, back, w, d, top] of [
+    [-0.6, -0.35, 1.2, 1.0, 0.95],
+    [0.45, 1.25, 1.5, 1.2, 1.45],
+    [1.85, 1.35, 1.3, 1.3, 2.0],
+  ]) {
+    p.box(PAL.stone_dark, [x, back, top / 2], [w, d, top], { jit: 0.09, taper: 0.9 });
+    p.box(PAL.moss, [x, back, top - 0.03], [w * 0.84, d * 0.84, 0.07], { jit: 0.08 });
+  }
+
+  // The upper flight, from the yard to the top shelf, with a lamp at its foot and its head.
+  p = add('climb', 32);
+  for (let i = 0; i < 8; i++) {
+    const top = 0.45 + (i + 1) * 0.125;
+    p.box(i % 2 ? PAL.stone : PAL.stone_dark, [0.35, -1.55 + i * 0.28, top / 2], [0.56, 0.31, top], {
+      jit: 0.025,
+    });
+  }
+  p.lamppost(0.7, -1.55, 0, 1.05);
+  p.lamppost(-0.12, 0.6, 0, 2.0);
+
+  // Nets drying at the left edge of the yard.
+  p = add('rack', 33);
+  for (const x of [-2.85, -2.2]) p.box(PAL.timber_dark, [x, -1.55, 0.72], [0.07, 0.07, 1.44]);
+  p.box(PAL.timber_dark, [-2.52, -1.55, 1.4], [0.82, 0.05, 0.05]);
+  [-2.72, -2.52, -2.32].forEach((x, i) => {
+    p.box(i % 2 ? PAL.rope : PAL.timber_grey, [x, -1.55, 1.17 - 0.04 * i], [0.17, 0.03, 0.38 + 0.08 * i], {
+      jit: 0.05,
+    });
+  });
+
+  // Steep, dark cottages: the shared house builder, black roofs, lit windows toward the bay.
+  const house = (name, seed, w, d, h, wall, extra = {}) => {
+    add(name, seed).house(0, 0, 0, w, d, h, {
+      wall,
+      roof: SLATE,
+      facing: FRONT,
+      pitch: 1.15,
+      windows: 2,
+      ...extra,
+    });
+  };
+  house('cottage_big', 34, 1.15, 1.0, 0.85, 'timber_dark');
+  house('cottage_small', 35, 0.85, 0.8, 0.68, 'timber_dark', { windows: 1, chimneySide: -1 });
+  house('shed_red', 36, 1.0, 0.8, 0.72, 'brick', { pitch: 0.95, windows: 1 });
+  house('shed_tar', 37, 0.85, 0.72, 0.58, 'timber_dark', { pitch: 0.95, windows: 1, chimney: false });
+
+  // The wharf: origin on its deck, beside the stair landing, running left under the stair.
+  p = add('wharf', 38);
+  p.deck(-4.0, 0, -0.66, 0.66, -0.05, { plank: 0.22, along: 'y' });
+  for (const x of [-3.9, -3.0, -2.0, -1.0, -0.1])
+    for (const y of [-0.58, 0.58]) p.piling(x, y, 0.22, { foot: -1.7 });
+  p.box(PAL.timber, [-3.55, -0.3, 0.1], [0.24, 0.24, 0.24]);
+  p.box(PAL.timber_grey, [-3.35, -0.1, 0.07], [0.18, 0.2, 0.18]);
+  // The lamp on its gallows arm at the far end.
+  p.box(PAL.timber_dark, [-3.82, 0.2, 0.62], [0.09, 0.09, 1.3]);
+  p.box(PAL.timber_dark, [-3.55, 0.2, 1.24], [0.66, 0.07, 0.07]);
+  p.cylBetween(PAL.timber_dark, [-3.82, 0.2, 0.94], [-3.55, 0.2, 1.22], 0.028, 0.028, { seg: 4 });
+  p.lantern([-3.28, 0.2, 1.04], 0.11, true, 0.1);
+
+  // Distant silhouettes: a body, a steep roof and one lit window each.
+  const far = (name, seed, w, d, h, wall) => {
+    const q = add(name, seed);
+    q.box(wall, [0, 0, h / 2], [w, d, h]);
+    q.prism(PAL.tar, [0, 0, h], w + 0.14, (w / 2) * 1.15, d + 0.14);
+    q.box(PAL.glow, [0, -d / 2 - 0.01, h * 0.55], [0.18, 0.02, 0.18], { mat: 'glow', jit: 0 });
+  };
+  far('distant_cottage', 39, 1.0, 0.9, 0.76, PAL.timber_dark);
+  far('distant_shed', 40, 0.95, 0.76, 0.66, PAL.brick);
+  p = add('distant_wharf', 41);
+  p.box(PAL.timber_dark, [-2.0, 0, -0.1], [4.0, 1.32, 0.12]);
+  for (const x of [-3.9, -2.0, -0.1]) p.box(PAL.wet, [x, -0.58, -0.9], [0.16, 0.16, 1.6]);
+  p.box(PAL.timber_dark, [-3.28, 0.2, 0.45], [0.07, 0.07, 1.1]);
+  p.box(PAL.glow, [-3.28, 0.2, 1.04], [0.14, 0.14, 0.18], { mat: 'glow', jit: 0 });
 }

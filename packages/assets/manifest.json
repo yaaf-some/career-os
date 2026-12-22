@@ -150,10 +150,10 @@
     },
     "lastwatch": {
       "title": "Last Watch lighthouse",
-      "version": 13,
+      "version": 15,
       "source": {
         "file": "src/lastwatch/lastwatch.studio.mjs",
-        "sha256": "996f2b6baa64d26815eaa74ff02741ecebf94782b9628ded03d590d638b22404"
+        "sha256": "187f7e2eafc64a64c32bbb9ebe3c8f15ada4e8177f9ac023f3d2eec707ac5402"
       },
       "masters": [],
       "consumers": [
@@ -161,19 +161,19 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "f8f292ecf6c8d26cc88aa06a5498ccda19587e1713a97134469985d627b27060"
+        "rawSha256": "af42830c82ae7d889c16946215528422ccb64f20049031a044e938879a7d62b7"
       },
       "export": {
         "store": "repo",
-        "file": "exports/lastwatch/lastwatch.d82268fdba33.glb",
-        "sha256": "d82268fdba3312aa20a0366b9878fb1a7af15ac7a994925de7443de951d70194",
-        "bytes": 50964,
+        "file": "exports/lastwatch/lastwatch.f9cf2af5658b.glb",
+        "sha256": "f9cf2af5658b5de4c469005345dee22ab5d1c94f1ff22fa351a99ad05fba7708",
+        "bytes": 126312,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
         ],
-        "meshes": 9,
-        "primitives": 13,
+        "meshes": 20,
+        "primitives": 33,
         "textures": 0
       }
     },
