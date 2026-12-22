@@ -1099,6 +1099,17 @@ export function createArchipelago(
   townPaint.maskNode = visible;
   townPaint.maskShadowNode = clearOfEye;
   late.mats.push(townPaint);
+  // Boulders, pines and beaches share the paint but must not be drawn as timber.
+  const landPaint = createStylizedMaterial({
+    ...stylizedOpts,
+    baseColor: attribute('aPaint', 'vec3'),
+    brushStrength: 0.56,
+    roughness: 0.78,
+    useVertexAo: true,
+  });
+  landPaint.maskNode = visible;
+  landPaint.maskShadowNode = clearOfEye;
+  late.mats.push(landPaint);
   let gone = false;
   void import('./landmarks')
     .then(({ loadLandmarks }) => loadLandmarks())
@@ -1275,7 +1286,7 @@ export function createArchipelago(
         geos,
         updateLod: updateLandscapeLod,
       } = buildKitGroup(plan, {
-        paint: townPaint,
+        paint: landPaint,
         glow: null,
       });
       registerKitMesh(collision, group);

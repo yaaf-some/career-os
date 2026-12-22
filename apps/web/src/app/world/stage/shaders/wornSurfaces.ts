@@ -32,18 +32,20 @@ export const WEAR_STRENGTH = 0.65;
 
 const hash = (n: Node<'float'>) => fract(sin(n.mul(127.1)).mul(43758.5453));
 
+/** 0 while a cell of `q` covers several pixels, 1 once it is too small to draw. */
+const tooFine = (q: Node<'float'>) => smoothstep(float(0.16), float(0.5), fwidth(q));
+
 /** A dark seam at every integer of `q`, `width` cells wide on each side. */
 const seam = (q: Node<'float'>, width: number) => {
   const aa = fwidth(q).max(0.001);
   const toEdge = float(0.5).sub(abs(fract(q).sub(0.5)));
-  return smoothstep(float(width).add(aa), float(width), toEdge).mul(
-    float(1).sub(smoothstep(float(0.16), float(0.5), aa)),
-  );
+  return smoothstep(float(width).add(aa), float(width), toEdge).mul(float(1).sub(tooFine(q)));
 };
 
 /** The face's horizontal coordinate, chosen per facet so diagonal walls never smear. */
 const along = (p: typeof positionWorld | typeof positionLocal) => {
-  const n = normalize(cross(dFdx(p), dFdy(p)));
+  // The tiny upward term keeps a degenerate derivative from producing NaN.
+  const n = normalize(cross(dFdx(p), dFdy(p)).add(vec3(0, 1e-9, 0)));
   return { u: select(abs(n.x).greaterThan(abs(n.z)), p.z, p.x), up: abs(n.y) };
 };
 
@@ -67,7 +69,7 @@ export function weatheredStone(colour: Node<'vec3'>): Node<'vec3'> {
   const ledge = p.y.add(rough.r.sub(0.5).mul(1.3)).mul(0.3).add(hash(id).mul(3.7));
   const block = hash(id.add(floor(ledge).mul(17.31)));
 
-  const tone = float(0.42).add(block.mul(1.25));
+  const tone = float(0.42).add(mix(block, float(0.5), tooFine(column)).mul(1.25));
   const joint = seam(column, 0.075).mul(0.78);
   const crack = seam(ledge, 0.07).mul(0.72);
   // The lit edge of the block below each ledge.
@@ -106,6 +108,10 @@ export function weatheredBoards(colour: Node<'vec3'>): Node<'vec3'> {
   const gap = seam(course, 0.09).mul(0.5).max(seam(length, 0.035).mul(0.4));
   // A few boards have gone grey and bare.
   const bare = smoothstep(float(0.84), float(0.9), board);
-  const aged = colour.mul(float(0.74).add(board.mul(0.5))).add(vec3(0.028, 0.03, 0.027).mul(bare));
+  // Distant boards settle to their average tone, so far towns don't crawl on a phone.
+  const fine = tooFine(course);
+  const aged = colour
+    .mul(float(0.74).add(mix(board, float(0.5), fine).mul(0.5)))
+    .add(vec3(0.028, 0.03, 0.027).mul(bare).mul(float(1).sub(fine)));
   return mix(colour, aged.mul(float(1).sub(gap)), float(WEAR_STRENGTH));
 }
