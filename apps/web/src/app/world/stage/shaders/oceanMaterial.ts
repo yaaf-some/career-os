@@ -18,6 +18,7 @@ import {
   pow,
   sin,
   smoothstep,
+  step,
   texture,
   uniform,
   vec2,
@@ -276,7 +277,8 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     float(0.62),
     shoreMask
       .mul(float(0.62).add(sin(fragSdf.mul(5.2).sub(u.uTime.mul(2.0))).mul(0.22)))
-      .mul(float(0.42).add(foamLace.mul(0.85))),
+      .mul(float(0.42).add(foamLace.mul(0.85)))
+      .mul(float(0.45).add(rippleNoise.g.mul(1.1))),
   );
 
   // Tight lacy hull waterline foam collar + stepped V-wake ribbon (zero circular halo)
@@ -393,9 +395,41 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     .add(u.uLampColor.mul(lAtten.mul(lWrap).mul(0.22).mul(lampChop)))
     .add(sonarColor);
 
+  // Worn water (S5-03): short wind-cut strokes and angular seabed plates replace the smooth wash.
+  // Strokes lie across the wind, stretched four to one, and fade out before they can shimmer.
+  const rippled = fragXZ.add(warp.mul(0.22));
+  const strokeUv = vec2(rippled.x.mul(1 / 5.5), rippled.y.mul(1 / 1.35)).add(
+    vec2(u.uTime.mul(0.006), u.uTime.mul(-0.021)),
+  );
+  const strokes = texture(seaNoise, strokeUv);
+  const near = float(1).sub(smoothstep(float(22), float(60), length(cameraPosition.sub(positionWorld))));
+  const trough = smoothstep(float(0.56), float(0.66), strokes.r).mul(near);
+  const crest = smoothstep(float(0.42), float(0.34), strokes.r)
+    .mul(smoothstep(float(0.35), float(0.75), nB.y))
+    .mul(near);
+  // Triangular plates of rock seen through the shallows, each its own tone.
+  const plate = vec2(warped.x.mul(0.8).add(warped.y.mul(0.6)), warped.x.mul(-0.6).add(warped.y.mul(0.8))).mul(
+    0.62,
+  );
+  const corner = floor(plate);
+  const half = step(float(1), fract(plate.x).add(fract(plate.y)));
+  const plateTone = fract(
+    sin(corner.x.mul(127.1).add(corner.y.mul(311.7)).add(half.mul(74.7))).mul(43758.5453),
+  );
+  const plates = smoothstep(float(0.45), float(0.55), plateTone)
+    .mul(plateTone)
+    .mul(shelf)
+    .mul(float(1).sub(smoothstep(float(2.5), float(11), fragSdf)))
+    .mul(float(1).sub(marsh))
+    .mul(u.uDay.mul(0.8).add(0.2));
+  const worn = waterLit
+    .mul(float(1).sub(trough.mul(0.14)))
+    .add(u.uSkyHor.mul(crest.mul(0.09)))
+    .add(vec3(0.016, 0.05, 0.036).mul(plates));
+
   const marshLight = u.uDay.mul(0.8).add(0.2);
   const marshWater = mix(vec3(0.022, 0.06, 0.028), vec3(0.085, 0.14, 0.036), weed).mul(marshLight);
-  const surface = mix(waterLit, marshWater.add(waterLit.mul(0.3)), marsh.mul(0.82));
+  const surface = mix(worn, marshWater.add(worn.mul(0.3)), marsh.mul(0.82));
   // Pale facets of the seabed show through where the water is thin, close under the rocks.
   const facets = smoothstep(0.2, 0.3, ridge)
     .mul(float(1).sub(smoothstep(1.5, 7, fragSdf)))

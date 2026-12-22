@@ -58,6 +58,7 @@ import { loadPineGeometry } from './pinesGlb';
 import { seeThrough } from './seeThrough';
 import { createStylizedMaterial } from './stylizedMaterial';
 import { BEACON, buildWaterfront, buildWaterwheel, CHIMNEYS, WHEEL } from './waterfront';
+import { weatheredStone } from './wornSurfaces';
 
 /**
  * Procedural Sculpted Terraced Cliff Cove, 3-Tier Pines & Two Towns (`ADR-049`, `ADR-050`, `#544`):
@@ -666,7 +667,7 @@ export function createArchipelago(
     .mul(nearMarsh);
   const tide = mix(mix(wallStone, lichen, moss), vec3(0.17, 0.24, 0.03), fringe.mul(0.9));
   const mossed = mix(tide, vec3(0.12, 0.18, 0.024), hanging.mul(0.9));
-  const rock = mix(mossed, vec3(0.016, 0.043, 0.065), wetBand);
+  const rock = mix(weatheredStone(mossed), vec3(0.016, 0.043, 0.065), wetBand);
 
   // Wind carries fine spray east. Both plumes and their broken ribbons live
   // in the opaque rock pass, bounded to the near side of the north ridge.
@@ -830,13 +831,16 @@ export function createArchipelago(
     uDay,
     rimStrength: 0.22,
   };
-  const dockMat = trackMat(createStylizedMaterial({ baseColor: 0x443528, roughness: 0.9, ...stylizedOpts }));
+  const dockMat = trackMat(
+    createStylizedMaterial({ baseColor: 0x443528, roughness: 0.9, boards: true, ...stylizedOpts }),
+  );
   const waterfrontMat = trackMat(
     createStylizedMaterial({
       ...stylizedOpts,
       baseColor: attribute('aPaint', 'vec3'),
       brushStrength: 0.56,
       roughness: 0.78,
+      boards: true,
     }),
   );
 
@@ -1090,6 +1094,7 @@ export function createArchipelago(
     brushStrength: 0.56,
     roughness: 0.78,
     useVertexAo: true,
+    boards: true,
   });
   townPaint.maskNode = visible;
   townPaint.maskShadowNode = clearOfEye;

@@ -134,8 +134,13 @@ export function createSkyAndBeam(
     .mul(horizonFade)
     .mul(zenithFade.mul(0.55).add(0.45))
     .mul(mix(float(0.36), float(0.72), clamp(uDay.add(uCloudSwell.mul(0.45)), 0, 1)));
-  const cloudShade = mix(uSkyHor, uCloudColor, smoothstep(float(0.42), float(0.84), cloudDensity));
-  skyDomeMat.colorNode = mix(skyGrad, cloudShade, cloudMask);
+  // Ragged overcast (S5-03): a finer octave tears the edges, and cloud bellies hang dark.
+  const torn = cloudDensity.add(fbmClouds(cloudPlane.mul(3.1)).sub(0.5).mul(0.55));
+  const belly = smoothstep(float(0.34), float(0.6), torn)
+    .mul(smoothstep(float(0.74), float(0.56), torn))
+    .mul(horizonFade);
+  const cloudShade = mix(uSkyHor, uCloudColor, smoothstep(float(0.46), float(0.86), torn));
+  skyDomeMat.colorNode = mix(skyGrad, cloudShade, cloudMask).mul(float(1).sub(belly.mul(0.34)));
 
   const skyDome = new Mesh(skyDomeGeo, skyDomeMat);
   scene.add(skyDome);
