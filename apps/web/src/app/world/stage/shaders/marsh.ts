@@ -1,5 +1,5 @@
 import manifest from '@career-os/assets/manifest.json';
-import { attribute, length, smoothstep, type uniform, uv } from 'three/tsl';
+import { attribute, length, smoothstep, type uniform, uv, vec3 } from 'three/tsl';
 import {
   type BufferGeometry,
   CircleGeometry,
@@ -16,6 +16,7 @@ import {
   Vector3,
 } from 'three/webgpu';
 import { CONTENT_TOWN, islandSdf, SETTINGS_TOWN } from '../engine/sdf';
+import { MARSH_ZONE } from './marshZone';
 import { createStylizedMaterial } from './stylizedMaterial';
 
 /** Bell Marsh (concept board C): reed clumps and murky green patches in the cove shallows, plus wisps. */
@@ -32,8 +33,11 @@ const hash = (n: number) => {
  * Where the reeds stand: deterministic spots in the shallows (shore distance 0.5 to 1.7) around the cove,
  * kept away from both docks. Pure, so a test can check it.
  */
-export function marshSpots(count = 46): MarshSpot[] {
+export function marshSpots(count = 46, thicket = 70): MarshSpot[] {
   const spots: MarshSpot[] = [];
+  const clearOfDocks = (x: number, z: number) =>
+    Math.hypot(x - SETTINGS_TOWN.dockX, z - SETTINGS_TOWN.dockZ) >= 9 &&
+    Math.hypot(x - CONTENT_TOWN.dockX, z - CONTENT_TOWN.dockZ) >= 9;
   for (let i = 0; i < 4000 && spots.length < count; i++) {
     const a = hash(i) * Math.PI * 2;
     const r = 8 + hash(i + 9000) * 46;
@@ -43,10 +47,21 @@ export function marshSpots(count = 46): MarshSpot[] {
     if (x > 0) continue;
     const d = islandSdf(x, z);
     if (d < 0.5 || d > 1.7) continue;
-    if (Math.hypot(x - SETTINGS_TOWN.dockX, z - SETTINGS_TOWN.dockZ) < 9) continue;
-    if (Math.hypot(x - CONTENT_TOWN.dockX, z - CONTENT_TOWN.dockZ) < 9) continue;
+    if (!clearOfDocks(x, z)) continue;
     if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < 1.6)) continue;
     spots.push({ x, z, yaw: hash(i + 77) * Math.PI * 2, scale: 0.9 + hash(i + 55) * 0.9 });
+  }
+  // The Bell Marsh thicket: dense clumps crowding the shallows inside the zone.
+  const total = spots.length + thicket;
+  for (let i = 0; i < 6000 && spots.length < total; i++) {
+    const a = hash(i + 400) * Math.PI * 2;
+    const r = Math.sqrt(hash(i + 800)) * MARSH_ZONE.outer;
+    const x = MARSH_ZONE.x + Math.cos(a) * r;
+    const z = MARSH_ZONE.z + Math.sin(a) * r;
+    const d = islandSdf(x, z);
+    if (d < 0.35 || d > 4.2 || !clearOfDocks(x, z)) continue;
+    if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < 0.85)) continue;
+    spots.push({ x, z, yaw: hash(i + 177) * Math.PI * 2, scale: 0.85 + hash(i + 255) * 1.15 });
   }
   return spots;
 }
@@ -109,7 +124,11 @@ export async function createMarsh(scene: Scene, u: Uniforms): Promise<Marsh> {
   if (reedGeo) {
     geos.push(reedGeo);
     const reedMat = createStylizedMaterial({
-      baseColor: attribute('color', 'vec3'),
+      // Sun-bleached olive, so the stems read as reeds and not as dark stakes.
+      baseColor: attribute('color', 'vec3')
+        .mul(vec3(1.7, 1.75, 1.05))
+        .add(vec3(0.018, 0.024, 0.004)),
+      worn: false,
       roughness: 0.9,
       metalness: 0,
       brushTex: u.brushTex,

@@ -40,6 +40,7 @@ import {
   WATER_BANDS,
 } from '../engine/sdf';
 import { WAVE_COMPONENTS } from '../engine/swells';
+import { marshMask } from './marshZone';
 import {
   BATHY_RANGE_MAX,
   createCoveSdfLut,
@@ -251,6 +252,11 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const deepMix = mix(u.uWaterShallow, u.uWaterDeep, shallowToDeep);
   const shoals = mix(deepMix, vec3(0.032, 0.068, 0.032), inlet.mul(0.78));
   const rockBed = mix(shoals, vec3(0.008, 0.032, 0.036), stones.mul(0.76));
+  // Bell Marsh: silted bottle-green water with drifting rafts of duckweed.
+  const marsh = marshMask(fragXZ);
+  const weed = smoothstep(0.6, 0.68, nB.x.mul(0.3).add(rippleNoise.r.mul(0.7)))
+    .mul(float(1).sub(smoothstep(2, 9, fragSdf)))
+    .mul(marsh);
   // Coral in the eastern shallows falls away to muted slate-violet at the lip of the shelf.
   const site = BAY_ISLANDS.find((i) => i.id === 'stack-e');
   const delta = fragXZ.sub(vec2(site?.x ?? 28, site?.z ?? 8));
@@ -383,8 +389,11 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     .add(u.uLampColor.mul(lAtten.mul(lWrap).mul(0.22).mul(lampChop)))
     .add(sonarColor);
 
+  const marshLight = u.uDay.mul(0.8).add(0.2);
+  const marshWater = mix(vec3(0.022, 0.06, 0.028), vec3(0.085, 0.14, 0.036), weed).mul(marshLight);
+  const surface = mix(waterLit, marshWater.add(waterLit.mul(0.3)), marsh.mul(0.82));
   const wallLight = smoothstep(0.45, 2.6, positionWorld.y);
-  material.colorNode = mix(waterLit.add(vec3(0.012, 0.068, 0.072).mul(wallLight)), foamColor, foamAmt);
+  material.colorNode = mix(surface.add(vec3(0.012, 0.068, 0.072).mul(wallLight)), foamColor, foamAmt);
   // Dense murky shallows darkening smoothly into opaque ink navy abyss
   const depthOpacity = mix(float(0.88), float(0.99), shallowToDeep);
   material.opacityNode = clamp(

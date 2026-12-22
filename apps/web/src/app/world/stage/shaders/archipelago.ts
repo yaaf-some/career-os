@@ -44,6 +44,7 @@ import {
   MOUTH_HALF_ANGLE,
   SETTINGS_TOWN,
 } from '../engine/sdf';
+import { MARSH_ZONE } from './marshZone';
 import { loadPineGeometry } from './pinesGlb';
 import { seeThrough } from './seeThrough';
 import { createStylizedMaterial } from './stylizedMaterial';
@@ -612,7 +613,17 @@ export function createArchipelago(
   const fringe = smoothstep(0.18, 0.45, wy)
     .mul(float(1).sub(smoothstep(0.58, 1.26, wy.add(grain.mul(3)))))
     .mul(smoothstep(-0.07, 0.06, grain));
-  const rock = mix(mix(bedrock, lichen, moss.max(fringe)), vec3(0.016, 0.043, 0.065), wetBand);
+  // Bell Marsh moss hangs in long olive strands: noise squeezed sideways and stretched down the face.
+  // The cliffs behind the marsh wear it too, so this reach is wider than the water's zone.
+  const strand = texture(brushTex, vec2(x.add(z).mul(0.19), wy.mul(0.018))).x;
+  const nearMarsh = float(1).sub(
+    smoothstep(22, 40, length(positionWorld.xz.sub(vec2(MARSH_ZONE.x, MARSH_ZONE.z)))),
+  );
+  const hanging = smoothstep(0.4, 0.56, strand.add(grain.mul(0.4)))
+    .mul(float(1).sub(smoothstep(4, 13, wy.add(grain.mul(9)))))
+    .mul(nearMarsh);
+  const mossed = mix(mix(bedrock, lichen, moss.max(fringe)), vec3(0.12, 0.18, 0.024), hanging.mul(0.9));
+  const rock = mix(mossed, vec3(0.016, 0.043, 0.065), wetBand);
 
   // Wind carries fine spray east. Both plumes and their broken ribbons live
   // in the opaque rock pass, bounded to the near side of the north ridge.

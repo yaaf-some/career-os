@@ -66,6 +66,8 @@ export const SEA_PROPS: readonly SeaPropPlacement[] = [
   // The fairway between the two towns and the open bay.
   p('bell_buoy', 2.5, -11.0, 0.3),
   p('flotsam', 1.8, -16.0, 0.8),
+  // The bell that names Bell Marsh, moored off its reeds.
+  p('bell_buoy', -19.5, 15.5, 1.1, 1.25),
   // Fishing grounds: drift nets with their spar markers, and lines of creels.
   p('float_line', -8.0, -6.0, 0.4),
   p('spar_marker', -9.0, -6.8, 0.2),

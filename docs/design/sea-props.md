@@ -17,7 +17,7 @@ These two are kit sheets from Blender, not game frames. The game shades the same
 | Prop | In the bay | Triangles |
 | --- | --- | --- |
 | Can buoy (rust and cream, lit top) | gates into both towns | 230 |
-| Bell buoy (iron cage, bell, lamp) | the fairway | 266 |
+| Bell buoy (iron cage, bell, lamp) | the fairway and Bell Marsh | 266 |
 | Spar marker (leaning pole, pennant) | fishing grounds | 80 |
 | Float line (corks, glass floats, net) | fishing grounds | 576 |
 | Pot floats (pair) | fishing grounds | 180 |
@@ -25,7 +25,7 @@ These two are kit sheets from Blender, not game frames. The game shades the same
 | Flotsam (crate, barrel) | adrift | 100 |
 | Rocks A, B, C (columnar basalt, moss, weed) | against shores and stacks | 50 to 98 |
 
-`engine/seaPropsLayout.ts` places 34 props (5,822 triangles). Floating props ride the swell; rocks and dolphins stand still. Rocks hug the shore so they never stand where the boat can sail. Floating props have no collision yet.
+`engine/seaPropsLayout.ts` places 35 props (6,088 triangles). Floating props ride the swell; rocks and dolphins stand still. Rocks hug the shore so they never stand where the boat can sail. Floating props have no collision yet.
 
 ## The shared look for prop models
 
