@@ -56,15 +56,15 @@ does this for its `anchor()` calls. Shared helpers and the palette for painted m
 
 If another engine is ever chosen, it gets a one-off decompress step then; the raw Blender export stays
 plain glTF.
-### Trawler v2 (S2-02, #554)
+### Trawler (design A, S5-08, #554)
 
-`src/trawler/trawler.studio.mjs` models the approved steam trawler painting
-(`apps/wheelhouse/source/trawler/v1/trawler-painting.png`) on the studio path (Sculta geometry, see
-`docs/studio/asset-pipeline.md`), for a painted look rather than CG:
+`src/trawler/trawler.studio.mjs` models the harbour boat the owner picked from three designs, after the
+steam trawler painting (`apps/wheelhouse/source/trawler/v1/trawler-painting.png`), on the studio path
+(Sculta geometry, see `docs/studio/asset-pipeline.md`), for a painted look rather than CG:
 
 - Flat-shaded low poly; no metal, no gloss, no textures. The hull, deck and bulwark are one lofted solid
-  (`loftX`) painted by a colour field (slate strakes, moss at the waterline, plank lanes, ochre cap);
-  the roof, cabin, chimney and lobster pots use fields too, everything else a palette colour with jitter.
+  (`loftX`) painted by a colour field (dark strakes, rust runs, weed at the waterline, plank deck lanes);
+  the roof, cabins and funnel use fields too, everything else a palette colour with jitter.
 - Colour (`COLOR_0`) carries a painted value and ray-cast ambient occlusion in alpha. `finishOptions`
   ship no normals and snap colour to a 48-step ramp, so faces share vertices and the file compresses
   well; the game rebuilds flat normals on load.
@@ -72,7 +72,7 @@ plain glTF.
   at the bow lamp's hang point (an empty with the mesh on a child, which the game swings).
 - Empties: `lantern` (swing pivot), `smoke` (chimney mouth), `pennant` (mast top), `line_tip` (derrick
   end, where the fishing line starts).
-- The contact check runs on every build: all 150-odd primitives touch the rest of the boat.
+- The contact check runs on every build: every primitive touches the rest of the boat.
 
 Build: `scripts/assets/build.sh trawler` (or `pnpm assets build trawler`) with Sculta and Hullyeah on the PATH
 or in `SCULTA` and `HULLYEAH`.
