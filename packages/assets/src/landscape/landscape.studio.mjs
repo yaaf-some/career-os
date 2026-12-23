@@ -49,7 +49,9 @@ function column(p, x, y, r, h, sides, leanX, leanY, fracture) {
   }));
   const ring = (z, s, dx = 0, dy = 0) =>
     `(${z.toFixed(4)},[${corners
-      .map((k) => `(${(Math.cos(k.a) * k.r * s + dx).toFixed(4)},${(Math.sin(k.a) * k.r * s + dy).toFixed(4)})`)
+      .map(
+        (k) => `(${(Math.cos(k.a) * k.r * s + dx).toFixed(4)},${(Math.sin(k.a) * k.r * s + dy).toFixed(4)})`,
+      )
       .join(',')}])`;
   const tide = Math.min(0.09, h * 0.45);
   const rings = [ring(-0.15, 1.16), ring(tide, 1.04)];

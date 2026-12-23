@@ -121,10 +121,10 @@
     },
     "landscape": {
       "title": "Landscape kit: boulders, sea stacks, drift logs, marsh tufts, shingle",
-      "version": 13,
+      "version": 14,
       "source": {
         "file": "src/landscape/landscape.studio.mjs",
-        "sha256": "db5ec96bef1de8b8281540c25932f1e56d51bb02e462acaa5e94b3e2a3e66ed0"
+        "sha256": "0fb4cb8e46972ed27310c334e50f39814c7929f0f2bdda8f1fe2dc141f471b38"
       },
       "masters": [],
       "consumers": [
