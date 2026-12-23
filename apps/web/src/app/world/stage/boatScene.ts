@@ -920,13 +920,14 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   let hidden = typeof document !== 'undefined' ? document.hidden : false;
   let skipDrsFrames = 90; // shader compiles and model decode hitch the first frames; do not let them cost render scale
 
+  // Sizing the canvas empties it, and a resize arrives after the frame is drawn but before it is
+  // shown, so sizing here would put one black frame on screen. `draw` applies it and fills it at once.
+  let sizeStale = false;
   const resize = (w: number, h: number) => {
     if (w <= 0 || h <= 0) return;
     width = w;
     height = h;
-    renderer.setSize(w, h, true);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    sizeStale = true;
     redraw();
   };
 
@@ -1002,6 +1003,12 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
 
   const draw = (s: number, dt: number) => {
     if (lost) return;
+    if (sizeStale) {
+      sizeStale = false;
+      renderer.setSize(width, height, true);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    }
 
     const targetDayMix = overrideDayMix ?? baseDayMix;
     const targetSwell = overrideSwell ?? baseSwell;

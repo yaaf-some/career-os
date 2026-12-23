@@ -206,6 +206,33 @@ test.describe('The Boat', () => {
     expect(box?.height).toBe(size?.height);
   });
 
+  test('a resize never shows an emptied canvas', async ({ page }) => {
+    await page.goto('/');
+    if (!(await settle(page))) return;
+    const before = await page.locator('.wl-stage canvas').evaluate((c: HTMLCanvasElement) => c.height);
+    // Resize observers run after the frame's drawing and before it is shown. This one is added after
+    // the app's, so a canvas the app resized from its own is already empty when this one reads it.
+    await page.evaluate(() => {
+      const stage = document.querySelector('.wl-stage') as HTMLElement;
+      const canvas = stage.querySelector('canvas') as HTMLCanvasElement;
+      const first = stage.clientHeight;
+      new ResizeObserver(() => {
+        if (stage.clientHeight !== first) stage.dataset.seen ??= String(canvas.height);
+      }).observe(stage);
+    });
+    const size = page.viewportSize() as { width: number; height: number };
+    await page.setViewportSize({ width: size.width, height: size.height - 60 });
+    await expect(page.locator('.wl-stage')).toHaveAttribute('data-seen', String(before), {
+      timeout: SAIL_MS,
+    });
+    // The new size still arrives, with the next drawn frame.
+    await expect
+      .poll(() => page.locator('.wl-stage canvas').evaluate((c: HTMLCanvasElement) => c.height), {
+        timeout: SAIL_MS,
+      })
+      .toBeLessThan(before);
+  });
+
   test('the browser bar takes the solar sky’s colour (night & day)', async ({ page }) => {
     await page.addInitScript(() => {
       if (!localStorage.getItem('career-os-world-light')) {
