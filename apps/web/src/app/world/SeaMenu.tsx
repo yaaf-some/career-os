@@ -1,24 +1,17 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './scraps.css';
 import './seamenu.css';
 
-const icon = (path: ReactNode) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    {path}
-  </svg>
-);
-const BOOK = icon(<path d="M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13" />);
-const COMPASS = icon(
-  <>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M15.5 8.5l-2 5-5 2 2-5z" />
-  </>,
-);
-const CRATE = icon(<path d="M3 9h18v11H3zM3 9l2-5h14l2 5M9 9v4h6V9M3 15h5M16 15h5" />);
+const ITEMS = [
+  { key: 'logbook', label: 'Logbook' },
+  { key: 'chart', label: 'Chart' },
+  { key: 'inventory', label: 'Inventory' },
+] as const;
 
 /**
- * The one Menu button on the sea. It opens three luggage tags: the logbook, the chart and the
- * inventory. The menu closes before the chosen page opens, so focus comes back to Menu after it.
+ * The one Menu button on the sea. It opens an aged watercolour notebook page holding the logbook,
+ * the chart and the inventory. The menu closes before the chosen page opens, so focus comes back
+ * to Menu after it.
  */
 export function SeaMenu({
   kept,
@@ -39,7 +32,7 @@ export function SeaMenu({
     if (!open || !el || el.open) return;
     if (typeof el.showModal === 'function') el.showModal();
     else el.setAttribute('open', '');
-    // Focus the menu itself, so no tag looks already chosen; Tab goes to Logbook.
+    // Focus the menu itself, so no item looks already chosen; Tab goes to Logbook.
     el.focus();
   }, [open]);
 
@@ -52,13 +45,31 @@ export function SeaMenu({
     go();
   };
 
+  const rows = [
+    {
+      ...ITEMS[0],
+      sub: kept > 0 ? `${kept} kept` : 'what you kept',
+      go: onLogbook,
+    },
+    {
+      ...ITEMS[1],
+      sub: 'where to steer',
+      go: onChart,
+    },
+    {
+      ...ITEMS[2],
+      sub: 'what’s aboard',
+      go: onInventory,
+    },
+  ];
+
   return (
     <>
       <button type="button" className="iron h-menu" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         Menu
       </button>
       {open && (
-        // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it (onCancel); this click only catches a tap on the water around the tags.
+        // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it (onCancel); this click only catches a tap on the water around the page.
         <dialog
           ref={dialog}
           className="w-seamenu"
@@ -73,21 +84,28 @@ export function SeaMenu({
           }}
         >
           <div className="w-seamenu-tags">
-            <button type="button" className="w-seatag" onClick={pick(onLogbook)}>
-              {BOOK}
-              <b>Logbook</b>
-              <small>{kept > 0 ? `${kept} kept` : 'what you kept'}</small>
-            </button>
-            <button type="button" className="w-seatag" onClick={pick(onChart)}>
-              {COMPASS}
-              <b>Chart</b>
-              <small>where to steer</small>
-            </button>
-            <button type="button" className="w-seatag" onClick={pick(onInventory)}>
-              {CRATE}
-              <b>Inventory</b>
-              <small>what’s aboard</small>
-            </button>
+            <span className="w-seamenu-pin" aria-hidden="true" />
+            {rows.map((row, idx) => (
+              <div key={row.key} className="w-seamenu-row">
+                {idx > 0 && (
+                  <svg
+                    className="w-seamenu-rule"
+                    viewBox="0 0 280 10"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 5 Q72 2, 140 5 T274 6" />
+                  </svg>
+                )}
+                <button type="button" className="w-seatag" data-entry={row.key} onClick={pick(row.go)}>
+                  <span className="w-seatag-art" aria-hidden="true" />
+                  <span className="w-seatag-text">
+                    <b>{row.label}</b>
+                    <small>{row.sub}</small>
+                  </span>
+                </button>
+              </div>
+            ))}
           </div>
           <button type="button" className="iron w-seamenu-close" onClick={shut}>
             Close

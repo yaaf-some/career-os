@@ -285,3 +285,5 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ===== painted textures =====
 planks.webp, ledge.webp and brass.webp are cut from the Wheelhouse paintings in apps/wheelhouse/H (made for this repo).
+sightings-paper.webp is copied from draft PR #728 (made for this repo).
+seamenu-icons.webp, inventory-marks.webp and inventory-pins.webp are watercolour spot illustrations generated for this repo with the built-in image generator and packed to WebP.

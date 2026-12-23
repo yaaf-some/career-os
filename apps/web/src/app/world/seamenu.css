@@ -1,5 +1,6 @@
-/* The Menu button's three luggage tags, standing over the button (design B). */
+/* The Menu button's aged watercolour notebook page, matching the painted sea chart (#726, #728). */
 .app .wl .w-seamenu {
+  --pencil: ScrapPencil, cursive;
   position: fixed;
   inset: 0;
   width: 100%;
@@ -7,70 +8,159 @@
   max-width: none;
   max-height: none;
   margin: 0;
-  /* Close sits exactly where Menu is; the tags stand above it. */
+  /* Close sits exactly where Menu is; the painted page rises just above it. */
   --close-bottom: max(20px, env(safe-area-inset-bottom, 0px));
-  padding: 0 max(12px, env(safe-area-inset-right, 0px)) calc(var(--close-bottom) + 58px) max(12px, env(safe-area-inset-left, 0px));
+  padding: 0 max(12px, env(safe-area-inset-right, 0px)) calc(var(--close-bottom) + 60px) max(12px, env(safe-area-inset-left, 0px));
   border: 0;
   display: flex;
   align-items: flex-end;
   overflow: auto;
-  background: rgb(5 9 10 / 0.55);
+  overscroll-behavior: contain;
+  background: radial-gradient(ellipse at 28% 82%, rgb(24 40 39 / 0.34), rgb(6 11 13 / 0.68) 80%);
   pointer-events: auto;
   outline: none;
 }
 .app .wl .w-seamenu:not([open]) { display: none; }
-.app .wl .w-seamenu::backdrop { background: transparent; }
-.app .wl .w-seamenu-tags { display: grid; gap: 12px; width: min(100%, 17rem); margin-top: auto; }
+.app .wl .w-seamenu::backdrop { background: transparent; overflow: hidden; overscroll-behavior: contain; }
 .app .wl[data-harbour="true"] .w-seamenu { --close-bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); }
+
+/* Folded parchment field-page held by one brass map tack. No isolation on inner rows so multiply blends cleanly. */
+.app .wl .w-seamenu-tags {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  width: min(100%, 17.75rem);
+  margin-top: auto;
+  padding: 24px 14px 12px;
+  background: #e4c28f url("./art/sightings-paper.webp") center / 100% 100% no-repeat;
+  border-radius: 1.8% 1.2% 2% 1.4%;
+  box-shadow: 0 12px 26px rgb(4 9 10 / 0.68), 1px 4px 8px rgb(0 0 0 / 0.48);
+  rotate: -0.75deg;
+  animation: w-seamenu-page 0.2s ease-out backwards;
+}
+.app .wl .w-seamenu-pin {
+  position: absolute;
+  left: 50%;
+  top: 13px;
+  translate: -50% -50%;
+  width: 24px;
+  height: 24px;
+  background-image: url("./art/inventory-pins.webp");
+  background-size: 300% 100%;
+  background-position: 0% 50%;
+  background-repeat: no-repeat;
+  filter: drop-shadow(1px 3px 3px rgb(28 16 4 / 0.45));
+  pointer-events: none;
+}
+
+.app .wl .w-seamenu-row {
+  display: contents;
+}
+.app .wl .w-seamenu-rule {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin: 1px 0;
+  fill: none;
+  stroke: #5b442d;
+  stroke-width: 1.4;
+  stroke-dasharray: 5 4 2 5;
+  stroke-linecap: round;
+  opacity: 0.55;
+  pointer-events: none;
+}
 
 .app .wl .wl-hud .w-seatag {
   position: relative;
   display: grid;
-  grid-template-columns: 30px 1fr;
+  grid-template-columns: 72px 1fr;
   column-gap: 12px;
   align-items: center;
-  min-height: 62px;
-  padding: 8px 16px 8px 40px;
+  width: 100%;
+  min-height: 74px;
+  padding: 6px 8px 6px 2px;
   border: 0;
-  clip-path: polygon(20px 0, 100% 0, 100% 100%, 20px 100%, 0 50%);
-  background: #c8bfa4 url("./art/paper.webp") center / 100% 100%;
-  background-blend-mode: multiply;
-  color: #1c1c18;
+  border-radius: 6px;
+  background: none;
+  color: #2c1c10;
   text-align: left;
-  font-family: ScrapType, "Courier New", monospace;
+  font-family: var(--pencil);
   cursor: pointer;
-  animation: w-seatag-up 0.22s ease-out backwards;
 }
-.app .wl .wl-hud .w-seatag:nth-child(1) { rotate: -1.2deg; animation-delay: 0.08s; }
-.app .wl .wl-hud .w-seatag:nth-child(2) { rotate: 0.8deg; animation-delay: 0.04s; }
-.app .wl .wl-hud .w-seatag:nth-child(3) { rotate: -0.5deg; }
-/* The eyelet. */
-.app .wl .wl-hud .w-seatag::before {
+/* Hand-painted watercolour spot illustrations blended directly onto the notebook paper. */
+.app .wl .w-seatag-art {
+  display: block;
+  width: 72px;
+  height: 64px;
+  background-image: url("./art/seamenu-icons.webp");
+  background-size: 300% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+}
+.app .wl .w-seatag[data-entry="logbook"] .w-seatag-art { background-position: 0% 50%; }
+.app .wl .w-seatag[data-entry="chart"] .w-seatag-art { background-position: 50% 50%; }
+.app .wl .w-seatag[data-entry="inventory"] .w-seatag-art { background-position: 100% 50%; }
+
+.app .wl .w-seatag-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+.app .wl .w-seatag b {
+  position: relative;
+  display: inline-block;
+  font: 600 1.75rem/1.02 var(--pencil);
+  color: #26180d;
+  rotate: -1deg;
+}
+.app .wl .w-seatag[data-entry="chart"] b { rotate: 0.9deg; }
+.app .wl .w-seatag[data-entry="inventory"] b { rotate: -0.6deg; }
+.app .wl .w-seatag b::after {
   content: "";
-  position: absolute;
-  left: 16px;
-  top: 50%;
-  translate: 0 -50%;
-  width: 10px;
-  height: 10px;
+  display: block;
+  width: 100%;
+  height: 2px;
+  margin-top: -1px;
   border-radius: 50%;
-  background: #10181a;
-  box-shadow: 0 0 0 3px #7c6238;
+  background: #832913;
+  opacity: 0;
+  transform: scaleX(0.85);
+  transform-origin: left center;
+  transition: opacity 150ms ease, transform 150ms ease;
 }
-.app .wl .w-seatag svg { grid-row: span 2; width: 30px; height: 30px; fill: none; stroke: #3f2a0c; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-.app .wl .w-seatag b { font-size: 1.25rem; line-height: 1.2; }
-.app .wl .w-seatag small { font-size: 1rem; line-height: 1.2; color: #35322a; }
-.app .wl .wl-hud .w-seatag:active { translate: 0 2px; filter: brightness(0.86); }
-.app .wl .wl-hud .w-seatag:focus-visible { outline: 3px solid #1c1c18; outline-offset: -6px; }
+.app .wl .w-seatag small {
+  font: 600 1.1875rem/1.12 var(--pencil);
+  color: #4f3720;
+  margin-top: 2px;
+}
+
+.app .wl .wl-hud .w-seatag:hover b::after,
+.app .wl .wl-hud .w-seatag:focus-visible b::after,
+.app .wl .wl-hud .w-seatag:active b::after {
+  opacity: 0.85;
+  transform: scaleX(1);
+}
+.app .wl .wl-hud .w-seatag:active {
+  translate: 0 1px;
+}
+.app .wl .wl-hud .w-seatag:focus-visible {
+  outline: 2px solid #832913;
+  outline-offset: -2px;
+  border-radius: 48% 52% 46% 54% / 14% 12% 16% 14%;
+}
+
 .app .wl .wl-hud .w-seamenu .w-seamenu-close {
   position: absolute;
   left: max(12px, env(safe-area-inset-left, 0px));
   bottom: var(--close-bottom);
   min-width: 96px;
 }
-@keyframes w-seatag-up {
-  from { opacity: 0; transform: translateY(14px); }
+
+@keyframes w-seamenu-page {
+  from { opacity: 0; transform: translateY(12px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .app .wl .wl-hud .w-seatag { animation: none; }
+  .app .wl .w-seamenu-tags { animation: none; }
+  .app .wl .w-seatag b::after { transition: none; }
 }
