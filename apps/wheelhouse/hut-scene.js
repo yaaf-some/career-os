@@ -493,10 +493,10 @@ export async function startHarbour(canvas, opts = {}) {
           float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(0.06711,0.00584))+abs(grain)))*step(0.0,grain);
           // NDC spans two units. Add the spill before the vignette attenuates it.
           float side=step(0.0,screen.x);
-          float light=mix(spill.x,spill.y,side)*pow(smoothstep(0.82,1.0,abs(screen.x)),1.9);
+          float light=mix(spill.x,spill.y,side)*pow(smoothstep(0.88,1.0,abs(screen.x)),2.2);
           light*=1.0-smoothstep(0.18,1.12,abs(screen.y));
           vec3 tint=mix(vec3(1.0,0.73,0.42),vec3(1.0,0.63,0.27),side);
-          vec3 rgb=0.11*light*tint*(1.0-shade)+glow*vec3(0.048,0.024,0.008);
+          vec3 rgb=0.045*light*tint*(1.0-shade)+glow*vec3(0.048,0.024,0.008);
           gl_FragColor=vec4(rgb+noise*0.009,shade+step(0.0,grain)*0.009);
         }`,
       }),
