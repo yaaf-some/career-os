@@ -1,5 +1,5 @@
 // Kit-built points of interest placed in empty parts of the archipelago via planKitWorld.
-// Reuses only existing kit GLBs (no new models) and keeps one merged chunk per place so off-screen
+// Mixes pieces from the kit GLBs (the cannery adds a small kit of its own) and keeps one merged chunk per place so off-screen
 // places cull cleanly and visible ones cost at most 2 draws (paint + glow).
 import manifest from '@career-os/assets/manifest.json';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -10,7 +10,7 @@ import cindercliffLayout from '../models/cindercliff-hamlet-layout.json';
 import galewatchLayout from '../models/galewatch-wreck-layout.json';
 import saltworksLayout from '../models/saltworks-cannery-layout.json';
 
-export type PoiKitPrefix = 'bw' | 'mh' | 'lw' | 'ss' | 'ls';
+export type PoiKitPrefix = 'bw' | 'mh' | 'lw' | 'ss' | 'ls' | 'cn';
 
 export const POI_KITS: Record<PoiKitPrefix, keyof typeof manifest.assets> = {
   bw: 'bellwatch',
@@ -18,6 +18,7 @@ export const POI_KITS: Record<PoiKitPrefix, keyof typeof manifest.assets> = {
   lw: 'lastwatch',
   ss: 'sunken',
   ls: 'landscape',
+  cn: 'cannery',
 };
 
 export const POI_LAYOUTS: Record<PoiId, KitLayout> = {
@@ -72,4 +73,12 @@ export async function loadPois(): Promise<BuiltPoi[]> {
     bytes[k] = loaded[i];
   });
   return Promise.all(POI_LANDMARKS.map((p) => buildPoi(p.id, bytes)));
+}
+
+/** The roofed space of a place, if it has one: the cannery's open packing hall. */
+export function poiRoom(id: PoiId) {
+  const hall = POI_LAYOUTS[id].pieces.find((p) => p.piece === 'cn:hall');
+  if (!hall) return undefined;
+  const [x, y, z] = hall.at;
+  return { x, y, z, yaw: hall.yaw ?? 0, halfWidth: 1.13, halfDepth: 0.885, height: 1.6 };
 }

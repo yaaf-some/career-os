@@ -3,6 +3,8 @@
  * Pure TypeScript — zero `three` imports so tests and presets can share it directly.
  */
 
+import type { PaneLight } from './paneLook';
+
 export type PoiId = 'saltworks-cannery' | 'galewatch-wreck' | 'cindercliff-hamlet';
 
 export type PoiLandmark = {
@@ -12,7 +14,9 @@ export type PoiLandmark = {
   x: number;
   z: number;
   radius: number;
-  kits: readonly ('bw' | 'mh' | 'lw' | 'ss' | 'ls')[];
+  kits: readonly ('bw' | 'mh' | 'lw' | 'ss' | 'ls' | 'cn')[];
+  /** Who is home: how many windows burn after dusk, and how bright. */
+  light: PaneLight;
 };
 
 export const POI_LANDMARKS: readonly PoiLandmark[] = [
@@ -24,7 +28,9 @@ export const POI_LANDMARKS: readonly PoiLandmark[] = [
     x: 30.5,
     z: -14.5,
     radius: 5.5,
-    kits: ['mh', 'bw', 'ls'],
+    kits: ['mh', 'bw', 'ls', 'cn'],
+    // abandoned: every pane is dark, and one lamp still burns in the packing hall
+    light: { panes: 0, level: 1 },
   },
   {
     id: 'galewatch-wreck',
@@ -35,6 +41,7 @@ export const POI_LANDMARKS: readonly PoiLandmark[] = [
     z: -13.5,
     radius: 5.5,
     kits: ['lw', 'mh', 'bw', 'ls'],
+    light: { panes: 0.08, level: 0.6 },
   },
   {
     id: 'cindercliff-hamlet',
@@ -45,5 +52,6 @@ export const POI_LANDMARKS: readonly PoiLandmark[] = [
     z: 22.0,
     radius: 5.5,
     kits: ['bw', 'mh', 'ss', 'ls'],
+    light: { panes: 0.65, level: 1 },
   },
 ] as const;
