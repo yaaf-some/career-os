@@ -18,9 +18,10 @@ const DECK = 0.42; // plank centre; the walking surface is at 0.45
 const PI = Math.PI;
 const WR = 1.35; // mill wheel radius
 const AXLE = 1.3; // axle height; the layout places the wheel here
-const RED = 0xc4432b; // the wheel's own red, brighter than PAL.red_wheel so it survives dusk on a phone
+const RED = 0xcc482e; // the wheel's own red, brighter than PAL.red_wheel so it survives dusk on a phone
 const BOARD = 0xa47a55; // shed boards, light enough to read on a phone in the dark
-const FOAM = 0xa9bdb8;
+const FOAM = 0xbdd2cc;
+const RIB = 0xe0ad6c; // fresh-cut timber, pale enough to stand out against the lit wall
 const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 const mid = (a, b) => a.map((v, i) => (v + b[i]) / 2);
 
@@ -197,13 +198,6 @@ export default function build() {
       [1.26, 0.18],
     ])
       p.box(PAL.timber, [x, -0.2, 0.14 + h / 2], [0.07, 0.07, h], { lean: 0.06, jit: 0.06 });
-    // boom logs angle from each end back to the quay, so a hull slides past instead of snagging
-    for (const sx of [-1, 1])
-      p.box(PAL.timber_dark, [sx * 1.8, 0.035, 0.14], [1.16, 0.1, 0.1], {
-        rot: [0, 0, sx * 0.503],
-        jit: 0.06,
-      });
-    p.box(PAL.timber_grey, [0.1, 0.3, 0.3], [0.4, 0.45, 0.05], { rot: [0.65, 0, 0], jit: 0.06 });
     p.box(PAL.rope, [-0.8, 0.02, 0.19], [0.2, 0.2, 0.05], { rot: [0, 0, 0.5], jit: 0.08 });
   }
 
@@ -230,69 +224,51 @@ export default function build() {
     p.halfDisc(BOARD, [0, D / 2, WALL], R - 0.02, 0.09, { seg: 8 });
     p.archRoof('copper', [0, 0, WALL], R, D, { seg: 7 });
     cupola(p, 0, 0.1, WALL + R + 0.02, 0.5);
-    // the front: open doors below, a glazed fan in the arch with dark glazing bars
-    // Dimmer than the small windows: the fan is the biggest lit area in the bay and bloomed to a white disc.
-    p.halfDisc(0x93652a, [0, -D / 2 + 0.06, WALL + 0.02], R - 0.14, 0.03, { seg: 8, mat: 'glow' });
-    p.box(PAL.timber_dark, [0, -D / 2 + 0.03, WALL + 0.02], [W - 0.1, 0.06, 0.1], { jit: 0.04 });
-    for (let k = 0; k < 5; k++) {
-      const a = (PI * (k + 1)) / 6;
-      const L = R - 0.14;
-      p.box(
-        PAL.timber_dark,
-        [(Math.cos(a) * L) / 2, -D / 2 + 0.03, WALL + (Math.sin(a) * L) / 2],
-        [L, 0.04, 0.035],
-        { rot: [0, -a, 0], jit: 0.03 },
-      );
-    }
-    p.box(PAL.timber_dark, [0, -D / 2 + 0.03, WALL + 0.55], [1.5, 0.04, 0.03], { jit: 0.03 });
+    // the open front: an arched timber frame, nothing across it, so the ribs show against the lit wall
     for (const sx of [-1, 1]) {
-      // door leaves folded back against the walls
-      p.box(PAL.timber, [sx * (W / 2 - 0.05), -D / 2 - 0.3, WALL * 0.45], [0.05, 0.55, WALL * 0.9], {
-        rot: [0, 0, sx * 0.25],
-        jit: 0.06,
+      p.box(PAL.trim, [sx * (W / 2 - 0.06), -D / 2, WALL / 2 + 0.02], [0.1, 0.1, WALL], { jit: 0.04 });
+      p.box(PAL.timber_dark, [sx * 0.89, -D / 2 + 0.02, WALL + 0.3], [0.74, 0.05, 0.07], {
+        rot: [0, -sx * 2.03, 0],
+        jit: 0.04,
       });
-      p.lantern([sx * (W / 2 - 0.12), -D / 2 - 0.05, WALL * 0.75], 0.07);
+      p.lantern([sx * (W / 2 - 0.16), -D / 2 - 0.08, WALL * 0.85], 0.09);
     }
-    // the lit back of the shed, a workbench and a lamp
-    p.box(PAL.glow, [0, D / 2 - 0.06, 0.55], [0.9, 0.02, 0.35], { mat: 'glow', jit: 0 });
-    p.box(PAL.timber_dark, [0.6, D / 2 - 0.25, 0.25], [0.6, 0.3, 0.06], { jit: 0.05 });
-    for (const [dx, dy] of [
-      [-0.26, -0.11],
-      [0.26, -0.11],
-      [-0.26, 0.11],
-      [0.26, 0.11],
+    for (const [x, z] of [
+      [-0.45, WALL + 0.3],
+      [0.45, WALL + 0.3],
     ])
-      p.box(PAL.timber_dark, [0.6 + dx, D / 2 - 0.25 + dy, 0.135], [0.05, 0.05, 0.22], { jit: 0.05 }); // bench legs
-    p.lantern([-0.5, 0.3, 1.45], 0.09, true, 0.34); // hangs from the arch
-    // slip rails and the hull in frame, bow out toward the doors
+      p.window(x, D / 2 - 0.045, z, 0.22, 0.24, PI);
+    p.box(0x93652a, [0, D / 2 - 0.06, WALL / 2], [W - 0.2, 0.02, WALL - 0.1], { mat: 'glow', jit: 0 });
+    // slip rails and the hull in frame, stem toward the water, filling the open front
     for (const sx of [-1, 1])
-      p.box(PAL.timber_dark, [sx * 0.28, -0.2, 0.07], [0.08, 2.2, 0.08], { jit: 0.04 });
-    p.box(PAL.timber_dark, [0, -0.25, 0.2], [0.09, 1.9, 0.12], { jit: 0.03 }); // keel on blocks
+      p.box(PAL.timber_dark, [sx * 0.34, -0.2, 0.07], [0.09, 2.2, 0.08], { jit: 0.04 });
+    p.box(PAL.trim, [0, -0.2, 0.24], [0.11, 1.95, 0.14], { jit: 0.03 }); // keel on blocks
     for (const y of [-0.9, -0.25, 0.4])
-      p.box(PAL.timber_dark, [0, y, 0.095], [0.22, 0.16, 0.1], { jit: 0.04 });
-    for (let i = 0; i < 8; i++) {
-      const y = 0.6 - i * 0.24;
-      const t = i / 7;
-      const half = 0.38 * (1 - 0.75 * t ** 2);
-      const top = 0.78 + 0.12 * t;
+      p.box(PAL.timber_dark, [0, y, 0.11], [0.26, 0.16, 0.12], { jit: 0.04 });
+    for (let i = 0; i < 6; i++) {
+      const y = 0.55 - i * 0.3;
+      const t = i / 5;
+      const half = 0.78 * (1 - 0.6 * t ** 2);
+      const top = 1.02 + 0.3 * t ** 2;
+      // each rib turns at the bilge: a flat floor timber, then a near upright
       for (const sx of [-1, 1]) {
-        const L = Math.hypot(half, top - 0.25);
-        const a = Math.atan2(top - 0.25, half);
-        p.box(PAL.trim, [(sx * half) / 2, y, (top + 0.25) / 2], [L, 0.05, 0.05], {
-          rot: [0, -sx * a, 0],
-          jit: 0.05,
-        });
+        const knee = [half * 0.72, 0.48 + 0.1 * t];
+        for (const [a, b] of [
+          [[0, 0.27], knee],
+          [knee, [half, top]],
+        ]) {
+          const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          p.box(RIB, [(sx * (a[0] + b[0])) / 2, y, (a[1] + b[1]) / 2], [L + 0.04, 0.075, 0.085], {
+            rot: [0, -sx * Math.atan2(b[1] - a[1], b[0] - a[0]), 0],
+            jit: 0.05,
+          });
+        }
       }
     }
-    // planking on the stern half only: still being built
+    // the stem post and the wales already bent round the ribs
+    p.box(RIB, [0, -0.99, 0.8], [0.09, 0.1, 1.2], { rot: [0.2, 0, 0], jit: 0.04 });
     for (const sx of [-1, 1])
-      [0.38, 0.52].forEach((z, k) => {
-        p.box(PAL.timber, [sx * (0.15 + k * 0.08), 0.25, z], [0.04, 0.8, 0.12], {
-          rot: [0, -sx * 0.7, 0],
-          jit: 0.06,
-        });
-      });
-    p.box(PAL.timber, [0, 0.62, 0.62], [0.7, 0.05, 0.5], { jit: 0.05 }); // transom
+      p.box(RIB, [sx * 0.6, -0.2, 0.82], [0.045, 1.55, 0.07], { rot: [0, 0, sx * 0.17], jit: 0.05 });
     for (const x of [-0.7, 0.7])
       p.box(PAL.timber, [x, -0.4, 0.4], [0.06, 0.06, 0.8], { lean: 0.05, jit: 0.06 }); // props
     p.box(PAL.timber, [-0.75, 0.6, 0.4], [0.06, 0.06, 0.8], { lean: 0.03 });
@@ -418,6 +394,8 @@ export default function build() {
       p.box(PAL.timber_dark, [0, y, 0.5], [0.8, 0.1, 0.09], { jit: 0.04 });
       p.box(PAL.iron, [0, y, AXLE], [0.24, 0.17, 0.16], { jit: 0.02 });
     }
+    p.box(PAL.iron, [0.27, -0.62, AXLE - 0.13], [0.05, 0.36, 0.05], { jit: 0.02 });
+    p.lantern([0.27, -0.78, AXLE - 0.22], 0.13, true);
     // the flume: a plank trough on trestles that feeds the top of the wheel from behind
     const top = AXLE + WR + 0.2;
     p.box(PAL.timber, [-0.25, 0.85, top], [0.42, 1.3, 0.06], { jit: 0.06 });
@@ -571,23 +549,24 @@ export default function build() {
     p.ring(PAL.rope, [-0.2, -0.05, 0.03], 0.09, 0.03, { seg: 10, tseg: 3 });
   }
 
-  // A striped cloth awning on four posts over a stall, sloping toward the bay (Millhaven board)
+  // A striped cloth awning on four posts over a stall, sloping toward the bay (Millhaven board).
+  // Few broad stripes: narrow ones blur into one colour on a phone.
   {
     const p = piece('awning', 94);
     for (const [x, y, h] of [
-      [-0.52, 0.28, 0.6],
-      [0.52, 0.28, 0.6],
-      [-0.52, -0.28, 0.5],
-      [0.52, -0.28, 0.5],
+      [-0.78, 0.36, 0.84],
+      [0.78, 0.36, 0.84],
+      [-0.78, -0.36, 0.66],
+      [0.78, -0.36, 0.66],
     ])
-      p.box(PAL.timber_dark, [x, y, h / 2], [0.035, 0.035, h], { jit: 0.04 });
+      p.box(PAL.timber_dark, [x, y, h / 2], [0.05, 0.05, h], { jit: 0.04 });
     for (let k = 0; k < 5; k++) {
-      p.box(k % 2 ? PAL.cream_cloth : PAL.red_cloth, [-0.42 + k * 0.21, 0, 0.56], [0.21, 0.66, 0.025], {
-        rot: [-0.17, 0, 0],
+      p.box(k % 2 ? 0xecd9ac : 0xc23a2a, [-0.68 + k * 0.34, 0, 0.77], [0.34, 0.92, 0.035], {
+        rot: [0.24, 0, 0],
         jit: 0.03,
       });
     }
-    p.box(PAL.timber, [0, 0, 0.2], [1.08, 0.62, 0.05], { jit: 0.05 }); // the stall board
+    p.box(PAL.timber, [0, 0, 0.24], [1.56, 0.74, 0.06], { jit: 0.05 }); // the stall board
   }
 
   return pieces;

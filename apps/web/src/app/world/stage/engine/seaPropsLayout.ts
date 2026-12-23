@@ -58,11 +58,10 @@ export const SEA_PROPS: readonly SeaPropPlacement[] = [
   p('can_buoy', -3.2, -19.5, 0.4),
   p('can_buoy', -6.6, -18.8, 2.1),
   p('mooring_dolphin', -3.0, -22.6, 0.9),
-  // Millhaven approach, the busier shore: a gate, two dolphins, a lost crate.
+  // Millhaven approach, a gate and a lost crate. No posts near the quay, where they
+  // caught hulls sliding along it.
   p('can_buoy', 3.4, -19.2, 1.3),
   p('can_buoy', 7.0, -18.6, 4.0),
-  p('mooring_dolphin', 3.2, -22.4, -0.6),
-  p('mooring_dolphin', 8.5, -21.8, 2.6),
   // The fairway between the two towns and the open bay.
   p('bell_buoy', 2.5, -11.0, 0.3),
   p('flotsam', 1.8, -16.0, 0.8),

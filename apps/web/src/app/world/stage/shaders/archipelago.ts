@@ -1147,6 +1147,22 @@ export function createArchipelago(
   townPaint.maskNode = visible;
   townPaint.maskShadowNode = clearOfEye;
   late.mats.push(townPaint);
+  const shorePaint = createStylizedMaterial({
+    ...stylizedOpts,
+    baseColor: attribute('aPaint', 'vec3'),
+    brushStrength: 0.56,
+    roughness: 0.78,
+    useVertexAo: true,
+    boards: true,
+  });
+  const shoreNight = float(1).sub(smoothstep(float(0.35), float(0.9), uDay).mul(0.85));
+  const shoreWarm = vec3(1.0, 0.56, 0.24).mul(attribute('aSpill', 'float')).mul(shoreNight).mul(0.38);
+  shorePaint.emissiveNode = (shorePaint.colorNode as Node<'vec3'>).mul(
+    shoreWarm.mul(5).add(vec3(0.1, 0.13, 0.17)),
+  );
+  shorePaint.maskNode = visible;
+  shorePaint.maskShadowNode = clearOfEye;
+  late.mats.push(shorePaint);
   // Boulders, pines and beaches share the paint but must not be drawn as timber.
   const landPaint = createStylizedMaterial({
     ...stylizedOpts,
@@ -1179,9 +1195,10 @@ export function createArchipelago(
         paint: BufferGeometry,
         glow: BufferGeometry | null,
         glowMat: MeshBasicNodeMaterial,
+        paintMat = landmarkMat,
       ) => {
         late.geos.push(paint);
-        const body = new Mesh(paint, landmarkMat);
+        const body = new Mesh(paint, paintMat);
         body.castShadow = true;
         body.receiveShadow = true;
         group.add(body);
@@ -1206,11 +1223,19 @@ export function createArchipelago(
       dockPennant.position.set(cDockOffX + 0.3, 0.445, cDockOffZ - 0.9);
 
       add(settingsGroup, models.bellwatch.paint, models.bellwatch.glow, winMat);
-      add(contentGroup, models.millhaven.paint, models.millhaven.glow, shoreWinMat);
+      // The yard catches its own lamps as the villages do: baked per vertex, no lights, no draws.
+      if (models.millhaven.glow) bakeSpill(models.millhaven.paint, models.millhaven.glow, 1.2);
+      // The wheel turns, so it takes one even share of the hub lamp.
+      const wheelVerts = models.millhaven.wheel.getAttribute('position').count;
+      models.millhaven.wheel.setAttribute(
+        'aSpill',
+        new BufferAttribute(new Float32Array(wheelVerts).fill(0.5), 1),
+      );
+      add(contentGroup, models.millhaven.paint, models.millhaven.glow, shoreWinMat, shorePaint);
 
       late.geos.push(models.millhaven.wheel);
       wheel.geometry = models.millhaven.wheel;
-      wheel.material = landmarkMat;
+      wheel.material = shorePaint;
       wheel.position.set(
         models.millhaven.wheelAt[0],
         models.millhaven.wheelAt[1],

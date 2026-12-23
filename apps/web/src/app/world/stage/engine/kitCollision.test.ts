@@ -52,16 +52,19 @@ describe('kit contact', () => {
     mesh.position.set(CONTENT_TOWN.x, 0, CONTENT_TOWN.z);
     const field = new KitCollision();
     registerKitMesh(field, mesh);
-    for (const way of [-1, 1]) {
-      const start = CONTENT_TOWN.x + (way < 0 ? 7 : -3);
-      const hull = { x: start, z: CONTENT_TOWN.z + 6, vx: 0, vz: 0 };
-      for (let step = 0; step < 600; step++) {
-        const previous = { x: hull.x, z: hull.z };
-        hull.x += way * 0.03;
-        hull.z -= 0.02;
-        field.slide(hull, previous, 0.72);
+    // Head straight in at several places, then hold sideways: the hull must run on past either end.
+    for (const offset of [-1.5, 0, 1.5, 3, 4.5, 7, 9]) {
+      for (const way of [-1, 1]) {
+        let boat = { ...createBoatState(), x: CONTENT_TOWN.dockX + offset, z: CONTENT_TOWN.dockZ + 5 };
+        const sail = (dx: number, dy: number, ticks: number) => {
+          for (let i = 0; i < ticks; i++)
+            boat = stepBoat(boat, { active: true, dx, dy }, null, 0, 1 / 60, i / 60, 0, undefined, [field]);
+        };
+        sail(0, -1, 180);
+        sail(way, 0, 420);
+        const local = boat.x - CONTENT_TOWN.x;
+        expect(way < 0 ? local : -local, `from ${offset} heading ${way}`).toBeLessThan(way < 0 ? -7.5 : -9);
       }
-      expect((hull.x - start) * way).toBeGreaterThan(8.5); // westward this ends against the public berth
     }
   });
 
