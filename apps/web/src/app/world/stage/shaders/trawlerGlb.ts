@@ -26,7 +26,7 @@ import type { TrawlerRig } from './trawlerMesh';
  */
 
 /** Hashed name written by `pnpm assets build trawler`; a test keeps it equal to the manifest. */
-export const TRAWLER_GLB_URL = '/models/trawler.7e49fb7df0bc.glb';
+export const TRAWLER_GLB_URL = '/models/trawler.22df4db0b15f.glb';
 
 /** The GLB hull is about 2.0 long; the procedural one, the dry-hull mask and the camera rig 1.86. */
 const GLB_SCALE = 0.93;

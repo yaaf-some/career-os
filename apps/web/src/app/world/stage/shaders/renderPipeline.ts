@@ -25,7 +25,10 @@ import {
   ACESFilmicToneMapping,
   type Camera,
   HalfFloatType,
+  type Mesh,
   type Node,
+  type NodeMaterial,
+  type Object3D,
   PCFShadowMap,
   RenderPipeline,
   type Scene,
@@ -58,6 +61,22 @@ export function resolveDesiredSamples(backend: Backend, isMobile: boolean, param
   if (param === '2') return backend === 'webgpu' ? 0 : 2;
   if (param === '4') return 4;
   return isMobile ? 0 : 4;
+}
+
+/**
+ * Without the MRT pass, three draws a material's `mrtNode` in place of its colour, and an
+ * emissive-only one leaves it black (windows, lamps, the sea). The direct path drops them.
+ */
+export function dropMrtNodes(scene: Object3D) {
+  scene.traverse((o) => {
+    const { material } = o as Mesh;
+    for (const m of Array.isArray(material) ? material : [material]) {
+      const node = m as NodeMaterial | undefined;
+      if (!node?.mrtNode) continue;
+      node.mrtNode = null;
+      node.needsUpdate = true;
+    }
+  });
 }
 
 export function createBayRenderPipeline(
@@ -150,6 +169,12 @@ export function createBayRenderPipeline(
     }
   }
 
+  // Per frame, because models load after the first one. Only the software or failed-pipeline path pays.
+  const renderDirect = () => {
+    dropMrtNodes(scene);
+    renderer.render(scene, camera);
+  };
+
   return {
     get pipeline() {
       return activePipeline;
@@ -159,7 +184,7 @@ export function createBayRenderPipeline(
     },
     render: () => {
       if (!activePipeline) {
-        renderer.render(scene, camera);
+        renderDirect();
         return;
       }
       try {
@@ -178,7 +203,7 @@ export function createBayRenderPipeline(
         } else {
           activePipeline = null;
         }
-        renderer.render(scene, camera);
+        renderDirect();
       }
     },
     setDread: (swell) => {

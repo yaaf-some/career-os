@@ -62,6 +62,8 @@ export type LookdevPresetId =
   | 'bellwatch-dusk'
   | 'millhaven-day'
   | 'sunken-dusk'
+  | 'sunken-outside-dusk'
+  | 'sunken-approach-dusk'
   | 'netters-camp'
   | 'lastwatch-dusk'
   | 'drift-jetty'
@@ -196,6 +198,32 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     id: 'sunken-dusk',
     label: 'Sunken Sun Dusk',
     boatX: 20,
+    boatZ: 9,
+    boatYaw: Math.PI / 2,
+    orbitYaw: Math.atan2(-12, 1),
+    orbitPitch: 0.26,
+    dayMix: 0.3,
+    swell: 0.2,
+    starry: false,
+    defaultTimeSec: 18,
+  },
+  {
+    id: 'sunken-outside-dusk',
+    label: 'Sunken Sun From Outside',
+    boatX: -2,
+    boatZ: 9,
+    boatYaw: Math.PI / 2,
+    orbitYaw: Math.atan2(-12, 1),
+    orbitPitch: 0.26,
+    dayMix: 0.3,
+    swell: 0.2,
+    starry: false,
+    defaultTimeSec: 18,
+  },
+  {
+    id: 'sunken-approach-dusk',
+    label: 'Sunken Sun Approach',
+    boatX: 11,
     boatZ: 9,
     boatYaw: Math.PI / 2,
     orbitYaw: Math.atan2(-12, 1),

@@ -5,19 +5,24 @@
  */
 
 import {
+  abs,
   attribute,
   cameraPosition,
   clamp,
   densityFogFactor,
+  dot,
   exponentialHeightFogFactor,
+  Fn,
   float,
-  fog,
   fract,
+  If,
   length,
   max,
   mix,
   mrt,
   normalize,
+  normalWorld,
+  output,
   positionLocal,
   positionWorld,
   sin,
@@ -25,6 +30,7 @@ import {
   uniform,
   vec2,
   vec3,
+  vec4,
 } from 'three/tsl';
 import {
   BackSide,
@@ -85,6 +91,14 @@ import {
 import { bootRenderer } from './engine/boot';
 import { breachHeight, surfacedBody } from './engine/breaching';
 import { type Backend, createTelemetryBridge, type SceneTelemetry } from './engine/bridge';
+import {
+  CORAL_CENTRE,
+  CORAL_CLIFF,
+  CORAL_FROM_AFAR,
+  CORAL_PLACE,
+  CORAL_SKY,
+  coralReach,
+} from './engine/coral';
 import { createSonarState } from './engine/sonar';
 import {
   BoatTrait,
@@ -112,7 +126,7 @@ import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
 import { createSeaLife } from './shaders/seaLife';
 import type { SeaPropsRig } from './shaders/seaProps';
-import { createSkyAndBeam } from './shaders/skyAndBeams';
+import { createSkyAndBeam, valueNoise2D } from './shaders/skyAndBeams';
 import { createBrushstrokeTexture, createStylizedMaterial } from './shaders/stylizedMaterial';
 import { type GlbTrawler, swapInGlbTrawler } from './shaders/trawlerGlb';
 import { createTrawlerRig } from './shaders/trawlerMesh';
@@ -261,9 +275,92 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     (uFogColor as unknown as Node<'vec3'>).mul(vec3(2.1, 2.7, 2.2)).add(vec3(0.012, 0.022, 0.016)),
     marshBank,
   );
-  (scene as Scene & { fogNode?: ReturnType<typeof fog> | null }).fogNode = opts.lookdev?.fogOff
+  // Sunken Sun's own dusk: warm light and pink haze on whatever stands near the village.
+  const uCoralDusk = uniform(0);
+  const uCoralSky = uniform(new Vector3());
+  const coral = smoothstep(
+    CORAL_PLACE.outer,
+    CORAL_PLACE.inner,
+    length(positionWorld.xz.sub(vec2(CORAL_CENTRE.x, CORAL_CENTRE.z))),
+  ).mul(uCoralDusk);
+  // The sea takes far less of it than stone does: a pink sea only reads as mud.
+  const dryLand = smoothstep(0.08, 0.4, positionWorld.y);
+  const stoneCoral = coral.mul(mix(float(0.18), float(1), dryLand));
+  const lit = output.rgb.mul(mix(vec3(1, 1, 1), vec3(2.1, 1.18, 0.95), stoneCoral));
+  const haze = mix(mistColor, vec3(0.5, 0.17, 0.14), stoneCoral);
+  const thickness = max(mistFactor, stoneCoral.mul(0.12));
+  const hazed = mix(lit, haze, thickness);
+  // The cove wall behind the village catches the low sun: coral on the faces turned to it, violet on
+  // the rest and toward the crown. The rock's own shade stays in, so it keeps its worn grain.
+  const uCoralArrive = uniform(0);
+  const wallReach = smoothstep(
+    CORAL_CLIFF.outer,
+    CORAL_CLIFF.inner,
+    length(positionWorld.xz.sub(vec2(CORAL_CLIFF.x, CORAL_CLIFF.z))),
+  )
+    .mul(smoothstep(CORAL_CLIFF.wall, CORAL_CLIFF.wall + 5, length(positionWorld.xz)))
+    .mul(dryLand)
+    .mul(uCoralArrive);
+  const sunlit = smoothstep(0.35, 0.95, dot(normalWorld, normalize(vec3(-0.8, 0.25, 0.55))));
+  const rockTone = mix(
+    mix(vec3(0.12, 0.05, 0.11), vec3(0.46, 0.14, 0.08), sunlit),
+    vec3(0.13, 0.065, 0.15),
+    smoothstep(4, 17, positionWorld.y),
+  );
+  const grain = clamp(
+    dot(output.rgb, vec3(0.3, 0.6, 0.1))
+      .mul(9)
+      .add(0.45),
+    0.45,
+    1.35,
+  );
+  const walled = mix(hazed, rockTone.mul(grain), wallReach.mul(0.85));
+  // Warm lamp light on the water under the arches and the lantern, torn by two drifting noise fields
+  // of unlike scale so no patch or gap repeats. Each column has its own width and dies out on the way.
+  // The noise is worked out only on the patch of water in front of the quay, at dusk: every other
+  // fogged fragment in the bay skips it.
+  const lampLight = Fn(() => {
+    const wander = valueNoise2D(vec2(positionWorld.x.mul(0.9).sub(uMarshDrift.mul(2)), float(7)));
+    const shardZ = positionWorld.z.add(wander.sub(0.5).mul(0.9));
+    const column = (z: number, half: number, gain: number) =>
+      smoothstep(half, 0, abs(shardZ.sub(z))).mul(gain);
+    const columns = column(7.7, 0.34, 0.8)
+      .add(column(8.45, 0.52, 1))
+      .add(column(9.3, 0.4, 0.7))
+      .add(column(10.2, 0.26, 0.55));
+    const shards = valueNoise2D(
+      vec2(shardZ.mul(1.3).add(uMarshDrift.mul(1.7)), positionWorld.x.mul(3.9).sub(uMarshDrift.mul(5))),
+    )
+      .mul(0.65)
+      .add(
+        valueNoise2D(
+          vec2(shardZ.mul(3.1).sub(uMarshDrift.mul(2.3)), positionWorld.x.mul(1.4).add(uMarshDrift)),
+        ).mul(0.35),
+      );
+    // Fades with distance from the quay face.
+    const fromQuay = smoothstep(18.8, 23.8, positionWorld.x);
+    return clamp(columns, 0, 1)
+      .mul(smoothstep(0.46, 0.72, shards))
+      .mul(fromQuay.mul(fromQuay))
+      .mul(smoothstep(24, 23.7, positionWorld.x))
+      .mul(float(1).sub(dryLand))
+      .mul(uCoralDusk);
+  });
+  const streaks = Fn(() => {
+    const out = float(0).toVar();
+    const nearQuay = positionWorld.x
+      .greaterThan(18.8)
+      .and(positionWorld.x.lessThan(24))
+      .and(positionWorld.z.greaterThan(6.5))
+      .and(positionWorld.z.lessThan(11.4));
+    If(uCoralDusk.greaterThan(0).and(nearQuay), () => {
+      out.assign(lampLight());
+    });
+    return out;
+  })();
+  (scene as Scene & { fogNode?: Node<'vec4'> | null }).fogNode = opts.lookdev?.fogOff
     ? null
-    : fog(mistColor, mistFactor);
+    : vec4(walled.add(vec3(0.8, 0.35, 0.08).mul(streaks)), output.a);
 
   // One-time procedural sky PMREM IBL (`ADR-050`, zero external HDRI)
   const iblScene = new Scene();
@@ -344,6 +441,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const uLampColor = uniform(new Color(initLamp[0], initLamp[1], initLamp[2]));
   const uLampPower = uniform(1);
   const uBoatPos = uniform(new Vector2(0.3, 1.5));
+  const uBoatHeading = uniform(new Vector2(1, 0));
   const uSkyTop = uniform(new Color(0x15253c));
   const uSkyHor = uniform(new Color(0x28475a));
   const uWaterShallow = uniform(new Color(0x18555c));
@@ -404,9 +502,11 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uStarAlpha,
     uLampColor,
     uDay,
+    uCoralSky,
   );
   geos.push(...skyRig.geos);
   mats.push(...skyRig.mats);
+  arch.watchBeamPivot.add(skyRig.shaftMesh);
 
   // --- 3. 128x128 Wake & Sonar Compute Field + Boat-Following Ocean ---
   const initBoat = bayWorld.boatEntity.get(BoatTrait)!;
@@ -417,6 +517,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uSwell,
     uDay,
     uBoatPos,
+    uBoatHeading,
     uLampColor,
     uLampPower,
     uSkyTop,
@@ -800,6 +901,14 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const castLineGeo = trackGeo(new BufferGeometry());
   const castPts = new Float32Array(12 * 3);
   castLineGeo.setAttribute('position', new BufferAttribute(castPts, 3));
+  // The scene fog reads a surface normal (the lit cliff), so the line carries an upward one.
+  castLineGeo.setAttribute(
+    'normal',
+    new BufferAttribute(
+      Float32Array.from(castPts, (_, i) => +(i % 3 === 1)),
+      3,
+    ),
+  );
   const castLineMat = trackMat(
     new LineBasicNodeMaterial({ color: 0xdff1ec, transparent: true, opacity: 0.85 }),
   );
@@ -954,6 +1063,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     const phase = dayMix < 0.82 ? Math.max(0, Math.sin(clamp01(dayMix / 0.82) * Math.PI)) ** 1.8 : 0;
     const twilightMix = applySolarColors(dayMix, swell, baseStarry, phase);
     skyRig.update(s, frozen ? 0 : dt, dayMix, twilightMix, swell);
+    uCoralDusk.value = twilightMix;
     renderPipe.setDread(swell);
 
     if (flareLeft > 0) {
@@ -988,6 +1098,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     boatGroup.position.set(boat.x, boatY, boat.z);
     boatGroup.rotation.set(boat.roll, boat.yaw, boat.pitch, 'YXZ');
     uBoatPos.value.set(boat.x, boat.z);
+    uBoatHeading.value.set(Math.cos(boat.yaw), Math.sin(boat.yaw));
 
     // Quantized boat-following ocean grid snap & compute passes
     oceanRig.snapToBoat(boat.x, boat.z);
@@ -1014,6 +1125,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     // Lighthouse sweep rotation & independent Two-Town building window glows (#450 W5, #537)
     const lhPulse = harbourLitState.urgent ? 1.5 + 0.45 * Math.sin(s * 3.4) : 1.35;
     arch.lighthouseBeamPivot.rotation.y = s * (harbourLitState.lighthouse ? 0.92 : 0.65);
+    // Sweeps across the sky to the tower's right, where the bay cameras can always see it.
+    arch.watchBeamPivot.rotation.y = 0.35 * Math.sin(s * 0.3) + 0.4;
     arch.wheel.rotation.z = -s * 0.19;
     arch.setBuildingGlow({
       lighthouse: harbourLitState.lighthouse ? lhPulse : 0.65,
@@ -1141,6 +1254,12 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     camera.fov = pose.fov;
     camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
     camera.lookAt(pose.targetX, pose.targetY, pose.targetZ);
+    const toX = CORAL_CENTRE.x - camera.position.x;
+    const toZ = CORAL_CENTRE.z - camera.position.z;
+    const toLen = Math.hypot(toX, toZ) || 1;
+    const arrived = coralReach(boat.x, boat.z, CORAL_SKY);
+    uCoralSky.value.set(toX / toLen, toZ / toLen, twilightMix * arrived);
+    uCoralArrive.value = twilightMix * (CORAL_FROM_AFAR + (1 - CORAL_FROM_AFAR) * arrived);
     seaLife.update(
       s,
       dayMix,

@@ -144,5 +144,5 @@ export async function loadLastWatch() {
 
 export async function buildLastWatch(bytes: Uint8Array) {
   await MeshoptDecoder.ready;
-  return planLandmark(readKit(bytes, MeshoptDecoder), watchLayout.pieces, 1760);
+  return planLandmark(readKit(bytes, MeshoptDecoder), watchLayout.pieces, 8000);
 }

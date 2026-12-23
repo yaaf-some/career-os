@@ -72,7 +72,8 @@ function sampleThreeHullPoints(x: number, z: number, yaw: number, t: number, swe
   return { hBow, hSternPort, hSternStbd };
 }
 
-export const BOAT_WATERLINE_OFFSET = -0.025;
+/** How far the hull origin sits below the average water under it (the trawler's draft above its origin). */
+export const BOAT_WATERLINE_OFFSET = -0.11;
 
 /** Direct 3-point average water elevation under the hull + freeboard offset (zero vertical spring lag). */
 export function boatWaterHeight(boat: Pick<BoatState, 'x' | 'z' | 'yaw'>, t: number, swell: number): number {
