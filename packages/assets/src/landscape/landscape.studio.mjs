@@ -13,57 +13,65 @@ const NEEDLE = 0x17322d;
 const NEEDLE_HI = 0x1e3c32;
 
 // Wet, weathered basalt: one colour per face, chosen by height above the water and which way it faces.
-const WET = 0x15191c;
-const WEED = 0x222a1d;
-const BASALT = [0x4c5357, 0x596064, 0x676d6f];
-const LICHEN = 0x6b6a55;
-const MOSS = [0x2b3820, 0x3e4b25, 0x50602c];
+// Neighbouring faces take tones well apart, so the planes still read at dusk.
+const WET = 0x141819;
+const SALT = 0xd3d8cc;
+const WEED = 0x2b3522;
+const BASALT = [0x596166, 0x717a7c, 0x8b9190];
+const LICHEN = 0x86826a;
+const MOSS = [0x34452a, 0x485a2a, 0x5a6c30];
 const rgb = (c) => [(c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
 const pick = (list, r) => list[Math.floor(r * list.length)];
 
 // The game darkens everything near the water line by about half, so boulders, which sit wholly inside
 // that band, start paler than the stacks or they read as black lumps.
 const basalt =
-  (lift) =>
+  (lift, salt, low) =>
   ({ c, n, rng }) => {
     const [z, up] = [c[2], n[2]];
     const lifted = (hex, k = 1) => rgb(hex).map((x) => Math.min(1, x * lift * k));
-    if (up > 0.6 && z > 0.05) return lifted(rng() < 0.7 ? pick(MOSS, rng()) : BASALT[0]);
-    if (z < 0.05) return rgb(WET);
-    if (z < 0.2 && rng() < 0.55) return lifted(WEED);
+    if (up > 0.6 && z > 0.04) {
+      // broken tops: a little moss, the rest fresh pale stone
+      return lifted(rng() < (low ? 0.3 : 0.45) ? pick(MOSS, rng()) : pick(BASALT, rng()));
+    }
+    if (z < salt[0]) return rgb(WET);
+    if (z < salt[1]) return lifted(rng() < (low ? 0.5 : 0.85) ? SALT : pick(BASALT, rng()));
+    if (rng() < 0.3 && z < 0.45 && !low) return lifted(WEED);
     const tone = rng() < 0.08 ? LICHEN : pick(BASALT, rng());
-    return lifted(tone, 0.74 + 0.3 * Math.min(1, z / 1.4)); // damp and dark low down, bleached higher up
+    return lifted(tone, 0.86 + 0.22 * Math.min(1, z / 1.4)); // damp low down, bleached higher up
   };
 
-export const fields = { basalt: basalt(1), boulder: basalt(1.45) };
+export const fields = { basalt: basalt(1.22, [0.2, 0.3]), boulder: basalt(1.5, [0.045, 0.085], true) };
 
 /**
- * One basalt column: an uneven prism with a tide line, leaning by a few degrees so its top breaks
- * at an angle. With a fracture height the block above is narrower and shoved aside, leaving a shelf.
+ * One basalt column: an uneven prism with a wet foot and a salt line, leaning by a few degrees, its
+ * top broken off at a slant.
  */
-function column(p, x, y, r, h, sides, leanX, leanY, fracture) {
+function column(p, x, y, r, h, sides, leanX, leanY, slant, facing) {
+  const boulder = p.name.startsWith('rock_');
   const turn = p.uniform(0, 1.2);
   const corners = Array.from({ length: sides }, (_, i) => ({
-    a: turn + (2 * Math.PI * (i + p.uniform(-0.2, 0.2))) / sides,
-    r: r * p.uniform(0.78, 1.22),
+    a: turn + (2 * Math.PI * (i + p.uniform(-0.22, 0.22))) / sides,
+    r: r * p.uniform(0.76, 1.22),
   }));
-  const ring = (z, s, dx = 0, dy = 0) =>
+  const ring = (z, s) =>
     `(${z.toFixed(4)},[${corners
-      .map(
-        (k) => `(${(Math.cos(k.a) * k.r * s + dx).toFixed(4)},${(Math.sin(k.a) * k.r * s + dy).toFixed(4)})`,
-      )
+      .map((k) => `(${(Math.cos(k.a) * k.r * s).toFixed(4)},${(Math.sin(k.a) * k.r * s).toFixed(4)})`)
       .join(',')}])`;
-  const tide = Math.min(0.09, h * 0.45);
-  const rings = [ring(-0.15, 1.16), ring(tide, 1.04)];
-  if (fracture) {
-    const d = Math.hypot(x, y) || 1;
-    const [dx, dy] = [(-x / d) * r * 0.24, (-y / d) * r * 0.24];
-    rings.push(ring(fracture, 0.98), ring(fracture + 0.04, 0.72, dx, dy), ring(h, 0.66, dx, dy));
-  } else {
-    rings.push(ring(h, sides > 4 ? 0.86 : 0.78));
-  }
-  p._add(`loft([${rings.join(',')}])`, {
-    field: p.name.startsWith('rock_') ? 'boulder' : 'basalt',
+  const over = h + r * 1.5; // the column is made too tall, then the slant cuts it back to h
+  const [wet, salt] = boulder ? [0.045, 0.085] : [0.2, 0.3];
+  const rings = [ring(-0.15, 1.18)];
+  // distant pieces skip the salt line; so do stubs too short to show it
+  if (!p.name.endsWith('_lod1') && h > salt + 0.05) rings.push(ring(wet, 1.07), ring(salt, 1.05));
+  rings.push(ring(over, boulder ? 0.7 : 0.82));
+  // a tilted box above the break takes the top off: its underside passes through (0, 0, h)
+  const [t, f] = [(slant * Math.PI) / 180, (facing * Math.PI) / 180];
+  const [tx, ty] = [-Math.asin(Math.sin(t) * Math.sin(f)), Math.atan(Math.tan(t) * Math.cos(f))];
+  const up = [Math.sin(ty) * Math.cos(tx), -Math.sin(tx), Math.cos(ty) * Math.cos(tx)];
+  const centre = [up[0], up[1], up[2]].map((v, i) => (v + (i === 2 ? h : 0)).toFixed(4));
+  const cut = `cut(box(2,2,2) | rot(${((tx * 180) / Math.PI).toFixed(3)},0,0) | rot(0,${((ty * 180) / Math.PI).toFixed(3)},0) | move(${centre.join(',')}))`;
+  p._add(`loft([${rings.join(',')}]) | ${cut}`, {
+    field: boulder ? 'boulder' : 'basalt',
     jit: 0.07,
     rot: [(leanX * Math.PI) / 180, (leanY * Math.PI) / 180, 0],
     center: [x, y, 0],
@@ -79,67 +87,101 @@ export default function build() {
   };
 
   // --- Sea rocks: broken basalt columns --------------------------------------------------------
-  // A column is [x, y, radius, height, sides, lean x, lean y, fracture height]. Each rock is a tight
-  // cluster of them; its _lod1 keeps the biggest columns with four sides, so the outline holds.
+  // A column is [x, y, radius, height, sides, lean x, lean y, slant, facing]: leans and the slant of
+  // its broken top are in degrees, facing is the way the broken face looks. Each rock is a tight
+  // cluster of them; its _lod1 keeps the biggest with fewer sides, so the outline holds. Cliffs that
+  // should read as the same stone can reuse column() and the colours below.
   const rockPiece = (name, seed, columns) => {
     const p = piece(name, seed);
     for (const c of columns) column(p, ...c);
     return p;
   };
 
-  // Boulders are instanced in the game (placed many times with their own turn and scale).
+  // Boulders are instanced in the game (placed many times with their own turn and scale). They sit
+  // low in the water, with only the broken tops standing clear.
   rockPiece('rock_a', 301, [
-    [-0.08, 0.02, 0.19, 0.36, 6, 3, -7],
-    [0.17, 0.05, 0.16, 0.24, 5, -4, 14],
-    [0.05, -0.15, 0.15, 0.17, 5, 16, 6],
-    [-0.27, -0.06, 0.12, 0.13, 5, -10, -18],
-    [0.29, -0.11, 0.1, 0.08, 4, 8, 20],
+    [-0.07, 0.02, 0.17, 0.3, 7, 5, -9, 24, 200],
+    [0.13, 0.04, 0.14, 0.19, 6, -6, 15, 30, 20],
+    [0.02, -0.12, 0.13, 0.11, 5, 18, 6, 22, 280],
+    [-0.22, -0.06, 0.09, 0.08, 5, -12, -22, 28, 150],
+    [0.22, -0.09, 0.07, 0.04, 4, 30, 35, 20, 330],
   ]);
   rockPiece('rock_a_lod1', 301, [
-    [-0.08, 0.02, 0.23, 0.36, 4, 3, -7],
-    [0.17, 0.0, 0.21, 0.21, 4, -4, 14],
+    [-0.07, 0.02, 0.19, 0.3, 5, 5, -9, 24, 200],
+    [0.13, 0.0, 0.17, 0.17, 4, -6, 15, 30, 20],
   ]);
   rockPiece('rock_b', 302, [
-    [-0.17, 0.02, 0.18, 0.31, 6, -5, -9],
-    [0.1, 0.07, 0.15, 0.2, 5, 6, 12],
-    [0.33, -0.03, 0.15, 0.27, 5, -3, 18],
-    [-0.02, -0.14, 0.14, 0.11, 5, 17, -4],
-    [-0.31, -0.11, 0.1, 0.09, 4, 10, -22],
-    [0.45, 0.09, 0.08, 0.07, 4, -12, 16],
+    [-0.14, 0.02, 0.16, 0.25, 7, -7, -11, 28, 170],
+    [0.1, 0.06, 0.13, 0.13, 5, 8, 14, 18, 60],
+    [0.28, -0.03, 0.12, 0.22, 6, -4, 20, 32, 10],
+    [-0.02, -0.12, 0.12, 0.07, 5, 20, -5, 24, 260],
+    [-0.26, -0.09, 0.08, 0.04, 4, 14, -40, 20, 200],
   ]);
   rockPiece('rock_b_lod1', 302, [
-    [-0.17, 0.02, 0.23, 0.31, 4, -5, -9],
-    [0.14, 0.0, 0.22, 0.17, 4, 6, 12],
-    [0.34, -0.03, 0.17, 0.26, 4, -3, 18],
+    [-0.14, 0.02, 0.19, 0.25, 5, -7, -11, 28, 170],
+    [0.13, 0.0, 0.18, 0.11, 4, 8, 14, 18, 60],
+    [0.28, -0.03, 0.14, 0.21, 4, -4, 20, 32, 10],
   ]);
   // a low shelf of slabs, awash
   rockPiece('rock_c', 303, [
-    [-0.14, 0.0, 0.26, 0.19, 5, 2, -8],
-    [0.19, 0.04, 0.22, 0.13, 5, -5, 9],
-    [0.08, -0.14, 0.15, 0.07, 4, 9, 4],
+    [-0.12, 0.0, 0.23, 0.12, 6, 4, -10, 16, 190],
+    [0.18, 0.04, 0.18, 0.08, 5, -8, 11, 20, 40],
+    [0.07, -0.13, 0.12, 0.04, 4, 12, 6, 14, 290],
   ]);
 
-  // Sea stacks: one broken spine with fracture shelves, shoulders and fallen steps at its foot.
+  // Three sea stacks, so a wide view never shows the same one twice. Fallen blocks lie at each foot.
   rockPiece('sea_stack', 311, [
-    [-0.04, 0.04, 0.34, 2.4, 6, 0, 1.5, 1.45],
-    [0.3, 0.07, 0.25, 1.55, 5, -1, 3, 0.85],
-    [0.0, 0.34, 0.23, 1.8, 5, -3, 0],
-    [-0.34, 0.09, 0.25, 1.1, 5, 1, -4],
-    [0.05, -0.32, 0.27, 0.74, 6, 4, 1],
-    [-0.29, -0.29, 0.19, 0.42, 5, 7, -8],
-    [0.44, -0.24, 0.18, 0.3, 5, 6, 10],
+    [-0.05, 0.03, 0.3, 2.38, 7, 2, 3.5, 30, 200],
+    [0.27, 0.07, 0.21, 1.62, 6, -3, 8, 34, 10],
+    [0.02, 0.3, 0.19, 1.9, 5, -7, -2, 26, 90],
+    [-0.31, 0.04, 0.22, 1.12, 6, 3, -9, 32, 170],
+    [0.08, -0.27, 0.24, 0.72, 7, 9, 3, 24, 280],
+    [-0.27, -0.27, 0.15, 0.4, 5, 16, -14, 30, 230],
+    [0.43, -0.2, 0.13, 0.34, 5, 38, 42, 18, 330],
+    [0.3, 0.36, 0.11, 0.3, 4, -55, 30, 20, 60],
   ]);
   rockPiece('sea_stack_lod1', 311, [
-    [-0.04, 0.04, 0.4, 2.4, 5, 0, 1.5],
-    [0.27, 0.1, 0.3, 1.6, 4, -1, 3],
-    [-0.3, 0.0, 0.3, 1.1, 4, 1, -4],
-    [0.05, -0.3, 0.33, 0.7, 4, 4, 1],
+    [-0.05, 0.03, 0.34, 2.38, 5, 2, 3.5, 30, 200],
+    [0.26, 0.08, 0.24, 1.62, 4, -3, 8, 34, 10],
+    [0.0, 0.29, 0.22, 1.88, 4, -7, -2, 26, 90],
+    [-0.2, -0.18, 0.34, 1.0, 5, 3, -9, 32, 170],
+  ]);
+  rockPiece('sea_stack_b', 313, [
+    [-0.14, 0.02, 0.29, 1.95, 6, -2, -4, 34, 180],
+    [0.17, 0.08, 0.22, 1.55, 7, -2, 4, 28, 20],
+    [0.02, 0.16, 0.18, 1.22, 5, -6, 1, 30, 60],
+    [0.03, -0.18, 0.3, 0.82, 7, 7, 2, 22, 270],
+    [0.36, -0.14, 0.15, 0.56, 5, 8, 17, 32, 340],
+    [-0.36, -0.2, 0.13, 0.3, 5, 22, -34, 24, 220],
+    [0.02, 0.34, 0.16, 1.1, 5, -12, 2, 30, 90],
+    [-0.45, 0.2, 0.1, 0.34, 4, -50, -40, 18, 130],
+  ]);
+  rockPiece('sea_stack_b_lod1', 313, [
+    [-0.14, 0.02, 0.33, 1.95, 5, -2, -4, 34, 180],
+    [0.17, 0.09, 0.26, 1.54, 4, -2, 4, 28, 20],
+    [0.05, -0.16, 0.38, 0.8, 5, 7, 2, 22, 270],
+    [0.02, 0.34, 0.19, 1.1, 4, -12, 2, 30, 90],
+  ]);
+  rockPiece('sea_stack_c', 314, [
+    [0.04, 0.0, 0.34, 1.34, 7, 3, 5, 36, 30],
+    [-0.23, 0.08, 0.25, 1.68, 6, -3, -5, 30, 170],
+    [0.34, -0.08, 0.2, 0.9, 5, 6, 14, 26, 350],
+    [-0.14, -0.26, 0.24, 0.6, 6, 14, -5, 28, 250],
+    [0.22, 0.31, 0.17, 0.5, 5, -18, 10, 24, 80],
+    [-0.46, -0.18, 0.11, 0.3, 4, 35, -48, 18, 210],
+  ]);
+  rockPiece('sea_stack_c_lod1', 314, [
+    [0.04, 0.0, 0.38, 1.34, 5, 3, 5, 36, 30],
+    [-0.23, 0.08, 0.29, 1.68, 4, -3, -5, 30, 170],
+    [0.34, -0.08, 0.23, 0.9, 4, 6, 14, 26, 350],
+    [-0.14, -0.24, 0.3, 0.6, 4, 14, -5, 28, 250],
   ]);
   rockPiece('sea_stack_low', 312, [
-    [-0.08, 0.03, 0.27, 1.02, 6, 2, -5, 0.6],
-    [0.21, 0.05, 0.21, 0.7, 5, -3, 7],
-    [0.04, -0.21, 0.2, 0.43, 5, 8, 2],
-    [-0.3, -0.12, 0.14, 0.22, 5, -5, -14],
+    [-0.08, 0.03, 0.24, 1.04, 7, 3, -7, 32, 200],
+    [0.18, 0.06, 0.18, 0.72, 6, -4, 9, 28, 20],
+    [0.03, -0.18, 0.18, 0.44, 5, 11, 3, 24, 270],
+    [-0.27, -0.12, 0.11, 0.24, 5, -8, -20, 30, 150],
+    [0.3, -0.18, 0.09, 0.2, 4, 40, 44, 16, 320],
   ]);
 
   // --- Wreck: a half-sunk hull, bow cocked up, ribs bare on one side, planks adrift ----------
