@@ -21,7 +21,7 @@
   color: var(--chalk);
   font: 400 1.0625rem/1.5 var(--w-hand);
 }
-.app .wl .w-report > .w-page-back::before { content: "‹ " / ""; }
+.app .wl .w-report > .w-page-back::before { content: "‹\00a0" / ""; }
 .app .wl .w-report > .w-page-back { margin: 0 0 8px; font: 600 1.625rem/1 var(--pencil); color: var(--chalk); }
 
 /* One torn scrap, taped or pinned. The paper is on its own layer, so the words stay crisp. */
