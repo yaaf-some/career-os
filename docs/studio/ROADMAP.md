@@ -169,7 +169,9 @@ the fidelity and finalization for what it has", then "Sounds good. Let's start" 
 building speed, menus, the Wheelhouse and one quest first. Later the same day: "Broken
 coast is excellent" (the map), "The wheelhouse could and should undergo a major revamp.
 The 2d look is still ideal", and "Don't worry about 2 minutes. Playing the game will be
-fun."
+fun." To the finished plan (Wheelhouse layout, first reward, go-ahead for this stage) the
+owner answered: "1. Yes 2. Upgrades should be primarily visual, not functional. The
+current speed is fine. The look and feel of the boat can be changed. 3. Yes"
 
 What those words change:
 
@@ -180,6 +182,9 @@ What those words change:
   final design. The new design is the owner's pick in S9-11.
 - **The Wheelhouse is a tall 2D painting** you move around in, never a 3D room. Reuse
   the pictures, prompts and recipes in `apps/wheelhouse/ASSETS.md`, not its raw WebGL.
+- **Upgrades change how the boat looks and feels, not what it can do.** Its speed stays as
+  it is. The first is a new coat of paint: the hull is the biggest thing the normal camera
+  shows, by day and night, so the change is plain on every trip.
 - Rows build behind a preview switch until S9-34, so the live app keeps working.
 - Protected files change once, in S9-34.
 
@@ -191,7 +196,7 @@ usual shots at 390 portrait, 1440 and 1920.
 |----|------|------|-------|--------|-----------|
 | S9-01 | Place names fade in, small and calm, as you arrive | cloud | - | todo | A test sails into each of the five places and the Wheelhouse and sees its name once per arrival, gone within 5 seconds, announced to VoiceOver; Reduce Motion shows it without movement |
 | S9-02 | A measuring mode for the phone: switches for the sea's detail, sky and mist, far places, cliffs and edge smoothing, each timed for 20 seconds | cloud | - | todo | One tap runs every switch in turn and shows frame p50 and p95 for each, with a Copy button; off by default and absent from normal play |
-| S9-03 | The test sail: marker buoys in empty water at the Broken Coast distances, with a switch for a 25% faster engine | cloud | - | todo | A test drives the boat between each pair of buoys and gets the planned time within 10%; opened only by its own address |
+| S9-03 | The test sail: marker buoys in empty water at the Broken Coast distances, at the boat's current speed | cloud | - | todo | A test drives the boat between each pair of buoys and gets the planned time within 10%; opened only by its own address |
 | S9-04 | Time each switch on the Mac's Safari with the real GPU | mac | S9-02 | todo | A dated table in `docs/research` names the three costliest layers |
 | S9-05 | ⚑ One iPhone sitting of about ten minutes: run the measuring mode, then the test sail | owner | S9-02, S9-03 | todo | The copied numbers and the owner's word on the distances are recorded here |
 | S9-06 | Draw only the places near the boat; far ones become a simple outline in the mist | cloud | S9-04 | todo | Triangles in open water fall by at least a third from today's 267,000 to 325,000; no visible pop in a recorded sail |
@@ -205,7 +210,7 @@ usual shots at 390 portrait, 1440 and 1920.
 | S9-14 | The logbook, letters and CVs in the new design | cloud | S9-12 | todo | The existing logbook e2e tests pass unchanged; keyboard and VoiceOver names are the same |
 | S9-15 | The chart and the on-screen buttons in the new design | cloud | S9-12 | todo | Existing chart tests pass; every target is at least 44 pt |
 | S9-16 | The loading screen in the new design, handing over to the sea without a flash | cloud | S9-12 | todo | It shows real progress, works with Reduce Motion, and a frame-by-frame capture has no blank frame |
-| S9-17 | ⚑ Accept the Wheelhouse layout sketch or send it back | owner | - | todo | The owner's answer is quoted here |
+| S9-17 | ⚑ Accept the Wheelhouse layout sketch or send it back. Owner, December 23, 2026: "Yes" | owner | - | done | The owner's answer is quoted here |
 | S9-18 | Paint the main room, tall: two or three candidates with Codex image generation, approved plates as style references, surfaces left blank for text | mac | S9-17 | todo | A sheet of candidates at iPhone size with the station spots marked; prompts saved beside the earlier ones |
 | S9-19 | ⚑ Pick the main room painting | owner | S9-18 | todo | The owner's pick is quoted here |
 | S9-20 | Paint the boat shed to match, extend both rooms for wide screens, cut out the pieces that change (rembg), and make depth and surface maps (Marigold) | mac | S9-19 | todo | The two rooms join with no seam at 390, 1440 and 1920; web files under 1.5 MB in all; sources recorded |
@@ -219,9 +224,9 @@ usual shots at 390 portrait, 1440 and 1920.
 | S9-28 | Rumours on the wall, worked out by code from true things: a new match, a follow-up due, a company kept before, tonight's light | cloud | S9-27 | todo | Every rumour carries the record it came from; no data gives no rumour; three at most |
 | S9-29 | Home on its rock: a tall narrow hut with a lit window, smoke and a boat shed, as kit pieces | cloud | S9-17 | todo | Clearance and docking tests pass; readable from the far side of the bay by day and dusk; within the triangle budget |
 | S9-30 | Coming in and going out: sail to the shed to enter, use the chart by the door to pick a place, tap the boat to leave | cloud | S9-15, S9-21, S9-29 | todo | An e2e test makes the round trip, and the boat leaves from where it docked |
-| S9-31 | The first quest and upgrade: approve a letter and send that application, find an engine part on the bench, fit it | cloud | S9-21, S9-24 | todo | A test proves the part comes only from a recorded sent application with an approved letter, once; fitting it raises top speed by 25% and survives a reload |
-| S9-32 | The fitted engine shows on the water: thicker, darker smoke and a stronger wake | cloud | S9-31 | todo | Side by side shots before and after fitting; no added draw calls |
-| S9-33 | One Mac set of the Wheelhouse and the new pages, with frame times | mac | S9-16, S9-23, S9-25, S9-26, S9-28, S9-30, S9-32 | todo | One sheet at iPhone portrait, 1440 and 1920 with no console errors |
+| S9-31 | The first quest and upgrade: approve a letter and send that application, find tins of paint on the bench, choose a colour, and the boat wears it | cloud | S9-21, S9-24, S9-32 | todo | A test proves the paint comes only from a recorded sent application with an approved letter, once; the colour survives a reload, can be changed back, and top speed is the same before and after |
+| S9-32 | Three coats of paint for the trawler, old and salt-worn, with darker smoke to match each | cloud | - | todo | Mac shots of each beside today's boat from the normal camera, by day and dusk; no added draw calls; the owner's yes to the colours is quoted here |
+| S9-33 | One Mac set of the Wheelhouse and the new pages, with frame times | mac | S9-16, S9-23, S9-25, S9-26, S9-28, S9-30, S9-31 | todo | One sheet at iPhone portrait, 1440 and 1920 with no console errors |
 | S9-34 | **Jobs moves into the Wheelhouse.** Turn the switch on for everyone, remove the Jobs button, keep the plain list for a failed 3D start and VoiceOver. Changes `REVIEW.md`, the Stage 1 acceptance test and the rule in `AGENTS.md` in one PR; the first two need the owner's approval by CODEOWNERS | cloud | S9-33 | todo | The failed-3D test still reaches a job; a VoiceOver-order test finds the plain list; no other route opens Jobs at sea |
 | S9-35 | ⚑ Play it on the iPhone and say whether it is fun | owner | S9-34 | todo | The owner's words, and a yes or no to S10, are quoted here |
 
@@ -263,7 +268,7 @@ places and more upgrades on December 23, 2026.
 | S11-04 | A deeper look at one report on request, three a day | cloud | S9-25 | todo | Every claim quotes the posting or an approved fact; the daily cap test proves job reading still fits |
 | S11-05 | Paint the loft: the chair by the stove pipe and the shelf | mac | S9-35 | todo | It joins the main room with no seam; the owner has picked it |
 | S11-06 | The chair and the shelf work: today's look back, tomorrow's first thing, and finds you can pick up | cloud | S11-05 | todo | Tests cover a busy day, an empty day and an empty shelf |
-| S11-07 | A brighter lamp, earned by a follow-up on time | cloud | S9-31 | todo | Needs a recorded follow-up first; the lamp reaches further at dusk with no added light cost |
+| S11-07 | A brass lamp with a warmer glow, earned by a follow-up on time | cloud | S9-31 | todo | Needs a recorded follow-up first; it reads at play size by dusk, lights no further than today, and adds no light cost |
 | S11-08 | One place to step into, painted like the Wheelhouse: Last Watch first | mac | S9-35 | todo | Two candidates for the owner |
 | S11-09 | ⚑ Pick the scene, and decide whether the other places get one | owner | S11-08 | todo | The owner's decision is quoted here |
 
