@@ -1183,12 +1183,19 @@ export function createArchipelago(
         .add(shed.pool.mul(2.4)),
     )
     .mul(shoreNight);
-  // By day the back of an open shed still catches a little cool sky.
+  // By day the back of an open shed still catches a little cool sky, and the boatyard's lamps barely
+  // show on its wide wall.
+  const shedSun = smoothstep(float(0.35), float(0.7), uDay);
+  const yardSun = shed.yard.mul(shedSun);
   const shedDay = vec3(0.3, 0.38, 0.46)
     .mul(shed.room)
-    .mul(smoothstep(float(0.35), float(0.7), uDay));
+    .mul(shedSun)
+    .mul(float(1).sub(yardSun.mul(0.35)));
   shorePaint.emissiveNode = (shorePaint.colorNode as Node<'vec3'>).mul(
-    shoreWarm.add(shedDay).add(vec3(0.1, 0.13, 0.17)),
+    shoreWarm
+      .mul(float(1).sub(yardSun.mul(0.75)))
+      .add(shedDay)
+      .add(vec3(0.1, 0.13, 0.17)),
   );
   shorePaint.maskNode = visible;
   shorePaint.maskShadowNode = clearOfEye;

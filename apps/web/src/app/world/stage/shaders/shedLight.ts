@@ -32,13 +32,15 @@ const SHEDS = {
  * Lamp light inside the two open sheds, worked out per pixel so it costs no triangles:
  * `pool` is warm light on the back wall and floor that fades unevenly into the upper corners,
  * `room` marks that lit part (for a cool daylight fill), and `front` marks what stands in the
- * opening (the hull), which stays dark against it.
+ * opening (the hull), which stays dark against it. `yard` is the boatyard shed's part of `room`: its
+ * wide wall takes less light by day than the net loft's.
  */
 export function shedLight(pieces: readonly KitPlacement[], origin: { x: number; z: number }) {
   const p = positionWorld;
   let pool: Node<'float'> = float(0);
   let room: Node<'float'> = float(0);
   let front: Node<'float'> = float(0);
+  let yard: Node<'float'> = float(0);
   for (const e of pieces) {
     const shed = SHEDS[e.piece as keyof typeof SHEDS];
     const [ax, ay, az] = e.at;
@@ -68,6 +70,7 @@ export function shedLight(pieces: readonly KitPlacement[], origin: { x: number; 
       pool = pool.add(fall.mul(fall).mul(back).mul(strength));
     }
     room = max(room, back);
+    if (e.piece === 'boatshed') yard = max(yard, back);
     front = max(front, inside.mul(step(float(shed.d / 2 - 0.45), z)));
   }
   // blotchy, so the two pools never read as matching discs; dimmer high up under the roof
@@ -76,5 +79,5 @@ export function shedLight(pieces: readonly KitPlacement[], origin: { x: number; 
     .mul(0.2)
     .add(0.9);
   const roofShade = float(1).sub(smoothstep(float(1.5), float(2.7), p.y).mul(0.6));
-  return { pool: pool.mul(blotch).mul(roofShade), room: room.mul(roofShade), front };
+  return { pool: pool.mul(blotch).mul(roofShade), room: room.mul(roofShade), front, yard };
 }
