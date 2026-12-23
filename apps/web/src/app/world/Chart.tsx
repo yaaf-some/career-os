@@ -35,6 +35,14 @@ const LIGHTS: { id: Light; label: string }[] = [
   { id: 'night', label: 'Night' },
 ];
 
+const SIGHTING_IDS = Object.keys(SIGHTINGS) as Sighting[];
+
+const COURSES: { id: 'shoal' | 'trench' | 'passage'; label: string }[] = [
+  { id: 'shoal', label: 'Sail to the shoal' },
+  { id: 'trench', label: 'Watch the trench' },
+  { id: 'passage', label: 'Sail south' },
+];
+
 interface ChartProps {
   open: boolean;
   onClose: () => void;
@@ -196,30 +204,60 @@ function ChartDialog({
             )}
           </section>
 
-          <section className="w-scrap tape">
-            <h3 className="w-page-h">
-              Sightings this voyage · {sightings.length}/{Object.keys(SIGHTINGS).length}
+          <section className="w-chart-sightings" aria-labelledby={`${titleId}-sightings`}>
+            <h3 id={`${titleId}-sightings`}>
+              Sightings this voyage · {sightings.length}/{SIGHTING_IDS.length}
             </h3>
             <p className="wl-guide">
               A gilded fish joins the shoal at twilight. Watch the deep trench for the leviathan.
             </p>
             <ul className="wl-sightings">
-              {(Object.keys(SIGHTINGS) as Sighting[]).map((id) => (
-                <li key={id}>
-                  {sightings.includes(id) ? '✓ Seen' : '○ Unseen'} · {SIGHTINGS[id]}
-                </li>
-              ))}
+              {SIGHTING_IDS.map((id) => {
+                const seen = sightings.includes(id);
+                return (
+                  <li key={id} className="w-sighting" data-sighting={id} data-seen={seen}>
+                    <span className="w-sighting-frame" aria-hidden="true">
+                      <span className="w-sighting-art" />
+                      {seen && (
+                        <svg
+                          className="w-sighting-circle"
+                          viewBox="0 0 160 120"
+                          preserveAspectRatio="none"
+                          aria-hidden="true"
+                        >
+                          <path d="M22 22 C44 6, 118 4, 140 24 C156 42, 154 88, 132 104 C108 117, 46 116, 20 98 C5 84, 4 38, 28 17 C50 2, 114 9, 137 26" />
+                        </svg>
+                      )}
+                    </span>
+                    <span className="w-sighting-label">
+                      <span className="w-sr-only">{seen ? '✓ Seen · ' : '○ Unseen · '}</span>
+                      {SIGHTINGS[id]}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
-            <div className="w-chips">
-              <button type="button" className="w-course" onClick={() => onExplore('shoal')}>
-                Sail to the shoal
-              </button>
-              <button type="button" className="w-course" onClick={() => onExplore('trench')}>
-                Watch the trench
-              </button>
-              <button type="button" className="w-course" onClick={() => onExplore('passage')}>
-                Sail south
-              </button>
+            <svg
+              className="w-sightings-rule"
+              viewBox="0 0 360 12"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path d="M6 7 Q62 3, 122 6 T248 5 T354 7" />
+            </svg>
+            <div className="w-chart-courses" role="group" aria-label="Courses">
+              {COURSES.map((course) => (
+                <button
+                  key={course.id}
+                  type="button"
+                  className="w-course"
+                  data-course={course.id}
+                  onClick={() => onExplore(course.id)}
+                >
+                  <span className="w-course-art" aria-hidden="true" />
+                  <span className="w-course-label">{course.label}</span>
+                </button>
+              ))}
             </div>
           </section>
           {onAutoCast && (
