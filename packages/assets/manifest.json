@@ -61,6 +61,35 @@
         "textures": 0
       }
     },
+    "cannery": {
+      "title": "Saltworks Cannery kit: derelict packing hall, tin roof, bench and hooks, boarded office, drying frame",
+      "version": 8,
+      "source": {
+        "file": "src/cannery/cannery.studio.mjs",
+        "sha256": "6c8cdad22c093db69dd456c078b4f52f913664e2a72f4d744f456f83067c4e3c"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "a8618df4f502f40d6fab10fbe01f0fe0cdfe4255f0f1345d63f16f531d70eda5"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/cannery/cannery.366e753d1672.glb",
+        "sha256": "366e753d167209bddc8f7f5a4c81f309dd4ffcf0c0c3d9d94eab7db868672e65",
+        "bytes": 84536,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 4,
+        "primitives": 7,
+        "textures": 0
+      }
+    },
     "fish": {
       "title": "Fish: tapered body, forked tail, dorsal and pectoral fins",
       "version": 1,

@@ -5,12 +5,14 @@ import {
   clamp,
   float,
   length,
+  max,
   mix,
   mrt,
   normalWorld,
   positionWorld,
   sin,
   smoothstep,
+  step,
   texture,
   uniform,
   uv,
@@ -933,6 +935,31 @@ export function createArchipelago(
     vec3(0.03, 0.038, 0.046).add(vec3(0.1, 0.128, 0.142).mul(sheen.mul(sheen))),
   );
   const offWinMat = makeWindowMat(uOfficeLit);
+  // Kit-built places (POIs and outposts) say which panes burn, per vertex (`lightKitPlace`): dark
+  // glass by day, and after dusk an uneven light behind glazing bars, or nothing where no one is home.
+  const kitWinMat = (() => {
+    const m = trackMat(new MeshBasicNodeMaterial({ color: 0xf3a73c }));
+    const dayFade = float(1).sub(clamp(uDay.sub(0.35).div(0.45), float(0), float(1)));
+    const u = attribute('aPane', 'vec2').x;
+    const v = attribute('aPane', 'vec2').y;
+    const lit = attribute('aLit', 'float');
+    const bars = max(
+      float(1).sub(step(float(0.09), abs(u))),
+      float(1).sub(step(float(0.07), abs(v.sub(0.1)))),
+    );
+    // brightest low on one side, where the lamp stands
+    const fall = mix(float(1), float(0.55), smoothstep(float(-0.4), float(1), v.add(u.mul(0.5))));
+    const warm = uLampColor.rgb
+      .mul(vec3(1.0, 0.58, 0.27))
+      .mul(lit)
+      .mul(fall)
+      .mul(float(1).sub(bars.mul(0.7)))
+      .mul(dayFade.mul(0.95));
+    const glass = vec3(0.022, 0.03, 0.038).add(vec3(0.035, 0.048, 0.055).mul(sheen.mul(sheen)));
+    m.colorNode = mix(glass, mix(glass.mul(0.4), warm, step(float(0.001), lit)), dayFade);
+    m.mrtNode = mrt({ emissive: warm });
+    return m;
+  })();
 
   const postGeo = trackGeo(new CylinderGeometry(0.065, 0.075, 0.72, 6));
   const dockGeo = trackGeo(buildDockGeometry());
@@ -1438,12 +1465,46 @@ export function createArchipelago(
       onLandmarksReady?.();
     })
     .catch((err: unknown) => console.warn('Landscape kit did not load', err));
+  // Kit-built places share one paint: the town's, plus the light of their own windows and lamps.
+  const placePaint = createStylizedMaterial({
+    ...stylizedOpts,
+    baseColor: attribute('aPaint', 'vec3'),
+    brushStrength: 0.56,
+    roughness: 0.78,
+    useVertexAo: true,
+    boards: true,
+  });
+  const placeNight = float(1).sub(smoothstep(float(0.35), float(0.9), uDay).mul(0.85));
+  const room = attribute('aRoom', 'float');
+  // The lamp in the open hall: one pool per pixel (boards only have corner vertices), brightest on
+  // what faces it. Far below the world until the hall loads.
+  const uPool = uniform(new Vector3(0, -99, 0));
+  const toLamp = uPool.sub(positionWorld);
+  const reach = clamp(float(1).sub(length(toLamp).div(1.25)), float(0), float(1));
+  const pool = reach
+    .mul(reach)
+    .mul(clamp(normalWorld.dot(toLamp.normalize()), float(0), float(1)).mul(0.6).add(0.4))
+    .mul(room)
+    .mul(placeNight);
+  placePaint.emissiveNode = (placePaint.colorNode as Node<'vec3'>).mul(
+    vec3(1.0, 0.56, 0.24)
+      .mul(attribute('aSpill', 'float'))
+      .mul(float(1).sub(room))
+      .mul(placeNight)
+      .mul(1.5)
+      .add(vec3(1.0, 0.55, 0.22).mul(pool).mul(9))
+      .add(vec3(0.16, 0.2, 0.25).mul(room)),
+  );
+  placePaint.maskNode = visible;
+  placePaint.maskShadowNode = clearOfEye;
+  late.mats.push(placePaint);
   // Points of interest placed from kit pieces alone (outposts-layout.json).
   void Promise.all([import('./outpostGlb'), import('./kitMeshes')])
-    .then(async ([{ loadOutposts }, { buildKitGroup }]) => {
+    .then(async ([{ loadOutposts }, { buildKitGroup, lightKitPlace }]) => {
       const plan = await loadOutposts();
       if (gone) return;
-      const { group, geos } = buildKitGroup(plan, { paint: townPaint, glow: winMat });
+      const { group, geos } = buildKitGroup(plan, { paint: placePaint, glow: kitWinMat });
+      lightKitPlace(group, { panes: 0.65, level: 1 }, bakeSpill);
       registerKitMesh(collision, group);
       scene.add(group);
       late.groups.push(group);
@@ -1451,14 +1512,17 @@ export function createArchipelago(
       onLandmarksReady?.();
     })
     .catch((err: unknown) => console.warn('Outposts did not load', err));
-  // Additional points of interest built from existing kits (saltworks-cannery, galewatch-wreck, cindercliff-hamlet).
+  // Additional points of interest built from kit pieces (saltworks-cannery, galewatch-wreck, cindercliff-hamlet).
   void Promise.all([import('./poiGlb'), import('./kitMeshes')])
-    .then(async ([{ loadPois }, { buildKitGroup }]) => {
+    .then(async ([{ loadPois, poiRoom }, { buildKitGroup, lightKitPlace }]) => {
       const built = await loadPois();
       if (gone) return;
       let totalTris = 0;
       for (const { landmark, plan } of built) {
-        const { group, geos } = buildKitGroup(plan, { paint: townPaint, glow: winMat });
+        const { group, geos } = buildKitGroup(plan, { paint: placePaint, glow: kitWinMat });
+        const hall = poiRoom(landmark.id);
+        if (hall) uPool.value.set(hall.lamp.x, hall.lamp.y, hall.lamp.z);
+        lightKitPlace(group, landmark.light, bakeSpill, hall);
         registerKitMesh(collision, group);
         group.name = `poi:${landmark.id}`;
         scene.add(group);
@@ -1507,7 +1571,7 @@ export function createArchipelago(
     lighthouseBeamPivot,
     watchBeamPivot,
     winMat,
-    windowMats: [winMat, sigWinMat, bhWinMat, shoreWinMat, offWinMat],
+    windowMats: [winMat, sigWinMat, bhWinMat, shoreWinMat, offWinMat, kitWinMat],
     setBuildingGlow: (o) => {
       uLighthouseLit.value = o.lighthouse;
       uSignalLit.value = o.signal;
