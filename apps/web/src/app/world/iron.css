@@ -1,0 +1,93 @@
+/* The buttons at sea: iron plates in a tarnished brass rim (design B, docs/design/notes-menus/iron.css).
+   Lamp amber stays on "Cast here" only. */
+@font-face { font-family: HelmStamp; font-weight: 500; src: url("./art/oswald-latin-500-normal.woff2") format("woff2"); font-display: swap; }
+
+.app .wl .wl-hud button.iron {
+  --rust: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.045 .07' numOctaves='5' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .34 0 0 0 0 .18 0 0 0 0 .09 3 0 0 0 -1.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --stain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.03 .05' numOctaves='5' seed='23'/%3E%3CfeColorMatrix values='0 0 0 0 .22 0 0 0 0 .12 0 0 0 0 .03 3.2 0 0 0 -1.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 0 0 -.62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --scratch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .5' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 .75 0 0 0 0 .72 0 0 0 0 .64 4 0 0 0 -2.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  position: relative;
+  min-height: 46px;
+  min-width: 46px;
+  padding: 2px 17px;
+  border: 3px solid transparent;
+  border-radius: 7px;
+  font: 500 1rem/1.2 HelmStamp, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: #dcc592;
+  background: var(--grit), var(--rust), var(--scratch), linear-gradient(180deg, #2c3133, #191c1e 60%, #121314) padding-box,
+    linear-gradient(155deg, #b9975a 0, #5d4a28 18%, #3a2f1c 46%, #8c7040 62%, #2f2718 82%, #73603a) border-box;
+  background-origin: border-box;
+  box-shadow: inset 0 0 0 1px #000c, inset 0 3px 6px #ffffff17, inset 0 -5px 8px #0009, 0 3px 0 #07080a, 0 7px 9px #000c;
+  text-shadow: 0 -1px 0 #000, 0 1px 0 #ffe9b02e;
+  cursor: pointer;
+  transition: translate 0.06s, box-shadow 0.06s, filter 0.06s;
+}
+/* A rivet at each end. */
+.app .wl .wl-hud button.iron::before, .app .wl .wl-hud button.iron::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e3c583, #7a6034 55%, #241b0d);
+  box-shadow: 0 1px 2px #000;
+}
+.app .wl .wl-hud button.iron::before { left: 4px; }
+.app .wl .wl-hud button.iron::after { right: 4px; }
+.app .wl .wl-hud button.iron.h-cast {
+  min-height: 52px;
+  padding: 2px 22px;
+  font-size: 1.0625rem;
+  color: #170f04;
+  text-shadow: 0 1px 0 #ffd98a80;
+  background: var(--stain), radial-gradient(60% 45% at 8% 100%, #3a1f07b3, transparent),
+    radial-gradient(45% 55% at 100% 0, #3a1f0799, transparent),
+    radial-gradient(90% 120% at 50% 40%, #e3a94c, #bd7f28 55%, #7d4d14) padding-box,
+    linear-gradient(155deg, #d0ad6a, #5d4a28 30%, #8c7040 62%, #2f2718) border-box;
+  background-origin: border-box;
+  box-shadow: inset 0 0 0 1px #3a2406, inset 0 0 12px #3a1f07b3, 0 3px 0 #07080a, 0 0 14px #d8902e59, 0 7px 9px #000c;
+}
+.app .wl .wl-hud button.iron:active {
+  translate: 0 4px;
+  filter: brightness(0.82);
+  box-shadow: inset 0 0 0 1px #000, inset 0 4px 9px #000c, 0 1px 0 #07080a, 0 3px 5px #000b;
+}
+.app .wl .wl-hud button.iron:focus-visible { outline-offset: 4px; }
+
+/* Jobs top left, Chart top right. */
+.app .wl .wl-tools {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: max(12px, env(safe-area-inset-left, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  display: flex;
+  justify-content: space-between;
+  z-index: 4;
+}
+.app .wl .wl-tools .w-corner { margin-left: auto; }
+
+/* Logbook bottom left, "Cast here" bottom right; above the harbour bar when docked. */
+.app .wl .wl-helm {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  bottom: max(20px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px;
+  z-index: 5;
+}
+.app .wl .wl-helm .h-cast { margin-left: auto; }
+.app .wl[data-harbour="true"] .wl-helm { bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .app .wl .wl-hud button.iron { transition: none; }
+}

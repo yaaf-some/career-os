@@ -1,0 +1,55 @@
+// TEMPORARY: prints pictures of the sea buttons into the CI log. Removed before merge.
+import type { Page } from '@playwright/test';
+import { expect, overflowX, smallTargets, test } from './fixtures';
+
+const shoot = async (page: Page, name: string) => {
+  const problems = {
+    name,
+    overflow: await overflowX(page),
+    small: await smallTargets(page),
+    boxes: await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.wl-hud button.iron, .wl-landing')]
+        .filter((el) => el.offsetParent !== null || el.getClientRects().length > 0)
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return `${el.textContent?.trim().slice(0, 30)} ${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`;
+        }),
+    ),
+    font: await page.evaluate(() => document.fonts.check('16px HelmStamp')),
+  };
+  console.log(`WL_PROBLEMS [${JSON.stringify(problems)}]`);
+  const b = (await page.screenshot({ type: 'jpeg', quality: 72, scale: 'css' })).toString('base64');
+  console.log(`WL_B64_BEGIN ${name}.jpg`);
+  console.log(b.replace(/(.{4000})/g, '$1\n'));
+  console.log(`WL_B64_END ${name}.jpg`);
+};
+
+for (const size of ['phone', 'desk1440', 'desk1920'] as const) {
+  test(`helm pictures ${size}`, async ({ page }, info) => {
+    if (info.project.name !== 'iPhone 17 Pro') return;
+    test.setTimeout(240_000);
+    if (size === 'desk1440') await page.setViewportSize({ width: 1440, height: 900 });
+    if (size === 'desk1920') await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto('/');
+    const main = page.locator('main.wl');
+    await expect(main).toHaveAttribute('data-shown', 'live', { timeout: 90_000 });
+    await page.waitForTimeout(3000);
+    await shoot(page, `helm-${size}-start`);
+    await page.getByRole('button', { name: 'Cast at ripples with fish' }).first().press('Enter');
+    const ring = page.getByRole('dialog', { name: 'Fishing line' });
+    await expect(ring).toBeVisible({ timeout: 90_000 });
+    await ring.getByRole('button', { name: 'Hang back' }).click();
+    await expect(page.getByRole('button', { name: 'Cast here' })).toBeVisible();
+    await page.waitForTimeout(3000);
+    await shoot(page, `helm-${size}-float`);
+    if (size !== 'phone') return;
+    for (const place of ['Bellwatch', 'Open water'] as const) {
+      await page.getByRole('button', { name: 'Open your chart' }).click();
+      const chart = page.getByRole('dialog', { name: 'Your chart' });
+      await chart.getByRole('button', { name: place === 'Bellwatch' ? /^Bellwatch$/ : /Open water/ }).click();
+      await expect(page.locator('.w-place')).toHaveText(place, { timeout: 90_000 });
+      await page.waitForTimeout(5000);
+      await shoot(page, `helm-${size}-${place === 'Bellwatch' ? 'town' : 'openwater'}`);
+    }
+  });
+}
