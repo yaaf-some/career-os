@@ -911,7 +911,7 @@ export function createArchipelago(
   const sigWinMat = makeWindowMat(uSignalLit);
   const bhWinMat = makeWindowMat(uBoathouseLit);
   // The painted shore's lamps and windows never go out; they brighten when the boathouse is lit.
-  const uShoreLit = uniform(1);
+  const uShoreLit = uniform(0.65);
   const shoreWinMat = makeWindowMat(uShoreLit);
   const offWinMat = makeWindowMat(uOfficeLit);
 
@@ -1156,7 +1156,7 @@ export function createArchipelago(
     boards: true,
   });
   const shoreNight = float(1).sub(smoothstep(float(0.35), float(0.9), uDay).mul(0.85));
-  const shoreWarm = vec3(1.0, 0.56, 0.24).mul(attribute('aSpill', 'float')).mul(shoreNight).mul(0.38);
+  const shoreWarm = vec3(1.0, 0.56, 0.24).mul(attribute('aSpill', 'float')).mul(shoreNight).mul(0.2);
   shorePaint.emissiveNode = (shorePaint.colorNode as Node<'vec3'>).mul(
     shoreWarm.mul(5).add(vec3(0.1, 0.13, 0.17)),
   );
@@ -1224,12 +1224,12 @@ export function createArchipelago(
 
       add(settingsGroup, models.bellwatch.paint, models.bellwatch.glow, winMat);
       // The yard catches its own lamps as the villages do: baked per vertex, no lights, no draws.
-      if (models.millhaven.glow) bakeSpill(models.millhaven.paint, models.millhaven.glow, 1.2);
+      if (models.millhaven.glow) bakeSpill(models.millhaven.paint, models.millhaven.glow, 0.6);
       // The wheel turns, so it takes one even share of the hub lamp.
       const wheelVerts = models.millhaven.wheel.getAttribute('position').count;
       models.millhaven.wheel.setAttribute(
         'aSpill',
-        new BufferAttribute(new Float32Array(wheelVerts).fill(0.5), 1),
+        new BufferAttribute(new Float32Array(wheelVerts).fill(0.18), 1),
       );
       add(contentGroup, models.millhaven.paint, models.millhaven.glow, shoreWinMat, shorePaint);
 
@@ -1478,7 +1478,7 @@ export function createArchipelago(
       uLighthouseLit.value = o.lighthouse;
       uSignalLit.value = o.signal;
       uBoathouseLit.value = o.boathouse;
-      uShoreLit.value = Math.max(1, o.boathouse);
+      uShoreLit.value = o.boathouse > 1 ? 0.9 : 0.65;
       uOfficeLit.value = o.office;
       dockMilestone.visible = o.sentCount >= 1;
       dockPennant.visible = o.sentCount >= 3 || o.repliedCount >= 1;
