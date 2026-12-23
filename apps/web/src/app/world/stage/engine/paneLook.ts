@@ -7,6 +7,8 @@ export type PaneLight = {
   panes: number;
   /** How bright a lit pane or lantern burns. */
   level: number;
+  /** Lanterns standing higher than this stay dark (world height). */
+  lampCeiling?: number;
 };
 
 export type PaneLook = {
@@ -18,6 +20,8 @@ export type PaneLook = {
 
 /** A window's glass is a thin upright slab; a lantern's is about as deep as it is wide. */
 const PANE_THICKNESS = 0.035;
+/** Door lanterns are smaller than this and stay dark: at a distance they read as loose squares. */
+const LAMP_HEIGHT = 0.07;
 
 /** Stable 0..1 from a position, so the same windows are lit on every visit. */
 function seed(x: number, y: number, z: number): number {
@@ -110,8 +114,9 @@ export function paneLook(
     const mid = verts[0] * 3;
     const roll = seed(position[mid], position[mid + 1], position[mid + 2]);
     if (!isWindow) {
+      const burns = hi[1] - lo[1] > LAMP_HEIGHT && lo[1] <= (light.lampCeiling ?? Infinity);
       for (const i of verts) {
-        lit[i] = light.level;
+        lit[i] = burns ? light.level : 0;
         // off the glazing bars and below the shade, so a lantern burns evenly
         pane.set([0.5, -0.5], i * 2);
       }

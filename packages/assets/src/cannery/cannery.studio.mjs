@@ -139,8 +139,20 @@ export default function build() {
       colors: PALE,
     });
     pane(p, 0, front - 0.005, WALL + 0.24, 0.22, 0.18);
-    // the two front windows: one still glazed, one boarded across with glass teeth left in it
-    pane(p, -0.82, front - 0.005, 0.54, 0.28, 0.32);
+    // the two front windows: the left one broken out, the right one boarded across, glass teeth in both
+    for (const x of [-0.99, -0.65])
+      p.box(PAL.timber_dark, [x, front - 0.01, 0.54], [0.045, 0.06, 0.4], { jit: 0.05 });
+    for (const z of [0.35, 0.73])
+      p.box(PAL.timber_dark, [-0.82, front - 0.01, z], [0.38, 0.07, 0.035], { jit: 0.05 });
+    p.box(PAL.timber_dark, [-0.86, front - 0.012, 0.55], [0.025, 0.02, 0.38], {
+      rot: [0, 0.3, 0],
+      jit: 0.05,
+    });
+    for (const [x, s] of [
+      [-0.94, 0.12],
+      [-0.72, 0.08],
+    ])
+      p.box(0x34505a, [x, front - 0.008, 0.36 + s / 2], [0.09, 0.012, s], { taper: 0.1, jit: 0.08 });
     for (const [z, a] of [
       [0.42, 0.16],
       [0.56, -0.22],
@@ -280,9 +292,14 @@ export default function build() {
       p.box(PAL.iron, [x + 0.025, -0.05, 0.9 - len], [0.065, 0.02, 0.02], { jit: 0 });
       p.box(PAL.iron, [x + 0.052, -0.05, 0.9 - len + 0.025], [0.018, 0.02, 0.05], { jit: 0 });
     }
-    // the one lamp, hung off the rail where the doorway shows it
-    p.box(PAL.iron, [0.25, 0.03, 0.89], [0.03, 0.18, 0.03], { jit: 0.02 });
-    p.lantern([0.25, 0.11, 0.7], 0.11, true, 0.09);
+    // the one lamp: a storm lantern on an arm off the rail, low over the bench where the doorway
+    // shows it. LAMP in shaders/poiGlb.ts is this spot; the game pools its light there per pixel.
+    p.box(PAL.iron, [0, -0.13, 0.89], [0.03, 0.18, 0.03], { jit: 0.02 });
+    p.lantern([0, -0.2, 0.64], 0.17, true, 0.09);
+    p.box(PAL.iron, [0, -0.263, 0.64], [0.13, 0.008, 0.014], { jit: 0 });
+    for (const dx of [-0.062, 0.062])
+      for (const dy of [-0.062, 0.062])
+        p.box(PAL.iron, [dx, -0.2 + dy, 0.64], [0.014, 0.014, 0.21], { jit: 0 });
   }
 
   // --- The office: a small lean-to shack, windows boarded up ------------------------------------

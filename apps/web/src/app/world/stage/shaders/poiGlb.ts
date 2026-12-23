@@ -75,10 +75,19 @@ export async function loadPois(): Promise<BuiltPoi[]> {
   return Promise.all(POI_LANDMARKS.map((p) => buildPoi(p.id, bytes)));
 }
 
-/** The roofed space of a place, if it has one: the cannery's open packing hall. */
+/** Where the hall's lantern hangs, in the hall's own axes (cannery.studio.mjs). */
+const LAMP = { x: 0, y: 0.64, z: 0.2 };
+
+/** The roofed space of a place and the lamp in it, if it has one: the cannery's open packing hall. */
 export function poiRoom(id: PoiId) {
   const hall = POI_LAYOUTS[id].pieces.find((p) => p.piece === 'cn:hall');
   if (!hall) return undefined;
   const [x, y, z] = hall.at;
-  return { x, y, z, yaw: hall.yaw ?? 0, halfWidth: 1.13, halfDepth: 0.885, height: 1.6 };
+  const yaw = hall.yaw ?? 0;
+  const lamp = {
+    x: x + LAMP.x * Math.cos(yaw) + LAMP.z * Math.sin(yaw),
+    y: y + LAMP.y,
+    z: z - LAMP.x * Math.sin(yaw) + LAMP.z * Math.cos(yaw),
+  };
+  return { x, y, z, yaw, halfWidth: 1.13, halfDepth: 0.885, height: 1.6, lamp };
 }

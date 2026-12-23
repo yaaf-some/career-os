@@ -206,8 +206,7 @@ export function lightKitPlace(
   const lamps = new BufferGeometry();
   lamps.setAttribute('position', new BufferAttribute(new Float32Array(burning), 3));
   for (const mesh of meshes.filter((m) => !m.name.endsWith(':glow'))) {
-    // an open hall lets its one lamp carry to the back wall
-    bake(mesh.geometry, lamps, room ? 1.4 : 0.8);
+    bake(mesh.geometry, lamps, 0.8);
     const at = mesh.geometry.getAttribute('position');
     const inside = new Float32Array(at.count);
     if (room) {

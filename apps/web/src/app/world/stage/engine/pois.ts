@@ -41,7 +41,8 @@ export const POI_LANDMARKS: readonly PoiLandmark[] = [
     z: -13.5,
     radius: 5.5,
     kits: ['lw', 'mh', 'bw', 'ls'],
-    light: { panes: 0.08, level: 0.6 },
+    // abandoned: no window is lit, only the marker lamp by the landing
+    light: { panes: 0, level: 0.6, lampCeiling: 1.2 },
   },
   {
     id: 'cindercliff-hamlet',

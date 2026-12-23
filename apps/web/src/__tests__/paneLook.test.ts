@@ -45,6 +45,14 @@ describe('paneLook', () => {
     expect(new Set(most).size).toBe(3);
   });
 
+  it('keeps door lanterns and lanterns above the ceiling dark', () => {
+    const door = box([1, 1, 0], [0.06, 0.063, 0.06]);
+    const high = box([2, 2, 0], [0.08, 0.1, 0.08]);
+    const { position, index } = glow(door, high, lantern);
+    const { lit } = paneLook(position, index, { panes: 0, level: 1, lampCeiling: 1.5 });
+    expect([lit[0], lit[36], lit[72]]).toEqual([0, 0, 1]);
+  });
+
   it('spreads each pane across -1 to 1, and keeps lanterns off the glazing bars', () => {
     const { position, index } = glow(windows[0], lantern);
     const { pane } = paneLook(position, index, { panes: 1, level: 1 });
