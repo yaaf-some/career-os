@@ -734,6 +734,38 @@ html:has(.app .wl) { background: oklch(0.16 0.022 240); }
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.app .wl-measure p {
+  margin: 0;
+}
+.app .wl-measure-block {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: auto;
+  touch-action: none;
+}
+.app .wl-measure-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.app .wl-measure-check input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: #f3a73c;
+}
+.app .wl-measure-report {
+  margin: 0;
+  font: 500 12px/1.5 ui-monospace, Menlo, monospace;
+  white-space: pre-wrap;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.app .wl-measure button:disabled {
+  opacity: 0.5;
+}
 .app .wl-tech-presets {
   display: flex;
   flex-wrap: wrap;
