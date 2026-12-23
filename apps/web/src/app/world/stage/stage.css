@@ -537,7 +537,7 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.app .wl .w-page-quote { margin: 0; padding: 0 0 0 10px; border-left: 2px solid color-mix(in oklch, var(--w-ink) 30%, transparent); font: 500 15px/1.4 var(--w-hand); user-select: text; -webkit-user-select: text; }
+.app .wl .w-page-quote { margin: 0; overflow-wrap: anywhere; padding: 0 0 0 10px; border-left: 2px solid color-mix(in oklch, var(--w-ink) 30%, transparent); font: 500 15px/1.4 var(--w-hand); user-select: text; -webkit-user-select: text; }
 .app .wl .w-letter { margin: 14px 0 0; }
 .app .wl .w-letter-line { margin: 0 0 10px; font: 500 15px/1.45 var(--w-serif); user-select: text; -webkit-user-select: text; white-space: pre-wrap; overflow-wrap: anywhere; }
 .app .wl .w-letter-cv { font-size: 14px; }

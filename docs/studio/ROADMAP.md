@@ -85,7 +85,7 @@ moved to S6, at the end, and no longer blocks later stages.
 | S3-04 | Sound ([#454](https://github.com/yaaf-some/career-os/issues/454)) | cloud | S3-01 | todo | Silence and Reduce Motion paths verified |
 | S3-05 | iPad layout ([#455](https://github.com/yaaf-some/career-os/issues/455)) | cloud | S3-01 | todo | Verify shots at iPad sizes in the PR |
 
-## S4 · Integrate the career work (backlog)
+## S4 · Integrate the career work (active)
 
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|

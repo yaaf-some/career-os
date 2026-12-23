@@ -6,6 +6,7 @@ import {
   type Cv,
   type Draft,
   type Job,
+  type JobFit,
   useCv,
   useCvTemplates,
   useDraft,
@@ -14,6 +15,7 @@ import {
   useTemplates,
   WRITE_KEYS,
 } from '@/api/api';
+import { JobBrief, LetterAngle } from '../Brief';
 import { host, safeLink, showsPrep } from '../board';
 import { ExportButtons } from '../ExportButtons';
 import { InterviewPrep } from '../InterviewPrep';
@@ -23,17 +25,7 @@ import { CV_TEMPLATE_LINE, cvRefusalLine, refusalLine, TEMPLATE_LINE } from '../
 import { FitBlock } from '../Strip';
 import { loadWords, type OwnWords, paragraphs, saveWords } from './letter';
 import { NOTE_DECIDE } from './Note';
-import {
-  fitWords,
-  LINE,
-  logbookOf,
-  MARK_WORD,
-  type Mark,
-  markOf,
-  noteFacts,
-  QUIET_DAYS,
-  waitUntil,
-} from './scene';
+import { fitWords, LINE, logbookOf, MARK_WORD, type Mark, markOf, QUIET_DAYS, waitUntil } from './scene';
 
 /** Which page of the logbook is open: the index, a job's page, or a job's letter. */
 export type LogbookPage = { at: 'index' } | { at: 'job' | 'letter'; jobId: string };
@@ -44,6 +36,13 @@ const dayMonth = (iso: string) =>
 /** A follow-up is due once its date has come. */
 const isDue = (app: Application, now = Date.now()) =>
   app.nextFollowUpAt !== null && Date.parse(app.nextFollowUpAt) <= now;
+
+/**
+ * The brief, unless there is nothing to weigh (no requirements read) or the posting was filtered
+ * out: the fit block says why, and encouragement above it would mislead.
+ */
+const briefOf = (fit: JobFit | undefined) =>
+  fit?.strip.length && fit.fit?.verdict !== 'drop' ? fit.brief : null;
 
 /** A small inked mark for where a job stands: a ring when kept, filling in and growing as it goes. */
 export function MarkGlyph({ mark }: { mark: Mark }) {
@@ -393,7 +392,7 @@ function JobPage({
     triageStatus: app && job.triageStatus === 'pending_triage' ? 'shortlisted' : job.triageStatus,
   };
   const mark = app ? markOf(app) : null;
-  const facts = noteFacts(fit.data);
+  const brief = briefOf(fit.data);
   const href = safeLink(detail.data?.job.url ?? job.url);
   const sent = mark !== null && mark !== 'kept';
   const paragraphsList = paragraphsOf(detail.data?.job.description);
@@ -469,13 +468,7 @@ function JobPage({
       ) : (
         <>
           {(job.matchScore ?? 0) >= LINE && <p className="w-note-fit">{fitWords(job.matchScore)}</p>}
-          {facts.length > 0 && (
-            <ul className="w-note-facts">
-              {facts.map((f) => (
-                <li key={f.skill}>{f.skill}</li>
-              ))}
-            </ul>
-          )}
+          {brief && <JobBrief brief={brief} />}
 
           {fit.data && <FitBlock fit={fit.data} jobId={job.id} />}
 
@@ -887,6 +880,7 @@ function LetterPage({
   const cvTemplates = useCvTemplates();
   const draft = useDraft(job.id);
   const cv = useCv(job.id);
+  const brief = briefOf(useFit(job.id).data);
   const [words, setWords] = useState<OwnWords>(() => loadWords(job.id));
   const [busy, setBusy] = useState(false);
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
@@ -1071,6 +1065,7 @@ function LetterPage({
 
       {!alreadySent && hasTemplate && (
         <section className="w-letter-own" aria-label="Your own words">
+          {brief && <LetterAngle brief={brief} />}
           <label className="w-letter-label" htmlFor="w-why">
             Why this company
           </label>

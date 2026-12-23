@@ -5,6 +5,7 @@
 import { act, cleanup, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type JobFit, type Prep } from '@/api/api';
+import { angleWords } from '@/app/Brief';
 import { usePlaceCrossfade, XFADE_MS } from '@/app/world/crossfade';
 import { Logbook } from '@/app/world/Logbook';
 import Stage from '@/app/world/Stage';
@@ -114,6 +115,25 @@ describe('W3 Boat on /', () => {
               coverage: 'covered',
             },
           ],
+          brief: {
+            checked: 2,
+            unchecked: [],
+            point: {
+              skill: 'Kubernetes',
+              level: 'must',
+              quote: 'run k8s',
+              years: null,
+              fact: 'Ran a sample cluster.',
+            },
+            gap: {
+              skill: 'Go',
+              level: 'nice',
+              quote: 'Go a plus',
+              years: null,
+              reason: 'missing',
+              fact: null,
+            },
+          },
         }) as JobFit,
     });
 
@@ -143,6 +163,9 @@ describe('W3 Boat on /', () => {
 
     expect(await screen.findByText('First paragraph of the posting.')).toBeTruthy();
     expect(screen.getByText(/1 of 1/)).toBeTruthy();
+    // The same page the Jobs list opens, with the brief (strip.test.tsx covers that entrance).
+    expect(screen.getByRole('region', { name: 'Whether to apply' })).toBeTruthy();
+    expect(screen.getByText('Ran a sample cluster.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Keep it in the logbook' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Let it go' })).toBeTruthy();
 
@@ -198,6 +221,7 @@ describe('Logbook unified job page', () => {
       overriddenRule: null,
       fit: null,
       strip: [],
+      brief: null,
     });
     vi.spyOn(api, 'prep').mockResolvedValue({
       company: 'Mock Networks',
@@ -501,5 +525,77 @@ describe('Living light & search weather (#452 W7)', () => {
       for (const s of spies) s.mockRestore();
       localStorage.removeItem('career-os-world-light');
     }
+  });
+});
+
+describe('the brief on a job page', () => {
+  const brief: NonNullable<JobFit['brief']> = {
+    checked: 2,
+    unchecked: ['US citizenship'],
+    point: {
+      skill: 'Kubernetes',
+      level: 'must',
+      quote: 'run clusters',
+      years: null,
+      fact: 'Ran a <b>sample</b> cluster.',
+    },
+    gap: { skill: 'Go', level: 'nice', quote: 'Go a plus', years: null, reason: 'missing', fact: null },
+  };
+  const fitWith = (b: JobFit['brief'], read = true): JobFit => ({
+    profileLoaded: true,
+    overriddenRule: null,
+    fit: null,
+    strip: read
+      ? [{ skill: 'Kubernetes', level: 'must', quote: 'run clusters', tags: ['k8s'], coverage: 'covered' }]
+      : [],
+    brief: b,
+  });
+  const openFromJobs = async (fit: JobFit) => {
+    const role = job({ id: 'r-1', title: 'Role One', matchScore: 80 });
+    await openApp('/', { jobs: { jobs: [role], total: 1 }, fit: () => fit });
+    fireEvent.click(await screen.findByRole('button', { name: 'Jobs' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Role One/ }));
+  };
+
+  it('shows the fact and posting line as text, the gap and an angle, from the Jobs list', async () => {
+    await openFromJobs(fitWith(brief));
+    const region = await screen.findByRole('region', { name: 'Whether to apply' });
+    expect(region.textContent).toContain('Ran a <b>sample</b> cluster.');
+    expect(region.textContent).toContain('They ask: “run clusters”');
+    expect(region.textContent).toContain('Go (nice to have). Nothing in your facts backs it yet.');
+    expect(region.textContent).toContain('answer to “run clusters”. Don’t claim Go.');
+    expect(region.textContent).toContain('Check these yourself: US citizenship.');
+  });
+
+  it('brings the angle to where the letter’s own words are typed', async () => {
+    const kept = job({ id: 'r-2', triageStatus: 'shortlisted' });
+    mount(<Logbook open at="r-2" entries={[]} jobs={[kept]} onClose={() => {}} onSealed={() => {}} />, {
+      fit: () => fitWith(brief),
+      templates: [{ family: 'default', version: 1, text: '{{bullets}}' }] as never,
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Write the letter' }));
+    const own = await screen.findByRole('region', { name: 'Your own words' });
+    await waitFor(() => expect(own.textContent).toContain('Don’t claim Go.'));
+  });
+
+  it('is left out while the requirements are not read', async () => {
+    await openFromJobs(fitWith({ checked: 0, unchecked: [], point: null, gap: null }, false));
+    await screen.findByText('Its requirements are not read yet.');
+    expect(screen.queryByRole('region', { name: 'Whether to apply' })).toBeNull();
+  });
+
+  it('is left out of a filtered-out posting, under the reason it was filtered', async () => {
+    await openFromJobs({
+      ...fitWith(brief),
+      fit: { verdict: 'drop', primaryRule: 'clearance' } as JobFit['fit'],
+    });
+    await screen.findByText('Filtered out');
+    expect(screen.queryByRole('region', { name: 'Whether to apply' })).toBeNull();
+  });
+
+  it('suggests nothing when nothing could be checked, or nothing fits', () => {
+    const none = { unchecked: [], point: null, gap: null };
+    expect(angleWords({ checked: 0, ...none })).toMatch(/^No angle to suggest/);
+    expect(angleWords({ checked: 1, ...none })).toBe('No opening to suggest from your facts.');
   });
 });

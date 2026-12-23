@@ -8,6 +8,8 @@ import { HttpError, parseBody } from '../lib/http';
 import { type RequirementInput, stripFor } from '../scoring/adapter';
 import { loadProfile, MAX_SCORED_PER_RUN, runScoring } from '../scoring/run';
 import type { PartResult, StoredRuleId } from '../scoring/types';
+import { briefFor } from '../tailor/brief';
+import { COVER_USES, loadBank } from '../tailor/store';
 
 const runSchema = z.object({ limit: z.number().int().min(1).max(MAX_SCORED_PER_RUN).optional() });
 
@@ -23,13 +25,17 @@ function parse<T>(json: string | null, fallback: T): T {
 
 /**
  * One posting's newest fit result and its strip: each stated requirement with the
- * posting's own quote and how well the fact bank covers it. Read-only.
+ * posting's own quote and how well the fact bank covers it, and the brief (one fit, one gap,
+ * each with its evidence; `tailor/brief.ts`). Read-only.
  */
 export const fit = new Hono<AppBindings>()
   .get('/jobs/:id/fit', async (c) => {
     const db = c.env.DB;
     const id = c.req.param('id');
-    const job = await db.prepare('SELECT id FROM jobs WHERE id = ?').bind(id).first();
+    const job = await db
+      .prepare('SELECT id, jd_text AS text FROM jobs WHERE id = ?')
+      .bind(id)
+      .first<{ id: string; text: string | null }>();
     if (!job) throw new HttpError(404, 'job not found', 'NOT_FOUND');
 
     const [resultRes, reqRes] = await db.batch([
@@ -63,6 +69,8 @@ export const fit = new Hono<AppBindings>()
 
     const { profile } = await loadProfile(db);
     const reqs = (reqRes?.results ?? []) as RequirementInput[];
+    // The fact bank with its statements, the rows the cover note cites from.
+    const bank = profile ? await loadBank(db) : [];
     const override = await db
       .prepare('SELECT rule FROM fit_overrides WHERE job_id = ?')
       .bind(id)
@@ -84,7 +92,8 @@ export const fit = new Hono<AppBindings>()
             createdAt: row.createdAt,
           }
         : null,
-      strip: profile ? stripFor(reqs, profile.bank) : [],
+      strip: profile ? stripFor(reqs, bank) : [],
+      brief: profile ? briefFor(job.text, reqs, bank, COVER_USES) : null,
     });
   })
 

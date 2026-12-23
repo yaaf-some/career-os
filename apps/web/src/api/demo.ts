@@ -167,6 +167,7 @@ export function demoFit(id: string): JobFit {
         createdAt: '2026-12-01T00:00:00.000Z',
       },
       strip: [],
+      brief: { checked: 0, unchecked: [], point: null, gap: null },
     };
   }
   return {
@@ -220,6 +221,25 @@ export function demoFit(id: string): JobFit {
         coverage: 'covered',
       },
     ],
+    brief: {
+      checked: 5,
+      unchecked: [],
+      point: {
+        skill: 'Kubernetes',
+        level: 'must',
+        quote: 'run Kubernetes clusters',
+        years: null,
+        fact: 'Ran a small Kubernetes cluster for a sample team project.',
+      },
+      gap: {
+        skill: 'Terraform',
+        level: 'must',
+        quote: 'write Terraform',
+        years: null,
+        reason: 'stretch',
+        fact: 'Wrote Terraform for a sample home lab.',
+      },
+    },
   };
 }
 

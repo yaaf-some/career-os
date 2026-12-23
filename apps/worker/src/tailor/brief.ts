@@ -1,0 +1,111 @@
+/**
+ * The job page's brief (S4-01): one reason you fit and one gap, for this posting. Pure, no model.
+ * A claim appears only with its evidence: the posting's own words, still in the posting, and for a
+ * fit a fact of yours, copied as written, that a letter may quote.
+ *
+ * It asks more of a fact than the score does. The score credits a relative (AWS work toward an
+ * Azure ask, through the `cloud` tag); here that is said as "something close", never as a fit.
+ */
+import { indexText, verifyQuote } from '../extract/quotes';
+import { type RequirementInput, stripWithSupport } from '../scoring/adapter';
+import { STRENGTH } from '../scoring/parts';
+import { tagsFor } from '../scoring/vocab';
+import { citableReason, pickBest } from './compose';
+import type { Requirement, TailorFact } from './types';
+
+/**
+ * Products that share a tag with their rivals. When a posting names one, only a fact that names it
+ * too counts as having it.
+ */
+const PRODUCTS = [
+  'apache|argo cd|argocd|argo workflows|azure devops|bazel|buildkite|cdk|centos|ceph|chef|checkov',
+  'circleci|cloudformation|cosign|crossplane|cypress|datadog|debian|docker|ec2|ecs|eks|aks|gke',
+  'elasticsearch|envoy|fluent bit|fluentd|flux|gatekeeper|iam|istio|jenkins|kafka|kyverno|lambda',
+  'linkerd|loki|minio|mysql|nats|new relic|nginx|nx|opentelemetry|openshift|opsgenie|pagerduty',
+  'playwright|podman|postgres|postgresql|pulumi|puppet|rabbitmq|rhel|s3|saltstack|selenium',
+  'sentinel|splunk|sqlite|sqs|traefik|trivy|turborepo|ubuntu|vault',
+].join('|');
+const productsIn = (text: string): string[] =>
+  [...text.matchAll(new RegExp(`(?<![a-z0-9])(?:${PRODUCTS})(?![a-z0-9])`, 'gi'))].map((m) =>
+    m[0].toLowerCase(),
+  );
+const names = (statement: string, product: string) =>
+  new RegExp(`(?<![a-z0-9])${product}(?![a-z0-9])`, 'i').test(statement);
+
+type Asked = Requirement & { years: number | null };
+
+export interface Brief {
+  /** How many stated requirements could be weighed against your facts. Zero says nothing either way. */
+  checked: number;
+  /** Required skills the app knows no tag for, by the posting's labels: neither fit nor gap. */
+  unchecked: string[];
+  /** A requirement your facts name, with the fact that does. Null when none can be shown. */
+  point: (Asked & { fact: string }) | null;
+  /**
+   * A requirement your facts don't have: `missing`, `stretch` (only lab or unfinished work) or
+   * `related` (they show something close, but not this).
+   */
+  gap: (Asked & { reason: 'missing' | 'stretch' | 'related'; fact: string | null }) | null;
+}
+
+export function briefFor(
+  postingText: string | null,
+  requirements: readonly RequirementInput[],
+  bank: readonly TailorFact[],
+  citableUses: readonly string[],
+): Brief {
+  if (requirements.length === 0) return { checked: 0, unchecked: [], point: null, gap: null };
+  const text = indexText(postingText ?? '');
+  // Must before nice, the posting's order otherwise. A quote that has since left the posting
+  // (the text was edited) no longer backs anything.
+  const live = requirements
+    .filter((r) => verifyQuote(text, r.quote) !== null)
+    .sort((a, b) => Number(a.level === 'nice') - Number(b.level === 'nice'));
+
+  const unchecked: string[] = [];
+  const weighed = live.flatMap((r) => {
+    const tags = tagsFor(r.skill);
+    if (tags.length === 0) {
+      if (r.level === 'must') unchecked.push(r.skill);
+      return [];
+    }
+    const products = productsIn(`${r.skill}\n${r.quote}`);
+    // Every tag the label names, and every product the posting names.
+    const have = bank.filter(
+      (f) =>
+        f.status !== 'tbd' &&
+        !f.retired &&
+        f.current &&
+        tags.every((t) => f.tags.includes(t)) &&
+        products.every((p) => names(f.statement, p)),
+    );
+    const done = have.filter((f) => STRENGTH[f.kind] >= STRENGTH.project);
+    const close = stripWithSupport([r], bank)[0]!.coverage !== 'missing';
+    const state: 'covered' | 'stretch' | 'related' | 'missing' =
+      done.length > 0 ? 'covered' : have.length > 0 ? 'stretch' : close ? 'related' : 'missing';
+    const usable = (state === 'covered' ? done : have).filter((f) => citableReason(f, citableUses) === null);
+    const asked: Asked = { skill: r.skill, level: r.level, quote: r.quote, years: r.years };
+    return [{ asked, state, fact: usable.length > 0 ? pickBest(usable, tags).statement : null }];
+  });
+
+  // A requirement that states years is only half answered by a fact, so one without comes first.
+  const fits = weighed.filter((w) => w.state === 'covered' && w.fact !== null);
+  const fit =
+    fits.find((w) => w.asked.level === 'must' && w.asked.years === null) ??
+    fits.find((w) => w.asked.level === 'must') ??
+    fits[0];
+  const point = fit?.fact ? { ...fit.asked, fact: fit.fact } : null;
+
+  // Within must, then within nice: what is missing outright says the most.
+  const short = (level: Requirement['level']) =>
+    (['missing', 'related', 'stretch'] as const)
+      .map((reason) => ({
+        reason,
+        found: weighed.find((w) => w.asked.level === level && w.state === reason),
+      }))
+      .find((s) => s.found);
+  const worst = short('must') ?? short('nice');
+  const gap = worst?.found ? { ...worst.found.asked, reason: worst.reason, fact: worst.found.fact } : null;
+
+  return { checked: weighed.length, unchecked, point, gap };
+}

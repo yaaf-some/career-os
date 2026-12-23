@@ -5,7 +5,7 @@ import { api, type FitRule, type JobFit, type StripItem, WRITE_KEYS } from '@/ap
 /** Why a posting was filtered out, in the owner's words. */
 export const RULE_WORDS: Record<FitRule, string> = {
   kind: 'its title is not the kind of work you look for',
-  clearance: 'it needs a security clearance you already hold',
+  clearance: 'it needs a security clearance you do not hold',
   location: 'it is not where you can work from',
   dealbreakers: 'its title is in a field you ruled out',
   level_title: 'its title is more senior than you target',
