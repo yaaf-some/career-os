@@ -779,12 +779,12 @@ html:has(.app .wl) { background: oklch(0.16 0.022 240); }
 }
 .app .wl-testsail-bar {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  top: calc(env(safe-area-inset-top, 0px) + 68px);
   left: max(12px, env(safe-area-inset-left, 0px));
   display: flex;
   align-items: center;
   gap: 6px;
-  max-width: calc(100vw - 126px);
+  max-width: calc(100vw - 24px);
   z-index: 6;
 }
 .app .wl-testsail-pill,
@@ -820,7 +820,7 @@ html:has(.app .wl) { background: oklch(0.16 0.022 240); }
 .app .wl-testsail-panel {
   left: max(12px, env(safe-area-inset-left, 0px));
   right: auto;
-  top: calc(env(safe-area-inset-top, 0px) + 64px);
+  top: calc(env(safe-area-inset-top, 0px) + 120px);
   width: min(366px, calc(100vw - 24px));
 }
 .app .wl-testsail-panel p {
