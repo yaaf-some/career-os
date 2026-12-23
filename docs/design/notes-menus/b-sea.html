@@ -23,6 +23,7 @@ body{font-size:1.0625rem}
 /* A: dark iron plates in a tarnished brass rim, lettering stamped in, lamp amber on Cast only. */
 [data-take=iron]{
   --rust:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.045 .07' numOctaves='5' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .34 0 0 0 0 .18 0 0 0 0 .09 3 0 0 0 -1.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --stain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.03 .05' numOctaves='5' seed='23'/%3E%3CfeColorMatrix values='0 0 0 0 .22 0 0 0 0 .12 0 0 0 0 .03 3.2 0 0 0 -1.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --grit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 0 0 -.62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --scratch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .5' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 .75 0 0 0 0 .72 0 0 0 0 .64 4 0 0 0 -2.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
@@ -35,10 +36,10 @@ body{font-size:1.0625rem}
 [data-take=iron] .hud button::before,[data-take=iron] .hud button::after{content:'';position:absolute;top:50%;translate:0 -50%;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e3c583,#7a6034 55%,#241b0d);box-shadow:0 1px 2px #000}
 [data-take=iron] .hud button::before{left:7px}[data-take=iron] .hud button::after{right:7px}
 [data-take=iron] .hud .h-cast{min-height:84px;font-size:1.375rem;padding:6px 34px;color:#170f04;text-shadow:0 1px 0 #ffd98a80;
-  background:var(--scratch),radial-gradient(60% 45% at 8% 100%,#3a1f0799,transparent),radial-gradient(45% 55% at 100% 0,#3a1f0780,transparent),radial-gradient(90% 120% at 50% 35%,#f4bd5e,#cf8d2a 55%,#8f5817) padding-box,
+  background:var(--stain),radial-gradient(60% 45% at 8% 100%,#3a1f07b3,transparent),radial-gradient(45% 55% at 100% 0,#3a1f0799,transparent),radial-gradient(90% 120% at 50% 40%,#e3a94c,#bd7f28 55%,#7d4d14) padding-box,
     linear-gradient(155deg,#d0ad6a,#5d4a28 30%,#8c7040 62%,#2f2718) border-box;
   background-origin:border-box;
-  box-shadow:inset 0 0 0 1px #3a2406,inset 0 -6px 10px #5a2f0699,0 5px 0 #07080a,0 0 26px #f0a53a66,0 11px 14px #000c}
+  box-shadow:inset 0 0 0 1px #3a2406,inset 0 0 12px #3a1f07b3,0 5px 0 #07080a,0 0 24px #d8902e59,0 11px 14px #000c}
 [data-take=iron] .hud button:active,[data-take=iron][data-down] .hud button{translate:0 4px;filter:brightness(.82);box-shadow:inset 0 0 0 1px #000,inset 0 4px 9px #000c,0 1px 0 #07080a,0 3px 5px #000b}
 
 /* B: planks off the wheelhouse wall (the project's own painting), stencilled and nailed up. */
@@ -63,7 +64,7 @@ body{font-size:1.0625rem}
   box-shadow:inset 0 0 14px #4a371c8c}
 [data-take=scraps] .hud .h-jobs{rotate:-3deg}[data-take=scraps] .hud .h-chart{rotate:2.5deg}[data-take=scraps] .hud .h-log{rotate:1.5deg}
 [data-take=scraps] .hud button::before{content:'';position:absolute;left:50%;translate:-50% 0;top:2px;width:13px;height:13px;border-radius:50%;background:url(art/seal.webp) center/cover;box-shadow:1px 4px 4px #0009}
-[data-take=scraps] .hud .h-cast{min-height:88px;font-size:1.375rem;padding:14px 26px 8px;rotate:-1.5deg;text-transform:uppercase;letter-spacing:.06em;color:#6e1b11}
+[data-take=scraps] .hud .h-cast{background:radial-gradient(60% 90% at 96% 100%,#2f483f59,transparent 70%),linear-gradient(#cdc3a4,#bbb092);min-height:88px;font-size:1.375rem;padding:14px 26px 8px;rotate:-1.5deg;text-transform:uppercase;letter-spacing:.06em;color:#4f0d06}
 [data-take=scraps] .hud .h-cast span{border:3px solid currentColor;border-radius:4px;padding:4px 10px;display:inline-block}
 [data-take=scraps] .hud button:active,[data-take=scraps][data-down] .hud button{translate:0 3px;filter:brightness(.78)}
 </style>

@@ -107,6 +107,12 @@ test('sea button takes are pictured in iPhone WebKit', async ({ browser }, testI
         full.push(
           `<figure><img src="${data(await phone.screenshot())}"><figcaption>${name}</figcaption></figure>`,
         );
+      if (!down) {
+        const shot = await phone.screenshot({ type: 'jpeg', quality: 80 });
+        console.log(
+          `WL_B64_BEGIN sea-buttons-${take}.jpg\n${shot.toString('base64')}\nWL_B64_END sea-buttons-${take}.jpg`,
+        );
+      }
       const bottom = await phone.screenshot({ clip: { x: 0, y: 650, width: 390, height: 194 } });
       const top = await phone.screenshot({ clip: { x: 0, y: 0, width: 390, height: 92 } });
       near.push(
