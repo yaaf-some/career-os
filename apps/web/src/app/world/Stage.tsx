@@ -769,6 +769,28 @@ export default function Stage() {
         }
         live = scene;
         sceneRef.current = scene;
+        // Starting takes seconds, and the effects above had no scene to tell while it ran. Hand it
+        // whatever arrived meanwhile; jobs usually do, and without them there is nothing to fish.
+        const cur = initRef.current;
+        if (cur.lamp !== snap.lamp) scene.setLamp(cur.lamp);
+        // A look-dev preset owns its sky, so live data must not replace it.
+        if (
+          !lookdev &&
+          (cur.dayMix !== snap.dayMix || cur.swell !== snap.swell || cur.starry !== snap.starry)
+        ) {
+          scene.setSolar(cur.dayMix, cur.swell, cur.starry);
+        }
+        if (cur.tuning !== snap.tuning) scene.setTuning(cur.tuning);
+        if (
+          cur.hold !== snap.hold ||
+          cur.sentCount !== snap.sentCount ||
+          cur.repliedCount !== snap.repliedCount
+        ) {
+          scene.setMilestones(cur.hold, cur.sentCount, cur.repliedCount);
+        }
+        if (cur.harbourLit !== snap.harbourLit) scene.setHarbourState(cur.harbourLit);
+        if (cur.buoys !== snap.buoys) scene.setBuoys(cur.buoys);
+        if (cur.bottles !== snap.bottles) scene.setBottles(cur.bottles);
         if (pendingDestination.current) {
           const destination = pendingDestination.current;
           pendingDestination.current = null;
