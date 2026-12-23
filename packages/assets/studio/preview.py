@@ -31,12 +31,28 @@ def lin(hex_colour):
     return out
 
 
-# boatScene.ts: sun and hemisphere light at dayMix 1 and at the cove-dusk preset (0.34). Directions are
-# three.js positions turned into Blender's Z-up frame.
+# boatScene.ts at dayMix 1 and at the cove-dusk preset (0.34). "from" is the light's position and "key"
+# the uSunDir the material tints by, both turned from three.js (Y up) into Blender's Z-up frame. "env" is
+# scene.environmentIntensity. Intensities are used as they are: a three.js light of intensity I and a
+# Blender sun of strength I light a matte surface the same.
 LIGHT = {
-    "day": {"sun": (0.94, 0.92, 0.88), "power": 1.15, "from": (10, -7, 6), "hemi": 0.85, "sky": (0.34, 0.42, 0.44)},
-    "dusk": {"sun": (0.82, 0.78, 0.72), "power": 0.76, "from": (-3, -9, 16), "hemi": 0.59, "sky": (0.42, 0.26, 0.17)},
+    "day": {
+        "sun": (0.94, 0.92, 0.88), "power": 1.15, "from": (10, -7, 6), "key": (11, 38, 18),
+        "hemi": 0.85, "env": 0.46, "sky": (0.34, 0.42, 0.44),
+    },
+    "dusk": {
+        "sun": (0.82, 0.78, 0.72), "power": 0.76, "from": (-3, -9, 16), "key": (0.4, 36.8, 13.9),
+        "hemi": 0.59, "env": 0.29, "sky": (0.54, 0.25, 0.13),
+    },
 }
+# the sky the game bakes into its image-based light (below, horizon, above)
+ENV = ((0.08, 0.16, 0.22), (0.56, 0.68, 0.72), (0.32, 0.48, 0.64))
+# The game's fog over a model at middle distance: its colour is the horizon times (0.54, 0.62, 0.67).
+FOG_AMOUNT = 0.035
+FOG_TINT = (0.54, 0.62, 0.67)
+FOG = "uFogColor"
+# set per light before each render: the material's warm-key, cool-shadow split follows it
+KEY_DIRECTION = "uSunDir"
 
 
 class Nodes:
@@ -132,6 +148,16 @@ def worn(n, colour, image):
     return n.vec("ADD", shaded, crust)
 
 
+def split_tint(n, colour):
+    """stylizedMaterial.ts: faces turned to the sun direction go warm, faces turned away go cool and dim."""
+    key = n.new("ShaderNodeCombineXYZ", name=KEY_DIRECTION, label=KEY_DIRECTION)
+    facing = n.vec("DOT_PRODUCT", n.new("ShaderNodeNewGeometry").outputs["True Normal"], key.outputs[0])
+    warm = n.math("MULTIPLY", n.step(-0.15, 0.65, facing), 0.72)
+    cool = n.math("MULTIPLY", n.math("SUBTRACT", 1.0, n.step(-0.75, 0.18, facing)), 0.78)
+    tint = n.vec("MULTIPLY", n.mix((1.0, 1.0, 1.0), (1.04, 1.0, 0.94), warm), n.mix((1.0, 1.0, 1.0), (0.62, 0.74, 0.88), cool))
+    return n.vec("MULTIPLY", colour, tint)
+
+
 def paint(mesh_object, wear, cache):
     """Swap each imported material for the game's: vertex paint (or atlas) x wear x baked occlusion."""
     mesh = mesh_object.data
@@ -163,6 +189,7 @@ def paint(mesh_object, wear, cache):
                 shader.inputs["Emission Color"].default_value = (*lin(0xF3A73C), 1)
                 shader.inputs["Emission Strength"].default_value = 1.4
             else:
+                colour = split_tint(n, colour)
                 if wear:
                     colour = worn(n, colour, wear)
                 if attribute:
@@ -170,7 +197,12 @@ def paint(mesh_object, wear, cache):
                     colour = n.mix(crevice, colour, n.math("MINIMUM", n.math("MAXIMUM", ao, 0.22), 1.0))
                 n.feed(shader.inputs["Base Color"], colour)
             out = n.new("ShaderNodeOutputMaterial")
-            n.feed(out.inputs["Surface"], shader.outputs[0])
+            fog = n.new("ShaderNodeEmission", name=FOG)
+            hazed = n.new("ShaderNodeMixShader")
+            hazed.inputs["Fac"].default_value = FOG_AMOUNT
+            n.feed(hazed.inputs[1], shader.outputs[0])
+            n.feed(hazed.inputs[2], fog.outputs[0])
+            n.feed(out.inputs["Surface"], hazed.outputs[0])
             cache[key] = material
         mesh.materials[index] = cache[key]
 
@@ -204,28 +236,43 @@ def water():
     return sea
 
 
-def set_light(name, sun):
+def set_light(name, sun, materials):
     light = LIGHT[name]
     sun.data.color = light["sun"]
-    sun.data.energy = light["power"] * 2.2  # stands in for the game's image-based fill
+    sun.data.energy = light["power"]
     sun.rotation_euler = (-mathutils.Vector(light["from"])).to_track_quat("-Z", "Y").to_euler()
+    for material in materials:
+        fog = material.node_tree.nodes.get(FOG)
+        if fog:
+            fog.inputs["Color"].default_value = (*[h * t for h, t in zip(light["sky"], FOG_TINT)], 1)
+        key = material.node_tree.nodes.get(KEY_DIRECTION)
+        if key:
+            for socket, value in zip(key.inputs, mathutils.Vector(light["key"]).normalized()):
+                socket.default_value = value
     tree = bpy.context.scene.world.node_tree
     tree.nodes.clear()
     n = Nodes.__new__(Nodes)
     n.tree = tree
-    coord = n.new("ShaderNodeTexCoord")
-    up = n.step(-0.2, 0.3, n.xyz(coord.outputs["Generated"])[2])
-    hemi = n.mix(tuple(lin(0x0A1E26)), tuple(lin(0x88B8C8)), up)
+    z = n.xyz(n.new("ShaderNodeTexCoord").outputs["Generated"])[2]
+    below, horizon, above = ENV
+    env = n.mix(below, n.mix(horizon, above, n.step(0.0, 0.75, z)), n.step(-0.4, 0.05, z))
+    env = n.vec("SCALE", env, scale=light["env"])
+    # three.js hemisphere light, as sky radiance
+    hemi = n.mix(tuple(lin(0x0A1E26)), tuple(lin(0x88B8C8)), n.step(-1.0, 1.0, z))
+    lighting = n.vec("ADD", env, n.vec("SCALE", hemi, scale=light["hemi"] / math.pi))
     seen = n.new("ShaderNodeLightPath").outputs["Is Camera Ray"]
-    colour = n.mix(n.vec("SCALE", hemi, scale=light["hemi"] * 1.4), light["sky"], seen)
     background = n.new("ShaderNodeBackground")
-    n.feed(background.inputs["Color"], colour)
+    n.feed(background.inputs["Color"], n.mix(lighting, light["sky"], seen))
     out = n.new("ShaderNodeOutputWorld")
     n.feed(out.inputs["Surface"], background.outputs[0])
 
 
 def tonemap(c):
-    """three.js ACESFilmicToneMapping at the game's exposure (0.94), then sRGB."""
+    """renderPipeline.ts: cool the shadows, three.js ACESFilmicToneMapping at exposure 0.94, then sRGB."""
+    lum = c @ np.array([0.21, 0.72, 0.07])
+    t = np.clip((lum - 0.02) / 0.44, 0, 1)
+    shade = 1 - t * t * (3 - 2 * t)
+    c = c * (1 - np.array([0.22, 0.09, 0.045]) * shade[..., None])
     inp = np.array([[0.59719, 0.35458, 0.04823], [0.076, 0.90834, 0.01566], [0.0284, 0.13383, 0.83777]])
     outp = np.array([[1.60475, -0.53108, -0.07367], [-0.10208, 1.10813, -0.00605], [-0.00327, -0.07276, 1.07602]])
     v = (c * (0.94 / 0.6)) @ inp.T
@@ -295,7 +342,7 @@ def main():
                     o.hide_render = o not in model.get(name, [])
             tiles = []
             for light in ("day", "dusk"):
-                set_light(light, sun)
+                set_light(light, sun, cache.values())
                 for azimuth in AZIMUTHS:
                     a, e = math.radians(azimuth), math.radians(ELEVATION)
                     back = mathutils.Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
