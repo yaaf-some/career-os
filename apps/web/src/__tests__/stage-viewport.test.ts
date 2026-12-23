@@ -11,6 +11,8 @@ it('fills the large viewport when installed and keeps the page behind it dark', 
 
 it('does the same for the wait screen, which shows before the stage styles load', () => {
   const app = readFileSync('src/app/app.css', 'utf8');
-  expect(app).toContain('@media (display-mode: standalone) { .world-wait { bottom: auto; height: 100lvh; } }');
+  expect(app).toContain(
+    '@media (display-mode: standalone) { .world-wait { bottom: auto; height: 100lvh; } }',
+  );
   expect(app).toContain('html:has(.world-wait) { background: var(--w-wait); }');
 });
