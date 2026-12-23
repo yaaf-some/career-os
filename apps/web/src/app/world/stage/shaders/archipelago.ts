@@ -487,15 +487,6 @@ export function buildCoveCliffRingGeometry(rimPines?: PineSpot[], lips?: Lip[]):
     lip: (a, b, footA, footB) => lips?.push(lipBetween(a, b, footA, footB)),
     pine: (spot, seed) => rimPines?.push([spot.x, spot.y - 0.2, spot.z, 0.6 + hash2(seed, 4) * 1.7]),
   });
-  // The falls' notches are lower than the old crown, which would leave sky showing between this wall
-  // and the hills behind it. A dark backing closes that.
-  for (let u = marshFrom; u < marshTo; u += 6) {
-    const next = Math.min(marshTo, u + 6);
-    const [a, b] = [backRing[u], backRing[next]];
-    const low = (v: TriVert) => ({ ...v, y: 2, ao: 0.3 });
-    pushRockQuad(tris, low(a), low(b), { ...b, ao: 0.4 }, { ...a, ao: 0.4 });
-  }
-
   // Turn the exposed ends seaward so the rock has a solid face from the channel.
   for (const edge of [east, west]) {
     const foot = grid[0][edge];

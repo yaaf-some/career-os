@@ -172,8 +172,13 @@ export function addMarshWall(
       };
     });
   };
+  // The falls' notches are lower than the old crown, which would leave sky showing between this wall
+  // and the hills behind it. One strip from behind the crown up to the ring's back rim closes that,
+  // with no second layer of rock behind the faces.
+  const backing = (bearing: number): WallVert => ({ ...ringAt(bearing)[9], ao: 0.4, moss: 0, pale: 0 });
+  const ringEnd = (bearing: number) => [...ringAt(bearing), ringAt(bearing)[9]];
   let from = MARSH_WALL_FROM;
-  let before: readonly WallVert[] = ringAt(MARSH_WALL_FROM);
+  let before: readonly WallVert[] = ringEnd(MARSH_WALL_FROM);
   let n = 0;
   MARSH_SLABS.forEach(([to, kind, setback, height, tilt], i) => {
     // Neighbours take tones well apart, so each face reads on its own from across the water.
@@ -200,13 +205,13 @@ export function addMarshWall(
           const reach = row > 2 && row < 9 ? Math.max(0.3, s - out + chip * 0.8) : s;
           return at(bearing, [reach, (row < 8 ? y : y + rise) + chip * 0.9, ao, moss]);
         });
-        return blend(points, bearing);
+        return [...blend(points, bearing), backing(bearing)];
       });
       // The first column starts on the ring's own points and the last ends on them: no side walls.
       const first = i === 0 && k === 0;
       const last = i === MARSH_SLABS.length - 1 && k === parts.length - 1;
-      const left = first ? ringAt(MARSH_WALL_FROM) : profiles[0];
-      const right = last ? ringAt(end) : profiles[2];
+      const left = first ? ringEnd(MARSH_WALL_FROM) : profiles[0];
+      const right = last ? ringEnd(end) : profiles[2];
       if (!first) join(before, left);
       join(left, profiles[1]);
       join(profiles[1], right);
