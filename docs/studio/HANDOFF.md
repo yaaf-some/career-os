@@ -7,11 +7,28 @@ keep it short, and keep secrets and personal data out of it (the repository is p
 
 This page is notes, not approval. Check the branches and PRs before you rely on it.
 
+## The end goal
+
+The owner's private page "WaterLine: the finished game" is the end goal; [ROADMAP.md](ROADMAP.md) S9
+and S10 carry it into rows. If you can't open the page, this is the short of it:
+
+- WaterLine is finished when job searching feels like keeping a small boat on a dreary old coast. A
+  new idea has to make sailing, fishing or coming home better, or help the next real job step.
+- The Wheelhouse is home, on its own rock: a tall painted 2D picture (boat shed, main room, loft).
+  Drag to climb, tap to lean in, Back to lean out. The board holds every job, the wall notes and due
+  dates, the catch table opens and keeps or lets go a catch, the desk holds letters and CVs.
+- At sea a catch shows only role, place and how strong it is. The full report (where you fit, what is
+  missing, the letter angle, quoting only the posting and your own facts) is read at home. The catch
+  box holds four.
+- The map is the Broken Coast (B): about 5 times taller and 3 times wider, after a test sail.
+- Upgrades are mainly looks, earned by real job steps, paint first. Speed does not change.
+- If the sea can't load, a plain list still opens every job. Until the new Wheelhouse is ready, the
+  Jobs button works as today.
+
 ## Goal and taste
 
-The WaterLine game inside career-os: a job search you play, by boat. The roadmap is
-[ROADMAP.md](ROADMAP.md); how the owner wants the studio run is in
-[project-coordinator.md](project-coordinator.md).
+The WaterLine game inside career-os: a job search you play, by boat. How the owner wants the studio
+run is in [project-coordinator.md](project-coordinator.md).
 
 - iPhone Safari in portrait first. Also check 1440 and 1920 desktop. No phone landscape.
 - three.js stays. Web app first.
@@ -26,6 +43,19 @@ The WaterLine game inside career-os: a job search you play, by boat. The roadmap
 - Show the owner pictures when new visual work is ready.
 - One task at a time and cheap models where they do the job: usage is the budget.
 
+## What the owner has picked
+
+All on 2026-12-23:
+
+- Map B, the Broken Coast; the Wheelhouse layout sketch; playing comes first.
+- Notes and menus: design B, "The Skipper's Scraps" (`docs/design/notes-menus/`, `b.html`). Torn
+  pinned notes for the job report, tags for the logbook, a pinned chart, a loading scrap. "This is
+  the look we went with."
+- Sailing buttons: "Iron and brass" (`iron.css`), not the tags in the B sheet. Then: they were all
+  too big for an iPhone, Cast here most. They are now 46px and Cast 52px in the mock-up.
+- The job page had lost the in-world feel. Build it from design B; the Wheelhouse hub and the Broken
+  Coast map are still part of the plan and not started.
+
 ## Where it stands (2026-12-23)
 
 | Work | Where | State |
@@ -33,16 +63,17 @@ The WaterLine game inside career-os: a job search you play, by boat. The roadmap
 | Smoother edges on phones | #704 | Merged. Frame time on a real iPhone not measured; `?measure` times it |
 | Camera stays out of rock | #707, `claude/waterline-camera` | Draft. Checks pass. Measured by simulation, not looked at in a browser. Needs filming on the Mac and the owner's look |
 | Black frame on canvas resize | #708, `claude/frame-blink` | Draft until filmed in Safari on the Mac |
-| Fit, gap and letter angle on a job page (S4-01) | #700, `claude/project-thread-b74n6k` | Draft. Pictured at 390, 1440 and 1920 in CI WebKit and shown to the owner; waiting for their yes to ship |
-| Notes and menu designs (S9-10, S9-11) | #709 | Merged. Owner picked design B, "Skipper's Scraps", with "Iron and brass" sailing buttons (`docs/design/notes-menus/iron.css`). Nothing is built into the game yet |
-| Wheelhouse painting (S9-18) | no PR | Needs the Mac |
+| Job report as design B, with fit, gap and letter angle (S4-01, S9-13) | #700, `claude/project-thread-b74n6k` | Draft. Built and pictured at 390, 1440 and 1920 in CI WebKit; waiting for the owner's yes to ship |
+| Notes and menu designs (S9-10, S9-11) | #709 | Merged. In the game so far: only the job report, on #700. Logbook list, letter page, chart, catch card, loading and sailing buttons still have the old look |
+| Wheelhouse painting (S9-18) | no PR | Needs the Mac. No room is painted yet, so the report says "Back to the index" or "Back to Jobs", not "Back to the room" |
 | Phone speed test (S9-02) | `?measure` on the app | In place. Not yet run on a real iPhone or looked at by eye: S9-04 (Mac) and S9-05 (owner) |
 
 ## Queue, one at a time
 
-1. **Job page** (#700). Waiting on the owner's yes. Then mark it ready and see it merged.
-2. **Notes and menus in the game.** Rows S9-12 onwards (shared paper, headings and buttons; S9-15
-   on-screen buttons). Confirm the scope with the owner first.
+1. **Job report** (#700). Waiting on the owner's yes. Then mark it ready and see it merged.
+2. **The rest of design B in the game.** S9-12 (shared paper, headings and buttons), S9-14 (logbook,
+   letters, CVs), S9-15 (chart and the smaller iron and brass buttons), S9-16 (loading). Reuse
+   `apps/web/src/app/world/scraps.css` and `world/art/` from #700.
 
 S9-02 is done.
 
@@ -72,7 +103,7 @@ those pictures CI WebKit stand-ins, not iPhone checks.
 ## Waiting on the owner
 
 - A look at the camera (#707) once it is filmed on the Mac.
-- A yes or no on the new job page (#700).
+- A yes or no on the job report (#700).
 - Deleting the three merged branches named under GitHub cleanup.
 - Older calls are the ⚑ rows in [ROADMAP.md](ROADMAP.md) and the list in
   [project-coordinator.md](project-coordinator.md).
