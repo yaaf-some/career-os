@@ -20,6 +20,7 @@
   color: #dcc592;
   background: var(--grit), var(--rust), var(--scratch), linear-gradient(180deg, #2c3133, #191c1e 60%, #121314) padding-box,
     linear-gradient(155deg, #b9975a 0, #5d4a28 18%, #3a2f1c 46%, #8c7040 62%, #2f2718 82%, #73603a) border-box;
+  background-color: #15181a;
   background-origin: border-box;
   box-shadow: inset 0 0 0 1px #000c, inset 0 3px 6px #ffffff17, inset 0 -5px 8px #0009, 0 3px 0 #07080a, 0 7px 9px #000c;
   text-shadow: 0 -1px 0 #000, 0 1px 0 #ffe9b02e;
@@ -50,6 +51,7 @@
     radial-gradient(45% 55% at 100% 0, #3a1f0799, transparent),
     radial-gradient(90% 120% at 50% 40%, #e3a94c, #bd7f28 55%, #7d4d14) padding-box,
     linear-gradient(155deg, #d0ad6a, #5d4a28 30%, #8c7040 62%, #2f2718) border-box;
+  background-color: #a36d21;
   background-origin: border-box;
   box-shadow: inset 0 0 0 1px #3a2406, inset 0 0 12px #3a1f07b3, 0 3px 0 #07080a, 0 0 14px #d8902e59, 0 7px 9px #000c;
 }
