@@ -41,8 +41,8 @@ LIGHT = {
         "hemi": 0.85, "env": 0.46, "sky": (0.34, 0.42, 0.44),
     },
     "dusk": {
-        "sun": (0.82, 0.78, 0.72), "power": 0.76, "from": (-3, -9, 16), "key": (0.4, 36.8, 13.9),
-        "hemi": 0.59, "env": 0.29, "sky": (0.54, 0.25, 0.13),
+        "sun": (0.80, 0.79, 0.77), "power": 0.74, "from": (-3, -9, 16), "key": (0.4, 36.8, 13.9),
+        "hemi": 0.65, "env": 0.27, "sky": (0.40, 0.23, 0.16),
     },
 }
 # the sky the game bakes into its image-based light (below, horizon, above)
@@ -233,6 +233,7 @@ def water():
     shader.inputs["Base Color"].default_value = (0.02, 0.06, 0.065, 1)
     shader.inputs["Roughness"].default_value = 0.3
     sea.data.materials.append(material)
+    sea.visible_diffuse = False  # the game's sky and hemisphere light reach a model from below unblocked
     return sea
 
 
@@ -258,7 +259,7 @@ def set_light(name, sun, materials):
     env = n.mix(below, n.mix(horizon, above, n.step(0.0, 0.75, z)), n.step(-0.4, 0.05, z))
     env = n.vec("SCALE", env, scale=light["env"])
     # three.js hemisphere light, as sky radiance
-    hemi = n.mix(tuple(lin(0x0A1E26)), tuple(lin(0x88B8C8)), n.step(-1.0, 1.0, z))
+    hemi = n.mix(tuple(lin(0x0A1E26)), tuple(lin(0x88B8C8)), n.step(-0.01, 0.01, z))
     lighting = n.vec("ADD", env, n.vec("SCALE", hemi, scale=light["hemi"] / math.pi))
     seen = n.new("ShaderNodeLightPath").outputs["Is Camera Ray"]
     background = n.new("ShaderNodeBackground")
