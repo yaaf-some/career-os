@@ -29,32 +29,24 @@ The WaterLine game inside career-os: a job search you play, by boat. The roadmap
 
 | Work | Where | State |
 |---|---|---|
-| Smoother edges on phones | #704 | Merged. Frame time on a real iPhone not measured; S9-02 is meant to time it |
+| Smoother edges on phones | #704 | Merged. Frame time on a real iPhone not measured; `?measure` times it |
 | Camera stays out of rock | #707, `claude/waterline-camera` | Draft. Checks pass. Measured by simulation, not looked at in a browser. Needs filming on the Mac and the owner's look |
 | Black frame on canvas resize | #708, `claude/frame-blink` | Draft until filmed in Safari on the Mac |
 | Fit, gap and letter angle on a job page (S4-01) | #700, `claude/project-thread-b74n6k` | Draft. Owner: wait for the new buttons before it ships |
 | Notes and menu designs (S9-10) | #709, `claude/project-thread-wgflgg` | Draft. Owner picked B, "Skipper's Scraps", and wants the sailing buttons rethought |
 | Wheelhouse painting (S9-18) | no PR | Needs the Mac |
+| Phone speed test (S9-02) | `?measure` on the app | In place. Not yet run on a real iPhone or looked at by eye: S9-04 (Mac) and S9-05 (owner) |
 
 ## Queue, one at a time
 
-1. **GitHub cleanup** (owner asked). Close stale or superseded PRs and issues, each with a one-line
-   reason. Leave live work and anything wanted later open; when unsure, leave it open and list it.
-   The shelved trawler model, sea props kit and Bellwatch/Millhaven shore models are in scope.
-   Delete no branches; list the ones that look safe to delete. Done when the open list holds only
-   live work and the owner has the list of branches.
-2. **S9-02, the phone measuring mode.** No code pushed yet. Plan: `?measure` opens a lazy panel
-   (like `TechInspector`); one Start tap runs everything on, then sea material, sky and mist, far
-   places, cliffs, edge smoothing, shadows and glow off in turn, then everything on again; about
-   3 s to settle and 20 s each; p50 and p95 per run (`summarizeIntervals` in `frameCapture.ts`) and a
-   Copy button. Freeze render scaling, block touches, stop if the page is hidden, and mark steps the
-   device does not draw. Done when the roadmap row passes.
-3. **Sailing buttons, design B** (#709). A few better takes on the buttons shown while sailing, with
+1. **Sailing buttons, design B** (#709). A few better takes on the buttons shown while sailing, with
    comparison pictures. Suggested, not decided: worn boat hardware, dark iron and tarnished brass,
    stamped lettering, rubbed edges, sinks when pressed, lamp amber on the main action only. Show
    #700 with them. Stays draft until the owner picks.
-4. **Notes and menus.** Rows S9-11 onwards, from the owner's pick. Confirm the scope with the owner
+2. **Notes and menus.** Rows S9-11 onwards, from the owner's pick. Confirm the scope with the owner
    first.
+
+GitHub cleanup and S9-02 are done. Delete no branches without the owner's word.
 
 ## Checks
 

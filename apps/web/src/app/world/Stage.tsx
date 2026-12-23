@@ -90,6 +90,7 @@ import type { Backend, BoatScene, HudScreenSpots, SceneTelemetry } from './stage
 import './stage/stage.css';
 
 const TechInspector = lazy(() => import('./TechInspector'));
+const MeasurePanel = lazy(() => import('./MeasurePanel'));
 
 function townLabelPositions(settings: number, content: number, width: number) {
   const clamp = (x: number) => Math.max(64, Math.min(width - 64, x));
@@ -158,6 +159,7 @@ export default function Stage() {
   const forceWebGL = params.get('renderer') === 'webgl';
   const stats = params.has('stats');
   const debug = params.has('debug');
+  const measure = params.has('measure');
   const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
   const [still] = useState(reduceMotion);
   // While the models load there is no live frame to fade. Commit chart actions before
@@ -1445,6 +1447,12 @@ export default function Stage() {
           {uptime} · DPR {telemetry.dpr.toFixed(2)}
           {losses > 0 ? ` · GPU lost ${losses}×` : ''}
         </p>
+      )}
+
+      {measure && (
+        <Suspense fallback={null}>
+          <MeasurePanel getScene={() => sceneRef.current} live={shown === 'live'} still={still} />
+        </Suspense>
       )}
 
       {debug && (

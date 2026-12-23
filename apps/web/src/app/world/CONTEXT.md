@@ -25,6 +25,8 @@ Lamp light on the water is one effect for all five places (`engine/lampPaths.ts`
 
 For physical testing, start the 10-minute capture under `?debug` in a moving scene, hide the inspector, sail from each town to the breakers and return, then reopen it. Compare automatic selection with `?debug&renderer=webgl`. Record the actual backend, cold time to steering, first and last minute p50/p95 intervals, estimated missed 30 fps frames and resume latency. Background time is excluded. These are animation callbacks, not GPU presentation times. Target p95 ≤33.4 ms on iPhone 17, iPhone 16 Pro, iPad Pro M1, Pixel 10 and Mac M2. Include installed mode on iOS and both tablet orientations. Desktop screenshots do not establish device performance.
 
+`?measure` (S9-02, `measure.ts`, `MeasurePanel.tsx`, `stage/measureSwitches.ts`) runs one speed test on one tap: everything on, then sea detail, sky and mist, far places, cliffs, edge smoothing, shadows and glow each off in turn, then everything on again, each settled for 3 s and timed for 20 s with the render scale frozen. Scenery is marked with `userData.measure` where it is built. A phone holding 60 fps reads about 16.7 ms on every row; tick the full-resolution box to separate them.
+
 Manual steering applies thrust along the turning hull. A stick deflection within about 40° of directly astern commands weaker reverse thrust. Release coasts to rest. Wake stamps on both backends follow planar velocity and decay in world space.
 
 ## Read Scope
