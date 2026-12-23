@@ -143,6 +143,8 @@ export type StylizedMaterialOptions = {
   worn?: boolean;
   /** Timber and sheet: draw boards, gaps and butt joints (see `wornSurfaces.ts`). */
   boards?: boolean;
+  /** With `boards`: 1 where the surface is stone, which keeps the plain worn surface instead. */
+  stone?: Node<'float'>;
   /** False for things that travel (the boats): they don't grow moss on entering Bell Marsh. */
   marshMoss?: boolean;
 };
@@ -241,7 +243,10 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions): MeshStand
     }
   }
 
-  if (wearTex && opts.boards) shaded = weatheredBoards(shaded);
+  if (wearTex && opts.boards) {
+    const boarded = weatheredBoards(shaded);
+    shaded = opts.stone ? mix(boarded, shaded, opts.stone) : boarded;
+  }
 
   // Baked vertex AO (`aAo`) darkens crevices & waterline overhangs toward cold deep slate
   if (opts.useVertexAo) {

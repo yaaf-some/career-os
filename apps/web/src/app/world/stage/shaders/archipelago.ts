@@ -1473,6 +1473,7 @@ export function createArchipelago(
     roughness: 0.78,
     useVertexAo: true,
     boards: true,
+    stone: attribute('aStone', 'float'),
   });
   const placeNight = float(1).sub(smoothstep(float(0.35), float(0.9), uDay).mul(0.85));
   const room = attribute('aRoom', 'float');

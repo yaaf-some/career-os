@@ -10,16 +10,20 @@ import {
   Mesh,
   type Object3D,
 } from 'three/webgpu';
-import type { KitPart } from '../engine/glbKit';
+import { type KitPart, STONE_PIECE } from '../engine/glbKit';
 import type { KitPlan } from '../engine/kitWorld';
 import { burningCorners, type PaneLight, paneLook } from '../engine/paneLook';
 
-function geometry(part: KitPart): BufferGeometry {
+function geometry(part: KitPart, stone = false): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(part.position, 3));
   g.setAttribute('normal', new BufferAttribute(part.normal, 3));
   g.setAttribute('aPaint', new BufferAttribute(part.paint, 3));
   g.setAttribute('aAo', new BufferAttribute(part.ao, 1));
+  g.setAttribute(
+    'aStone',
+    new BufferAttribute(part.stone ?? new Float32Array(part.ao.length).fill(stone ? 1 : 0), 1),
+  );
   g.setIndex(new BufferAttribute(part.index, 1));
   g.computeBoundingSphere();
   return g;
@@ -100,7 +104,7 @@ export function buildKitGroup(plan: KitPlan, mats: KitMaterials): KitGroup {
     for (const [name, part] of Object.entries(inst.parts)) {
       const material = part && pick(name);
       if (!part || !material) continue;
-      const g = geometry(part);
+      const g = geometry(part, STONE_PIECE.test(inst.piece));
       geos.push(g);
       const mesh = new InstancedMesh(g, material, inst.count);
       mesh.instanceMatrix.array.set(inst.matrices);
@@ -116,7 +120,7 @@ export function buildKitGroup(plan: KitPlan, mats: KitMaterials): KitGroup {
       for (const [name, part] of Object.entries(inst.lod.parts)) {
         const material = part && pick(name);
         if (!part || !material) continue;
-        const g = geometry(part);
+        const g = geometry(part, STONE_PIECE.test(inst.piece));
         geos.push(g);
         const mesh = new InstancedMesh(g, material, inst.count);
         mesh.instanceMatrix.array.set(inst.matrices);
