@@ -2,7 +2,7 @@
  * W3 Boat tests: fishing floats, wet note catch -> one logbook job page (no RowSheet),
  * chart with four warm lamp colours, hidden place list, and Reduce Motion crossfade.
  */
-import { act, cleanup, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type JobFit, type Prep } from '@/api/api';
 import { angleWords } from '@/app/Brief';
@@ -624,5 +624,24 @@ describe('the brief on a job page', () => {
     const none = { unchecked: [], point: null, gap: null, also: [], unquotable: false, near: null };
     expect(angleWords({ checked: 0, ...none })).toMatch(/^No angle to suggest/);
     expect(angleWords({ checked: 1, ...none })).toBe('No opening to suggest from your facts.');
+  });
+
+  it('draws the Chart as design B: a pinned coast map with a pin for each place', async () => {
+    vi.spyOn(api, 'hintsShown').mockResolvedValue(['note']);
+    mount(
+      <div className="app" data-accent="amber">
+        <Stage />
+      </div>,
+      { jobs: { jobs: [], total: 0 }, tracker: { entries: [] } },
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open your chart' }));
+    const chart = await screen.findByRole('dialog', { name: 'Your chart' });
+    const places = within(chart).getByRole('group', { name: 'Places' });
+    expect(places.querySelector('svg[aria-hidden="true"] .w-land')).toBeTruthy();
+    const pins = within(places).getAllByRole('button');
+    expect(pins.map((pin) => pin.textContent)).toEqual(['Bellwatch', 'Millhaven', 'Boat', 'Open water']);
+    expect(pins.every((pin) => pin.classList.contains('w-pin'))).toBe(true);
+    expect(pins.filter((pin) => pin.getAttribute('aria-current') === 'location')).toHaveLength(1);
   });
 });

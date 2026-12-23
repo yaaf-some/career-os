@@ -573,35 +573,7 @@ html:has(.app .wl) { background: oklch(0.16 0.022 240); }
 .app .wl .w-page .post { font-family: var(--w-serif); font-size: 15px; }
 .app .wl .w-page .cn-note { background: color-mix(in oklch, var(--w-ink) 7%, var(--w-paper)); color: var(--w-text); }
 
-/* Chart map and warm lamp chips inside Chart. */
-.app .wl .w-map {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
-  margin-top: 8px;
-  padding: 10px;
-  border-radius: 6px;
-  background: var(--w-chart);
-}
-.app .wl .w-map.four { grid-template-columns: repeat(2, 1fr); }
-.app .wl .w-map-place {
-  grid-column: var(--col);
-  grid-row: var(--row);
-  min-height: 52px;
-  padding: 4px;
-  border-radius: 6px;
-  border: 2px solid var(--w-pencil);
-  background: var(--w-paper);
-  color: var(--w-text);
-  font: 700 12px/1.15 var(--w-serif);
-  display: grid;
-  place-content: center;
-  gap: 2px;
-}
-.app .wl .w-map.four .w-map-place { grid-column: var(--col); }
-.app .wl .w-map-place:disabled { border-style: dashed; background: transparent; color: var(--w-pencil); cursor: default; }
-.app .wl .w-map-place[aria-current="location"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.app .wl .w-map-fog { font-weight: 400; font-size: 10px; }
+/* Warm lamp chips in the harbour sheets and the chart (chart.css dresses them as tags). */
 .app .wl .w-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .app .wl .w-chip {
   display: inline-flex;

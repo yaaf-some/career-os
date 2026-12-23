@@ -1,13 +1,13 @@
-/* The logbook index and letter page as the skipper's scraps: design B, the owner's S9-11 pick (docs/design/notes-menus).
+/* The logbook index, letter page and chart as the skipper's scraps: design B, the owner's S9-11 pick (docs/design/notes-menus).
  * Reuses ScrapType, ScrapPencil, and ./art/slip.webp from scraps.css (PR #700) without altering .w-report (the job page). */
 
 /* The tarred wall of the wheelhouse. */
-.app .wl .w-note-veil.w-logbook-veil {
+.app .wl .w-note-veil:is(.w-logbook-veil, .w-chart-veil) {
   place-items: start center;
   background: rgb(5 9 10 / 0.9);
 }
 
-.app .wl .w-page:is(.w-logbook, .w-letter-page) {
+.app .wl .w-page:is(.w-logbook, .w-letter-page, .w-chartpage) {
   --pencil: ScrapPencil, cursive;
   --w-hand: ScrapType, "Courier New", monospace;
   --w-serif: ScrapType, "Courier New", monospace;
@@ -28,10 +28,10 @@
 }
 
 /* Chalk back/close link on the wall. */
-.app .wl :is(.w-logbook, .w-letter-page) > .w-page-back::before {
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) > .w-page-back::before {
   content: "‹\00a0" / "";
 }
-.app .wl :is(.w-logbook, .w-letter-page) > .w-page-back {
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) > .w-page-back {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -43,13 +43,13 @@
   color: var(--chalk);
   cursor: pointer;
 }
-.app .wl :is(.w-logbook, .w-letter-page) > .w-page-back:focus-visible {
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) > .w-page-back:focus-visible {
   outline: 3px solid #ffd27a;
   outline-offset: 3px;
 }
 
 /* Wall heading (Jobs / Your logbook). */
-.app .wl .w-logbook > .w-page-title {
+.app .wl :is(.w-logbook, .w-chartpage) > .w-page-title {
   margin: 0 0 14px;
   padding: 0 6px;
   font: 600 2.25rem/1.15 var(--pencil);
@@ -57,7 +57,7 @@
 }
 
 /* One torn scrap, taped or pinned — matches scraps.css so logbook and job page share one surface. */
-.app .wl :is(.w-logbook, .w-letter-page) .w-scrap {
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap {
   --w-ink: #1c1c18;
   --w-text: #1c1c18;
   --w-textsoft: #35322a;
@@ -77,10 +77,10 @@
   padding: 20px 20px 22px;
   color: var(--w-text);
 }
-.app .wl :is(.w-logbook, .w-letter-page) .w-scrap:nth-of-type(odd) { rotate: -0.45deg; }
-.app .wl :is(.w-logbook, .w-letter-page) .w-scrap:nth-of-type(even) { rotate: 0.4deg; }
-.app .wl :is(.w-logbook, .w-letter-page) .w-scrap:empty { display: none; }
-.app .wl :is(.w-logbook, .w-letter-page) .w-scrap::before {
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap:nth-of-type(odd) { rotate: -0.45deg; }
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap:nth-of-type(even) { rotate: 0.4deg; }
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap:empty { display: none; }
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -89,14 +89,14 @@
   border-image: url("./art/slip.webp") 44 fill / 22px stretch;
   filter: brightness(0.9) saturate(0.7) drop-shadow(0 8px 10px rgb(0 0 0 / 0.7));
 }
-.app .wl :is(.w-logbook, .w-letter-page) .w-scrap::after {
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap::after {
   content: "";
   position: absolute;
   left: 50%;
   translate: -50% 0;
   pointer-events: none;
 }
-.app .wl :is(.w-logbook, .w-letter-page) .w-scrap.tape::after {
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap.tape::after {
   top: -7px;
   width: 86px;
   height: 22px;
@@ -104,7 +104,7 @@
   background: rgb(183 171 131 / 0.85);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
 }
-.app .wl :is(.w-logbook, .w-letter-page) .w-scrap.pin::after {
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap.pin::after {
   top: -4px;
   width: 17px;
   height: 17px;
@@ -247,7 +247,7 @@
   font: 400 1.0625rem/1.4 var(--w-hand);
   color: #1c1c18;
 }
-.app .wl .w-letter-page .w-page-h {
+.app .wl :is(.w-letter-page, .w-chartpage) .w-page-h {
   display: inline-block;
   margin: 0 0 8px;
   padding-right: 8px;
@@ -434,7 +434,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .app .wl :is(.w-logbook, .w-letter-page) .w-scrap {
+  .app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap {
     animation: w-log-pin 0.35s ease-out;
   }
   @keyframes w-log-pin {
@@ -444,7 +444,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .app .wl .w-note-veil.w-logbook-veil,
-  .app .wl .w-page:is(.w-logbook, .w-letter-page) {
+  .app .wl .w-page:is(.w-logbook, .w-letter-page, .w-chartpage) {
     animation: none;
   }
 }

@@ -367,6 +367,11 @@ test.describe('The Boat', () => {
     const chart = page.getByRole('dialog', { name: 'Your chart' });
     await expect(chart.getByRole('button', { name: 'Amber' })).toHaveAttribute('aria-pressed', 'true');
     await expect(chart.getByRole('button', { name: 'Add a job you found' })).toBeVisible();
+    // S9-15: every target on the chart is at least 44 pt.
+    for (const target of await chart.getByRole('button').all()) {
+      const box = await target.boundingBox();
+      expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    }
     expect(await smallTargets(page)).toEqual([]);
     expect(await axeViolations(page)).toEqual([]);
 
