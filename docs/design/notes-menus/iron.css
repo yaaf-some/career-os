@@ -1,0 +1,29 @@
+/* The buttons shown while sailing: iron plates in a tarnished brass rim. The owner picked this look
+   for design B on 2026-12-23; lamp amber stays on the main action only. */
+@font-face{font-family:Stamp;src:url(fonts/oswald-latin-500-normal.woff2)}
+.hud button.iron{
+  --rust:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.045 .07' numOctaves='5' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .34 0 0 0 0 .18 0 0 0 0 .09 3 0 0 0 -1.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --stain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.03 .05' numOctaves='5' seed='23'/%3E%3CfeColorMatrix values='0 0 0 0 .22 0 0 0 0 .12 0 0 0 0 .03 3.2 0 0 0 -1.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 0 0 -.62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --scratch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .5' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 .75 0 0 0 0 .72 0 0 0 0 .64 4 0 0 0 -2.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.hud button.iron{font-family:Stamp,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#dcc592;min-height:46px;padding:2px 17px;border:3px solid transparent;border-radius:7px;
+  background:var(--grit),var(--rust),var(--scratch),linear-gradient(180deg,#2c3133,#191c1e 60%,#121314) padding-box,
+    linear-gradient(155deg,#b9975a 0,#5d4a28 18%,#3a2f1c 46%,#8c7040 62%,#2f2718 82%,#73603a) border-box;
+  background-origin:border-box;
+  box-shadow:inset 0 0 0 1px #000c,inset 0 3px 6px #ffffff17,inset 0 -5px 8px #0009,0 3px 0 #07080a,0 7px 9px #000c;
+  text-shadow:0 -1px 0 #000,0 1px 0 #ffe9b02e}
+.hud button.iron::before,.hud button.iron::after{content:'';position:absolute;top:50%;translate:0 -50%;width:6px;height:6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e3c583,#7a6034 55%,#241b0d);box-shadow:0 1px 2px #000}
+.hud button.iron::before{left:4px}.hud button.iron::after{right:4px}
+.hud button.iron.h-cast{min-height:52px;font-size:1.0625rem;padding:2px 22px;color:#170f04;text-shadow:0 1px 0 #ffd98a80;
+  background:var(--stain),radial-gradient(60% 45% at 8% 100%,#3a1f07b3,transparent),radial-gradient(45% 55% at 100% 0,#3a1f0799,transparent),radial-gradient(90% 120% at 50% 40%,#e3a94c,#bd7f28 55%,#7d4d14) padding-box,
+    linear-gradient(155deg,#d0ad6a,#5d4a28 30%,#8c7040 62%,#2f2718) border-box;
+  background-origin:border-box;
+  box-shadow:inset 0 0 0 1px #3a2406,inset 0 0 12px #3a1f07b3,0 3px 0 #07080a,0 0 14px #d8902e59,0 7px 9px #000c}
+.hud button.iron:active,[data-down] .hud button.iron{translate:0 4px;filter:brightness(.82);box-shadow:inset 0 0 0 1px #000,inset 0 4px 9px #000c,0 1px 0 #07080a,0 3px 5px #000b}
+
+/* The bottom pair sit in a row, so they need their own anchor for the rivets. */
+.h-bottom button.iron{position:relative}
+.hud button.iron{font-size:1rem;transition:translate .06s,box-shadow .06s,filter .06s}
+.hud button.iron.h-cast{font-size:1.0625rem}
+.hud button.iron:focus-visible{outline-offset:4px}

@@ -2,12 +2,14 @@
  * W3 Boat tests: fishing floats, wet note catch -> one logbook job page (no RowSheet),
  * chart with four warm lamp colours, hidden place list, and Reduce Motion crossfade.
  */
-import { act, cleanup, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type JobFit, type Prep } from '@/api/api';
+import { angleWords } from '@/app/Brief';
 import { usePlaceCrossfade, XFADE_MS } from '@/app/world/crossfade';
 import { Logbook } from '@/app/world/Logbook';
 import Stage from '@/app/world/Stage';
+import { fitLine } from '@/app/world/scene';
 import { application, detail, job, mount, openApp } from './harness';
 
 it.each([0, 1, 7])('opens all %i eligible jobs from the fallback without casting', async (count) => {
@@ -114,6 +116,29 @@ describe('W3 Boat on /', () => {
               coverage: 'covered',
             },
           ],
+          brief: {
+            checked: 2,
+            also: [],
+            unquotable: false,
+            near: null,
+            unchecked: [],
+            point: {
+              skill: 'Kubernetes',
+              level: 'must',
+              quote: 'run k8s',
+              years: null,
+              fact: 'Ran a sample cluster.',
+              factId: 'f-0',
+            },
+            gap: {
+              skill: 'Go',
+              level: 'nice',
+              quote: 'Go a plus',
+              years: null,
+              reason: 'missing',
+              fact: null,
+            },
+          },
         }) as JobFit,
     });
 
@@ -143,6 +168,9 @@ describe('W3 Boat on /', () => {
 
     expect(await screen.findByText('First paragraph of the posting.')).toBeTruthy();
     expect(screen.getByText(/1 of 1/)).toBeTruthy();
+    // The same page the Jobs list opens, with the brief (strip.test.tsx covers that entrance).
+    expect(screen.getByRole('region', { name: 'Whether to apply' })).toBeTruthy();
+    expect(screen.getByText('Ran a sample cluster.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Keep it in the logbook' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Let it go' })).toBeTruthy();
 
@@ -198,6 +226,7 @@ describe('Logbook unified job page', () => {
       overriddenRule: null,
       fit: null,
       strip: [],
+      brief: null,
     });
     vi.spyOn(api, 'prep').mockResolvedValue({
       company: 'Mock Networks',
@@ -501,5 +530,118 @@ describe('Living light & search weather (#452 W7)', () => {
       for (const s of spies) s.mockRestore();
       localStorage.removeItem('career-os-world-light');
     }
+  });
+});
+
+describe('the words over a fit', () => {
+  const of = (...coverage: ('covered' | 'close' | 'missing')[]) =>
+    ({ strip: coverage.map((c) => ({ coverage: c })) }) as unknown as JobFit;
+
+  it('never calls it a match when the bars show nothing covered', () => {
+    expect(fitLine(80, of('covered', 'missing'))).toBe('a good match');
+    expect(fitLine(80, of('close', 'missing'))).toBe('only partly matched so far');
+    expect(fitLine(80, of('missing'))).toBe('not matched yet');
+    expect(fitLine(80, of())).toBe('a good match');
+  });
+});
+
+describe('the brief on a job page', () => {
+  const brief: NonNullable<JobFit['brief']> = {
+    checked: 2,
+    also: [],
+    unquotable: false,
+    near: null,
+    unchecked: ['US citizenship'],
+    point: {
+      skill: 'Kubernetes',
+      level: 'must',
+      quote: 'run clusters',
+      years: null,
+      fact: 'Ran a <b>sample</b> cluster.',
+      factId: 'f-1',
+    },
+    gap: { skill: 'Go', level: 'nice', quote: 'Go a plus', years: null, reason: 'missing', fact: null },
+  };
+  const fitWith = (b: JobFit['brief'], read = true): JobFit => ({
+    profileLoaded: true,
+    overriddenRule: null,
+    fit: null,
+    strip: read
+      ? [{ skill: 'Kubernetes', level: 'must', quote: 'run clusters', tags: ['k8s'], coverage: 'covered' }]
+      : [],
+    brief: b,
+  });
+  const openFromJobs = async (fit: JobFit) => {
+    const role = job({ id: 'r-1', title: 'Role One', matchScore: 80 });
+    await openApp('/', { jobs: { jobs: [role], total: 1 }, fit: () => fit });
+    fireEvent.click(await screen.findByRole('button', { name: 'Jobs' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Role One/ }));
+  };
+
+  it('shows the fact and posting line as text, the gap and an angle, from the Jobs list', async () => {
+    await openFromJobs(fitWith(brief));
+    const region = await screen.findByRole('region', { name: 'Whether to apply' });
+    expect(region.textContent).toContain('Ran a <b>sample</b> cluster.');
+    expect(region.textContent).toContain('They ask: “run clusters”');
+    expect(region.textContent).toContain('Go (nice to have). Nothing in your facts backs it yet.');
+    expect(region.textContent).toContain('answer to “run clusters”. Don’t claim Go.');
+    expect(region.textContent).toContain('Check these yourself: US citizenship.');
+  });
+
+  it('brings the angle to where the letter’s own words are typed', async () => {
+    const kept = job({ id: 'r-2', triageStatus: 'shortlisted' });
+    mount(<Logbook open at="r-2" entries={[]} jobs={[kept]} onClose={() => {}} onSealed={() => {}} />, {
+      fit: () => fitWith(brief),
+      templates: [{ family: 'default', version: 1, text: '{{bullets}}' }] as never,
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Write the letter' }));
+    await screen.findByRole('region', { name: 'Your own words' });
+    expect(await screen.findByText(/The letter lists this first/)).toBeTruthy();
+    expect(screen.getByText(/The letter lists this first/).textContent).toContain('Don’t claim Go.');
+  });
+
+  it('is left out while the requirements are not read', async () => {
+    await openFromJobs(
+      fitWith(
+        { checked: 0, unchecked: [], point: null, gap: null, also: [], unquotable: false, near: null },
+        false,
+      ),
+    );
+    await screen.findByText('Its requirements are not read yet.');
+    expect(screen.queryByRole('region', { name: 'Whether to apply' })).toBeNull();
+  });
+
+  it('is left out of a filtered-out posting, under the reason it was filtered', async () => {
+    await openFromJobs({
+      ...fitWith(brief),
+      fit: { verdict: 'drop', primaryRule: 'clearance' } as JobFit['fit'],
+    });
+    await screen.findByText('Filtered out');
+    expect(screen.queryByRole('region', { name: 'Whether to apply' })).toBeNull();
+  });
+
+  it('suggests nothing when nothing could be checked, or nothing fits', () => {
+    const none = { unchecked: [], point: null, gap: null, also: [], unquotable: false, near: null };
+    expect(angleWords({ checked: 0, ...none })).toMatch(/^No angle to suggest/);
+    expect(angleWords({ checked: 1, ...none })).toBe('No opening to suggest from your facts.');
+  });
+
+  it('draws the Chart as design B: a pinned coast map with a pin for each place', async () => {
+    vi.spyOn(api, 'hintsShown').mockResolvedValue(['note']);
+    mount(
+      <div className="app" data-accent="amber">
+        <Stage />
+      </div>,
+      { jobs: { jobs: [], total: 0 }, tracker: { entries: [] } },
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open your chart' }));
+    const chart = await screen.findByRole('dialog', { name: 'Your chart' });
+    const places = within(chart).getByRole('group', { name: 'Places' });
+    expect(places.querySelector('svg[aria-hidden="true"] .w-land')).toBeTruthy();
+    const pins = within(places).getAllByRole('button');
+    expect(pins.map((pin) => pin.textContent)).toEqual(['Bellwatch', 'Millhaven', 'Boat', 'Open water']);
+    expect(pins.every((pin) => pin.classList.contains('w-pin'))).toBe(true);
+    expect(pins.filter((pin) => pin.getAttribute('aria-current') === 'location')).toHaveLength(1);
   });
 });

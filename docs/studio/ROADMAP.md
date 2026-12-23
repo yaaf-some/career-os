@@ -85,7 +85,7 @@ moved to S6, at the end, and no longer blocks later stages.
 | S3-04 | Sound ([#454](https://github.com/yaaf-some/career-os/issues/454)) | cloud | S3-01 | todo | Silence and Reduce Motion paths verified |
 | S3-05 | iPad layout ([#455](https://github.com/yaaf-some/career-os/issues/455)) | cloud | S3-01 | todo | Verify shots at iPad sizes in the PR |
 
-## S4 · Integrate the career work (backlog)
+## S4 · Integrate the career work (active)
 
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
@@ -195,7 +195,7 @@ usual shots at 390 portrait, 1440 and 1920.
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
 | S9-01 | Place names fade in, small and calm, as you arrive | cloud | - | todo | A test sails into each of the five places and the Wheelhouse and sees its name once per arrival, gone within 5 seconds, announced to VoiceOver; Reduce Motion shows it without movement |
-| S9-02 | A measuring mode for the phone: switches for the sea's detail, sky and mist, far places, cliffs and edge smoothing, each timed for 20 seconds | cloud | - | todo | One tap runs every switch in turn and shows frame p50 and p95 for each, with a Copy button; off by default and absent from normal play |
+| S9-02 | A measuring mode for the phone: switches for the sea's detail, sky and mist, far places, cliffs and edge smoothing, each timed for 20 seconds | cloud | - | done | One tap runs every switch in turn and shows frame p50 and p95 for each, with a Copy button; off by default and absent from normal play |
 | S9-03 | The test sail: marker buoys in empty water at the Broken Coast distances, at the boat's current speed | cloud | - | todo | A test drives the boat between each pair of buoys and gets the planned time within 10%; opened only by its own address |
 | S9-04 | Time each switch on the Mac's Safari with the real GPU | mac | S9-02 | todo | A dated table in `docs/research` names the three costliest layers |
 | S9-05 | ⚑ One iPhone sitting of about ten minutes: run the measuring mode, then the test sail | owner | S9-02, S9-03 | todo | The copied numbers and the owner's word on the distances are recorded here |
@@ -203,8 +203,8 @@ usual shots at 390 portrait, 1440 and 1920.
 | S9-07 | Make the costliest layer in S9-04 cheaper | cloud | S9-04 | todo | The same Mac run shows a lower p95 at the same render scale, with before and after shots that look the same |
 | S9-08 | Stop drawing the bay while a page or the Wheelhouse covers it | cloud | - | todo | A test counts no frames while covered and a clean picture within one frame of closing |
 | S9-09 | Full screen: a button on iPad and computers, and a one-time Home Screen tip on iPhone, where Safari allows no button | cloud | - | todo | Tests cover both paths and that the tip never returns once closed |
-| S9-10 | Three designs for the notes, menus and loading screen as things from this world, each shown on the report, logbook, chart, catch note, buttons and loading | cloud | - | todo | One comparison sheet at iPhone size; each design keeps 16 px text, 4.5:1 contrast, 44 pt targets and double-size text |
-| S9-11 | ⚑ Pick the notes and menus design | owner | S9-10 | todo | The owner's pick is quoted here |
+| S9-10 | Three designs for the notes, menus and loading screen as things from this world, each shown on the report, logbook, chart, catch note, buttons and loading | cloud | - | done | One comparison sheet at iPhone size; each design keeps 16 px text, 4.5:1 contrast, 44 pt targets and double-size text |
+| S9-11 | ⚑ Pick the notes and menus design. Owner, December 23, 2026: "option B but I want to rework the buttons", then "Iron and brass" for the sea buttons | owner | S9-10 | done | The owner's pick is quoted here |
 | S9-12 | Build the shared paper, headings and buttons from the pick | cloud | S9-11 | todo | A page shows every piece at normal and double text size; axe finds no errors |
 | S9-13 | The job report in the new design, from the S4-01 fit, gap and letter angle | cloud | S9-12, S4-01 | todo | An e2e test reads a report, keeps it and lets it go, with no new model call |
 | S9-14 | The logbook, letters and CVs in the new design | cloud | S9-12 | todo | The existing logbook e2e tests pass unchanged; keyboard and VoiceOver names are the same |

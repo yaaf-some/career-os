@@ -1,0 +1,450 @@
+/* The logbook index, letter page and chart as the skipper's scraps: design B, the owner's S9-11 pick (docs/design/notes-menus).
+ * Reuses ScrapType, ScrapPencil, and ./art/slip.webp from scraps.css (PR #700) without altering .w-report (the job page). */
+
+/* The tarred wall of the wheelhouse. */
+.app .wl .w-note-veil:is(.w-logbook-veil, .w-chart-veil) {
+  place-items: start center;
+  background: rgb(5 9 10 / 0.9);
+}
+
+.app .wl .w-page:is(.w-logbook, .w-letter-page, .w-chartpage) {
+  --pencil: ScrapPencil, cursive;
+  --w-hand: ScrapType, "Courier New", monospace;
+  --w-serif: ScrapType, "Courier New", monospace;
+  --chalk: #e7dfc8;
+  width: min(100%, 40rem);
+  height: 100%;
+  max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: max(12px, env(safe-area-inset-top)) 10px max(36px, env(safe-area-inset-bottom));
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--chalk);
+  font: 400 1.0625rem/1.5 var(--w-hand);
+}
+
+/* Chalk back/close link on the wall. */
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) > .w-page-back::before {
+  content: "‹\00a0" / "";
+}
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) > .w-page-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 0 8px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  font: 600 1.625rem/1 var(--pencil);
+  color: var(--chalk);
+  cursor: pointer;
+}
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) > .w-page-back:focus-visible {
+  outline: 3px solid #ffd27a;
+  outline-offset: 3px;
+}
+
+/* Wall heading (Jobs / Your logbook). */
+.app .wl :is(.w-logbook, .w-chartpage) > .w-page-title {
+  margin: 0 0 14px;
+  padding: 0 6px;
+  font: 600 2.25rem/1.15 var(--pencil);
+  color: var(--chalk);
+}
+
+/* One torn scrap, taped or pinned — matches scraps.css so logbook and job page share one surface. */
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap {
+  --w-ink: #1c1c18;
+  --w-text: #1c1c18;
+  --w-textsoft: #35322a;
+  --w-link: #6e1b11;
+  --w-paper: #d6c9a3;
+  --ink: #1c1c18;
+  --soft: #35322a;
+  --line: rgb(28 28 24 / 0.28);
+  --wash: rgb(28 28 24 / 0.08);
+  --accent: #6e1b11;
+  --accent-text: #6e1b11;
+  --accent-tint: #b9a06a;
+  --white: #1c1c18;
+  position: relative;
+  isolation: isolate;
+  margin: 0 0 16px;
+  padding: 20px 20px 22px;
+  color: var(--w-text);
+}
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap:nth-of-type(odd) { rotate: -0.45deg; }
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap:nth-of-type(even) { rotate: 0.4deg; }
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap:empty { display: none; }
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 14px solid transparent;
+  border-image: url("./art/slip.webp") 44 fill / 22px stretch;
+  filter: brightness(0.9) saturate(0.7) drop-shadow(0 8px 10px rgb(0 0 0 / 0.7));
+}
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  pointer-events: none;
+}
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap.tape::after {
+  top: -7px;
+  width: 86px;
+  height: 22px;
+  rotate: -3deg;
+  background: rgb(183 171 131 / 0.85);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+}
+.app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap.pin::after {
+  top: -4px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e0b77a, #6a4218 60%, #241404);
+  box-shadow: 2px 5px 6px rgb(0 0 0 / 0.55);
+}
+
+/* Empty state: one taped scrap centered on the wall. */
+.app .wl .w-logbook .w-log-empty {
+  padding: 26px 24px 28px;
+  text-align: center;
+}
+.app .wl .w-logbook .w-log-empty .w-page-empty {
+  margin: 0;
+  font: 400 1.0625rem/1.5 var(--w-hand);
+  color: #1c1c18;
+}
+
+/* Luggage tags strung down a vertical twisted rope (Jobs and Your logbook). */
+.app .wl .w-logbook .w-page-lines {
+  position: relative;
+  display: block;
+  margin: 0;
+  padding: 0 0 0 22px;
+  list-style: none;
+}
+.app .wl .w-logbook .w-page-lines::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: -8px;
+  bottom: -8px;
+  width: 4px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(160deg, #b99a62 0 4px, #7b6136 4px 7px);
+}
+.app .wl .w-logbook .w-page-lines > li {
+  position: relative;
+  margin: 0 0 12px;
+  filter: drop-shadow(0 5px 6px rgb(0 0 0 / 0.5));
+}
+.app .wl .w-logbook .w-page-lines > li::before {
+  content: "";
+  position: absolute;
+  left: -13px;
+  top: 28px;
+  width: 24px;
+  height: 3px;
+  background: #a98b55;
+  z-index: 1;
+  pointer-events: none;
+}
+.app .wl .w-logbook .w-page-line {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 12px 14px 12px 30px;
+  border: 0;
+  border-radius: 0;
+  background: #cbc6b4 url("./art/paper.webp") center / 100% 100%;
+  background-blend-mode: multiply;
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 28px);
+  color: #1c1c18;
+  text-align: left;
+  font: 400 1.0625rem/1.35 var(--w-hand);
+}
+.app .wl .w-logbook button.w-page-line {
+  cursor: pointer;
+}
+.app .wl .w-logbook button.w-page-line:hover {
+  background-color: #d7d1be;
+}
+.app .wl .w-logbook button.w-page-line:active {
+  background-color: #bfb8a2;
+  translate: 0 1px;
+}
+.app .wl .w-logbook button.w-page-line:focus-visible {
+  outline: 3px solid #1c1c18;
+  outline-offset: -6px;
+}
+.app .wl .w-logbook .w-page-line::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 23px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #10181a;
+}
+
+/* Inked harbour stamp sits in the upper-right corner of kept/sent tags; empty markboxes stay hidden. */
+.app .wl .w-logbook .w-page-markbox {
+  position: absolute;
+  top: 13px;
+  right: 12px;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+}
+.app .wl .w-logbook .w-page-markbox:empty {
+  display: none;
+}
+.app .wl .w-logbook .w-page-glyph .g-line { fill: none; stroke: #3f0c06; stroke-width: 1.6; }
+.app .wl .w-logbook .w-page-glyph .g-fill { fill: #3f0c06; stroke: none; }
+.app .wl .w-logbook .w-page-glyph .g-tick { fill: none; stroke: #cbc6b4; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+.app .wl .w-logbook .w-page-role {
+  display: block;
+  padding-right: 22px;
+  font: 700 1.0625rem/1.25 var(--w-hand);
+  color: #1c1c18;
+}
+.app .wl .w-logbook .w-page-org {
+  display: block;
+  margin-top: 2px;
+  font: 400 1rem/1.35 var(--w-hand);
+  color: #1c1c18;
+}
+.app .wl .w-logbook .w-page-stage {
+  display: block;
+  margin-top: 2px;
+  font: 600 1.5rem/1.15 var(--pencil);
+  color: #3f0c06;
+  text-transform: lowercase;
+}
+
+/* Letter & tailored CV page: same torn scraps, luggage-tag buttons, and ruled ink fields as the job page. */
+.app .wl .w-letter-page .w-page-title {
+  margin: 0 0 8px;
+  font: 700 1.5rem/1.2 var(--w-serif);
+  color: #1c1c18;
+}
+.app .wl .w-letter-page .w-note-org {
+  margin: 0;
+  font: 400 1.0625rem/1.4 var(--w-hand);
+  color: #1c1c18;
+}
+.app .wl :is(.w-letter-page, .w-chartpage) .w-page-h {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding-right: 8px;
+  font: 600 1.875rem/1.1 var(--pencil);
+  text-transform: lowercase;
+  color: #20343c;
+  border-bottom: 2.5px solid #84261a;
+}
+.app .wl .w-letter-page .w-page-sub {
+  margin: 8px 0 0;
+  font: 400 1.0625rem/1.5 var(--w-hand);
+  color: var(--w-text);
+}
+.app .wl .w-letter-page > .w-page-sub {
+  margin: 0 0 12px;
+  padding: 0 6px;
+  color: var(--chalk);
+}
+.app .wl .w-letter-page > .w-page-sub:empty {
+  display: none;
+}
+.app .wl .w-letter-page .w-scrap > .w-page-sub:first-child {
+  margin-top: 0;
+}
+.app .wl .w-letter-page > .w-note-err {
+  margin: 0 0 12px;
+  padding: 0 6px;
+  color: #efb3a4;
+  font: 700 1rem/1.4 var(--w-hand);
+}
+.app .wl .w-letter-page .w-page-quote {
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  font: 400 1.0625rem/1.5 var(--w-hand);
+  color: #1c1c18;
+}
+.app .wl .w-letter-page .w-letter,
+.app .wl .w-letter-page .w-letter-own,
+.app .wl .w-letter-page .w-seal,
+.app .wl .w-letter-page .w-sealed {
+  margin: 0 0 16px;
+}
+.app .wl .w-letter-page .w-letter-line {
+  margin: 0 0 10px;
+  font: 400 1.0625rem/1.5 var(--w-hand);
+  color: #1c1c18;
+  user-select: text;
+  -webkit-user-select: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.app .wl .w-letter-page .w-letter-cv {
+  font-size: 1rem;
+}
+.app .wl .w-letter-page .w-letter-src {
+  margin: 4px 0 0;
+  font: 600 1.375rem/1.2 var(--pencil);
+  color: #20343c;
+}
+.app .wl .w-letter-page .w-letter-label {
+  display: block;
+  margin: 12px 0 4px;
+  font: 600 1.5rem/1.15 var(--pencil);
+  color: #20343c;
+}
+.app .wl .w-letter-page .w-letter-label:first-child {
+  margin-top: 0;
+}
+.app .wl .w-letter-page .w-letter-field {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 88px;
+  padding: 10px 12px;
+  border: 1.5px solid rgb(28 28 24 / 0.45);
+  border-radius: 2px;
+  background: #ede5cf;
+  color: #1c1c18;
+  font: 400 1rem/1.45 var(--w-hand);
+  resize: vertical;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.app .wl .w-letter-page .w-letter-field:focus-visible {
+  outline: 3px solid #6e1b11;
+  outline-offset: 2px;
+}
+.app .wl .w-letter-page .w-page-acts {
+  margin-top: 12px;
+  gap: 10px;
+}
+.app .wl .w-letter-page .w-page-act,
+.app .wl .w-letter-page .export .btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  margin: 12px 0 0;
+  padding: 6px 12px 6px 34px;
+  border: 0;
+  border-radius: 0;
+  clip-path: polygon(16px 0, 100% 0, 100% 100%, 16px 100%, 0 50%);
+  background: #c4a671;
+  color: #1c1c18;
+  font: 700 1rem/1.2 var(--w-hand);
+  cursor: pointer;
+}
+.app .wl .w-letter-page .w-page-acts .w-page-act,
+.app .wl .w-letter-page .export .btn {
+  margin-top: 0;
+}
+.app .wl .w-letter-page .w-page-act::before,
+.app .wl .w-letter-page .export .btn::before {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #10181a;
+  box-shadow: 0 0 0 3px #7c6238;
+}
+.app .wl .w-letter-page .w-page-act.seal {
+  background: #6e1b11;
+  color: #f4e8cc;
+}
+.app .wl .w-letter-page .w-page-act:disabled,
+.app .wl .w-letter-page .export .btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.app .wl .w-letter-page .w-page-act:focus-visible,
+.app .wl .w-letter-page .export .btn:focus-visible {
+  outline: 3px solid #1c1c18;
+  outline-offset: -6px;
+}
+.app .wl .w-letter-page .w-page-act.seal:focus-visible {
+  outline-color: #ffd27a;
+}
+.app .wl .w-letter-page .w-seal .w-page-act {
+  margin-top: 0;
+}
+.app .wl .w-letter-page .export {
+  margin-top: 10px;
+}
+.app .wl .w-letter-page .export .acts.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.app .wl .w-letter-page .export .copy-msg {
+  font: 600 1.25rem/1.2 var(--pencil);
+  color: #20343c;
+}
+.app .wl .w-letter-page .export .copy-msg:empty {
+  display: none;
+}
+.app .wl .w-letter-page .export .err {
+  font: 700 1rem/1.4 var(--w-hand);
+  color: #6e1b11;
+}
+.app .wl .w-letter-page .w-note-fit {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 2px 16px 4px;
+  border: 2.5px solid currentColor;
+  border-radius: 52% 46% 50% 48% / 58% 52% 46% 44%;
+  rotate: -1.5deg;
+  font: 600 1.5rem/1.2 var(--pencil);
+  color: #6e1b11;
+}
+.app .wl .w-letter-page .w-page-link a {
+  display: block;
+  min-height: 44px;
+  padding: 10px 0;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #6e1b11;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app .wl :is(.w-logbook, .w-letter-page, .w-chartpage) .w-scrap {
+    animation: w-log-pin 0.35s ease-out;
+  }
+  @keyframes w-log-pin {
+    from { opacity: 0; translate: 0 -8px; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app .wl .w-note-veil.w-logbook-veil,
+  .app .wl .w-page:is(.w-logbook, .w-letter-page, .w-chartpage) {
+    animation: none;
+  }
+}

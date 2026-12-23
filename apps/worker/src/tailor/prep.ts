@@ -5,6 +5,7 @@
  */
 import { type RequirementInput, stripWithSupport } from '../scoring/adapter';
 import { STRENGTH } from '../scoring/parts';
+import { matchOf } from './brief';
 import { statementProblem } from './check';
 import type { TailorFact } from './types';
 
@@ -45,7 +46,7 @@ function order(a: TailorFact, b: TailorFact): number {
 }
 
 export function composePrep(requirements: readonly RequirementInput[], bank: readonly TailorFact[]): Prep {
-  const items: PrepItem[] = stripWithSupport(requirements, bank).map((s) => {
+  const items: PrepItem[] = stripWithSupport(requirements, bank).map((s, i) => {
     const base = { skill: s.skill, level: s.level, quote: s.quote };
     if (s.coverage === 'unknown') return { ...base, state: 'prepare', why: 'unknown', facts: [] };
     if (s.coverage === 'missing') return { ...base, state: 'prepare', why: 'missing', facts: [] };
@@ -54,7 +55,8 @@ export function composePrep(requirements: readonly RequirementInput[], bank: rea
       .sort(order)
       .slice(0, PREP_MAX_FACTS)
       .map((f) => ({ factId: f.id, versionId: f.versionId, statement: f.statement }));
-    if (s.coverage === 'stretch') return { ...base, state: 'near', why: null, facts };
+    if (s.coverage === 'stretch' || matchOf(requirements[i]!, bank).match === 'close')
+      return { ...base, state: 'near', why: null, facts };
     if (facts.length === 0) return { ...base, state: 'prepare', why: 'unverified', facts: [] };
     return { ...base, state: 'talk', why: null, facts };
   });

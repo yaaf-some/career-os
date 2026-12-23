@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A · The Harbour Ledger</title>
+<link rel="stylesheet" href="base.css">
+<style>
+@font-face{font-family:Fell;src:url(fonts/im-fell-english-latin-400-normal.woff2)}
+@font-face{font-family:Fell;font-style:italic;src:url(fonts/im-fell-english-latin-400-italic.woff2)}
+@font-face{font-family:FellSC;src:url(fonts/im-fell-english-sc-latin-400-normal.woff2)}
+@font-face{font-family:Caslon;src:url(fonts/libre-caslon-text-latin-400-normal.woff2)}
+@font-face{font-family:Caslon;font-style:italic;src:url(fonts/libre-caslon-text-latin-400-italic.woff2)}
+@font-face{font-family:Caslon;font-weight:700;src:url(fonts/libre-caslon-text-latin-700-normal.woff2)}
+@font-face{font-family:Stamp;src:url(fonts/oswald-latin-500-normal.woff2)}
+:root{--ink:#231a10;--red:#7e1f12;--blue:#17304a;--soft:#4a3a26}
+body{font-family:Caslon,Georgia,serif;color:var(--ink)}
+/* The book: oxblood leather boards round a page of old paper. */
+.book{margin:10px 6px;padding:8px 8px 8px 18px;border-radius:6px 12px 12px 6px;
+  background:linear-gradient(90deg,#160a07,#3a1a12 10px,#24100b 16px,#3b1c13 60%,#2a120c);
+  box-shadow:inset 0 0 0 1px #6d4327,0 10px 40px #000a;position:relative}
+.book::before{content:'';position:absolute;left:8px;top:14px;bottom:14px;border-left:2px dashed #a9824c99}
+.page{background:#d2ccbc url(art/paper.webp) center/100% 100%;background-blend-mode:multiply;border-radius:2px 8px 8px 2px;padding:14px 16px 28px 30px;position:relative;
+  box-shadow:inset 14px 0 18px -10px #3b220c99,inset 0 0 40px #7a4d1d33,3px 3px 0 #cdb182,6px 6px 0 #a98b5c}
+.page::before{content:'';position:absolute;left:20px;top:0;bottom:0;border-left:3px double #8c2d1c99}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;align-items:center;border-bottom:3px double var(--ink);padding-bottom:4px;margin-bottom:14px;font-family:FellSC;font-size:1rem}
+.back{font-family:FellSC;text-align:left;color:var(--blue);text-decoration:underline;text-underline-offset:4px}
+h1{font-family:Fell;font-size:2rem}
+.org{font-family:Fell;font-style:italic;font-size:1.25rem}
+h2{font-family:FellSC;font-size:1.3125rem;color:var(--red);margin:26px 0 8px;border-bottom:1px solid #8c2d1c80;display:flex;gap:10px;align-items:baseline}
+h2 i{font-style:normal;font-family:Fell;color:var(--soft);font-size:1rem}
+p+p{margin-top:.8em}
+.stamp{display:inline-block;font-family:Stamp;text-transform:uppercase;letter-spacing:.08em;font-size:1rem;line-height:1.3;color:var(--red);border:3px double currentColor;border-radius:4px;padding:3px 10px;rotate:-2.5deg}
+.stamp.blue{color:var(--blue)} .stamp.green{color:#1d4230} .stamp.grey{color:#4a3f31}
+.tally{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:12px}
+.entry{margin-top:10px;padding-left:14px;border-left:3px solid var(--blue)}
+.entry q{display:block;font-family:Fell;font-style:italic;font-size:1.1875rem;color:var(--blue);quotes:none}
+.entry small,.small{display:block;font-size:1rem;color:var(--soft)}
+.seal{background:radial-gradient(120% 160% at 30% 20%,#9b3322,#6b170c 70%);color:#fbeed3;font-family:FellSC;font-size:1.3125rem;border-radius:14px 17px 13px 18px;box-shadow:0 3px 0 #3c0c06,inset 0 0 0 3px #ffffff14;padding:10px 16px}
+.plain{border:2px solid var(--ink);border-radius:4px;font-family:FellSC;font-size:1.3125rem;padding:10px 16px}
+.acts{margin-top:28px}
+.danger{margin-top:36px;border-top:1px dashed var(--soft);padding-top:14px}
+.danger .strike{color:var(--red);text-decoration:underline;text-underline-offset:4px;font-family:FellSC}
+.danger p{margin-bottom:12px;color:#5e1409;font-weight:700}
+/* ten entries, ruled */
+.log li{border-bottom:1px solid #31496366}
+.log button{display:grid;grid-template-columns:2rem 1fr;gap:0 8px;text-align:left;width:100%;padding:10px 0}
+.log .n{font-family:Fell;color:var(--soft);grid-row:span 3;font-size:1.125rem}
+.log b{font-family:Fell;font-weight:400;font-size:1.25rem}
+.log .c{font-style:italic;font-size:1rem}
+.log .st{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:1rem;margin-top:4px}
+.log .stamp{rotate:-1.5deg;border-width:3px;padding:0 7px}
+.sums{margin-top:16px;border-top:3px double var(--ink);padding-top:8px;font-family:FellSC}
+.empty{text-align:center;padding:12vh 0 8vh}
+.empty .blank{margin:24px auto;width:80%;height:9rem;background:repeating-linear-gradient(transparent 0 2.2rem,#31496355 2.2rem calc(2.2rem + 1px))}
+.empty button{margin-top:8px}
+.map{border:1px solid var(--ink);outline:3px double var(--ink);outline-offset:3px;margin:8px 0 18px}
+.map .land{fill:#b08a5266;stroke:var(--ink);stroke-width:.6}
+.map .route{stroke:var(--red);stroke-width:.6;stroke-dasharray:2 1.6}
+.pin{font-family:Fell;font-size:1.0625rem;line-height:1.1;min-width:64px}
+.pin::before{content:'';width:14px;height:14px;border-radius:50%;background:var(--red);border:2px solid #f0dcb0;margin:17px 0 3px}
+.pin span{background:#d9cfb6;padding:2px 6px}
+.pin[aria-current] span{background:var(--ink);color:#f3e3bd}
+.pin[aria-current]::before{outline:3px solid var(--ink)}
+/* at sea: a tally docket, tied to the catch */
+.docket{background:url(art/slip.webp) center/100% 100%;filter:brightness(.9) saturate(.85) drop-shadow(0 14px 24px #000c);padding:30px 30px 34px;rotate:-1.2deg;margin-bottom:8px}
+.docket h1{font-size:1.75rem}
+.docket .stamp{margin:10px 0}
+.docket .acts{margin-top:16px}
+/* buttons: brass harbour discs with paper tags */
+.disc{display:flex;flex-direction:column;align-items:center;gap:4px}
+.disc i{width:64px;height:64px;background:url(art/seal.webp) center/125%;border-radius:50%;box-shadow:0 4px 10px #000c;display:grid;place-items:center}
+.disc i svg{width:34px;height:34px;fill:none;stroke:#1d1206;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;background:radial-gradient(#d9ac55 55%,transparent 72%);border-radius:50%}
+.disc span{background:#d9c49a;font-size:1.0625rem;font-family:FellSC;font-size:1rem;padding:1px 10px;border-radius:2px;box-shadow:0 2px 6px #000a}
+.disc.big i{width:92px;height:92px}
+.h-place span{background:#0a0f11e6;font-family:Fell;font-size:1.75rem;color:#f6e7c4;text-shadow:0 0 12px #000,0 2px 4px #000;border-block:1px solid #f6e7c499;padding:2px 18px}
+/* loading: the ledger lies shut on the lit desk */
+html[data-screen=load] .sea{background:#08090a url(art/desk.webp) 62% 0/auto 68% no-repeat;--dim:linear-gradient(rgba(6,7,9,.05) 40%,#08090a 67%)}
+@media (min-aspect-ratio:1/1){html[data-screen=load] .sea{background:#08090a url(../../../apps/wheelhouse/H/foreman.webp) center/cover}}
+.gilt{border-block:3px double #d9ad5f;padding:10px 24px;color:#eecd8a}
+.gilt h1{font-family:FellSC;font-size:min(3rem,15vw);line-height:1.1}
+.gilt p{font-family:Fell;font-style:italic;font-size:1.25rem}
+.load progress{margin:28px 0 12px;background:#2b130c;border-radius:2px}
+.load progress::-webkit-progress-bar{background:#2b130c}
+.load progress::-webkit-progress-value{background:#b23a26}
+.load>p{color:#f1dfb6;font-family:Fell;font-size:1.25rem}
+@media (prefers-reduced-motion:no-preference){.catch .docket,.page{animation:settle .35s ease-out}@keyframes settle{from{opacity:0;translate:0 10px}}}
+</style>
+<div class="sea"></div>
+<div id="app"></div>
+<script src="data.js"></script>
+<script>
+const ST={Kept:'blue',Sent:'',Interview:'green',Closed:'grey',Offer:'green'};
+const book=(folio,body)=>`<main><div class="book"><div class="page"><div class="head"><button class="back">‹ Close</button><span>${folio}</span></div>${body}</div></div></main>`;
+const icon={jobs:'<path d="M6 4h11a1 1 0 0 1 1 1v15H8a2 2 0 0 1-2-2zM6 18a2 2 0 0 1 2-2h10M10 8h5"/>',chart:'<path d="M4 6l5-2 6 3 5-2v13l-5 2-6-3-5 2zM9 4v13M15 7v13"/>',log:'<path d="M5 5h14v15H5zM9 5v15M12 10h4M12 14h4"/>',cast:'<path d="M12 3v11a4 4 0 0 1-8 0l3 2M12 6h.01"/><circle cx="12" cy="3" r="1.4"/>'};
+const disc=(c,i,t,a='')=>`<button class="disc ${c}" ${a}><i><svg viewBox="0 0 24 24" aria-hidden="true">${icon[i]}</svg></i><span>${t}</span></button>`;
+const V={
+report:()=>book('Folio 27 · Cargo report',`
+  <h1>${D.role}</h1><p class="org">${D.company} · ${D.place}</p>
+  <div class="tally"><span class="stamp">${D.match}</span><span class="small">${D.closes}</span></div>
+  <p class="small" style="margin-top:8px">${D.covered}</p>
+  <h2><i>I.</i> Why you fit</h2>${D.fit.map(f=>`<div class="entry"><q>${f.fact}</q><small>They ask: “${f.ask}”</small></div>`).join('')}
+  <h2><i>II.</i> The gap</h2><p>${D.gap}</p><div class="entry"><q>${D.gapFact}</q><small>They ask: “${D.gapAsk}”</small></div>
+  <h2><i>III.</i> An angle for your letter</h2>${D.angle.map(p=>`<p>${p}</p>`).join('')}
+  <h2><i>IV.</i> The posting</h2>${D.posting.map(p=>`<p>${p}</p>`).join('')}
+  <div class="acts"><button class="seal">Keep it in the ledger</button><button class="plain">Let it go</button></div>
+  <div class="danger"><div class="first"><button class="strike" data-arm>Strike this entry out…</button></div>
+  <div class="second"><p>This removes the job and its letter for good.</p><div class="acts" style="margin:0"><button class="plain" data-disarm>Leave it be</button><button class="seal">Strike it out</button></div></div></div>`),
+log:()=>book('The logbook',`<h1>Entered so far</h1>
+  <ol class="log">${D.log.map((r,i)=>`<li><button><span class="n">${i+1}.</span><b>${r[0]}</b><span class="c">${r[1]}</span><span class="st"><span class="stamp ${ST[r[2]]}">${r[2]}</span>${r[3]}</span></button></li>`).join('')}</ol>
+  <p class="sums">Ten entered · three sent · one interview · one offer</p>`),
+empty:()=>book('The logbook',`<div class="empty"><h1>A clean page</h1><div class="blank" aria-hidden="true"></div><p>Nothing is entered yet. Haul up a catch and keep it, and it is written here.</p><button class="seal">Open the chart</button></div>`),
+chart:()=>book('The chart',`<h1>The Broken Coast</h1><div class="map" role="group" aria-label="Places"><svg viewBox="0 0 100 130" aria-hidden="true">${COAST}</svg>${D.places.map(p=>`<button class="pin" style="left:${p[1]}%;top:${p[2]}%" ${p[0]==='Wheelhouse'?'aria-current="location"':''}><span>${p[0]}</span></button>`).join('')}</div><p>You are at the Wheelhouse. Press a place to set course for it.</p>`),
+catch:()=>`<main class="catch"><div class="docket"><h1>${D.role}</h1><p class="org">${D.company}</p><p class="small">${D.place}</p><span class="stamp">Strong</span><p>Read it in full at the Wheelhouse.</p><div class="acts"><button class="seal">Haul aboard</button><button class="plain">Put it back</button></div></div></main>`,
+hud:()=>`<div class="hud">${disc('h-jobs','jobs','Jobs')}${disc('h-chart','chart','Chart')}<p class="h-place"><span>Bellwatch</span></p><div class="h-bottom">${disc('h-log','log','Logbook · 10','aria-label="Logbook, 10 kept"')}${disc('big h-cast','cast','Cast here')}</div></div>`,
+load:()=>`<main class="load"><div class="gilt"><h1>WaterLine</h1><p>The harbour master’s ledger</p></div><progress max="100" value="62" aria-label="Loading"></progress><p role="status">Turning to today’s page · 62%</p></main>`};
+document.getElementById('app').innerHTML=V[S]();
+</script>
+</html>

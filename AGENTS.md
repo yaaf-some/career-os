@@ -12,7 +12,7 @@ Work comes from [docs/studio/ROADMAP.md](docs/studio/ROADMAP.md) and runs as the
 
 | Working on | Read first | On demand |
 |---|---|---|
-| Live state | `docs/status.md` | `docs/studio/ROADMAP.md` |
+| Live state | `docs/status.md`, `docs/studio/HANDOFF.md` | `docs/studio/ROADMAP.md` |
 | Frontend (`apps/web/`) | `apps/web/CONTEXT.md` | `docs/ui-contract.md`, `docs/design/waterline-spec.md` |
 | WaterLine world | `apps/web/src/app/world/CONTEXT.md` | `docs/design/waterline-spec.md` |
 | API and crons (`apps/worker/`) | `apps/worker/CONTEXT.md` | `docs/architecture.md`, `docs/trust.md`, `docs/costs.md` |
@@ -32,6 +32,7 @@ Work comes from [docs/studio/ROADMAP.md](docs/studio/ROADMAP.md) and runs as the
 7. **Fail closed.** Missing auth config returns `503`; every route and asset verifies the Access JWT; writes require `X-CareerOS-Client: web`. This is the app's only defense, so a change that weakens it is a P0.
 8. **Stay portable.** Standard Web APIs, plain SQL, thin adapters around Cloudflare bindings, so the core can leave Cloudflare.
 9. **Keep docs true.** Update the local `CONTEXT.md`, `docs/status.md`, runbook or ADR in the same PR when behavior changes.
+10. **Leave a handoff after every task.** Before you report a task done or blocked, bring [docs/studio/HANDOFF.md](docs/studio/HANDOFF.md) up to date through the normal PR flow, so another agent (Codex, Antigravity, Claude Code) can start from it cold with the same goals and quality bar.
 
 ## Code Review Rules
 

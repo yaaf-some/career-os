@@ -8,6 +8,7 @@ import { HttpError } from '../lib/http';
 import type { RequirementInput } from '../scoring/adapter';
 import { factTags } from '../scoring/run';
 import type { FactKind, FactStatus, RoleFamily } from '../scoring/types';
+import { briefFor } from './brief';
 import { checkDraft, type DraftRecord } from './check';
 import { type ComposeInput, cleanPostingField, findBannedPhrase } from './compose';
 import { parseTemplate } from './template';
@@ -178,6 +179,11 @@ export async function composeInputFor(
   const settings = await loadSettings(db);
   const bank = await loadBank(db);
   const requirements = await loadRequirements(db, job.id);
+  const posting = await db
+    .prepare('SELECT jd_text AS text FROM jobs WHERE id = ?')
+    .bind(job.id)
+    .first<{ text: string | null }>();
+  const { point } = briefFor(posting?.text ?? null, requirements, bank, COVER_USES);
   // A baseline fact that has since been retired is skipped, not a reason to refuse every compose.
   const inBank = new Set(bank.map((f) => f.id));
   return {
@@ -187,6 +193,7 @@ export async function composeInputFor(
     job: { company: job.company, title: job.title },
     requirements,
     bank,
+    ...(point ? { lead: { quote: point.quote, factId: point.factId } } : {}),
     baselineFactIds: settings.baselineFactIds.filter((id) => inBank.has(id)),
     owner,
     bannedPhrases: settings.bannedPhrases,

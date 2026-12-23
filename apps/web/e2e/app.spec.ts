@@ -67,6 +67,21 @@ async function fps(page: Page) {
   return Number(/(\d+) fps/.exec(text)?.[1] ?? Number.NaN);
 }
 
+test('?measure runs every switch on one tap and offers p50 and p95 for each to copy', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?measure=quick');
+  if (!(await settle(page))) return;
+  const panel = page.getByRole('region', { name: 'Speed test', exact: true });
+  await panel.getByRole('button', { name: 'Start' }).click();
+  await expect(panel.getByRole('button', { name: 'Copy' })).toBeVisible({ timeout: SCENE_MS });
+  const report = panel.locator('pre');
+  for (const label of ['Everything on', 'Sea detail off', 'Cliffs off', 'Everything on again']) {
+    await expect(report).toContainText(`${label}: `);
+  }
+  // The scene is still being drawn once every part is back.
+  await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live');
+});
+
 test.describe('The Boat', () => {
   test('a sharp joystick turn carries momentum and release coasts to rest', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -352,6 +367,11 @@ test.describe('The Boat', () => {
     const chart = page.getByRole('dialog', { name: 'Your chart' });
     await expect(chart.getByRole('button', { name: 'Amber' })).toHaveAttribute('aria-pressed', 'true');
     await expect(chart.getByRole('button', { name: 'Add a job you found' })).toBeVisible();
+    // S9-15: every target on the chart is at least 44 pt.
+    for (const target of await chart.getByRole('button').all()) {
+      const box = await target.boundingBox();
+      expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    }
     expect(await smallTargets(page)).toEqual([]);
     expect(await axeViolations(page)).toEqual([]);
 
@@ -718,6 +738,30 @@ test.describe('The Boat with motion allowed', () => {
     await note.click();
     await expect(page.getByRole('dialog', { name: 'Your logbook' })).toBeVisible();
   });
+});
+
+test('the helm carries Jobs, Chart and Logbook, and "Cast here" beside a float', async ({ page }) => {
+  test.setTimeout(120_000);
+  // Sailing to a float and casting from the boat both need motion.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: SCENE_MS });
+  expect(await settle(page), 'the boat has to sail to a float').toBe(true);
+  // The sail to the float is paced by frames, and only the page's controls are read from here on.
+  await stopPainting(page);
+  await expect(page.getByRole('button', { name: 'Jobs', exact: true })).toHaveText('Jobs');
+  await expect(page.getByRole('button', { name: 'Open your chart' })).toHaveText('Chart');
+  await expect(page.getByRole('button', { name: /^Logbook/ })).toBeVisible();
+  expect(await smallTargets(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Cast at ripples with fish' }).first().press('Enter');
+  const ring = page.getByRole('dialog', { name: 'Fishing line' });
+  await expect(ring).toBeVisible({ timeout: SAIL_MS });
+  await ring.getByRole('button', { name: 'Hang back' }).click();
+  const cast = page.getByRole('button', { name: 'Cast here' });
+  await expect(cast).toBeVisible();
+  expect(await smallTargets(page)).toEqual([]);
+  await cast.click();
+  await expect(ring).toBeVisible();
 });
 
 test('a chart selection made while models load survives the first rendered frame', async ({ page }) => {

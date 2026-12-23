@@ -116,7 +116,7 @@ export function fitRows(fit: JobFit | null | undefined): { covered: StripItem[];
   const strip = fit.strip.filter((s) => s.coverage !== 'unknown');
   return {
     covered: strip.filter((s) => s.coverage === 'covered'),
-    gaps: strip.filter((s) => s.coverage === 'missing' || (s.coverage === 'stretch' && s.level === 'must')),
+    gaps: strip.filter((s) => s.coverage === 'missing' || (s.coverage !== 'covered' && s.level === 'must')),
   };
 }
 
@@ -129,6 +129,18 @@ export function fitWords(score: number | null | undefined): string {
   if (s >= HIGH_FIT) return 'a strong match';
   if (s >= 75) return 'a good match';
   return 'worth a look';
+}
+
+/**
+ * The words over a job's fit. The score can be high with nothing covered (it credits close and lab
+ * work, and gives half for what it cannot name), so then the words say what the bars say instead.
+ */
+export function fitLine(score: number | null | undefined, fit: JobFit | null | undefined): string {
+  const strip = fit?.strip ?? [];
+  if (strip.length === 0 || strip.some((s) => s.coverage === 'covered')) return fitWords(score);
+  return strip.some((s) => s.coverage === 'stretch' || s.coverage === 'close')
+    ? 'only partly matched so far'
+    : 'not matched yet';
 }
 
 /** The two facts written on a wet note: the first two skills your facts cover. */
