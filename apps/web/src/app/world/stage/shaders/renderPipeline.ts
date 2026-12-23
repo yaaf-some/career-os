@@ -44,7 +44,7 @@ import type { Backend } from '../engine/bridge';
  * - 4x desktop MSAA, single-sampled mobile MRT. WebGPU supports 1 or 4 samples.
  * - Zero full-res RGB neighbor ink taps (silhouettes rely on baked `aAo` + Fresnel rim)
  * - Half-res 4-mip selective HDR bloom (`resolutionScale = 0.5`) on the `emissive` target only
- * - Peripheral dread vignette + ACES Filmic + sRGB conversion BEFORE fallback-only `fxaa()` + OLED dithering
+ * - Peripheral dread vignette + ACES Filmic + sRGB conversion BEFORE `fxaa()` (only without MSAA) + OLED dithering
  * - `PCFShadowMap` (`1024x1024`).
  */
 
@@ -99,7 +99,6 @@ export function createBayRenderPipeline(
     typeof window !== 'undefined' &&
     (window.matchMedia?.('(pointer: coarse)').matches ||
       (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)));
-  const nativeSupersampled = isMobile && renderer.getPixelRatio() >= 1.5;
   const desiredSamples = resolveDesiredSamples(
     backend,
     isMobile,
@@ -136,11 +135,10 @@ export function createBayRenderPipeline(
       sceneColor.a,
     );
 
-    // Convert linear HDR -> tone-mapped sRGB; run FXAA strictly on non-MSAA low-DPI fallbacks
-    // so hardware MSAA (`samples > 0`) and Retina `2.0x` mobile stay crisp without FXAA smearing.
+    // Convert linear HDR -> tone-mapped sRGB, then FXAA wherever there is no hardware MSAA. A phone
+    // needs it too: it draws at 2x or less and is stretched to a 3x screen, so edges stair-step.
     const tonemapped = renderOutput(preAa, ACESFilmicToneMapping, SRGBColorSpace) as unknown as Node<'vec4'>;
-    const useFxaa = samples === 0 && !nativeSupersampled;
-    const antialiased = useFxaa ? (fxaa(tonemapped) as unknown as Node<'vec4'>) : tonemapped;
+    const antialiased = samples === 0 ? (fxaa(tonemapped) as unknown as Node<'vec4'>) : tonemapped;
 
     // Fine 1/255 screen-space OLED dithering applied once post-AA
     const ditherHash = fract(sin(dot(screenUV, vec2(12.9898, 78.233))).mul(43758.5453));
