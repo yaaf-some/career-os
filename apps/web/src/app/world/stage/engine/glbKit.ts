@@ -30,6 +30,8 @@ export type KitPart = {
   paint: Float32Array;
   ao: Float32Array;
   index: Uint32Array;
+  /** 1 on vertices of rock and beach pieces; set by `mergeKit`. */
+  stone?: Float32Array;
 };
 
 export type KitPiece = {
@@ -263,6 +265,9 @@ function parseContainer(glb: Uint8Array): { json: GltfJson; bin: Uint8Array } {
 
 type Builder = { pos: number[]; nrm: number[]; paint: number[]; ao: number[]; idx: number[] };
 
+/** Landscape pieces that are stone, with or without a kit prefix: never drawn as timber. */
+export const STONE_PIECE = /^(ls:)?(rock_|sea_stack|cliff_|shingle|beach_strip)/;
+
 type Primitive = GltfJson['meshes'][number]['primitives'][number];
 
 // Both material paths use the same transform, indexing and normalized colour decoding.
@@ -386,7 +391,7 @@ export function mergeKit(
   anchors: { key: string; at: [number, number, number] }[];
   triangles: number;
 } {
-  const acc: Record<string, Builder> = {};
+  const acc: Record<string, Builder & { stone: number[] }> = {};
   const anchors: { key: string; at: [number, number, number] }[] = [];
   let triangles = 0;
   for (const e of layout) {
@@ -405,7 +410,7 @@ export function mergeKit(
     triangles += piece.triangles;
     for (const [mat, part] of Object.entries(piece.parts)) {
       if (!part) continue;
-      if (!acc[mat]) acc[mat] = { pos: [], nrm: [], paint: [], ao: [], idx: [] };
+      if (!acc[mat]) acc[mat] = { pos: [], nrm: [], paint: [], ao: [], idx: [], stone: [] };
       const b = acc[mat];
       const base = b.pos.length / 3;
       const n = part.position.length / 3;
@@ -420,6 +425,8 @@ export function mergeKit(
       }
       for (const v of part.paint) b.paint.push(v);
       for (const v of part.ao) b.ao.push(v);
+      const stone = STONE_PIECE.test(e.piece) ? 1 : 0;
+      for (let k = 0; k < n; k++) b.stone.push(stone);
       for (const v of part.index) b.idx.push(base + v);
     }
   }
@@ -431,6 +438,7 @@ export function mergeKit(
       paint: Float32Array.from(b.paint),
       ao: Float32Array.from(b.ao),
       index: Uint32Array.from(b.idx),
+      stone: Float32Array.from(b.stone),
     };
   }
   return { parts, anchors, triangles };

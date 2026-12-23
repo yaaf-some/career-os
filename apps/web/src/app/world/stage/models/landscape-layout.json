@@ -14,6 +14,8 @@
       "lodPiece": "sea_stack_lod1",
       "lodDistance": 45
     },
+    "sea_stack_b": { "lodPiece": "sea_stack_b_lod1", "lodDistance": 45 },
+    "sea_stack_c": { "lodPiece": "sea_stack_c_lod1", "lodDistance": 45 },
     "cliff_face_a": {
       "lodPiece": "cliff_face_a_lod1",
       "lodDistance": 42
@@ -212,13 +214,13 @@
       "piece": "sea_stack",
       "at": [-17.23, 0, 31.55],
       "yaw": 2.3,
-      "scale": 1.35
+      "scale": 1.3
     },
     {
       "piece": "rock_b",
       "at": [-4.96, 0, -25.99],
       "yaw": 5.26,
-      "scale": 1.62
+      "scale": 1.15
     },
     {
       "piece": "rock_b",
@@ -228,21 +230,21 @@
     },
     {
       "piece": "rock_a",
-      "at": [-5.56, 0, -23.49],
+      "at": [-4.4, 0, -26.9],
       "yaw": 6.18,
-      "scale": 1.53
+      "scale": 1.05
     },
     {
       "piece": "rock_a",
-      "at": [-6.6, 0, -23.94],
+      "at": [-5.6, 0, -27.3],
       "yaw": 5.69,
       "scale": 1.08
     },
     {
       "piece": "rock_a",
-      "at": [-5.74, 0, -24.64],
+      "at": [-4.9, 0, -27.5],
       "yaw": 3.63,
-      "scale": 1.33
+      "scale": 0.95
     },
     {
       "piece": "marsh_tuft",
@@ -300,7 +302,7 @@
     },
     {
       "piece": "rock_a",
-      "at": [-6.01, 0, -24.16],
+      "at": [-3.9, 0, -26.3],
       "yaw": 0.08,
       "scale": 0.92
     },
@@ -377,10 +379,10 @@
       "scale": 1
     },
     {
-      "piece": "sea_stack",
+      "piece": "sea_stack_b",
       "at": [-36.41, 0, -28.52],
-      "yaw": 4.28,
-      "scale": 0.99
+      "yaw": 0.9,
+      "scale": 1.12
     },
     {
       "piece": "rock_a",
@@ -587,10 +589,10 @@
       "scale": 1.44
     },
     {
-      "piece": "sea_stack",
+      "piece": "sea_stack_c",
       "at": [32.65, 0, 4.29],
-      "yaw": 2.39,
-      "scale": 1.32
+      "yaw": 5.5,
+      "scale": 1.25
     },
     {
       "piece": "rock_b",
