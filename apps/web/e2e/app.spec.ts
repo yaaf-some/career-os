@@ -737,6 +737,8 @@ test.describe('The Boat with motion allowed', () => {
 
 test('the helm carries Jobs, Chart and Logbook, and "Cast here" beside a float', async ({ page }) => {
   test.setTimeout(120_000);
+  // Sailing to a float and casting from the boat both need motion.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: SCENE_MS });
   expect(await settle(page), 'the boat has to sail to a float').toBe(true);

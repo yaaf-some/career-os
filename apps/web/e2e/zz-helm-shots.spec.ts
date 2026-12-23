@@ -1,6 +1,6 @@
 // TEMPORARY: prints pictures of the sea buttons into the CI log. Removed before merge.
-import type { Page } from '@playwright/test';
-import { expect, overflowX, smallTargets, test } from './fixtures';
+import { expect, type Page, test } from '@playwright/test';
+import { overflowX, smallTargets } from './fixtures';
 
 const painting = (page: Page, on: boolean) =>
   page.evaluate((paint) => {
@@ -41,6 +41,8 @@ for (const size of ['phone', 'desk1440', 'desk1920'] as const) {
     test.setTimeout(240_000);
     if (size === 'desk1440') await page.setViewportSize({ width: 1440, height: 900 });
     if (size === 'desk1920') await page.setViewportSize({ width: 1920, height: 1080 });
+    // Playwright's own screenshot trips the CSP in WebKit, so this file skips the console fixture.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/');
     const main = page.locator('main.wl');
     await expect(main).toHaveAttribute('data-shown', 'live', { timeout: 90_000 });
