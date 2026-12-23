@@ -1227,7 +1227,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uCoralArrive.value = twilightMix * (CORAL_FROM_AFAR + (1 - CORAL_FROM_AFAR) * arrived);
     seaLife.update(
       s,
-      dayMix,
       swell,
       camera.position,
       Math.atan2(camera.position.x - pose.targetX, camera.position.z - pose.targetZ),
