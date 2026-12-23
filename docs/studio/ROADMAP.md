@@ -203,7 +203,7 @@ usual shots at 390 portrait, 1440 and 1920.
 | S9-07 | Make the costliest layer in S9-04 cheaper | cloud | S9-04 | todo | The same Mac run shows a lower p95 at the same render scale, with before and after shots that look the same |
 | S9-08 | Stop drawing the bay while a page or the Wheelhouse covers it | cloud | - | todo | A test counts no frames while covered and a clean picture within one frame of closing |
 | S9-09 | Full screen: a button on iPad and computers, and a one-time Home Screen tip on iPhone, where Safari allows no button | cloud | - | todo | Tests cover both paths and that the tip never returns once closed |
-| S9-10 | Three designs for the notes, menus and loading screen as things from this world, each shown on the report, logbook, chart, catch note, buttons and loading | cloud | - | todo | One comparison sheet at iPhone size; each design keeps 16 px text, 4.5:1 contrast, 44 pt targets and double-size text |
+| S9-10 | Three designs for the notes, menus and loading screen as things from this world, each shown on the report, logbook, chart, catch note, buttons and loading | cloud | - | done | One comparison sheet at iPhone size; each design keeps 16 px text, 4.5:1 contrast, 44 pt targets and double-size text |
 | S9-11 | ⚑ Pick the notes and menus design | owner | S9-10 | todo | The owner's pick is quoted here |
 | S9-12 | Build the shared paper, headings and buttons from the pick | cloud | S9-11 | todo | A page shows every piece at normal and double text size; axe finds no errors |
 | S9-13 | The job report in the new design, from the S4-01 fit, gap and letter angle | cloud | S9-12, S4-01 | todo | An e2e test reads a report, keeps it and lets it go, with no new model call |

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C · Slate and Brass</title>
+<link rel="stylesheet" href="base.css">
+<style>
+@font-face{font-family:Ale;src:url(fonts/alegreya-latin-400-normal.woff2)}
+@font-face{font-family:Ale;font-style:italic;src:url(fonts/alegreya-latin-400-italic.woff2)}
+@font-face{font-family:Ale;font-weight:700;src:url(fonts/alegreya-latin-700-normal.woff2)}
+@font-face{font-family:Cut;font-weight:700;src:url(fonts/alegreya-sc-latin-700-normal.woff2)}
+@font-face{font-family:Enamel;src:url(fonts/oswald-latin-500-normal.woff2)}
+@font-face{font-family:Chalk;src:url(fonts/gochi-hand-latin-400-normal.woff2)}
+:root{--chalk:#e6e1d2;--dust:#b9bdb4;--gold:#e8c27a}
+body{font-family:Ale,Georgia,serif;font-size:1.125rem;color:var(--chalk)}
+.sea{--dim:rgba(4,9,11,.78)}
+main.wall{padding:10px 8px 40px}
+.frame{position:relative;background:#6a4a2c url(art/wall.webp) center/cover;border-radius:6px;padding:11px;box-shadow:0 12px 32px #000d,inset 0 0 0 1px #ffffff1c}
+.slate{background:radial-gradient(70% 30% at 20% 12%,#ffffff0b,transparent),radial-gradient(60% 24% at 85% 55%,#ffffff09,transparent),radial-gradient(80% 26% at 30% 92%,#ffffff08,transparent),#182123;box-shadow:inset 0 0 26px #000c;padding:14px 16px 26px}
+.frame::before,.frame::after{content:'';position:absolute;top:-3px;width:30px;height:30px;background:radial-gradient(circle at 50% 50%,#3a2a0e 0 3px,#d6b269 4px,#8a6428 9px,transparent 10px),linear-gradient(135deg,#c9a45d,#6d4c1c);clip-path:polygon(0 0,100% 0,100% 34%,34% 34%,34% 100%,0 100%)}
+.frame::before{left:-3px}.frame::after{right:-3px;scale:-1 1}
+/* engraved brass */
+.brass{background:linear-gradient(105deg,#8d6a2e,#c8a25a 28%,#a98441 52%,#cfae68 74%,#8a6428);color:#1d1204;font-family:Cut;font-weight:700;text-shadow:0 1px 0 #f4dda380;border-radius:3px;box-shadow:inset 0 0 0 1px #f3dc9a88,inset 0 0 0 3px #6b4c1d88,0 3px 6px #000a}
+h2{font-size:1.1875rem;margin:28px -4px 12px;padding:6px 26px;position:relative;text-align:center}
+h2::before,h2::after{content:'';position:absolute;top:50%;translate:0 -50%;width:9px;height:9px;border-radius:50%;background:linear-gradient(45deg,#f0d79a 44%,#4a3410 45% 56%,#c9a45d 57%)}
+h2::before{left:8px}h2::after{right:8px}
+h1{font-family:Cut;font-weight:700;font-size:1.875rem;color:#f4eedd}
+.back{font-family:Cut;font-weight:700;color:var(--gold);text-align:left;margin-bottom:4px}
+.org{font-style:italic;color:var(--dust);font-size:1.25rem}
+p+p{margin-top:.8em}
+.chalk{font-family:Chalk;font-size:1.5rem;line-height:1.25;color:#f0d79c}
+/* enamel signs, chipped at the rim */
+.sign{display:inline-block;font-family:Enamel;text-transform:uppercase;letter-spacing:.07em;font-size:1rem;line-height:1.35;background:#6f2418;color:#f4ecd8;border:2px solid #efe6cf;outline:3px solid #6f2418;border-radius:3px;padding:2px 10px;margin:3px}
+.sign.teal{background:#1d4b4d;outline-color:#1d4b4d}.sign.green{background:#2b5030;outline-color:#2b5030}.sign.grey{background:#444c4d;outline-color:#444c4d}
+h1+.org+.sign,.big-sign{font-size:1.25rem;margin:14px 3px 8px}
+.entry{margin-top:12px;padding:10px 14px;background:#ffffff0a;border:1px solid #e6e1d230;border-radius:4px}
+.entry small{display:block;font-family:Chalk;font-size:1.3125rem;line-height:1.25;color:#f0d79c;margin-top:6px}
+.plate{padding:12px 16px;font-size:1.1875rem;min-height:56px}
+.iron{background:#10171899;border:2px solid #b89350;border-radius:4px;font-family:Cut;font-weight:700;color:#f0d79c;font-size:1.1875rem;padding:12px 16px}
+.acts{margin-top:30px}
+/* the guarded switch: a striped cover over the dangerous one */
+.danger{margin-top:40px}
+.danger .guard{width:100%;background:repeating-linear-gradient(135deg,#c99b3c 0 14px,#17100a 14px 28px);padding:6px;border-radius:5px}
+.danger .guard span{display:block;background:#17100a;color:#f0d79c;font-family:Enamel;text-transform:uppercase;letter-spacing:.07em;padding:10px}
+.danger .second{border:3px solid #c99b3c;border-radius:6px;padding:12px}
+.danger .second p{margin-bottom:14px}
+.red{background:#8a2517;color:#fff3e0;font-family:Enamel;text-transform:uppercase;letter-spacing:.07em;border:2px solid #efe6cf;outline:3px solid #8a2517;border-radius:4px;padding:10px}
+/* the duty board */
+.log li{border-bottom:1px solid #e6e1d22e}
+.log button{display:grid;grid-template-columns:2.75rem 1fr;gap:0 12px;text-align:left;width:100%;padding:12px 0}
+.log .n{grid-row:span 3;width:2.75rem;height:2.75rem;border-radius:50%;display:grid;place-items:center;font-size:1.125rem}
+.log b{font-size:1.1875rem}
+.log .c{font-style:italic;color:var(--dust)}
+.log .st{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px}
+.log .st em{font-style:normal;font-family:Chalk;font-size:1.3125rem;color:#f0d79c}
+.empty{text-align:center;padding:40px 0 16px}
+.empty .lamp{width:96px;height:192px;margin:0 auto 16px;background:url(art/lantern.webp) center/cover;-webkit-mask:radial-gradient(closest-side,#000 70%,transparent);mask:radial-gradient(closest-side,#000 70%,transparent)}
+.empty button{margin-top:20px}
+.map{margin:12px 0 16px;background:#101b1f;border:2px solid #b89350;outline:1px solid #b89350;outline-offset:3px}
+.map .land{fill:#b8935033;stroke:#d9b56c;stroke-width:.55}
+.map .route{stroke:#e6e1d2aa;stroke-width:.45;stroke-dasharray:.3 1.6;stroke-linecap:round}
+.pin{font-family:Cut;font-weight:700;font-size:1.0625rem;line-height:1.1;min-width:64px}
+.pin::before{content:'';width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9ad,#b08535 55%,#4a3410);margin:15px 0 3px}
+.pin span{background:#101b1fdd;padding:0 5px}
+.pin[aria-current]::before{box-shadow:0 0 0 4px #101b1f,0 0 0 6px #ffd27a,0 0 16px 6px #ffb347aa}
+.pin[aria-current] span{color:#ffd27a}
+.catch .frame{margin-bottom:4px}
+.catch .acts{margin-top:18px}
+/* round brass fittings */
+.port{display:flex;flex-direction:column;align-items:center;gap:6px}
+.port i{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#152023 57%,transparent 59%),conic-gradient(from 20deg,#8a6428,#e2c27c,#8a6428,#d7b36a,#7a561f,#e2c27c,#8a6428);box-shadow:0 5px 12px #000d}
+.port i svg{width:28px;height:28px;fill:none;stroke:#f3d998;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.port span{font-family:Enamel;text-transform:uppercase;letter-spacing:.07em;font-size:1rem;background:#10181aee;color:#f4ecd8;border:1px solid #b89350;border-radius:3px;padding:1px 9px}
+.port.big i{width:92px;height:92px}.port.big i svg{width:42px;height:42px}
+.h-place span{font-family:Cut;font-weight:700;font-size:1.5rem;padding:5px 24px;display:inline-block}
+/* loading: the tide gauge */
+html[data-screen=load] .sea{--sea:url(art/wall.webp);--dim:radial-gradient(70% 45% at 50% 40%,rgba(20,10,2,.25),rgba(3,6,7,.93))}
+.lamp-top{width:110px;height:220px;background:url(art/lantern.webp) center/cover;-webkit-mask:radial-gradient(closest-side,#000 65%,transparent);mask:radial-gradient(closest-side,#000 65%,transparent)}
+.load{justify-content:center}
+.gauge{width:min(100%,19rem)}
+.load h1{margin:4px 0 20px;font-size:min(2.5rem,13vw)}
+.load p{font-size:1.25rem;margin-top:18px}
+@media (prefers-reduced-motion:no-preference){.frame{animation:up .3s ease-out}@keyframes up{from{opacity:0;translate:0 10px}}}
+</style>
+<div class="sea"></div>
+<div id="app"></div>
+<script src="data.js"></script>
+<script>
+const ST={Kept:'teal',Sent:'',Interview:'green',Closed:'grey',Offer:'green'};
+const board=(b)=>`<main class="wall"><button class="back">‹ Back</button><div class="frame"><div class="slate">${b}</div></div></main>`;
+const h2=(t)=>`<h2 class="brass">${t}</h2>`;
+const icon={jobs:'<path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/>',chart:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2.2 4.8-4.8 2.2 2.2-4.8z"/>',log:'<path d="M5 5h14v15H5zM9 5v15M12 10h4M12 14h4"/>',cast:'<path d="M12 6v10a4 4 0 0 1-8 0l3 2"/><circle cx="12" cy="4" r="1.6"/>'};
+const port=(c,i,t,a='')=>`<button class="port ${c}" ${a}><i><svg viewBox="0 0 24 24" aria-hidden="true">${icon[i]}</svg></i><span>${t}</span></button>`;
+const ticks=Array.from({length:21},(_,i)=>{const a=(-135+i*13.5)*Math.PI/180,r=i%5?74:68;return `<path d="M${100+r*Math.sin(a)} ${100-r*Math.cos(a)}L${100+80*Math.sin(a)} ${100-80*Math.cos(a)}" stroke="#2a1c07" stroke-width="${i%5?1.2:2.6}"/>`}).join('');
+const gauge=`<svg class="gauge" viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6c885"/><stop offset=".45" stop-color="#8a6428"/><stop offset="1" stop-color="#c9a45d"/></linearGradient></defs>
+<circle cx="100" cy="100" r="99" fill="url(#g)"/><circle cx="100" cy="100" r="88" fill="#3a2a0e"/><circle cx="100" cy="100" r="85" fill="#d9d0b6"/><clipPath id="face"><circle cx="100" cy="100" r="85"/></clipPath>
+<path clip-path="url(#face)" fill="#2d5358" d="M10 ${185-170*.62}q22-9 45 0t45 0t45 0t45 0V190H10Z"/>
+<path clip-path="url(#face)" fill="none" stroke="#e6e1d2" stroke-width="1.5" d="M10 ${185-170*.62}q22-9 45 0t45 0t45 0t45 0"/>${ticks}
+<g transform="rotate(${-135+270*.62} 100 100)"><path d="M97 110L100 34L103 110Z" fill="#8a2517"/></g><circle cx="100" cy="100" r="8" fill="url(#g)"/>
+<rect x="72" y="134" width="56" height="24" rx="3" fill="url(#g)"/><text x="100" y="151" text-anchor="middle" font-family="Cut" font-weight="700" font-size="16" fill="#1d1204">Tide</text></svg>`;
+const V={
+report:()=>board(`<h1>${D.role}</h1><p class="org">${D.company} · ${D.place}</p><span class="sign">${D.match}</span><p>${D.covered}</p><p class="chalk">${D.closes}</p>
+  ${h2('Why you fit')}${D.fit.map(f=>`<div class="entry"><p>${f.fact}</p><small>They ask: “${f.ask}”</small></div>`).join('')}
+  ${h2('The gap')}<p>${D.gap}</p><div class="entry"><p>${D.gapFact}</p><small>They ask: “${D.gapAsk}”</small></div>
+  ${h2('An angle for your letter')}${D.angle.map(p=>`<p>${p}</p>`).join('')}
+  ${h2('The posting')}${D.posting.map(p=>`<p>${p}</p>`).join('')}
+  <div class="acts"><button class="plate brass">Keep it</button><button class="iron">Let it go</button></div>
+  <div class="danger"><div class="first"><button class="guard" data-arm><span>Lift the guard to delete</span></button></div>
+  <div class="second"><p>This deletes the job and its letter for good.</p><div class="acts" style="margin:0"><button class="iron" data-disarm>Close the guard</button><button class="red">Delete for good</button></div></div></div>`),
+log:()=>board(`<h1>Harbour board</h1><p class="chalk">ten vessels on the books</p><ol class="log">${D.log.map((r,i)=>`<li><button><span class="n brass">${i+1}</span><b>${r[0]}</b><span class="c">${r[1]}</span><span class="st"><span class="sign ${ST[r[2]]}">${r[2]}</span><em>${r[3]}</em></span></button></li>`).join('')}</ol>`),
+empty:()=>board(`<div class="empty"><div class="lamp" aria-hidden="true"></div><h1>The board is bare</h1><p>Nothing is chalked up yet. Haul up a catch and keep it.</p><button class="plate brass">Open the chart</button></div>`),
+chart:()=>board(`<h1>The Broken Coast</h1><div class="map" role="group" aria-label="Places"><svg viewBox="0 0 100 130" aria-hidden="true">${COAST}</svg>${D.places.map(p=>`<button class="pin" style="left:${p[1]}%;top:${p[2]}%" ${p[0]==='Wheelhouse'?'aria-current="location"':''}><span>${p[0]}</span></button>`).join('')}</div><p class="chalk">the lit lamp is you. press a place to set course.</p>`),
+catch:()=>`<main class="catch"><div class="frame"><div class="slate"><span class="sign big-sign">Strong catch</span><h1>${D.role}</h1><p class="org">${D.company}<br>${D.place}</p><p class="chalk">read it in full at home</p><div class="acts"><button class="plate brass">Haul aboard</button><button class="iron">Put it back</button></div></div></div></main>`,
+hud:()=>`<div class="hud">${port('h-jobs','jobs','Jobs')}${port('h-chart','chart','Chart')}<p class="h-place"><span class="brass">Bellwatch</span></p><div class="h-bottom">${port('h-log','log','Logbook · 10','aria-label="Logbook, 10 kept"')}${port('big h-cast','cast','Cast here')}</div></div>`,
+load:()=>`<main class="load"><div class="lamp-top" aria-hidden="true"></div><h1>WaterLine</h1>${gauge}<progress class="vh" max="100" value="62" aria-label="Loading"></progress><p role="status">The tide is coming in · 62%</p></main>`};
+document.getElementById('app').innerHTML=V[S]();
+</script>
+</html>
