@@ -76,7 +76,7 @@ export async function loadPois(): Promise<BuiltPoi[]> {
 }
 
 /** Where the hall's lantern hangs, in the hall's own axes (cannery.studio.mjs). */
-const LAMP = { x: 0, y: 0.64, z: 0.2 };
+const LAMP = { x: 0, y: 0.59, z: 0.2 };
 
 /** The roofed space of a place and the lamp in it, if it has one: the cannery's open packing hall. */
 export function poiRoom(id: PoiId) {

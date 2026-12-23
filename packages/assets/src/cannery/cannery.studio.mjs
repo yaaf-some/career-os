@@ -13,7 +13,7 @@ import { PAL, Piece } from '../../studio/kit.mjs';
 const PI = Math.PI;
 // weathered boards: silvered, salt-bleached, damp and rot-dark
 const PLANK = [0x6e6458, 0x7d7568, 0x584a3e, 0x66594a, 0x4a3c32];
-const PALE = [0x9a907c, 0x877d6b, 0xa39a86, 0x756b5a]; // old limewash on the inside, readable in shade
+const PALE = [0x8a806d, 0x877d6b, 0x8d836f, 0x756b5a]; // old limewash on the inside, readable in shade
 const TIN = [0x5b5450, 0x6e2f20, 0x4a5250, 0x7a4630, 0x66605a]; // rusting sheet
 const GAP = 0.014;
 
@@ -28,7 +28,10 @@ const EAVE = 0.1;
  * the wall's height there; `holes` are [u0, u1, z0, z1] openings; `gone` boards are missing outright
  * and `broken` ones snapped off short.
  */
-function boards(p, { from, to, at, size, top, holes = [], gone = [], broken = [], colors = PLANK }) {
+function boards(
+  p,
+  { from, to, at, size, top, holes = [], gone = [], broken = [], colors = PLANK, gap = GAP },
+) {
   let u = from;
   for (let i = 0; u < to - 0.02; i++) {
     const w = Math.min(p.uniform(0.09, 0.17), to - u);
@@ -47,7 +50,7 @@ function boards(p, { from, to, at, size, top, holes = [], gone = [], broken = []
     }
     const color = colors[Math.floor(p.uniform(0, colors.length))];
     if (!gone.includes(i))
-      for (const [a, b] of spans) p.box(color, at(mid, (a + b) / 2), size(w - GAP, b - a), { jit: 0.14 });
+      for (const [a, b] of spans) p.box(color, at(mid, (a + b) / 2), size(w - gap, b - a), { jit: 0.14 });
     u += w;
   }
 }
@@ -87,16 +90,15 @@ export default function build() {
       gone: [1, 15],
       broken: [13],
     });
-    // back: pale inside boards, with two gaps the sky shows through
+    // back: pale inside boards, whole, so nothing bright shows behind the lamp and bench
     boards(p, {
       from: -W / 2,
       to: W / 2,
       at: (u, z) => [u, D / 2, z],
       size: (w, h) => [w, 0.045, h],
       top: () => WALL,
-      gone: [5, 12],
-      broken: [6],
       colors: PALE,
+      gap: -0.004,
     });
     for (const sx of [-1, 1]) {
       boards(p, {
@@ -295,11 +297,17 @@ export default function build() {
     // the one lamp: a storm lantern on an arm off the rail, low over the bench where the doorway
     // shows it. LAMP in shaders/poiGlb.ts is this spot; the game pools its light there per pixel.
     p.box(PAL.iron, [0, -0.13, 0.89], [0.03, 0.18, 0.03], { jit: 0.02 });
-    p.lantern([0, -0.2, 0.64], 0.17, true, 0.09);
-    p.box(PAL.iron, [0, -0.263, 0.64], [0.13, 0.008, 0.014], { jit: 0 });
+    p.lantern([0, -0.2, 0.59], 0.17, true, 0.13);
+    // a chain from the cap up over the arm: links broad enough to see, turned one across the next
+    for (let i = 0; i < 5; i++)
+      p.box(PAL.brass, [0, -0.2, 0.74 + i * 0.033], i % 2 ? [0.028, 0.06, 0.038] : [0.06, 0.028, 0.038], {
+        jit: 0.04,
+      });
+    p.box(PAL.iron, [0, -0.2, 0.9], [0.06, 0.05, 0.04], { jit: 0.02 });
+    p.box(PAL.iron, [0, -0.263, 0.59], [0.13, 0.008, 0.014], { jit: 0 });
     for (const dx of [-0.062, 0.062])
       for (const dy of [-0.062, 0.062])
-        p.box(PAL.iron, [dx, -0.2 + dy, 0.64], [0.014, 0.014, 0.21], { jit: 0 });
+        p.box(PAL.iron, [dx, -0.2 + dy, 0.59], [0.014, 0.014, 0.21], { jit: 0 });
   }
 
   // --- The office: a small lean-to shack, windows boarded up ------------------------------------
