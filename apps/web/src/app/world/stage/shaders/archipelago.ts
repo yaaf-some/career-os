@@ -930,7 +930,7 @@ export function createArchipelago(
     );
   const shoreWinMat = makeWindowMat(
     uShoreLit,
-    vec3(0.022, 0.028, 0.034).add(vec3(0.07, 0.09, 0.1).mul(sheen.mul(sheen))),
+    vec3(0.03, 0.038, 0.046).add(vec3(0.1, 0.128, 0.142).mul(sheen.mul(sheen))),
   );
   const offWinMat = makeWindowMat(uOfficeLit);
 

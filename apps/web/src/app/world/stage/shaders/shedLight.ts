@@ -5,8 +5,27 @@ import type { KitPlacement } from '../engine/glbKit';
 /** The open sheds, in the studio's own units (see millhaven.studio.mjs): width, depth, eaves, arch
  * radius and where the lamps hang along the back wall. */
 const SHEDS = {
-  netshed: { w: 1.8, d: 1.5, wall: 0.72, r: 0.9, lamps: [0.15] },
-  boatshed: { w: 2.2, d: 2.0, wall: 0.85, r: 1.1, lamps: [-0.45, 0.5] },
+  netshed: {
+    w: 1.8,
+    d: 1.5,
+    wall: 0.72,
+    r: 0.9,
+    // the lamp, and a weaker spill on the left so the whole opening reads as one room
+    lamps: [
+      [0.15, 1],
+      [-0.5, 0.6],
+    ],
+  },
+  boatshed: {
+    w: 2.2,
+    d: 2.0,
+    wall: 0.85,
+    r: 1.1,
+    lamps: [
+      [-0.45, 1],
+      [0.5, 1],
+    ],
+  },
 } as const;
 
 /**
@@ -39,14 +58,14 @@ export function shedLight(pieces: readonly KitPlacement[], origin: { x: number; 
       .mul(step(float(0), y))
       .mul(under);
     const back = inside.mul(step(z, float(shed.d / 2 - 0.45)));
-    for (const lx of shed.lamps) {
+    for (const [lx, strength] of shed.lamps) {
       const lamp = vec3(
         x.sub(lx),
         y.sub(shed.wall * 0.82 - 0.14).mul(1.25),
         z.add(shed.d / 2 - 0.22).mul(0.6),
       );
       const fall = max(float(1).sub(length(lamp).div(1.15)), float(0));
-      pool = pool.add(fall.mul(fall).mul(back));
+      pool = pool.add(fall.mul(fall).mul(back).mul(strength));
     }
     room = max(room, back);
     front = max(front, inside.mul(step(float(shed.d / 2 - 0.45), z)));

@@ -28,6 +28,8 @@ export type LampPlace = {
   gain?: number;
   /** The most of the night its lamps ever take: dark water and fog can make full night glare. */
   ceiling?: number;
+  /** Lit openings that are no window: they throw a column too, once the place has lamps in it. */
+  openings?: readonly LampEmitter[];
 };
 
 const island = (id: string) => {
@@ -42,7 +44,19 @@ export const LAMP_PLACES: readonly LampPlace[] = [
   // The Netters' Camp on its stilts (models/outposts-layout.json).
   { id: 'bell-marsh', x: -21, z: 5.2, radius: 4, apron: 4, gain: 1.15, ceiling: 0.3 },
   { id: 'bellwatch', x: SETTINGS_TOWN.x, z: SETTINGS_TOWN.z, radius: 6, apron: 4.5, gain: 0.6 },
-  { id: 'millhaven', x: CONTENT_TOWN.x, z: CONTENT_TOWN.z, radius: 7.5, apron: 5.5, gain: 0.6 },
+  {
+    id: 'millhaven',
+    x: CONTENT_TOWN.x,
+    z: CONTENT_TOWN.z,
+    radius: 7.5,
+    apron: 5.5,
+    gain: 0.6,
+    // the lamp-lit wall of the boatyard shed, either side of the hull
+    openings: [
+      { x: CONTENT_TOWN.x + 1.05, y: 1, z: CONTENT_TOWN.z + 2.9, area: 0.2 },
+      { x: CONTENT_TOWN.x + 2.15, y: 0.9, z: CONTENT_TOWN.z + 2.9, area: 0.12 },
+    ],
+  },
 ];
 
 /** Columns drawn at once per place: each costs every water pixel near it a little. */
@@ -64,6 +78,14 @@ function toShore(x: number, z: number, outX: number, outZ: number): number {
   let d = 0;
   while (d < 5 && islandSdf(x + outX * d, z + outZ * d) < 0) d += 0.25;
   return d;
+}
+
+/** The emitters, plus the lit openings of every place that has a lamp among them. */
+export function withOpenings(emitters: readonly LampEmitter[]): LampEmitter[] {
+  const open = LAMP_PLACES.filter((p) =>
+    emitters.some((e) => Math.hypot(e.x - p.x, e.z - p.z) <= p.radius),
+  ).flatMap((p) => p.openings ?? []);
+  return [...emitters, ...open];
 }
 
 type Cluster = { x: number; y: number; z: number; area: number };
