@@ -764,6 +764,7 @@ export function createArchipelago(
   const fallSpray = fallMist(uTime, uDay, brushTex);
   trackGeo(fallSpray.mesh.geometry);
   trackMat(fallSpray.material);
+  fallSpray.mesh.userData.measure = 'cliffs';
   scene.add(fallSpray.mesh);
 
   const islandMeshes = new Map<string, Mesh>();
@@ -771,6 +772,7 @@ export function createArchipelago(
     const islandMesh = new Mesh(trackGeo(buildSculptedIslandGeometry(isl)), cliffMat);
     islandMesh.castShadow = true;
     islandMesh.receiveShadow = true;
+    islandMesh.userData.measure = 'cliffs';
     scene.add(islandMesh);
     islandMeshes.set(isl.id, islandMesh);
   }
@@ -779,6 +781,7 @@ export function createArchipelago(
   const lips: Lip[] = [];
   const coveRingMesh = new Mesh(trackGeo(buildCoveCliffRingGeometry(rimPines, lips)), cliffMat);
   coveRingMesh.receiveShadow = true;
+  coveRingMesh.userData.measure = 'cliffs';
   scene.add(coveRingMesh);
 
   // Bell Marsh: overhanging ledges with pines, and moss drapes off them, the wall's lips and the mound.
@@ -847,6 +850,7 @@ export function createArchipelago(
   });
   pineInstances.instanceMatrix.needsUpdate = true;
   pineInstances.castShadow = true;
+  pineInstances.userData.measure = 'cliffs';
   scene.add(pineInstances);
   // The studio-built pine replaces the generated tree once it loads; the generated one is the fallback.
   let pinesGone = false;
@@ -1398,6 +1402,7 @@ export function createArchipelago(
       body.geometry = level.paint;
       glow.geometry = level.glow;
     });
+    group.userData.measure = 'far';
     scene.add(group);
     late.groups.push(group);
     late.geos.push(...geometries);
@@ -1429,6 +1434,7 @@ export function createArchipelago(
       for (const mesh of meshes) {
         const group = new Group();
         group.add(mesh);
+        group.userData.measure = 'cliffs';
         scene.add(group);
         late.groups.push(group);
         late.geos.push(mesh.geometry);
@@ -1458,6 +1464,7 @@ export function createArchipelago(
       registerKitMesh(collision, group);
       lodUpdaters.push(updateLandscapeLod);
       if (lastCam) updateLandscapeLod(lastCam);
+      group.userData.measure = 'cliffs';
       scene.add(group);
       late.groups.push(group);
       late.geos.push(...geos);
@@ -1507,6 +1514,7 @@ export function createArchipelago(
       const { group, geos } = buildKitGroup(plan, { paint: placePaint, glow: kitWinMat });
       lightKitPlace(group, { panes: 0.65, level: 1 }, bakeSpill);
       registerKitMesh(collision, group);
+      group.userData.measure = 'far';
       scene.add(group);
       late.groups.push(group);
       late.geos.push(...geos);
@@ -1526,6 +1534,7 @@ export function createArchipelago(
         lightKitPlace(group, landmark.light, bakeSpill, hall);
         registerKitMesh(collision, group);
         group.name = `poi:${landmark.id}`;
+        group.userData.measure = 'far';
         scene.add(group);
         late.groups.push(group);
         late.geos.push(...geos);

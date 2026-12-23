@@ -258,6 +258,8 @@ export function createSkyAndBeam(
 
   let cloudPhase = 0;
 
+  for (const part of [skyDome, stars, moonMesh, sunMesh]) part.userData.measure = 'sky';
+
   return {
     skyDome,
     stars,
