@@ -21,10 +21,11 @@ const ALL_BYTES: Record<PoiKitPrefix, Uint8Array> = {
   lw: glb('lw'),
   ss: glb('ss'),
   ls: glb('ls'),
+  cn: glb('cn'),
 };
 
 describe('kit-built archipelago POIs', () => {
-  it('build from existing kit pieces alone and fit the iPhone town budget', async () => {
+  it('build from kit pieces and fit the iPhone town budget', async () => {
     for (const landmark of POI_LANDMARKS) {
       const built = await buildPoi(landmark.id as PoiId, ALL_BYTES);
       expect(checkKitBudget(built.plan), landmark.id).toEqual([]);

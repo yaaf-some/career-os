@@ -47,6 +47,8 @@ export function collectLampEmitters(root: Object3D, glow: ReadonlySet<Material>)
     const index = o.geometry.index;
     const corners = index ? index.count : at.count;
     const count = o instanceof InstancedMesh ? o.count : 1;
+    // a dark pane on a lit material throws nothing
+    const lit = o.geometry.getAttribute('aLit');
     for (let n = 0; n < count; n++) {
       world.copy(o.matrixWorld);
       if (o instanceof InstancedMesh) {
@@ -54,6 +56,7 @@ export function collectLampEmitters(root: Object3D, glow: ReadonlySet<Material>)
         world.multiply(instance);
       }
       for (let i = 0; i + 2 < corners; i += 3) {
+        if (lit && lit.getX(index ? index.getX(i) : i) <= 0) continue;
         for (const [k, v] of [a, b, c].entries())
           v.fromBufferAttribute(at, index ? index.getX(i + k) : i + k).applyMatrix4(world);
         const x = (a.x + b.x + c.x) / 3;

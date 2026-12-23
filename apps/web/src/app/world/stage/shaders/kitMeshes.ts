@@ -12,6 +12,7 @@ import {
 } from 'three/webgpu';
 import type { KitPart } from '../engine/glbKit';
 import type { KitPlan } from '../engine/kitWorld';
+import { burningCorners, type PaneLight, paneLook } from '../engine/paneLook';
 
 function geometry(part: KitPart): BufferGeometry {
   const g = new BufferGeometry();
@@ -168,4 +169,59 @@ export function buildKitGroup(plan: KitPlan, mats: KitMaterials): KitGroup {
   };
 
   return { group, geos, updateLod };
+}
+
+/** A roofed space in world terms: centred at (x, z), turned by `yaw`, from `y` up to `y + height`. */
+export type KitRoom = {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  halfWidth: number;
+  halfDepth: number;
+  height: number;
+};
+
+/**
+ * Attributes for a lit kit place: `aPane` and `aLit` on its glass (which windows burn tonight), and
+ * on its painted walls `aSpill` (light from what burns, baked by `bake`) and `aRoom` (inside `room`,
+ * which gets a little cool sky so an open hall never reads as a black hole).
+ */
+export function lightKitPlace(
+  group: Group,
+  light: PaneLight,
+  bake: (paint: BufferGeometry, glow: BufferGeometry, reach: number) => void,
+  room?: KitRoom,
+): void {
+  const meshes = group.children.filter((o): o is Mesh => o instanceof Mesh);
+  const burning: number[] = [];
+  for (const mesh of meshes.filter((m) => m.name.endsWith(':glow'))) {
+    const position = mesh.geometry.getAttribute('position').array as Float32Array;
+    const index = mesh.geometry.index?.array as Uint32Array;
+    const { pane, lit } = paneLook(position, index, light);
+    mesh.geometry.setAttribute('aPane', new BufferAttribute(pane, 2));
+    mesh.geometry.setAttribute('aLit', new BufferAttribute(lit, 1));
+    for (const v of burningCorners(position, index, lit)) burning.push(v);
+  }
+  const lamps = new BufferGeometry();
+  lamps.setAttribute('position', new BufferAttribute(new Float32Array(burning), 3));
+  for (const mesh of meshes.filter((m) => !m.name.endsWith(':glow'))) {
+    bake(mesh.geometry, lamps, 0.8);
+    const at = mesh.geometry.getAttribute('position');
+    const inside = new Float32Array(at.count);
+    if (room) {
+      const cos = Math.cos(room.yaw);
+      const sin = Math.sin(room.yaw);
+      for (let i = 0; i < at.count; i++) {
+        const dx = at.getX(i) - room.x;
+        const dz = at.getZ(i) - room.z;
+        const up = at.getY(i) - room.y;
+        const across = dx * cos - dz * sin;
+        const deep = dx * sin + dz * cos;
+        const within = Math.abs(across) < room.halfWidth && Math.abs(deep) < room.halfDepth;
+        if (within && up > -0.05 && up < room.height) inside[i] = 1;
+      }
+    }
+    mesh.geometry.setAttribute('aRoom', new BufferAttribute(inside, 1));
+  }
 }

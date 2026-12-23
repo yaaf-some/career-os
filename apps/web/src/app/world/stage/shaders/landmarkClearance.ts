@@ -170,9 +170,9 @@ export async function checkPoiClearance(bytes: Record<PoiKitPrefix, Uint8Array>)
 }
 
 const GROUND_PREFIX =
-  /^(bw:stilts_|mh:pier|mh:footing|mh:pontoon|lw:footing|lw:landing|ls:cliff_|ls:sea_stack|ls:beach_strip|ls:rock_|ls:shingle)/;
+  /^(bw:stilts_|mh:pier|mh:footing|mh:pontoon|mh:float|lw:footing|lw:landing|ls:cliff_|ls:sea_stack|ls:beach_strip|ls:rock_|ls:shingle)/;
 const DECK_SUPPORTED_PREFIX =
-  /^(bw:house_|bw:berth_props|bw:gallery_rail|mh:boatshed|mh:workshop|mh:house_|mh:stack|mh:awning|mh:crane|mh:crates|mh:barrels|mh:lamp|lw:keeper|lw:path|ss:return_wall)/;
+  /^(bw:house_|bw:berth_props|bw:gallery_rail|mh:boatshed|mh:workshop|mh:house_|mh:stack|mh:awning|mh:crane|mh:crates|mh:barrels|mh:lamp|cn:|lw:keeper|lw:path|ss:return_wall)/;
 
 /** Verifies every POI foundation touches the waterline and deck-supported pieces sit on decks. */
 export async function checkPoiSeating(bytes: Record<PoiKitPrefix, Uint8Array>) {
