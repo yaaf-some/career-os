@@ -1,4 +1,4 @@
-"""Bell Marsh cliff kit (concept board C): moss drapes, an overhanging ledge and three column crags.
+"""Bell Marsh cliff kit (concept board C): two hanging moss drapes and one overhanging rock ledge.
 
 Low poly, vertex colour only. The game instances them on the western cliffs.
 Blender axes: +Z up, -Y toward the viewer (glTF +Z after export). Game units.
@@ -6,11 +6,8 @@ Blender axes: +Z up, -Y toward the viewer (glTF +Z after export). Game units.
 drape_*  origin at the top centre; hangs 1 down, 1 wide. Colours are the paint.
 ledge    origin where it meets the wall; 2 wide, juts 1 out, about 0.8 deep.
          Colours are data for the cliff shader: red = baked occlusion, green = moss cover.
-crag_*   origin at the middle of its foot; 2 wide, 1 tall, columns leaning on the cliff behind.
-         Same colour data as the ledge.
 """
 
-import math
 import random
 import sys
 
@@ -122,88 +119,12 @@ def ledge():
     emit("ledge", tris)
 
 
-def column(rng, tris, x, y, radius, height, sides, lean, slant):
-    """The sea rocks' basalt column (landscape.studio.mjs): uneven sides, a slanted broken top."""
-    turn = rng.uniform(0.0, 1.2)
-    corners = [
-        (turn + math.tau * (i + rng.uniform(-0.2, 0.2)) / sides, radius * rng.uniform(0.8, 1.18))
-        for i in range(sides)
-    ]
-    # the break falls toward the bay (-Y), a little to either side
-    fall = (rng.uniform(-0.7, 0.7), -1.0)
-    norm = math.hypot(*fall)
-    fx, fy = fall[0] / norm, fall[1] / norm
-    tilt = math.tan(math.radians(slant))
-    # the module is stretched 3 to 5 times taller than wide in the game, so widths stay generous here
-    squash = 0.3
-
-    def ring(level, scale, broken):
-        out = []
-        for a, r in corners:
-            dx, dy = math.cos(a) * r * scale, math.sin(a) * r * scale
-            z = level
-            if broken:
-                z -= (dx * fx + dy * fy) * tilt * squash
-            out.append((x + dx + lean * level, y + dy, z))
-        return out
-
-    joint = height * rng.uniform(0.45, 0.75)
-    rings = [
-        ring(-0.12, 1.1, False),
-        ring(joint, 0.98, False),
-        ring(joint + 0.012, rng.uniform(0.86, 0.94), False),
-        ring(height, 0.86, True),
-    ]
-    tone = rng.uniform(0.62, 1.0)
-    light = (0.42, 0.78, 0.6, 1.0)
-    for i in range(sides):
-        j = (i + 1) % sides
-        face = tone * rng.uniform(0.78, 1.12)
-        for row in range(len(rings) - 1):
-            lo, hi = rings[row], rings[row + 1]
-            ca = (min(1.0, face * light[row]), 0.0, 0.0)
-            cb = (min(1.0, face * light[row + 1]), 0.0, 0.0)
-            tris.append([(lo[i], ca), (lo[j], ca), (hi[j], cb)])
-            tris.append([(lo[i], ca), (hi[j], cb), (hi[i], cb)])
-    top = rings[-1]
-    centre = tuple(sum(v[k] for v in top) / sides for k in range(3))
-    turf = rng.uniform(0.15, 0.9)
-    for i in range(sides):
-        j = (i + 1) % sides
-        cap = (min(1.0, tone * 1.1), turf, 0.0)
-        tris.append([(centre, cap), (top[i], cap), (top[j], cap)])
-
-
-def crag(name, seed):
-    """Tall columns at the back, stepping down to stubs at the front."""
-    rng = random.Random(seed)
-    tris = []
-    rows = (
-        # depth (+Y is into the cliff), count, lowest and highest top, radius
-        (0.3, 5, 0.7, 1.0, 0.25),
-        (0.0, 4, 0.42, 0.72, 0.23),
-        (-0.3, 4, 0.1, 0.34, 0.2),
-    )
-    for depth, count, low, high, radius in rows:
-        for i in range(count):
-            x = -0.95 + 1.9 * (i + rng.uniform(0.25, 0.75)) / count
-            column(
-                rng, tris, x, depth + rng.uniform(-0.08, 0.08), radius * rng.uniform(0.8, 1.2),
-                rng.uniform(low, high), rng.choice((5, 5, 6, 7)), rng.uniform(-0.07, 0.07),
-                rng.uniform(24.0, 36.0),
-            )
-    emit(name, tris)
-
-
 def main():
     out = sys.argv[sys.argv.index("--") + 1]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     drape("drape_a", 11, 11, 0.07)
     drape("drape_b", 23, 9, -0.11)
     ledge()
-    crag("crag_a", 41)
-    crag("crag_b", 57)
-    crag("crag_c", 73)
     bpy.ops.export_scene.gltf(
         filepath=out,
         export_format="GLB",
