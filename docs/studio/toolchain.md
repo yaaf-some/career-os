@@ -82,7 +82,7 @@ Godot web also needs `'wasm-unsafe-eval'`, so the CSP change above serves both e
 | PBR textures from paintings | hand work in Blender | Comfy Tatami (Apache-2.0) | Benchmark | One image to base colour, normal, height, roughness and AO; runs in ComfyUI on the Mac. | [Comfy blog](https://blog.comfy.org/p/comfy-tatami-open-weight-pbr-material) |
 | Image to 3D | Blender by hand | TRELLIS.2 (MIT) | Watch | Best open model, but needs a 24 GB NVIDIA GPU; nothing comparable runs on the Mac. Hunyuan3D licence excludes some regions. | [3D generation timeline](https://app.cinevva.com/guides/ai-3d-model-generation-timeline-2026) |
 | Motion and video | Kling | Keep Kling | Adopt | Open video models (Wan 2.2, LTX-2.5) need 24–32 GB NVIDIA. | [LTX overview](https://ltx.io/blog/best-open-source-video-generation-models) |
-| Blender automation | Blender 5.3 + Baku | Blender Lab MCP server add-on | Benchmark | Lets an agent drive Blender directly; it runs model-written code without safeguards, so use it on a copy of the scene. Install only with the owner's yes. | [blender.org](https://www.blender.org/?p=96198) |
+| Blender automation | Blender 5.3 + Baku | Plain `blender -b` renders (`pnpm assets preview`) | Adopt | The Blender Lab MCP add-on was trialled in a cloud session on 2026-12-23 and not adopted: its screenshot tools returned black on a virtual display, and rendering after each step in background Blender gave the same benefit with no open port and no unguarded server. | [blender.org](https://www.blender.org/lab/mcp-server/) |
 | Background removal | rembg | Keep rembg | Adopt | Free, local, good enough. | — |
 
 ## Cloudflare (free plan)

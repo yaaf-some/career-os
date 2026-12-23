@@ -38,6 +38,9 @@ const HELP = `usage: pnpm assets <command>
                                     -> optimized export, manifest updated
   upload [<id>]                     push staged masters and big exports to R2 (needs \`cf login\`)
   fetch <id>                        pull an asset's masters from R2 into .work/r2/
+  preview <id|file.glb> [--piece <glob,...>] [--before <git ref|file.glb>] [--whole] [--size <px>]
+                                    day and dusk pictures of a model (needs Blender); with --before,
+                                    old above new
   sync                              copy repo exports to the apps that load them
   verify                            check manifest, files and consumers agree (CI runs this)
 `;
@@ -143,6 +146,46 @@ function resolveSource(manifest, id, asset) {
   return local;
 }
 
+/** A registered asset's export, or a GLB file; `ref` reads the export as it was at that git ref. */
+function previewSource(manifest, target, ref) {
+  if (target.endsWith('.glb')) return { bytes: readFileSync(resolve(target)), label: basename(target) };
+  if (!ref) {
+    const file = join(PKG_DIR, getAsset(manifest, target).export.file);
+    return { bytes: readFileSync(file), label: 'new.glb' };
+  }
+  const git = (path) => {
+    const r = spawnSync('git', ['show', `${ref}:packages/assets/${path}`], {
+      cwd: REPO_ROOT,
+      maxBuffer: 1 << 28,
+    });
+    if (r.status !== 0) die(`git show failed for ${ref}: ${r.stderr}`);
+    return r.stdout;
+  };
+  const old = JSON.parse(git('manifest.json')).assets[target];
+  if (!old) die(`no asset "${target}" at ${ref}`);
+  return { bytes: git(old.export.file), label: 'old.glb' };
+}
+
+async function cmdPreview(manifest, target, values) {
+  if (!target) die('usage: preview <id|file.glb>');
+  const glbs = [previewSource(manifest, target)];
+  if (values.before) {
+    const old = values.before.endsWith('.glb')
+      ? previewSource(manifest, values.before)
+      : previewSource(manifest, target, values.before);
+    glbs.unshift(old);
+  }
+  const outDir = join(WORK_DIR, 'preview', basename(target, '.glb'));
+  const lines = await previewGlb(glbs, outDir, {
+    blender: values.blender,
+    pieces: values.piece?.split(',') ?? null,
+    whole: values.whole,
+    size: values.size ? Number(values.size) : undefined,
+  });
+  if (!lines) die('preview needs Blender: set BLENDER or pass --blender <path>');
+  say(lines.join('\n'));
+}
+
 async function cmdBuild(manifest, id, values) {
   const asset = getAsset(manifest, id);
   const source = resolveSource(manifest, id, asset);
@@ -155,12 +198,11 @@ async function cmdBuild(manifest, id, values) {
     rawPath = join(work, 'raw.glb');
     builtWith = await buildWithStudio(source, rawPath, work, id, values);
     if (!values['no-preview']) {
-      // clay views of the raw model (Jolteon, optional): silhouette and framing before the game sees it
-      const shots = previewGlb(rawPath, join(work, 'preview'));
+      // day and dusk pictures of the raw model (needs Blender): look before the game sees it
+      const glbs = [{ bytes: readFileSync(rawPath), label: 'raw.glb' }];
+      const shots = await previewGlb(glbs, join(work, 'preview'), { blender: values.blender });
       console.log(
-        shots
-          ? `${id}: clay preview\n  ${shots.join('\n  ')}`
-          : `${id}: no Jolteon, skipped the clay preview`,
+        shots ? `${id}: preview\n  ${shots.join('\n  ')}` : `${id}: no Blender, skipped the preview`,
       );
     }
   } else if (!values.raw) {
@@ -254,6 +296,10 @@ const { positionals, values } = parseArgs({
     'allow-floating': { type: 'boolean' },
     'no-preview': { type: 'boolean' },
     res: { type: 'string' },
+    piece: { type: 'string' },
+    before: { type: 'string' },
+    whole: { type: 'boolean' },
+    size: { type: 'string' },
     'save-blend': { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
   },
@@ -279,6 +325,9 @@ switch (cmd) {
     break;
   case 'build':
     await cmdBuild(manifest, arg, values);
+    break;
+  case 'preview':
+    await cmdPreview(manifest, arg, values);
     break;
   case 'upload':
     cmdUpload(manifest, arg);
