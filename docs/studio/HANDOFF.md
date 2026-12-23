@@ -64,16 +64,14 @@ All on 2026-12-23:
 | Camera stays out of rock | #707, `claude/waterline-camera` | Draft. Checks pass. Measured by simulation, not looked at in a browser. Needs filming on the Mac and the owner's look |
 | Black frame on canvas resize | #708, `claude/frame-blink` | Draft until filmed in Safari on the Mac |
 | Job report as design B, with fit, gap and letter angle (S4-01, S9-13) | #700 | Merged and live (release run passed its health and Access checks). Not yet looked at on the owner's iPhone |
-| Notes and menu designs (S9-10, S9-11) | #709 | Merged. In the game so far: only the job report (#700). Logbook list, letter page, chart, catch card, loading and sailing buttons still have the old look |
+| Notes and menu designs (S9-10, S9-11) | #709 | Merged. In the game so far: the job report (#700) and the logbook index + letter/CV draft PR (`feat/logbook-skippers-scraps`, S9-14). Chart, catch card, loading and sailing buttons still have the old look |
+| Logbook and letter page as design B (S9-14) | `feat/logbook-skippers-scraps` | Draft PR (auto-merge off). Luggage tags on a rope for Jobs and Your logbook, torn pinned/taped scraps for the letter and CV page; reuses `scraps.css` paper/pins/type and adds `art/paper.webp`. Verified in Mac WebKit at 390 (normal and 200% text), 1440 and 1920; empty state and template-filled letter form not captured in demo mode. Not yet tested on a real iPhone |
 | Wheelhouse painting (S9-18) | no PR | Needs the Mac. No room is painted yet, so the report says "Back to the index" or "Back to Jobs", not "Back to the room" |
 | Phone speed test (S9-02) | `?measure` on the app | In place. Not yet run on a real iPhone or looked at by eye: S9-04 (Mac) and S9-05 (owner) |
 
 ## Queue, one at a time
 
-1. **The rest of design B in the game.** S9-12 (shared paper, headings and buttons), S9-14 (logbook,
-   letters, CVs), S9-15 (chart and the smaller iron and brass buttons), S9-16 (loading). Reuse
-   `apps/web/src/app/world/scraps.css` and `world/art/` from #700. The owner has seen the smaller
-   buttons only as a mock-up picture and has not said yes to them.
+1. **The rest of design B in the game.** S9-14 (logbook, letters, CVs) is in a draft PR (`feat/logbook-skippers-scraps`, auto-merge off) reusing `scraps.css` and `world/art/`. Remaining: S9-12 (shared paper, headings and buttons cleanup), S9-15 (chart and the smaller iron and brass buttons), S9-16 (loading). The owner has seen the smaller buttons only as a mock-up picture and has not said yes to them.
 
 S9-02 is done.
 
