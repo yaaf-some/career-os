@@ -6,19 +6,60 @@
       "far": "footing"
     },
     {
+      "piece": "terraces",
+      "at": [0, 0, 0],
+      "far": "terraces"
+    },
+    {
       "piece": "lighthouse",
-      "at": [1.04, 0.38, 1.43],
+      "at": [1.9, 2.68, -1.35],
       "far": "distant_tower"
     },
     {
-      "piece": "keeper",
-      "at": [-0.98, 0.38, 1.8],
-      "far": "distant_keeper"
+      "piece": "cottage_small",
+      "at": [0.45, 1.95, -1.2],
+      "scale": 0.95,
+      "far": "distant_cottage"
     },
     {
-      "piece": "path",
-      "at": [-1.83, 0.38, 2.45],
-      "far": "path"
+      "piece": "cottage_big",
+      "at": [-0.6, 1.25, 0.7],
+      "yaw": 0.14,
+      "scale": 0.82,
+      "far": "distant_cottage"
+    },
+    {
+      "piece": "cottage_big",
+      "at": [-1.75, 0.45, 1.7],
+      "yaw": 0.3,
+      "far": "distant_cottage"
+    },
+    {
+      "piece": "cottage_small",
+      "at": [-2.05, -1.08, 3.8],
+      "yaw": 0.22,
+      "far": "distant_cottage"
+    },
+    {
+      "piece": "cottage_small",
+      "at": [1.65, 0.45, 0.9],
+      "yaw": -0.3,
+      "far": "distant_cottage"
+    },
+    {
+      "piece": "climb",
+      "at": [0, 0, 0],
+      "far": "climb_far"
+    },
+    {
+      "piece": "climb_top",
+      "at": [0, 0, 0],
+      "far": null
+    },
+    {
+      "piece": "rack",
+      "at": [0, 0, 0],
+      "far": null
     },
     {
       "piece": "landing",
@@ -26,9 +67,21 @@
       "far": "landing"
     },
     {
-      "piece": "stair",
-      "at": [-2, 0.38, 2.84],
-      "far": "ramp"
+      "piece": "wharf",
+      "at": [1.05, -2.22, 5.6],
+      "far": "distant_wharf"
+    },
+    {
+      "piece": "shed_red",
+      "at": [0.05, -2.22, 5.55],
+      "yaw": -0.12,
+      "far": "distant_shed"
+    },
+    {
+      "piece": "shed_tar",
+      "at": [-1.45, -2.22, 5.6],
+      "yaw": 0.16,
+      "far": "distant_shed"
     }
   ]
 }

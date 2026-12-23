@@ -1,251 +1,85 @@
 {
   "pieces": [
+    { "piece": "coral_base", "at": [0, 0.24, 0], "far": "coral_base" },
+    { "piece": "villa", "at": [-1.64, -0.7, 2.78], "far": "distant_house", "scale": 0.86, "yaw": -0.24 },
+    { "piece": "villa", "at": [-0.83, 0.54, 2.24], "far": "distant_house", "scale": 0.94, "yaw": -0.11 },
+    { "piece": "villa", "at": [1.48, 0.54, 2.08], "far": "distant_house", "scale": 0.85, "yaw": 0.18 },
+    { "piece": "high_house", "at": [-1.16, 0.98, 0.78], "far": "distant_house", "scale": 0.92, "yaw": -0.19 },
+    { "piece": "high_house", "at": [0.02, 1.09, 0.89], "far": "distant_house", "scale": 0.98, "yaw": 0.08 },
+    { "piece": "villa", "at": [1.48, -0.44, 2.8], "far": "distant_house", "scale": 0.8, "yaw": 0.34 },
+    { "piece": "belfry", "at": [0.87, 1.27, -0.57], "far": "belfry" },
+    { "piece": "loggia", "at": [0.23, -1.56, 3.11], "far": "loggia", "scale": 0.84 },
+    { "piece": "villa", "at": [0.08, -0.56, 2.96], "far": "distant_house", "scale": 0.88, "yaw": -0.09 },
+    { "piece": "return_wall", "at": [-1.64, -0.7, 2.78], "far": "return_wall", "scale": 0.86, "yaw": -0.24 },
+    { "piece": "return_wall", "at": [-0.83, 0.54, 2.24], "far": "return_wall", "scale": 0.94, "yaw": -0.11 },
+    { "piece": "return_wall", "at": [1.48, 0.54, 2.08], "far": "return_wall", "scale": 0.85, "yaw": 0.18 },
+    { "piece": "return_wall", "at": [1.48, -0.44, 2.8], "far": "return_wall", "scale": 0.8, "yaw": 0.34 },
+    { "piece": "return_wall", "at": [0.08, -0.56, 2.96], "far": "return_wall", "scale": 0.88, "yaw": -0.09 },
+    { "piece": "return_wall", "at": [-0.45, -1.56, 2.98], "scale": 0.84, "far": "return_wall" },
+    { "piece": "return_wall", "at": [0.49, -1.56, 2.98], "scale": 0.84, "far": "return_wall" },
+    { "piece": "street", "at": [1.22, -1.56, 3.49], "yaw": 3.1416, "scale": 1.2125, "far": "street" },
+    { "piece": "quay_stairs", "at": [-0.72, -1.56, 3.49], "yaw": 2.945, "far": "quay_stairs_slope" },
+    { "piece": "incline", "at": [-1.95, -0.72, 3.25], "yaw": -0.1696, "scale": 0.9941, "far": "incline" },
+    { "piece": "alley", "at": [-0.49, -0.56, 3.5], "yaw": 0, "scale": 1.0753, "far": "alley" },
+    { "piece": "incline", "at": [0.51, -0.56, 3.5], "yaw": 0.1762, "scale": 0.9953, "far": "incline" },
+    { "piece": "turn_stairs", "at": [1.97, -0.4, 3.25], "yaw": 0.5, "far": "turn_stairs_slope" },
+    { "piece": "landing", "at": [2.637, 0.07, 2.886], "yaw": 1.2466, "scale": 0.8044, "far": "landing" },
+    { "piece": "turn_stairs", "at": [2.76, 0.07, 2.52], "yaw": 3.08, "far": "turn_stairs_slope" },
+    { "piece": "street", "at": [2, 0.54, 2.473], "yaw": -2.9877, "scale": 0.8032, "far": "street" },
+    { "piece": "alley", "at": [0.73, 0.54, 2.67], "yaw": -2.9826, "scale": 1.1544, "far": "alley" },
+    { "piece": "alley", "at": [-0.33, 0.54, 2.84], "yaw": 3.0703, "scale": 1.2074, "far": "alley" },
+    { "piece": "flight", "at": [0.73, 0.54, 2.67], "yaw": 1.53, "far": "flight_slope" },
+    { "piece": "landing", "at": [0.76, 1.09, 1.91], "yaw": 1.5221, "scale": 0.8552, "far": "landing" },
+    { "piece": "street", "at": [0.78, 1.09, 1.5], "yaw": 3.0523, "scale": 0.8409, "far": "street" },
+    { "piece": "incline", "at": [-1.6, 0.975, 1.19], "yaw": -0.1807, "scale": 0.7095, "far": "incline" },
+    { "piece": "incline", "at": [0.78, 1.09, 1.5], "yaw": 1.5191, "scale": 1.1693, "far": "incline" },
+    { "piece": "parapet", "at": [0.35, -1.56, 3.74], "yaw": 0, "scale": 1.16, "far": null },
+    { "piece": "parapet", "at": [-0.03, -0.56, 3.72], "yaw": 0, "scale": 0.84, "far": null },
+    { "piece": "parapet", "at": [-0.81, 0.54, 3.06], "yaw": -0.06, "scale": 0.81, "far": null },
+    { "piece": "brace", "at": [2.66, 0.04, 2.75], "yaw": -0.69, "far": "brace" },
+    { "piece": "quay", "at": [-3.12, -3.55, 3.49], "far": "quay" },
+    { "piece": "quay", "at": [-0.72, -3.55, 3.49], "far": "quay" },
+    { "piece": "quay_end", "at": [1.68, -3.55, 3.49], "far": "quay_end" },
+    { "piece": "arcade", "at": [0.55, -3.55, 4.02], "far": "arcade" },
+    { "piece": "climb", "at": [-3.12, -3.55, 3.49], "far": "climb_slope" },
+    { "piece": "great_arch", "at": [1.9, 0.6, -0.45], "far": "great_arch", "scale": 0.95 },
+    { "piece": "crag", "at": [-3.3, -4.3, 2.05], "far": "crag", "scale": 1.12, "yaw": 0.25 },
+    { "piece": "crag_b", "at": [-2.55, -4.2, 1.0], "far": "crag_b", "scale": 1.05, "yaw": -0.4 },
+    { "piece": "crag", "at": [2.9, -4.3, 1.3], "far": "crag", "scale": 0.72, "yaw": -0.5 },
     {
-      "piece": "coral_base",
-      "at": [0, 0.24, 0],
-      "far": "coral_base"
+      "piece": "umbrella_pine",
+      "at": [-3.25, -0.95, 2.05],
+      "far": "umbrella_pine_far",
+      "scale": 1.25,
+      "yaw": 0.2
     },
     {
-      "piece": "villa",
-      "at": [-1.64, -0.7, 2.78],
-      "far": "distant_house",
-      "scale": 0.86,
-      "yaw": -0.24
+      "piece": "umbrella_pine",
+      "at": [-2.45, -0.95, 1.1],
+      "far": "umbrella_pine_far",
+      "scale": 1.0,
+      "yaw": 2.6
     },
     {
-      "piece": "villa",
-      "at": [-0.83, 0.54, 2.24],
-      "far": "distant_house",
-      "scale": 0.94,
-      "yaw": -0.11
-    },
-    {
-      "piece": "villa",
-      "at": [1.48, 0.54, 2.08],
-      "far": "distant_house",
+      "piece": "umbrella_pine",
+      "at": [2.95, -2.2, 1.35],
+      "far": "umbrella_pine_far",
       "scale": 0.85,
-      "yaw": 0.18
+      "yaw": -0.3
     },
     {
-      "piece": "high_house",
-      "at": [-1.16, 0.98, 0.78],
-      "far": "distant_house",
-      "scale": 0.92,
-      "yaw": -0.19
+      "piece": "umbrella_pine",
+      "at": [-0.4, 0.9, -1.3],
+      "far": "umbrella_pine_far",
+      "scale": 0.9,
+      "yaw": 3.4
     },
-    {
-      "piece": "high_house",
-      "at": [0.02, 1.09, 0.89],
-      "far": "distant_house",
-      "scale": 0.98,
-      "yaw": 0.08
-    },
-    {
-      "piece": "villa",
-      "at": [1.48, -0.44, 2.8],
-      "far": "distant_house",
-      "scale": 0.8,
-      "yaw": 0.34
-    },
-    {
-      "piece": "belfry",
-      "at": [0.87, 1.27, -0.57],
-      "far": "belfry"
-    },
-    {
-      "piece": "loggia",
-      "at": [0.23, -1.56, 3.11],
-      "far": "loggia",
-      "scale": 0.84
-    },
-    {
-      "piece": "villa",
-      "at": [0.08, -0.56, 2.96],
-      "far": "distant_house",
-      "scale": 0.88,
-      "yaw": -0.09
-    },
-    {
-      "piece": "return_wall",
-      "at": [-1.64, -0.7, 2.78],
-      "far": "return_wall",
-      "scale": 0.86,
-      "yaw": -0.24
-    },
-    {
-      "piece": "return_wall",
-      "at": [-0.83, 0.54, 2.24],
-      "far": "return_wall",
-      "scale": 0.94,
-      "yaw": -0.11
-    },
-    {
-      "piece": "return_wall",
-      "at": [1.48, 0.54, 2.08],
-      "far": "return_wall",
-      "scale": 0.85,
-      "yaw": 0.18
-    },
-    {
-      "piece": "return_wall",
-      "at": [1.48, -0.44, 2.8],
-      "far": "return_wall",
-      "scale": 0.8,
-      "yaw": 0.34
-    },
-    {
-      "piece": "return_wall",
-      "at": [0.08, -0.56, 2.96],
-      "far": "return_wall",
-      "scale": 0.88,
-      "yaw": -0.09
-    },
-    {
-      "piece": "return_wall",
-      "at": [-0.45, -1.56, 2.98],
-      "scale": 0.84,
-      "far": "return_wall"
-    },
-    {
-      "piece": "return_wall",
-      "at": [0.49, -1.56, 2.98],
-      "scale": 0.84,
-      "far": "return_wall"
-    },
-    {
-      "piece": "street",
-      "at": [1.22, -1.56, 3.49],
-      "yaw": 3.1416,
-      "scale": 1.2125,
-      "far": "street"
-    },
-    {
-      "piece": "quay_stairs",
-      "at": [-0.72, -1.56, 3.49],
-      "yaw": 2.945,
-      "far": "quay_stairs_slope"
-    },
-    {
-      "piece": "incline",
-      "at": [-1.95, -0.72, 3.25],
-      "yaw": -0.1696,
-      "scale": 0.9941,
-      "far": "incline"
-    },
-    {
-      "piece": "alley",
-      "at": [-0.49, -0.56, 3.5],
-      "yaw": 0,
-      "scale": 1.0753,
-      "far": "alley"
-    },
-    {
-      "piece": "incline",
-      "at": [0.51, -0.56, 3.5],
-      "yaw": 0.1762,
-      "scale": 0.9953,
-      "far": "incline"
-    },
-    {
-      "piece": "turn_stairs",
-      "at": [1.97, -0.4, 3.25],
-      "yaw": 0.5,
-      "far": "turn_stairs_slope"
-    },
-    {
-      "piece": "landing",
-      "at": [2.637, 0.07, 2.886],
-      "yaw": 1.2466,
-      "scale": 0.8044,
-      "far": "landing"
-    },
-    {
-      "piece": "turn_stairs",
-      "at": [2.76, 0.07, 2.52],
-      "yaw": 3.08,
-      "far": "turn_stairs_slope"
-    },
-    {
-      "piece": "street",
-      "at": [2, 0.54, 2.473],
-      "yaw": -2.9877,
-      "scale": 0.8032,
-      "far": "street"
-    },
-    {
-      "piece": "alley",
-      "at": [0.73, 0.54, 2.67],
-      "yaw": -2.9826,
-      "scale": 1.1544,
-      "far": "alley"
-    },
-    {
-      "piece": "alley",
-      "at": [-0.33, 0.54, 2.84],
-      "yaw": 3.0703,
-      "scale": 1.2074,
-      "far": "alley"
-    },
-    {
-      "piece": "flight",
-      "at": [0.73, 0.54, 2.67],
-      "yaw": 1.53,
-      "far": "flight_slope"
-    },
-    {
-      "piece": "landing",
-      "at": [0.76, 1.09, 1.91],
-      "yaw": 1.5221,
-      "scale": 0.8552,
-      "far": "landing"
-    },
-    {
-      "piece": "street",
-      "at": [0.78, 1.09, 1.5],
-      "yaw": 3.0523,
-      "scale": 0.8409,
-      "far": "street"
-    },
-    {
-      "piece": "incline",
-      "at": [-1.6, 0.975, 1.19],
-      "yaw": -0.1807,
-      "scale": 0.7095,
-      "far": "incline"
-    },
-    {
-      "piece": "incline",
-      "at": [0.78, 1.09, 1.5],
-      "yaw": 1.5191,
-      "scale": 1.1693,
-      "far": "incline"
-    },
-    {
-      "piece": "parapet",
-      "at": [0.35, -1.56, 3.74],
-      "yaw": 0,
-      "scale": 1.16,
-      "far": null
-    },
-    {
-      "piece": "parapet",
-      "at": [-0.03, -0.56, 3.72],
-      "yaw": 0,
-      "scale": 0.84,
-      "far": null
-    },
-    {
-      "piece": "parapet",
-      "at": [-0.81, 0.54, 3.06],
-      "yaw": -0.06,
-      "scale": 0.81,
-      "far": null
-    },
-    {
-      "piece": "brace",
-      "at": [2.66, 0.04, 2.75],
-      "yaw": -0.69,
-      "far": "brace"
-    }
+    { "piece": "cypress", "at": [-2.45, -2.0, 2.9], "far": "cypress", "scale": 1.25 },
+    { "piece": "cypress", "at": [-2.15, -2.2, 3.05], "far": "cypress", "scale": 0.94 },
+    { "piece": "cypress", "at": [-1.9, -0.75, 2.5], "far": "cypress", "scale": 1.12 },
+    { "piece": "cypress", "at": [1.9, -1.6, 3.0], "far": "cypress", "scale": 1.31 },
+    { "piece": "cypress", "at": [2.25, -1.9, 2.8], "far": "cypress", "scale": 1.0 },
+    { "piece": "cypress", "at": [-0.25, 0.5, 1.75], "far": "cypress", "scale": 0.88 },
+    { "piece": "cypress", "at": [1.45, 0.5, 1.5], "far": "cypress", "scale": 0.94 }
   ]
 }

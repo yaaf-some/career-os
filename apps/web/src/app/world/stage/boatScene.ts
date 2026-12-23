@@ -441,6 +441,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const uLampColor = uniform(new Color(initLamp[0], initLamp[1], initLamp[2]));
   const uLampPower = uniform(1);
   const uBoatPos = uniform(new Vector2(0.3, 1.5));
+  const uBoatHeading = uniform(new Vector2(1, 0));
   const uSkyTop = uniform(new Color(0x15253c));
   const uSkyHor = uniform(new Color(0x28475a));
   const uWaterShallow = uniform(new Color(0x18555c));
@@ -505,6 +506,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   );
   geos.push(...skyRig.geos);
   mats.push(...skyRig.mats);
+  arch.watchBeamPivot.add(skyRig.shaftMesh);
 
   // --- 3. 128x128 Wake & Sonar Compute Field + Boat-Following Ocean ---
   const initBoat = bayWorld.boatEntity.get(BoatTrait)!;
@@ -515,6 +517,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uSwell,
     uDay,
     uBoatPos,
+    uBoatHeading,
     uLampColor,
     uLampPower,
     uSkyTop,
@@ -1095,6 +1098,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     boatGroup.position.set(boat.x, boatY, boat.z);
     boatGroup.rotation.set(boat.roll, boat.yaw, boat.pitch, 'YXZ');
     uBoatPos.value.set(boat.x, boat.z);
+    uBoatHeading.value.set(Math.cos(boat.yaw), Math.sin(boat.yaw));
 
     // Quantized boat-following ocean grid snap & compute passes
     oceanRig.snapToBoat(boat.x, boat.z);
@@ -1121,6 +1125,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     // Lighthouse sweep rotation & independent Two-Town building window glows (#450 W5, #537)
     const lhPulse = harbourLitState.urgent ? 1.5 + 0.45 * Math.sin(s * 3.4) : 1.35;
     arch.lighthouseBeamPivot.rotation.y = s * (harbourLitState.lighthouse ? 0.92 : 0.65);
+    // Sweeps across the sky to the tower's right, where the bay cameras can always see it.
+    arch.watchBeamPivot.rotation.y = 0.35 * Math.sin(s * 0.3) + 0.4;
     arch.wheel.rotation.z = -s * 0.19;
     arch.setBuildingGlow({
       lighthouse: harbourLitState.lighthouse ? lhPulse : 0.65,
