@@ -7,8 +7,9 @@
   max-width: none;
   max-height: none;
   margin: 0;
-  padding: 0 max(12px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px))
-    max(12px, env(safe-area-inset-left, 0px));
+  /* Close sits exactly where Menu is; the tags stand above it. */
+  --close-bottom: max(20px, env(safe-area-inset-bottom, 0px));
+  padding: 0 max(12px, env(safe-area-inset-right, 0px)) calc(var(--close-bottom) + 58px) max(12px, env(safe-area-inset-left, 0px));
   border: 0;
   display: flex;
   align-items: flex-end;
@@ -19,7 +20,7 @@
 .app .wl .w-seamenu:not([open]) { display: none; }
 .app .wl .w-seamenu::backdrop { background: transparent; }
 .app .wl .w-seamenu-tags { display: grid; gap: 12px; width: min(100%, 17rem); margin-top: auto; }
-.app .wl[data-harbour="true"] .w-seamenu-tags { margin-bottom: 76px; }
+.app .wl[data-harbour="true"] .w-seamenu { --close-bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); }
 
 .app .wl .wl-hud .w-seatag {
   position: relative;
@@ -60,16 +61,11 @@
 .app .wl .w-seatag small { font-size: 1rem; line-height: 1.2; color: #35322a; }
 .app .wl .wl-hud .w-seatag:active { translate: 0 2px; filter: brightness(0.86); }
 .app .wl .wl-hud .w-seatag:focus-visible { outline: 3px solid #1c1c18; outline-offset: -6px; }
-.app .wl .wl-hud .w-seamenu-close {
-  justify-self: start;
-  min-height: 46px;
+.app .wl .wl-hud .w-seamenu .w-seamenu-close {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left, 0px));
+  bottom: var(--close-bottom);
   min-width: 96px;
-  padding: 0 16px;
-  border: 0;
-  background: none;
-  color: #e7dfc8;
-  font: 600 1.625rem/1 ScrapPencil, cursive;
-  cursor: pointer;
 }
 @keyframes w-seatag-up {
   from { opacity: 0; transform: translateY(14px); }

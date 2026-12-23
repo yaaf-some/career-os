@@ -56,21 +56,18 @@ for (const size of ['phone', 'desk1440', 'desk1920'] as const) {
     await painting(page, true);
     await page.waitForTimeout(4000);
     await shoot(page, `menu-${size}-sea`);
-    await painting(page, false);
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(2500);
     await shoot(page, `menu-${size}-open`);
     await page.getByRole('button', { name: /^Inventory/ }).click();
     await expect(page.locator('.w-item').first()).toBeVisible();
-    await page.waitForTimeout(1500);
+    await painting(page, false);
+    await page.waitForTimeout(4000);
     await shoot(page, `menu-${size}-inventory`);
     if (size !== 'phone') return;
-    await page.locator('.w-inventory').evaluate((el) => el.scrollTo(0, el.scrollHeight));
-    await page.waitForTimeout(500);
-    await shoot(page, `menu-${size}-inventory-end`);
     await page.getByRole('button', { name: 'Close the inventory' }).click();
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
-    await page.getByRole('button', { name: 'Open your chart' }).click();
+    await page.getByRole('button', { name: /^Chart/ }).click();
     await page
       .getByRole('dialog', { name: 'Your chart' })
       .getByRole('button', { name: /^Millhaven$/ })
@@ -79,9 +76,8 @@ for (const size of ['phone', 'desk1440', 'desk1920'] as const) {
     await painting(page, true);
     await page.waitForTimeout(5000);
     await shoot(page, `menu-${size}-town`);
-    await painting(page, false);
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(2500);
     await shoot(page, `menu-${size}-town-open`);
   });
 }

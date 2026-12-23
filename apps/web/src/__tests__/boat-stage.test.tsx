@@ -22,7 +22,7 @@ it('keeps one Menu button on the sea, holding the logbook, chart and inventory',
   await openApp('/', { jobs: { jobs: [], total: 0 } });
   const menu = await screen.findByRole('button', { name: 'Menu' });
   expect(screen.queryByRole('button', { name: 'Jobs' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Open your chart' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Chart/ })).toBeNull();
   expect(screen.queryByRole('button', { name: /^Logbook/ })).toBeNull();
   fireEvent.click(menu);
   const dialog = screen.getByRole('dialog', { name: 'Menu' });
@@ -241,7 +241,7 @@ describe('W3 Boat on /', () => {
       { jobs: { jobs: [], total: 0 }, tracker: { entries: [] } },
     );
 
-    await fromMenu('Open your chart');
+    await fromMenu(/^Chart/);
     expect(await screen.findByRole('heading', { name: 'Your chart' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Amber' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Tallow' })).toBeTruthy();
@@ -348,7 +348,7 @@ describe('Open water navigation, bottles, and 28-day edge drawer (#449 W4)', () 
         </QueryClientProvider>,
       );
 
-      await fromMenu('Open your chart');
+      await fromMenu(/^Chart/);
 
       const chartDialog = await screen.findByRole('dialog', { name: 'Your chart' });
       const openWaterBtn = within(chartDialog).getByRole('button', { name: /Open water/i });
@@ -438,7 +438,7 @@ describe('Bellwatch & Millhaven buildings, daily key priority, and modal sheets 
         </QueryClientProvider>,
       );
 
-      await fromMenu('Open your chart');
+      await fromMenu(/^Chart/);
       const chart = await screen.findByRole('dialog', { name: 'Your chart' });
       fireEvent.click(within(chart).getByRole('button', { name: /^Bellwatch$/i }));
 
@@ -467,7 +467,7 @@ describe('Bellwatch & Millhaven buildings, daily key priority, and modal sheets 
       expect(within(sigDialog).getByRole('group', { name: 'Light' })).toBeTruthy();
       fireEvent.click(within(sigDialog).getByRole('button', { name: 'Back to Bellwatch' }));
 
-      await fromMenu('Open your chart');
+      await fromMenu(/^Chart/);
       const chart2 = await screen.findByRole('dialog', { name: 'Your chart' });
       fireEvent.click(within(chart2).getByRole('button', { name: /^Millhaven$/i }));
 
@@ -545,7 +545,7 @@ describe('Living light & search weather (#452 W7)', () => {
       await screen.findByText('3 on your line');
       expect(container.querySelector('main.wl')?.getAttribute('data-weather')).toBe('starry');
 
-      await fromMenu('Open your chart');
+      await fromMenu(/^Chart/);
       const chart = await screen.findByRole('dialog', { name: 'Your chart' });
       for (const [label, expected] of [
         ['Dawn', 'dawn'],
@@ -687,7 +687,7 @@ describe('the brief on a job page', () => {
       { jobs: { jobs: [], total: 0 }, tracker: { entries: [] } },
     );
 
-    await fromMenu('Open your chart');
+    await fromMenu(/^Chart/);
     const chart = await screen.findByRole('dialog', { name: 'Your chart' });
     const places = within(chart).getByRole('group', { name: 'Places' });
     expect(places.querySelector('svg[aria-hidden="true"] .w-land')).toBeTruthy();

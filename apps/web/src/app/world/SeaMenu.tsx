@@ -70,17 +70,12 @@ export function SeaMenu({
           }}
         >
           <div className="w-seamenu-tags">
-            <button
-              type="button"
-              className="w-seatag"
-              aria-label={kept > 0 ? `Logbook, ${kept} kept` : 'Logbook'}
-              onClick={pick(onLogbook)}
-            >
+            <button type="button" className="w-seatag" onClick={pick(onLogbook)}>
               {BOOK}
               <b>Logbook</b>
               <small>{kept > 0 ? `${kept} kept` : 'what you kept'}</small>
             </button>
-            <button type="button" className="w-seatag" aria-label="Open your chart" onClick={pick(onChart)}>
+            <button type="button" className="w-seatag" onClick={pick(onChart)}>
               {COMPASS}
               <b>Chart</b>
               <small>where to steer</small>
@@ -90,10 +85,10 @@ export function SeaMenu({
               <b>Inventory</b>
               <small>what’s aboard</small>
             </button>
-            <button type="button" className="w-seamenu-close" onClick={shut}>
-              Close
-            </button>
           </div>
+          <button type="button" className="iron w-seamenu-close" onClick={shut}>
+            Close
+          </button>
         </dialog>
       )}
     </>
