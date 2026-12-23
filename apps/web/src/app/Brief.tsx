@@ -6,6 +6,14 @@ const NOTHING_CHECKED = 'The app could not check anything they ask against your 
 const NO_FIT = 'Nothing in your facts matches what they ask for yet.';
 const NOT_CLEARED = 'Your matching facts are not cleared to be quoted in a letter.';
 
+/** What to say under "Why you fit" when no fact can be shown as a fit. */
+function noFitWords({ unquotable, near, gap, also }: Brief): string {
+  if (unquotable) return NOT_CLEARED;
+  if (near) return `Nothing matches exactly yet, but you have something close to ${near.skill}.`;
+  const lab = gap?.reason === 'stretch' || also.some((a) => a.reason === 'stretch');
+  return lab ? 'Nothing matches in finished work yet, only lab or unfinished work.' : NO_FIT;
+}
+
 /** What to say in the letter, from the fit and the gap only. It adds no claim of its own. */
 export function angleWords({ checked, point, gap }: Brief): string {
   if (checked === 0) return 'No angle to suggest: read the posting and judge it yourself.';
@@ -53,7 +61,7 @@ export function LetterAngle({ brief: { point, gap } }: { brief: Brief }) {
  * external data and your facts are yours word for word; both are rendered as text only.
  */
 export function JobBrief({ brief }: { brief: Brief }) {
-  const { checked, unchecked, point, gap, also, unquotable } = brief;
+  const { checked, unchecked, point, gap, also, near } = brief;
   return (
     <section className="w-page-sec" aria-label="Whether to apply">
       {checked === 0 ? (
@@ -72,7 +80,10 @@ export function JobBrief({ brief }: { brief: Brief }) {
               )}
             </>
           ) : (
-            <p className="w-page-sub">{unquotable ? NOT_CLEARED : NO_FIT}</p>
+            <>
+              <p className="w-page-sub">{noFitWords(brief)}</p>
+              {near?.fact && <blockquote className="w-page-quote">{near.fact}</blockquote>}
+            </>
           )}
 
           <h3 className="w-page-h">The gap</h3>

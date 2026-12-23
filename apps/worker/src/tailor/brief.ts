@@ -50,6 +50,11 @@ export interface Brief {
   gap: (Asked & { reason: Short; fact: string | null }) | null;
   /** The other requirements your facts fall short of, by label. */
   also: { skill: string; reason: Short }[];
+  /**
+   * With no `point`, the closest thing your facts do show: a relative of what they ask, with a fact
+   * a letter may quote when there is one. Null when nothing is close.
+   */
+  near: { skill: string; fact: string | null } | null;
   /** No `point` only because no fact that fits is cleared to be quoted in a letter. */
   unquotable: boolean;
 }
@@ -91,7 +96,7 @@ export function briefFor(
   citableUses: readonly string[],
 ): Brief {
   if (requirements.length === 0)
-    return { checked: 0, unchecked: [], point: null, gap: null, also: [], unquotable: false };
+    return { checked: 0, unchecked: [], point: null, gap: null, also: [], near: null, unquotable: false };
   const text = indexText(postingText ?? '');
   // Must before nice, the posting's order otherwise. A quote that has since left the posting
   // (the text was edited) no longer backs anything.
@@ -108,7 +113,7 @@ export function briefFor(
     }
     const usable = have.filter((f) => citableReason(f, citableUses) === null);
     const asked: Asked = { skill: r.skill, level: r.level, quote: r.quote, years: r.years };
-    return [{ asked, state: match, fact: usable.length > 0 ? pickBest(usable, tags) : null }];
+    return [{ requirement: r, asked, state: match, fact: usable.length > 0 ? pickBest(usable, tags) : null }];
   });
 
   // A requirement that states years is only half answered by a fact, so one without comes first.
@@ -140,5 +145,15 @@ export function briefFor(
   });
   const unquotable = !point && weighed.some((w) => w.state === 'covered');
 
-  return { checked: weighed.length, unchecked, point, gap, also, unquotable };
+  let near: Brief['near'] = null;
+  const relative = point ? undefined : weighed.find((w) => w.state === 'close');
+  if (relative) {
+    const usable = stripWithSupport([relative.requirement], bank)[0]!.support.filter(
+      (f) => citableReason(f, citableUses) === null,
+    );
+    const best = usable.length > 0 ? pickBest(usable, tagsFor(relative.asked.skill)) : null;
+    near = { skill: relative.asked.skill, fact: best?.statement ?? null };
+  }
+
+  return { checked: weighed.length, unchecked, point, gap, also, near, unquotable };
 }

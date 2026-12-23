@@ -120,6 +120,7 @@ describe('W3 Boat on /', () => {
             checked: 2,
             also: [],
             unquotable: false,
+            near: null,
             unchecked: [],
             point: {
               skill: 'Kubernetes',
@@ -549,6 +550,7 @@ describe('the brief on a job page', () => {
     checked: 2,
     also: [],
     unquotable: false,
+    near: null,
     unchecked: ['US citizenship'],
     point: {
       skill: 'Kubernetes',
@@ -600,7 +602,10 @@ describe('the brief on a job page', () => {
 
   it('is left out while the requirements are not read', async () => {
     await openFromJobs(
-      fitWith({ checked: 0, unchecked: [], point: null, gap: null, also: [], unquotable: false }, false),
+      fitWith(
+        { checked: 0, unchecked: [], point: null, gap: null, also: [], unquotable: false, near: null },
+        false,
+      ),
     );
     await screen.findByText('Its requirements are not read yet.');
     expect(screen.queryByRole('region', { name: 'Whether to apply' })).toBeNull();
@@ -616,7 +621,7 @@ describe('the brief on a job page', () => {
   });
 
   it('suggests nothing when nothing could be checked, or nothing fits', () => {
-    const none = { unchecked: [], point: null, gap: null, also: [], unquotable: false };
+    const none = { unchecked: [], point: null, gap: null, also: [], unquotable: false, near: null };
     expect(angleWords({ checked: 0, ...none })).toMatch(/^No angle to suggest/);
     expect(angleWords({ checked: 1, ...none })).toBe('No opening to suggest from your facts.');
   });

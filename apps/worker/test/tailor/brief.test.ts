@@ -124,6 +124,14 @@ describe('briefFor', () => {
     expect(brief.also).toEqual([{ skill: 'Kubernetes', reason: 'missing' }]);
   });
 
+  it('names what is close when nothing fits, quoting only what a letter may', () => {
+    const aws = fact('a', ['aws', 'cloud'], { statement: 'Ran workloads on AWS' });
+    const brief = briefFor('Azure', [need('Azure', 'Azure')], [aws], USES);
+    expect(brief.near).toEqual({ skill: 'Azure', fact: 'Ran workloads on AWS' });
+    const private_ = { ...aws, allowedUses: ['scoring'] };
+    expect(briefFor('Azure', [need('Azure', 'Azure')], [private_], USES).near?.fact).toBeNull();
+  });
+
   it('lists a required skill it cannot weigh instead of judging it', () => {
     const brief = briefFor('US citizenship', [need('US citizenship', 'US citizenship')], [], USES);
     expect(brief).toMatchObject({ checked: 0, unchecked: ['US citizenship'], point: null, gap: null });
