@@ -65,7 +65,7 @@ All on 2026-12-23:
 | Black frame on canvas resize | #708, `claude/frame-blink` | Draft until filmed in Safari on the Mac |
 | Job report as design B, with fit, gap and letter angle (S4-01, S9-13) | #700 | Merged and live (release run passed its health and Access checks). Not yet looked at on the owner's iPhone |
 | Notes and menu designs (S9-10, S9-11) | #709 | Merged. In the game so far: only the job report (#700). Logbook list, letter page, chart, catch card, loading and sailing buttons still have the old look |
-| Wheelhouse painting (S9-18) | no PR | Needs the Mac. No room is painted yet, so the report says "Back to the index" or "Back to Jobs", not "Back to the room" |
+| Wheelhouse painting (S9-18, S9-19) | #718, `feat/lantern-hub` | Owner picked A, Lantern shift. The standalone `apps/wheelhouse` draft opens the project board, harbour report, shipment notes and desk ledger. Catch handling and the in-game hub remain pending. |
 | Phone speed test (S9-02) | `?measure` on the app | In place. Not yet run on a real iPhone or looked at by eye: S9-04 (Mac) and S9-05 (owner) |
 
 ## Queue, one at a time
