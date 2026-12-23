@@ -19,7 +19,6 @@ import {
   type IslandDisk,
   islandGradient,
   islandSdf,
-  MOUTH_WIDTH,
   SDF_SMOOTH_K,
   SETTINGS_TOWN,
   smin,
@@ -337,21 +336,14 @@ export function computeCameraPose(
   const sz = Math.cos(yaw);
   const pitch = Math.max(0.16, Math.min(0.75, orbitPitch));
 
-  // Retract only to stay inside the cove wall. Island rock never moves the camera:
-  // `shaders/seeThrough.ts` opens a window through it instead.
-  const along = boatX * sx + boatZ * sz;
-  const across = boatX * sz - boatZ * sx;
-  let reach = Math.sqrt(Math.max(0, COVE_WALL_RADIUS ** 2 - across ** 2)) - along - 0.5;
-  if (boatZ + sz * reach > 0 && Math.abs(boatX + sx * reach) < MOUTH_WIDTH) reach = boom;
-  const distance = Math.min(boom, Math.max(2.65, reach / Math.cos(pitch)));
-  const closeEdge = Math.min(boom, 6.2);
-  const close = closeEdge > 2.65 ? 1 - smoothstep(2.65, closeEdge, distance) : 0;
-  const fov = 51 + portrait * 18 - zoom * 4 + close * 8;
-  const framing = (1 - close) * smoothstep(-0.2, 0.9, sz);
+  // Scenery is handled after this, from the meshes themselves (`engine/cameraClear.ts`).
+  const distance = boom;
+  const fov = 51 + portrait * 18 - zoom * 4;
+  const framing = smoothstep(-0.2, 0.9, sz);
   const targetX = boatX + (content - settings) * 1.65 * framing;
   const targetZ = boatZ - town * 2.2 * framing;
   const height = (1 - zoom) * (2.45 - town * 1.65) + zoom * 0.38;
-  const targetY = height + (0.55 - height) * close;
+  const targetY = height;
   const horiz = Math.cos(pitch) * distance;
   const eyeX = targetX + sx * horiz;
   const eyeY = targetY + Math.sin(pitch) * distance;

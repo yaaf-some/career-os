@@ -32,6 +32,7 @@ import {
   MeshBasicNodeMaterial,
   type MeshStandardNodeMaterial,
   type Node,
+  type Object3D,
   OctahedronGeometry,
   PlaneGeometry,
   Quaternion,
@@ -59,7 +60,7 @@ import {
 } from './marshCliffs';
 import { MARSH_ZONE } from './marshZone';
 import { loadPineGeometry } from './pinesGlb';
-import { seeThrough, seeThroughFade } from './seeThrough';
+import { seeThroughFade } from './seeThrough';
 import { shedLight } from './shedLight';
 import { createStylizedMaterial } from './stylizedMaterial';
 import { BEACON, buildWaterfront, buildWaterwheel, CHIMNEYS, WHEEL } from './waterfront';
@@ -578,10 +579,12 @@ function buildDockGeometry(): BufferGeometry {
 }
 
 import { KitCollision } from '../engine/collision';
-import { registerKitMesh } from '../engine/kitCollisionMesh';
+import { registerKitMesh, registerSkyline } from '../engine/kitCollisionMesh';
+import { Skyline } from '../engine/skyline';
 
 export type ArchipelagoRig = {
   collision: KitCollision;
+  skyline: Skyline;
   wheel: Mesh;
   updateLandmarks: (x: number, y: number, z: number) => void;
   updatePlumes: (seconds: number, wind: number, facing: Quaternion) => void;
@@ -628,6 +631,12 @@ export function createArchipelago(
   onLandmarksReady?: () => void,
 ): ArchipelagoRig {
   const collision = new KitCollision();
+  const skyline = new Skyline();
+  /** Scenery that is there to stay: the hull stops against it and the camera keeps out of it. */
+  const solid = (root: Object3D) => {
+    registerKitMesh(collision, root);
+    registerSkyline(skyline, root);
+  };
   const geos: BufferGeometry[] = [];
   const mats: { dispose: () => void }[] = [];
   const trackGeo = <T extends BufferGeometry>(g: T): T => {
@@ -638,12 +647,6 @@ export function createArchipelago(
     mats.push(m);
     return m;
   };
-
-  // At hull contact the last few metres of the orbit can be inside a rock, and rock
-  // further out can hide the hull. Clip scenery only, never the sea or its shadows.
-  const nearHull = length(cameraPosition.xz.sub(uBoatPos)).sub(0.55).min(2.1);
-  const clearOfEye = length(positionWorld.xz.sub(cameraPosition.xz)).greaterThan(nearHull);
-  const visible = clearOfEye.and(seeThrough(uBoatPos));
 
   // --- Sculpted Terraced Basalt Cliffs, Headlands & Sea Stacks (baked aAo + wet waterline) ---
   const wy = positionWorld.y;
@@ -848,6 +851,11 @@ export function createArchipelago(
   pineInstances.instanceMatrix.needsUpdate = true;
   pineInstances.castShadow = true;
   scene.add(pineInstances);
+  // The towns' own islands are hidden once the painted towns load, so those are left out.
+  for (const [id, mesh] of islandMeshes)
+    if (!id.startsWith('settings-') && !id.startsWith('content-')) registerSkyline(skyline, mesh);
+  registerSkyline(skyline, coveRingMesh);
+  registerSkyline(skyline, pineInstances);
   // The studio-built pine replaces the generated tree once it loads; the generated one is the fallback.
   let pinesGone = false;
   const pineModel: { geo: BufferGeometry | null } = { geo: null };
@@ -1150,22 +1158,6 @@ export function createArchipelago(
   const pennantMat = trackMat(
     createStylizedMaterial({ baseColor: 0x9d6028, roughness: 0.78, ...stylizedOpts }),
   );
-  for (const material of [
-    cliffMat,
-    pineMat,
-    dockMat,
-    waterfrontMat,
-    winMat,
-    sigWinMat,
-    bhWinMat,
-    shoreWinMat,
-    offWinMat,
-    pennantMat,
-  ]) {
-    material.maskNode = visible;
-    material.maskShadowNode = clearOfEye;
-  }
-  puffMat.maskNode = clearOfEye; // its window is the soft fade in `opacityNode`
   const pennant = new Mesh(trackGeo(new ConeGeometry(0.12, 0.3, 3)), pennantMat);
   pennant.rotation.z = -Math.PI / 2;
   pennant.position.set(0.14, 0.74, 0);
@@ -1190,8 +1182,6 @@ export function createArchipelago(
     useVertexAo: true,
     boards: true,
   });
-  townPaint.maskNode = visible;
-  townPaint.maskShadowNode = clearOfEye;
   late.mats.push(townPaint);
   const shorePaint = createStylizedMaterial({
     ...stylizedOpts,
@@ -1220,8 +1210,6 @@ export function createArchipelago(
       .add(shedDay)
       .add(vec3(0.1, 0.13, 0.17)),
   );
-  shorePaint.maskNode = visible;
-  shorePaint.maskShadowNode = clearOfEye;
   late.mats.push(shorePaint);
   // Boulders, pines and beaches share the paint but must not be drawn as timber.
   const landPaint = createStylizedMaterial({
@@ -1231,8 +1219,6 @@ export function createArchipelago(
     roughness: 0.78,
     useVertexAo: true,
   });
-  landPaint.maskNode = visible;
-  landPaint.maskShadowNode = clearOfEye;
   late.mats.push(landPaint);
   let gone = false;
   void import('./landmarks')
@@ -1262,7 +1248,7 @@ export function createArchipelago(
         body.castShadow = true;
         body.receiveShadow = true;
         group.add(body);
-        registerKitMesh(collision, body);
+        solid(body);
         if (glow) {
           late.geos.push(glow);
           group.add(new Mesh(glow, glowMat));
@@ -1361,8 +1347,6 @@ export function createArchipelago(
       const night = float(1).sub(smoothstep(float(0.35), float(0.9), uDay).mul(0.85));
       const warm = vec3(1.0, 0.56, 0.24).mul(attribute('aSpill', 'float')).mul(night).mul(0.38);
       mat.emissiveNode = (mat.colorNode as Node<'vec3'>).mul(warm.mul(5).add(vec3(0.1, 0.13, 0.17)));
-      mat.maskNode = visible;
-      mat.maskShadowNode = clearOfEye;
       late.mats.push(mat);
     } else if (sunken) {
       const paint = attribute('aPaint', 'vec3');
@@ -1379,8 +1363,6 @@ export function createArchipelago(
         .mul(mat.colorNode as Node<'vec3'>)
         .mul(vec3(0.21, 0.19, 0.17))
         .mul(mix(float(0.04), float(1), smoothstep(float(0.05), float(0.3), uDay)));
-      mat.maskNode = visible;
-      mat.maskShadowNode = clearOfEye;
       late.mats.push(mat);
     }
     const body = new Mesh(model.paint, mat);
@@ -1388,7 +1370,7 @@ export function createArchipelago(
     body.receiveShadow = true;
     const glow = new Mesh(model.glow, sunken ? bhWinMat : winMat);
     group.add(body, glow);
-    registerKitMesh(collision, body);
+    solid(body);
     let distant = false;
     detailUpdates.push((x, y, z) => {
       const next = Math.hypot(x - site.x, y - site.height, z - site.z) > (distant ? 30 : 34);
@@ -1424,11 +1406,11 @@ export function createArchipelago(
   void loadMarshKit(drapes, ledges.matrices, cliffMat, { uDay, uSunDir, uSkyHor, uTime, brushTex })
     .then(({ meshes, material }) => {
       if (gone) return;
-      material.maskNode = visible;
       late.mats.push(material);
       for (const mesh of meshes) {
         const group = new Group();
         group.add(mesh);
+        registerSkyline(skyline, mesh);
         scene.add(group);
         late.groups.push(group);
         late.geos.push(mesh.geometry);
@@ -1455,7 +1437,7 @@ export function createArchipelago(
         paint: landPaint,
         glow: null,
       });
-      registerKitMesh(collision, group);
+      solid(group);
       lodUpdaters.push(updateLandscapeLod);
       if (lastCam) updateLandscapeLod(lastCam);
       scene.add(group);
@@ -1496,8 +1478,6 @@ export function createArchipelago(
       .add(vec3(1.0, 0.55, 0.22).mul(pool).mul(9))
       .add(vec3(0.16, 0.2, 0.25).mul(room)),
   );
-  placePaint.maskNode = visible;
-  placePaint.maskShadowNode = clearOfEye;
   late.mats.push(placePaint);
   // Points of interest placed from kit pieces alone (outposts-layout.json).
   void Promise.all([import('./outpostGlb'), import('./kitMeshes')])
@@ -1506,7 +1486,7 @@ export function createArchipelago(
       if (gone) return;
       const { group, geos } = buildKitGroup(plan, { paint: placePaint, glow: kitWinMat });
       lightKitPlace(group, { panes: 0.65, level: 1 }, bakeSpill);
-      registerKitMesh(collision, group);
+      solid(group);
       scene.add(group);
       late.groups.push(group);
       late.geos.push(...geos);
@@ -1524,7 +1504,7 @@ export function createArchipelago(
         const hall = poiRoom(landmark.id);
         if (hall) uPool.value.set(hall.lamp.x, hall.lamp.y, hall.lamp.z);
         lightKitPlace(group, landmark.light, bakeSpill, hall);
-        registerKitMesh(collision, group);
+        solid(group);
         group.name = `poi:${landmark.id}`;
         scene.add(group);
         late.groups.push(group);
@@ -1565,6 +1545,7 @@ export function createArchipelago(
     settingsGroup,
     contentGroup,
     collision,
+    skyline,
     dockMilestone,
     dockPennant,
     dockFittings: { crate: crateMesh, lantern: crateLantern, mast, pennant },

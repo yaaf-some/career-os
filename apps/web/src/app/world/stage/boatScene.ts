@@ -88,6 +88,7 @@ import {
 import { bootRenderer } from './engine/boot';
 import { breachHeight, surfacedBody } from './engine/breaching';
 import { type Backend, createTelemetryBridge, type SceneTelemetry } from './engine/bridge';
+import { type CameraClear, clearCamera } from './engine/cameraClear';
 import {
   CORAL_CENTRE,
   CORAL_CLIFF,
@@ -1001,6 +1002,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     return { x, y, visible };
   };
 
+  let cameraClear: CameraClear | null = null;
   const draw = (s: number, dt: number) => {
     if (lost) return;
 
@@ -1207,14 +1209,22 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     }
 
     // Camera rig + Sky dome tracking
-    const pose = computeCameraPose(
-      boat.x,
-      boat.z,
-      orbitYaw,
-      orbitPitch,
-      width / Math.max(1, height),
-      activeCamDistScale,
+    const cleared = clearCamera(
+      computeCameraPose(
+        boat.x,
+        boat.z,
+        orbitYaw,
+        orbitPitch,
+        width / Math.max(1, height),
+        activeCamDistScale,
+      ),
+      arch.skyline,
+      // A still frame has no next one to ease into, so it lands on the target.
+      dt > 0 ? cameraClear : null,
+      dt,
     );
+    cameraClear = cleared.state;
+    const pose = cleared.pose;
     camera.fov = pose.fov;
     camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
     camera.lookAt(pose.targetX, pose.targetY, pose.targetZ);

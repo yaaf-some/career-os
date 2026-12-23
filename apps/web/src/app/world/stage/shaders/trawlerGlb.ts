@@ -12,6 +12,7 @@ import {
   type Texture,
   Vector3,
 } from 'three/webgpu';
+import { addHullGhost } from './hullGhost';
 import { createStylizedMaterial } from './stylizedMaterial';
 import type { TrawlerRig } from './trawlerMesh';
 
@@ -152,6 +153,7 @@ export async function swapInGlbTrawler(
   rig.rodTipLocal.copy(lineTip);
   rig.pennant.position.copy(pennantPos);
   rig.boatGroup.add(root);
+  mats.push(addHullGhost(rig.boatGroup, root));
 
   // Chimney smoke: a handful of soft puffs in one instanced draw, rising and leaning downwind.
   const puffMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
