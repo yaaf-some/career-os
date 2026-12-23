@@ -87,10 +87,12 @@ import {
   waveHeight,
 } from './stage/bay';
 import type { Backend, BoatScene, HudScreenSpots, SceneTelemetry } from './stage/boatScene';
+import type { TestSailController } from './TestSailPanel';
 import './stage/stage.css';
 
 const TechInspector = lazy(() => import('./TechInspector'));
 const MeasurePanel = lazy(() => import('./MeasurePanel'));
+const TestSailPanel = lazy(() => import('./TestSailPanel'));
 
 function townLabelPositions(settings: number, content: number, width: number) {
   const clamp = (x: number) => Math.max(64, Math.min(width - 64, x));
@@ -160,6 +162,8 @@ export default function Stage() {
   const stats = params.has('stats');
   const debug = params.has('debug');
   const measure = params.has('measure');
+  const testSail = params.has('testsail');
+  const testSailCtrlRef = useRef<TestSailController | null>(null);
   const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
   const [still] = useState(reduceMotion);
   // While the models load there is no live frame to fade. Commit chart actions before
@@ -460,6 +464,8 @@ export default function Stage() {
 
   const applyHudSpots = useCallback(
     (spots: HudScreenSpots) => {
+      if (spots.testSail) testSailCtrlRef.current?.onSpots(spots.testSail);
+      if (testSail) return;
       const w = size.w;
       const h = size.h;
       const inTown = townZoneRef.current;
@@ -527,7 +533,7 @@ export default function Stage() {
         }
       }
     },
-    [size.w, size.h, openWater],
+    [size.w, size.h, openWater, testSail],
   );
   const applyHudRef = useRef(applyHudSpots);
   applyHudRef.current = applyHudSpots;
@@ -670,6 +676,7 @@ export default function Stage() {
         const scene = await startBoatScene(el, {
           still: lookdev ? false : still,
           forceWebGL,
+          testSail,
           lookdev,
           tuning: snap.tuning,
           lamp: snap.lamp,
@@ -694,6 +701,10 @@ export default function Stage() {
               stageRef.current.dataset.speed = String(bState.speed);
               stageRef.current.dataset.boatX = bState.x.toFixed(4);
               stageRef.current.dataset.boatZ = bState.z.toFixed(4);
+            }
+            if (testSail) {
+              testSailCtrlRef.current?.onBoat(bState.x, bState.z);
+              return;
             }
             const inSea = bState.x >= OPEN_WATER_THRESHOLD_X && bState.z >= 3.0;
             const nextTown: 'settings' | 'content' | null = isInSettingsTown(bState.x, bState.z)
@@ -812,7 +823,7 @@ export default function Stage() {
       sceneRef.current = null;
       live?.dispose();
     };
-  }, [forceWebGL, still, lookdev, startCatchRingFor, stats]);
+  }, [forceWebGL, still, lookdev, testSail, startCatchRingFor, stats]);
 
   // Animate active Dredge catch timing ring smoothly via RAF.
   const ringJobId = ring?.job.id ?? null;
@@ -1176,6 +1187,7 @@ export default function Stage() {
       data-lamp={shell.accent}
       data-lookdev={lookdev ? lookdev.preset.id : undefined}
       data-lookdev-clean={lookdev?.hideHud ? 'true' : undefined}
+      data-testsail={testSail ? 'true' : undefined}
       style={mainStyle}
     >
       {/* Hidden place list for keyboard and VoiceOver: first on screen. */}
@@ -1452,6 +1464,18 @@ export default function Stage() {
       {measure && (
         <Suspense fallback={null}>
           <MeasurePanel getScene={() => sceneRef.current} live={shown === 'live'} still={still} />
+        </Suspense>
+      )}
+
+      {testSail && (
+        <Suspense fallback={null}>
+          <TestSailPanel
+            getScene={() => sceneRef.current}
+            live={shown === 'live'}
+            width={size.w}
+            height={size.h}
+            controllerRef={testSailCtrlRef}
+          />
         </Suspense>
       )}
 

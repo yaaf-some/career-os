@@ -27,6 +27,8 @@ For physical testing, start the 10-minute capture under `?debug` in a moving sce
 
 `?measure` (S9-02, `measure.ts`, `MeasurePanel.tsx`, `stage/measureSwitches.ts`) runs one speed test on one tap: everything on, then sea detail, sky and mist, far places, cliffs, edge smoothing, shadows and glow each off in turn, then everything on again, each settled for 3 s and timed for 20 s with the render scale frozen. Scenery is marked with `userData.measure` where it is built. A phone holding 60 fps reads about 16.7 ms on every row; tick the full-resolution box to separate them.
 
+`?testsail` (S9-03, `testSail.ts`, `TestSailPanel.tsx`, `stage/testSailBuoys.ts`) places six labelled marker buoys (`Wheelhouse`, `Last Watch`, `Bellwatch`, `Millhaven`, `Sunken Sun`, `Bell Marsh`) in empty water at the scaled Broken Coast distances (`BROKEN_COAST_SCALE = 4`, ordinary crossings 37–73 s, longest `Last Watch` ↔ `Bell Marsh` 1:58 at `topSpeed = 3.6` u/s). `stepBoat`, `stepBayWorld`, `computeCameraPose`, and `createOceanMesh` accept an optional `openSea` flag (default `false`) so normal play is unchanged.
+
 Manual steering applies thrust along the turning hull. A stick deflection within about 40° of directly astern commands weaker reverse thrust. Release coasts to rest. Wake stamps on both backends follow planar velocity and decay in world space.
 
 ## Read Scope

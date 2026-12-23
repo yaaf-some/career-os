@@ -37,6 +37,7 @@ The WaterLine game inside career-os: a job search you play, by boat. The roadmap
 | Notes and menu designs (S9-10, S9-11) | #709 | Merged. Owner picked design B, "Skipper's Scraps", with "Iron and brass" sailing buttons (`docs/design/notes-menus/iron.css`). Nothing is built into the game yet |
 | Wheelhouse painting (S9-18) | no PR | Needs the Mac |
 | Phone speed test (S9-02) | `?measure` on the app | In place. Not yet run on a real iPhone or looked at by eye: S9-04 (Mac) and S9-05 (owner) |
+| Broken Coast test sail (S9-03) | `?testsail` on `feat/s9-03-test-sail` | Ready for PR. Six labelled marker buoys in empty water (`BROKEN_COAST_SCALE = 4`, ordinary 37–73 s, longest `Last Watch` ↔ `Bell Marsh` 1:58 at `3.6 u/s`). Checked in macOS WebKit (iPhone 17 Pro, `390×844` DPR 2) and Desktop Chrome Metal (`1440×900`, `1920×1080`) with zero errors; real iPhone run is S9-05 |
 
 ## Queue, one at a time
 
@@ -44,7 +45,7 @@ The WaterLine game inside career-os: a job search you play, by boat. The roadmap
 2. **Notes and menus in the game.** Rows S9-12 onwards (shared paper, headings and buttons; S9-15
    on-screen buttons). Confirm the scope with the owner first.
 
-S9-02 is done.
+S9-02 and S9-03 (in PR) are done.
 
 ## GitHub cleanup (done 2026-12-23)
 

@@ -799,6 +799,168 @@ html:has(.app .wl) { background: oklch(0.16 0.022 240); }
   display: none;
 }
 
+/* Broken Coast empty-water test sail (?testsail, S9-03). */
+.app .wl[data-testsail="true"] :is(.wl-harbour-tag, .wl-fish-spot, .wl-bottle-tag, .wl-cabin, .wl-landing) {
+  display: none;
+}
+.app .wl-testsail-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.app .wl-testsail-layer button {
+  pointer-events: auto;
+}
+.app .wl-testsail-layer[data-open="true"] .wl-testsail-tag {
+  visibility: hidden;
+  pointer-events: none;
+}
+.app .wl-testsail-bar {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: max(12px, env(safe-area-inset-left, 0px));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 126px);
+  z-index: 6;
+}
+.app .wl-testsail-pill,
+.app .wl-testsail-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #42697f;
+  background: #0b1924;
+  color: #e8f3f1;
+  font: 600 13px/1.2 var(--font-body);
+  cursor: pointer;
+}
+.app .wl-testsail-pill {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.app .wl-testsail-pill-title {
+  color: #f3a73c;
+  font-weight: 700;
+  flex: none;
+}
+.app .wl-testsail-pill-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.app .wl-testsail-panel {
+  left: max(12px, env(safe-area-inset-left, 0px));
+  right: auto;
+  top: calc(env(safe-area-inset-top, 0px) + 64px);
+  width: min(366px, calc(100vw - 24px));
+}
+.app .wl-testsail-panel p {
+  margin: 0;
+}
+.app .wl-testsail-status {
+  font-weight: 600;
+  color: #f3d28c;
+  font-variant-numeric: tabular-nums;
+}
+.app .wl-testsail-subhead {
+  margin: 6px 0 0;
+  font: 700 12px/1.2 var(--font-body);
+  color: #a9c8c4;
+}
+.app .wl-testsail-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.app .wl-testsail-row {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #35586c;
+  background: #132838;
+  color: #e8f3f1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font: 600 13px/1.2 var(--font-body);
+  cursor: pointer;
+}
+.app .wl-testsail-row[data-target="true"] {
+  border-color: #f3a73c;
+  background: #1d3545;
+}
+.app .wl-testsail-row-meta {
+  color: #c6deda;
+  font: 500 12px/1.2 ui-monospace, Menlo, monospace;
+  white-space: nowrap;
+}
+.app .wl-testsail-empty {
+  color: #a9c8c4;
+}
+.app .wl-testsail-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #42697f;
+  background: #0b1924e6;
+  color: #e8f3f1;
+  font: 600 12px/1.15 var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  z-index: 4;
+}
+.app .wl-testsail-tag[data-target="true"] {
+  border-color: #f3a73c;
+  box-shadow: 0 0 0 2px #f3a73c55;
+}
+.app .wl-testsail-tag[data-here="true"] {
+  border-color: #8cc8c0;
+}
+.app .wl-testsail-arrow {
+  color: #f3a73c;
+  font-size: 13px;
+  line-height: 1;
+}
+.app .wl-testsail-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.app .wl-testsail-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+.app .wl-testsail-name {
+  font-weight: 700;
+}
+.app .wl-testsail-eta {
+  color: #c6deda;
+  font: 500 11px/1.1 ui-monospace, Menlo, monospace;
+}
+
 
 /* Projected 3D bottle tags in Open water (#449 W4) — visual urgency without numbers. */
 .app .wl-bottle-tag {
