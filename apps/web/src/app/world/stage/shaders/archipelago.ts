@@ -1512,7 +1512,7 @@ export function createArchipelago(
       onLandmarksReady?.();
     })
     .catch((err: unknown) => console.warn('Outposts did not load', err));
-  // Additional points of interest built from existing kits (saltworks-cannery, galewatch-wreck, cindercliff-hamlet).
+  // Additional points of interest built from kit pieces (saltworks-cannery, galewatch-wreck, cindercliff-hamlet).
   void Promise.all([import('./poiGlb'), import('./kitMeshes')])
     .then(async ([{ loadPois, poiRoom }, { buildKitGroup, lightKitPlace }]) => {
       const built = await loadPois();

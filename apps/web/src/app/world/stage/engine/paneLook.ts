@@ -12,7 +12,7 @@ export type PaneLight = {
 };
 
 export type PaneLook = {
-  /** Per vertex: across and up the pane, each -1 to 1. Lanterns sit at (0, 0). */
+  /** Per vertex: across and up the pane, each -1 to 1. Lanterns sit at (0.5, -0.5). */
   pane: Float32Array;
   /** Per vertex: 0 is dark glass at every hour, above 0 is how bright it burns after dusk. */
   lit: Float32Array;
