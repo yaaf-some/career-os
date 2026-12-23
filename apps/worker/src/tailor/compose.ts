@@ -42,6 +42,8 @@ export interface ComposeInput {
   /** Owner-ordered baseline facts that fill the bullets left over after the job's matches. */
   baselineFactIds?: readonly string[];
   owner: { whyCompany?: string; closing?: string };
+  /** The job page's fit (`brief.ts`): its fact opens the bullets, as the answer to its quote. */
+  lead?: { quote: string; factId: string };
   /** Owner-supplied; matched case-insensitively anywhere in the final text. */
   bannedPhrases: readonly string[];
   maxBullets?: number;
@@ -167,9 +169,14 @@ export function compose(input: ComposeInput): Result<Draft> {
 
   // Job matches: must before nice, then posting order.
   const items = stripWithSupport(input.requirements, input.bank);
+  const leads = (i: number) => items[i]!.quote === input.lead?.quote;
   const order = items
     .map((_, i) => i)
-    .sort((a, b) => (items[a]!.level === items[b]!.level ? a - b : items[a]!.level === 'must' ? -1 : 1));
+    .sort(
+      (a, b) =>
+        Number(leads(b)) - Number(leads(a)) ||
+        (items[a]!.level === items[b]!.level ? a - b : items[a]!.level === 'must' ? -1 : 1),
+    );
 
   const bullets: CitedBullet[] = [];
   const cited = new Set<string>();
@@ -208,7 +215,7 @@ export function compose(input: ComposeInput): Result<Draft> {
       unused.push({ ...req, reason: 'over_limit' });
       continue;
     }
-    const best = pickBest(free, it.tags);
+    const best = (leads(idx) && free.find((f) => f.id === input.lead?.factId)) || pickBest(free, it.tags);
     cited.add(best.id);
     bullets.push({ factId: best.id, versionId: best.versionId, statement: best.statement, answers: req });
   }

@@ -412,6 +412,121 @@ button {
   color: var(--chalk);
 }
 
+/* Lantern shift. Positions are fractions of the 852 × 1846 plate. */
+#hut.shift {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(#0711179c, #060e10bf), url("p/bellwatch-inbound.webp") center / cover;
+  touch-action: manipulation;
+}
+.lantern {
+  position: relative;
+  width: min(100vw, 50dvh);
+  height: min(100dvh, 222vw);
+  container-type: inline-size;
+  background: url("H/lantern-shift.webp") center / 100% 100%;
+  box-shadow: 0 0 54px #030608;
+  transition: transform .32s ease-out, filter .5s;
+}
+[data-theme="light"] .lantern { filter: brightness(1.18) saturate(.83); }
+.reading .lantern { transform: scale(1.18); }
+.lantern :is(button, a) {
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: #fff3d7;
+  background: none;
+  font: bold max(17px, 5.6cqw)/1.1 var(--hand);
+  text-shadow: 0 1px 4px #100900, 0 0 8px #100900;
+}
+.lantern .station {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: transform .16s;
+}
+.lantern small { font: normal max(13px, 3.6cqw)/1.4 var(--type); }
+.lantern .slate { inset: 9% 48% 69% 4%; overflow: hidden; }
+.slate strong { font-size: 7cqw; }
+.slate small { margin: 2% 0 5%; border-bottom: 1px solid #edded499; }
+.slate span {
+  width: 95%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 4.7cqw/1.28 var(--hand);
+}
+.lantern .panes { inset: 7% 2% 59% 62%; justify-content: end; padding-bottom: 4%; }
+.lantern :is(.notes, .desk, .catch) { color: #301e14; text-shadow: none; }
+.lantern .notes { inset: 36% 44% 53% 2%; flex-direction: row; }
+.notes span { flex: 1; transform: rotate(-6deg); font-size: 4.6cqw; }
+.lantern .desk { inset: 50% 34% 41% 43%; transform: rotate(-5deg); }
+.lantern .catch { inset: 72% 4% 11% 4%; }
+.catch span { transform: skew(-20deg) rotate(4deg); font-size: 4.7cqw; }
+.lantern .wick {
+  inset: 46% 77% 39% 7%;
+  color: transparent;
+  text-shadow: none;
+  background: radial-gradient(ellipse, #ffba475c, transparent 70%);
+  animation: breathe 3s ease-in-out infinite alternate;
+}
+@keyframes breathe { to { opacity: .25; } }
+.lantern .bell { right: 4%; bottom: max(3%, env(safe-area-inset-bottom)); }
+.bell[aria-pressed="true"] { color: var(--amber); }
+.lantern .walk {
+  left: 6%;
+  bottom: max(3%, env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  text-underline-offset: 4px;
+}
+.station:is(:hover, :focus-visible) { background: #ffe1a00c; }
+.station:active { scale: .96; }
+.shift .sheet.roster {
+  height: min(74dvh, 620px);
+  width: min(91vw, 440px);
+  touch-action: pan-y;
+}
+.assignments {
+  height: 100%;
+  overflow: auto;
+  padding: 24px;
+  color: var(--chalk);
+  background: #1b2425;
+  border: 7px ridge #835839;
+  font: 20px var(--hand);
+}
+.assignments h2 { margin: 0; }
+.assignments button {
+  border: none;
+  border-bottom: 1px dashed #efe2c766;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  width: 100%;
+  min-height: 48px;
+  background: transparent;
+  cursor: pointer;
+}
+.assignments button:hover { color: var(--amber); }
+.catch-note {
+  background: url("H/paper-notice.webp") center / 100% 100%;
+  padding: 12% 10%;
+  font: 20px/1.25 var(--body);
+}
+.catch-note h2 { margin: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .lantern, .lantern .station { transition: none; }
+  .reading .lantern, .station:active { transform: none; scale: 1; }
+  .lantern .wick { animation: none; }
+}
 /* ---- sheets ---- */
 .scrim {
   position: fixed;

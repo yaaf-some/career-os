@@ -16,7 +16,8 @@ The loading screens hold still at 62%; real progress is S9-16.
 The owner picked B, asked to rethink the buttons shown while sailing, and on 2026-12-23 picked
 **iron and brass** from three takes. `iron.css` holds that look and `b.html?s=hud` uses it.
 `b-sea.html?take=now|iron|planks|scraps` (`&down=1` for the pressed look) keeps the takes side by
-side. None of this is in the game yet.
+side. In the game: these buttons (`apps/web/src/app/world/iron.css`), the job report
+(`world/scraps.css`) and the logbook with its letter page (`world/logbook.css`).
 
 ## Checks
 

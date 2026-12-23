@@ -474,7 +474,13 @@ describe('fit routes', () => {
     const c = await makeClient();
     await seed(c.db, { facts: false });
     const res = await c.get('/api/jobs/j1/fit');
-    expect(res.json).toEqual({ profileLoaded: false, overriddenRule: null, fit: null, strip: [] });
+    expect(res.json).toEqual({
+      profileLoaded: false,
+      overriddenRule: null,
+      fit: null,
+      strip: [],
+      brief: null,
+    });
   });
 
   it('refuses a scoring run without the client header', async () => {

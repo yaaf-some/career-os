@@ -1,0 +1,100 @@
+/* The chart as design B draws it (docs/design/notes-menus): a torn paper map pinned to the tarred wall.
+ * The wall, back link, headings and scraps come from logbook.css. */
+
+.app .wl .w-chartpage .w-coast {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 26rem);
+  aspect-ratio: 100 / 130;
+  margin: 0 auto 16px;
+}
+.app .wl .w-chartpage .w-coast::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #a9a184 url("./art/paper.webp") center / 100% 100%;
+  background-blend-mode: multiply;
+  clip-path: polygon(0 1%, 12% 0, 33% 1.5%, 58% 0, 80% 1%, 100% 0, 99% 40%, 100% 71%, 98.5% 100%, 70% 99%, 44% 100%, 20% 98.5%, 0 100%, 1.5% 62%, 0 34%);
+}
+.app .wl .w-chartpage .w-coast svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.app .wl .w-chartpage .w-land { fill: #4b554466; stroke: #20343c; stroke-width: 0.8; stroke-linejoin: round; }
+.app .wl .w-chartpage .w-route { fill: none; stroke: #8d2418; stroke-width: 0.7; }
+.app .wl .w-chartpage .w-mouth { fill: none; stroke: #20343c; stroke-width: 0.7; stroke-linecap: round; }
+
+/* A pin head on the spot, with its name on a paper label below. */
+.app .wl .w-chartpage .w-pin {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  translate: -50% -24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 64px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1c1c18;
+  font: 600 1.375rem/1 ScrapPencil, cursive;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.app .wl .w-chartpage .w-pin::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  margin: 16px 0 3px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #d8d2c0, #4d4a40 70%);
+  box-shadow: 2px 4px 4px rgb(0 0 0 / 0.55);
+}
+.app .wl .w-chartpage .w-pin span { padding: 4px 6px; background: #d6cba9; box-shadow: 0 1px 3px rgb(0 0 0 / 0.4); }
+.app .wl .w-chartpage .w-pin[aria-current] span { background: #6e1b11; color: #f6ead0; }
+.app .wl .w-chartpage .w-pin:focus-visible { outline: 3px solid #1c1c18; outline-offset: 2px; }
+
+/* Typed notes on the wall and on the scraps. */
+.app .wl .w-chartpage .wl-guide { margin: 0 0 12px; padding: 0 6px; font: 400 1rem/1.45 var(--w-hand); }
+.app .wl .w-chartpage .w-scrap .wl-guide { padding: 0; }
+.app .wl .w-chartpage .wl-sightings { margin: 0 0 12px; font: 400 1rem/1.5 var(--w-hand); }
+.app .wl .w-chartpage > .w-chips { margin: 0 0 16px; padding: 0 4px; }
+.app .wl .w-chartpage .w-scrap .w-chips + .w-page-h { margin-top: 16px; }
+
+/* Every button is a small luggage tag with an eyelet, 44px tall; the chosen one is inked red. */
+.app .wl .w-chartpage :is(.w-chip, .w-page-act) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 12px 4px 30px;
+  border: 0;
+  border-radius: 0;
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 50%);
+  background: #c4a671;
+  color: #1c1c18;
+  font: 700 0.9375rem/1.2 var(--w-hand);
+  cursor: pointer;
+}
+.app .wl .w-chartpage :is(.w-chip, .w-page-act)::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10181a;
+  box-shadow: 0 0 0 2px #7c6238;
+}
+.app .wl .w-chartpage .w-chip[aria-pressed="true"], .app .wl .w-chartpage .w-page-act.seal { background: #6e1b11; color: #f4e8cc; }
+.app .wl .w-chartpage :is(.w-chip, .w-page-act):focus-visible { outline: 3px solid #1c1c18; outline-offset: -5px; }
+.app .wl .w-chartpage :is(.w-chip[aria-pressed="true"], .w-page-act.seal):focus-visible { outline-color: #ffd27a; }
+.app .wl .w-chartpage > .w-page-act { display: flex; width: calc(100% - 8px); margin: 0 4px; }
+.app .wl .w-chartpage > .w-log-links { padding: 0 4px; }
+.app .wl .w-chartpage .w-log-links .w-page-act { width: 100%; min-height: 48px; }

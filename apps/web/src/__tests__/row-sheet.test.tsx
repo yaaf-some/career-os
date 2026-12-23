@@ -173,6 +173,7 @@ describe('row sheet', () => {
         createdAt: '2026-12-01T00:00:00.000Z',
       },
       strip: [],
+      brief: null,
     };
     await openJobList({
       // The Worker stores a filtered posting as a match of exactly 0.
