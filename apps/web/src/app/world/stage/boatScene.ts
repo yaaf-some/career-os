@@ -5,17 +5,14 @@
  */
 
 import {
-  abs,
   attribute,
   cameraPosition,
   clamp,
   densityFogFactor,
   dot,
   exponentialHeightFogFactor,
-  Fn,
   float,
   fract,
-  If,
   length,
   max,
   mix,
@@ -119,6 +116,7 @@ import { createBoidsSystem } from './shaders/boidsCompute';
 import { buildDryHullMask } from './shaders/dryHullMask';
 import { loadFishGeometry } from './shaders/fishGlb';
 import { fitOut, loadFittings } from './shaders/fittingsGlb';
+import { createLampReflections } from './shaders/lampReflections';
 import { loadLeviathanParts } from './shaders/leviathanGlb';
 import { createMarsh, type Marsh } from './shaders/marsh';
 import { marshMask } from './shaders/marshZone';
@@ -126,7 +124,7 @@ import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
 import { createSeaLife } from './shaders/seaLife';
 import type { SeaPropsRig } from './shaders/seaProps';
-import { createSkyAndBeam, valueNoise2D } from './shaders/skyAndBeams';
+import { createSkyAndBeam } from './shaders/skyAndBeams';
 import { createBrushstrokeTexture, createStylizedMaterial } from './shaders/stylizedMaterial';
 import { type GlbTrawler, swapInGlbTrawler } from './shaders/trawlerGlb';
 import { createTrawlerRig } from './shaders/trawlerMesh';
@@ -315,52 +313,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     1.35,
   );
   const walled = mix(hazed, rockTone.mul(grain), wallReach.mul(0.85));
-  // Warm lamp light on the water under the arches and the lantern, torn by two drifting noise fields
-  // of unlike scale so no patch or gap repeats. Each column has its own width and dies out on the way.
-  // The noise is worked out only on the patch of water in front of the quay, at dusk: every other
-  // fogged fragment in the bay skips it.
-  const lampLight = Fn(() => {
-    const wander = valueNoise2D(vec2(positionWorld.x.mul(0.9).sub(uMarshDrift.mul(2)), float(7)));
-    const shardZ = positionWorld.z.add(wander.sub(0.5).mul(0.9));
-    const column = (z: number, half: number, gain: number) =>
-      smoothstep(half, 0, abs(shardZ.sub(z))).mul(gain);
-    const columns = column(7.7, 0.34, 0.8)
-      .add(column(8.45, 0.52, 1))
-      .add(column(9.3, 0.4, 0.7))
-      .add(column(10.2, 0.26, 0.55));
-    const shards = valueNoise2D(
-      vec2(shardZ.mul(1.3).add(uMarshDrift.mul(1.7)), positionWorld.x.mul(3.9).sub(uMarshDrift.mul(5))),
-    )
-      .mul(0.65)
-      .add(
-        valueNoise2D(
-          vec2(shardZ.mul(3.1).sub(uMarshDrift.mul(2.3)), positionWorld.x.mul(1.4).add(uMarshDrift)),
-        ).mul(0.35),
-      );
-    // Fades with distance from the quay face.
-    const fromQuay = smoothstep(18.8, 23.8, positionWorld.x);
-    return clamp(columns, 0, 1)
-      .mul(smoothstep(0.46, 0.72, shards))
-      .mul(fromQuay.mul(fromQuay))
-      .mul(smoothstep(24, 23.7, positionWorld.x))
-      .mul(float(1).sub(dryLand))
-      .mul(uCoralDusk);
-  });
-  const streaks = Fn(() => {
-    const out = float(0).toVar();
-    const nearQuay = positionWorld.x
-      .greaterThan(18.8)
-      .and(positionWorld.x.lessThan(24))
-      .and(positionWorld.z.greaterThan(6.5))
-      .and(positionWorld.z.lessThan(11.4));
-    If(uCoralDusk.greaterThan(0).and(nearQuay), () => {
-      out.assign(lampLight());
-    });
-    return out;
-  })();
   (scene as Scene & { fogNode?: Node<'vec4'> | null }).fogNode = opts.lookdev?.fogOff
     ? null
-    : vec4(walled.add(vec3(0.8, 0.35, 0.08).mul(streaks)), output.a);
+    : vec4(walled, output.a);
 
   // One-time procedural sky PMREM IBL (`ADR-050`, zero external HDRI)
   const iblScene = new Scene();
@@ -474,6 +429,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   // --- 2. Painterly Brushstroke Texture, Archipelago, Sky & Selective Bloom ---
   await loadWearTexture(); // before any painted material is built
   const brushTex = createBrushstrokeTexture();
+  const lamps = createLampReflections();
   const arch = createArchipelago(
     scene,
     uBoatPos,
@@ -488,9 +444,15 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     repliedCount,
     // Frozen frames (still pictures and ?lookdev) never loop: draw once more with the new models.
     () => {
+      relight();
       redraw();
     },
   );
+  const windowMats = new Set(arch.windowMats);
+  function relight() {
+    document.documentElement.dataset.lampColumns = lamps.rebuild(scene, windowMats).join(',');
+  }
+  relight();
   geos.push(...arch.geos);
   mats.push(...arch.mats);
 
@@ -528,6 +490,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uSunDir,
     uSunColor,
     wakeSonarTex: wakeSonar.texture,
+    lamps,
     uWakeOrigin: wakeSonar.uOrigin,
     uWakeSize: wakeSonar.uWorldSize,
     onBindWakeNode: wakeSonar.bindTextureNode,
@@ -1059,6 +1022,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uTime.value = s;
     uSwell.value = clamp01(swell * activeTuning.ocean.waveScale);
     uDay.value = dayMix;
+    lamps.setDay(dayMix);
     // Keep twilight centered on dawn/dusk so overcast day shots (e.g. millhaven-day at 0.72) stay cold slate
     const phase = dayMix < 0.82 ? Math.max(0, Math.sin(clamp01(dayMix / 0.82) * Math.PI)) ** 1.8 : 0;
     const twilightMix = applySolarColors(dayMix, swell, baseStarry, phase);

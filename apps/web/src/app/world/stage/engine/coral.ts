@@ -5,9 +5,9 @@
 /** The village's sea stack (`stack-e`). */
 export const CORAL_CENTRE = { x: 28, z: 8 } as const;
 /** World-space reach of the coral haze and light: full inside `inner`, gone at `outer`. */
-export const CORAL_PLACE = { inner: 8, outer: 32 } as const;
+export const CORAL_PLACE = { inner: 7, outer: 21 } as const;
 /** Boat distance over which the sky turns. */
-export const CORAL_SKY = { inner: 9, outer: 28 } as const;
+export const CORAL_SKY = { inner: 9, outer: 23 } as const;
 
 /** The cove wall behind the village: the middle of the lit stretch and how far it carries. */
 export const CORAL_CLIFF = { x: 50, z: 8, inner: 16, outer: 36, wall: 42 } as const;

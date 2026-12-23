@@ -6,6 +6,7 @@ import {
   CORAL_SKY,
   coralReach,
 } from '@/app/world/stage/engine/coral';
+import { POI_LANDMARKS } from '@/app/world/stage/engine/pois';
 import { BAY_ISLANDS, CONTENT_TOWN, SETTINGS_TOWN } from '@/app/world/stage/engine/sdf';
 import { MARSH_ZONE } from '@/app/world/stage/shaders/marshZone';
 
@@ -38,5 +39,13 @@ describe('the lit cliff behind Sunken Sun', () => {
     const lastWatch = BAY_ISLANDS.find((i) => i.id === 'bell-rise') ?? SETTINGS_TOWN;
     for (const place of [SETTINGS_TOWN, CONTENT_TOWN, lastWatch, MARSH_ZONE])
       expect(Math.hypot(place.x - CORAL_CLIFF.x, place.z - CORAL_CLIFF.z)).toBeGreaterThan(CORAL_CLIFF.outer);
+  });
+});
+
+describe('the Saltworks Cannery', () => {
+  it('keeps its dreary dusk', () => {
+    const cannery = POI_LANDMARKS.find((p) => p.id === 'saltworks-cannery') ?? CORAL_CENTRE;
+    for (const range of [CORAL_PLACE, CORAL_SKY])
+      expect(coralReach(cannery.x, cannery.z, range)).toBeLessThan(0.02);
   });
 });
