@@ -1218,6 +1218,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         width / Math.max(1, height),
         activeCamDistScale,
       ),
+      boat,
       arch.skyline,
       // A still frame has no next one to ease into, so it lands on the target.
       dt > 0 ? cameraClear : null,
