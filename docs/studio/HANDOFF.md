@@ -35,7 +35,7 @@ The WaterLine game inside career-os: a job search you play, by boat. The roadmap
 | Black frame on canvas resize | #708, `claude/frame-blink` | Draft until filmed in Safari on the Mac |
 | Fit, gap and letter angle on a job page (S4-01) | #700, `claude/project-thread-b74n6k` | Draft. Pictured at 390, 1440 and 1920 in CI WebKit and shown to the owner; waiting for their yes to ship |
 | Notes and menu designs (S9-10, S9-11) | #709 | Merged. Owner picked design B, "Skipper's Scraps", with "Iron and brass" sailing buttons (`docs/design/notes-menus/iron.css`). Nothing is built into the game yet |
-| Wheelhouse painting (S9-18) | no PR | Needs the Mac |
+| Wheelhouse painting (S9-18) | [Three portrait options and marked station sheet](../design/wheelhouse-room/s9-18/) | Painted Lantern Shift, Fog Tide and Last Watch. Awaiting the owner's S9-19 pick. [Prompts](../../apps/wheelhouse/source/gen/prompts/s9-18-main-room.txt) |
 | Phone speed test (S9-02) | `?measure` on the app | In place. Not yet run on a real iPhone or looked at by eye: S9-04 (Mac) and S9-05 (owner) |
 
 ## Queue, one at a time
