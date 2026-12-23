@@ -8,7 +8,7 @@ Read this instead of searching. Paths are from the repo root.
 T=~/Code/career-os-native-tools/trials/rust-3d
 export SCULTA=$T/sculta/bin/sculta
 export HULLYEAH=$T/stack/hullyeah/bin/hullyeah-v0.4.0-darwin-arm64-metal/hullyeah
-export JOLTEON=$T/stack/jolteon/src/target/release/jolteon   # optional; omit and the clay preview is skipped
+export JOLTEON=$T/stack/jolteon/src/target/release/jolteon   # optional, not used by the preview
 # Blender: /opt/homebrew/bin/blender (5.x). Textures: ~/Code/career-os-native-tools/textures/ (not in the repo)
 # Shots: ~/Code/career-os-native-tools/shots/studio/<topic>/
 ```

@@ -7,7 +7,7 @@ import { Document, NodeIO } from '@gltf-transform/core';
 import { checkContacts } from '../studio/contact.mjs';
 import { finish, parsePaint } from '../studio/finish.mjs';
 import { PAL, Piece } from '../studio/kit.mjs';
-import { joltScript, VIEWS } from '../studio/preview.mjs';
+import { previewJob } from '../studio/preview.mjs';
 import { RegionPiece } from '../studio/regions.mjs';
 
 test('kit writes one Sculta part per material, colour and jitter, applying rotations x, y then z', () => {
@@ -259,10 +259,10 @@ test('region pieces write one Sculta part per paint region, named for the textur
   assert.match(src, /can_buoy__lamp_0 = .*mat\("lamp"/);
 });
 
-test('clay preview writes a Jolteon script that imports, frames and renders each view', () => {
-  assert.equal(VIEWS.length, 4);
-  const src = joltScript('/tmp/m.glb', VIEWS[1]);
-  assert.match(src, /import\("\/tmp\/m\.glb", as="hero"\)/);
-  assert.match(src, /frame\(hero, fill=0\.8, az=35, el=25\)/);
-  assert.match(src, /render\(engine="fast"/);
+test('preview job lists the models oldest first with the game wear texture', () => {
+  const job = previewJob(['/tmp/old.glb', '/tmp/new.glb'], '/tmp/sheet.png', { pieces: ['rock_*'] });
+  assert.deepEqual(job.models, [{ glb: '/tmp/old.glb' }, { glb: '/tmp/new.glb' }]);
+  assert.deepEqual(job.pieces, ['rock_*']);
+  assert.match(job.wear, /textures\/wear\.png$/);
+  assert.equal(job.out, '/tmp/sheet.png');
 });

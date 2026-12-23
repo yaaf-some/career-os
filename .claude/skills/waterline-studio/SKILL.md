@@ -9,7 +9,7 @@ Read this file only. Open `pipeline.md`, `paths.md` or `look.md` when the step b
 
 ## The stack (fixed: do not re-trial tools)
 
-Sculta (shapes) → contact check → Hullyeah (weld, LODs, hulls) → `finish.mjs` (paint and AO into `COLOR_0`) → glTF Transform optimizer → manifest → sync → verify. Textured props add headless Blender `texture.py` after the contact check (`pipeline.md`). Jolteon renders a clay preview. `pnpm lookdev:snap` shoots the game.
+Sculta (shapes) → contact check → Hullyeah (weld, LODs, hulls) → `finish.mjs` (paint and AO into `COLOR_0`) → glTF Transform optimizer → manifest → sync → verify. Textured props add headless Blender `texture.py` after the contact check (`pipeline.md`). `pnpm assets preview <id>` renders day and dusk pictures in background Blender (build, render, look). `pnpm lookdev:snap` shoots the game.
 
 | Step | One line |
 |---|---|

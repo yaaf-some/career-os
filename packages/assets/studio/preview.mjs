@@ -1,55 +1,78 @@
-// Clay previews with Jolteon: four views of a raw GLB, rendered in about 0.1 s each, with the framing
-// and clipping report Jolteon prints. It shows the silhouette, proportion, framing and the baked vertex
-// colour under plain studio light; the look under the game's light and sea is still checked in the game
-// with `pnpm lookdev:snap`. See docs/studio/asset-pipeline.md.
+// Model previews: one picture sheet from plain background Blender, lit roughly like the game by day and
+// at dusk, with the game's wear texture. For looking while you model; a look is still judged in the game
+// (`pnpm lookdev:snap`, docs/runbooks/shots.md). preview.py does the rendering.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { dequantize } from '@gltf-transform/functions';
+import { MeshoptDecoder } from 'meshoptimizer';
 
-export const VIEWS = [
-  { name: 'side', az: 90, el: 12 },
-  { name: 'three-quarter', az: 35, el: 25 },
-  { name: 'stern', az: 160, el: 25 },
-  { name: 'top', az: 90, el: 70 },
-];
+const HERE = dirname(fileURLToPath(import.meta.url));
+const WEAR = resolve(HERE, '../../../apps/web/public/textures/wear.png');
 
-/** The Jolteon-Pipe script for one view: import, frame, light, render. */
-export function joltScript(glbPath, { az, el }, size = 900) {
-  return [
-    `hero = import("${resolve(glbPath)}", as="hero")`,
-    'rig = env("studio_soft", ev=0) + sun_light("sun", az=40, el=45, power=4)',
-    `cam = camera(fov=35) | frame(hero, fill=0.8, az=${az}, el=${el})`,
-    `render(engine="fast", res=(${size},${Math.round(size * 0.65)}), strict=false)`,
-    '',
-  ].join('\n');
+/** Blender's importer reads neither meshopt nor quantized geometry reliably, so write a plain copy. */
+export async function decodeGlb(bytes, outPath) {
+  await MeshoptDecoder.ready;
+  const io = new NodeIO()
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  const doc = await io.readBinary(bytes);
+  await doc.transform(dequantize());
+  for (const ext of doc.getRoot().listExtensionsUsed()) {
+    if (ext.extensionName === 'EXT_meshopt_compression' || ext.extensionName === 'KHR_mesh_quantization') {
+      ext.dispose();
+    }
+  }
+  writeFileSync(outPath, await io.writeBinary(doc));
+  return outPath;
+}
+
+/** The job preview.py reads. `glbs` are plain GLBs, oldest first. */
+export function previewJob(glbs, out, { pieces = null, whole = false, size = 360 } = {}) {
+  return {
+    models: glbs.map((glb) => ({ glb: resolve(glb) })),
+    pieces,
+    whole,
+    size,
+    wear: existsSync(WEAR) ? WEAR : null,
+    out: resolve(out),
+  };
 }
 
 /**
- * Renders every view into outDir and returns one line per view: the file and Jolteon's clipping and
- * visibility report. Returns null when Jolteon is not installed (the preview is optional).
+ * Renders the sheet and returns the lines to print: its path and what each row is.
+ * Returns null when Blender is not installed (the preview is optional).
  */
-export function previewGlb(glbPath, outDir, { jolteon = process.env.JOLTEON || 'jolteon' } = {}) {
-  if (spawnSync(jolteon, ['--version'], { encoding: 'utf8' }).error) return null;
+export async function previewGlb(glbs, outDir, options = {}) {
+  const candidates = [
+    options.blender,
+    process.env.BLENDER,
+    'blender',
+    '/Applications/Blender.app/Contents/MacOS/Blender',
+  ];
+  const blender = candidates.filter(Boolean).find((c) => spawnSync(c, ['--version']).status === 0);
+  if (!blender) return null;
   mkdirSync(outDir, { recursive: true });
-  const lines = [];
-  for (const v of VIEWS) {
-    const script = join(outDir, `${v.name}.jolt`);
-    const png = join(outDir, `${v.name}.png`);
-    writeFileSync(script, joltScript(glbPath, v));
-    rmSync(png, { force: true });
-    // Jolteon exits 1 when its strict oracle objects (a part hidden behind another is normal in a model
-    // built from many parts), but still writes the picture: only a missing picture is a failure
-    const r = spawnSync(jolteon, ['eval', script, '--no-strict', '--out', png], { encoding: 'utf8' });
-    if (!existsSync(png)) throw new Error(`Jolteon failed for ${v.name}:\n${r.stdout}\n${r.stderr}`);
-    const clip = /clip=(\d+)/.exec(r.stdout + r.stderr)?.[1];
-    lines.push(`${png}${clip && clip !== '0' ? ` (CLIPPED: clip=${clip})` : ''}`);
+  const plain = [];
+  for (const [i, { bytes, label }] of glbs.entries()) {
+    plain.push(await decodeGlb(bytes, join(outDir, `${i}-${basename(label, '.glb')}.glb`)));
   }
-  return lines;
-}
-
-if (process.argv[1]?.endsWith('preview.mjs')) {
-  const [glb, out = 'preview'] = process.argv.slice(2);
-  const lines = previewGlb(glb, out);
-  console.log(lines ? lines.join('\n') : 'jolteon not found: set JOLTEON or put it on the PATH');
+  const out = join(outDir, 'sheet.png');
+  rmSync(out, { force: true });
+  const job = JSON.stringify(previewJob(plain, out, options));
+  const args = ['-b', '--factory-startup', '-P', join(HERE, 'preview.py'), '--', job];
+  const r = spawnSync(blender, args, { encoding: 'utf8', maxBuffer: 1 << 26 });
+  if (r.status !== 0 || !existsSync(out)) {
+    throw new Error(`preview failed:\n${`${r.stdout}\n${r.stderr}`.slice(-3000)}`);
+  }
+  const rows = /PREVIEW rows: (.*)/.exec(r.stdout)?.[1];
+  return [
+    out,
+    'columns: three angles by day, then the same three at dusk',
+    `rows: ${rows}${glbs.length > 1 ? ` (each ${glbs.map((g) => g.label).join(' above ')})` : ''}`,
+  ];
 }
