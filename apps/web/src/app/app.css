@@ -115,6 +115,9 @@ dialog { padding: 0; }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   .world-wait { position: fixed; inset: 0; background: var(--w-wait); }
+  /* The wait shows before stage.css loads, so it fills the installed iPhone screen the same way. */
+  @media (display-mode: standalone) { .world-wait { bottom: auto; height: 100lvh; } }
+  html:has(.world-wait) { background: var(--w-wait); }
   .where { color: var(--soft); font-size: 0.9375rem; }
   .read { margin-top: 1rem; font-size: 0.9375rem; color: var(--soft); }
   .post { margin-top: 1rem; font-size: 0.9375rem; display: grid; gap: 0.6rem; overflow-wrap: anywhere; }
