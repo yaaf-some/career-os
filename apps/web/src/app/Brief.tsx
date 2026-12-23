@@ -78,7 +78,7 @@ export function JobBrief({ brief }: { brief: Brief }) {
             {point ? (
               <>
                 <blockquote className="w-page-quote">{point.fact}</blockquote>
-                <p className="w-page-sub">
+                <p className="w-page-sub w-ask">
                   They ask{nice(point.level)}: “{point.quote}”
                 </p>
                 {point.years !== null && (
@@ -102,7 +102,7 @@ export function JobBrief({ brief }: { brief: Brief }) {
                   {nice(gap.level)}. {GAP_WORDS[gap.reason]}
                 </p>
                 {gap.fact && <blockquote className="w-page-quote">{gap.fact}</blockquote>}
-                <p className="w-page-sub">They ask: “{gap.quote}”</p>
+                <p className="w-page-sub w-ask">They ask: “{gap.quote}”</p>
               </>
             ) : (
               <p className="w-page-sub">No gap among the requirements the app could check.</p>

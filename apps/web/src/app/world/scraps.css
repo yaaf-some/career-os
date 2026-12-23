@@ -84,7 +84,7 @@
 .app .wl .w-report .w-page-sub { margin: 8px 0 0; }
 .app .wl .w-report .w-page-quote { margin: 8px 0 0; padding: 0; border: 0; }
 .app .wl .w-report .w-page-h + .w-page-quote::before { content: "✓ "; color: var(--w-link); }
-.app .wl .w-report .w-page-quote + .w-page-sub { margin-top: 2px; padding-left: 12px; font: 600 1.375rem/1.2 var(--pencil); color: #20343c; }
+.app .wl .w-report .w-page-sub.w-ask { margin-top: 2px; padding-left: 12px; font: 600 1.375rem/1.2 var(--pencil); color: #20343c; }
 .app .wl .w-report .post { user-select: text; }
 .app .wl .w-report .post p + p { margin-top: 0.8em; }
 .app .wl .w-report .fit { margin-top: 10px; }
