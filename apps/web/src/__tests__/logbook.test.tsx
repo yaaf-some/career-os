@@ -99,6 +99,10 @@ function stubApi(over: { draft?: Draft | null; cv?: Cv | null; templates?: Templ
   vi.spyOn(api, 'draft').mockResolvedValue(over.draft ?? null);
   vi.spyOn(api, 'cv').mockResolvedValue(over.cv ?? null);
   vi.spyOn(api, 'fit').mockRejectedValue(new Error('no fit in this test'));
+  vi.spyOn(api, 'chest').mockResolvedValue({ finds: [] });
+  vi.spyOn(api, 'setChestState').mockImplementation(async (jobId, state) => ({
+    find: { jobId, state, createdAt: '2026-12-08T09:00:00Z', updatedAt: '2026-12-08T09:00:00Z' },
+  }));
 }
 
 function open(

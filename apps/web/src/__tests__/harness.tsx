@@ -207,6 +207,12 @@ function mockApi(data: Data = {}) {
   const tracker = vi
     .spyOn(api, 'tracker')
     .mockImplementation(() => Promise.resolve(data.tracker ?? EMPTY_TRACKER));
+  vi.spyOn(api, 'chest').mockImplementation(() => Promise.resolve({ finds: [] }));
+  vi.spyOn(api, 'setChestState').mockImplementation((jobId, state) =>
+    Promise.resolve({
+      find: { jobId, state, createdAt: '2026-12-08T09:00:00Z', updatedAt: '2026-12-08T09:00:00Z' },
+    }),
+  );
   const jobs = vi
     .spyOn(api, 'jobs')
     .mockImplementation(() => Promise.resolve(data.jobs ?? { jobs: [], total: 0 }));

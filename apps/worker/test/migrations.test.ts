@@ -220,3 +220,26 @@ describe('ADR-024 data model', () => {
     ).toThrow();
   });
 });
+
+describe('sea_chest_finds migration (0022)', () => {
+  it('defaults to sealed, allows all five states, rejects bogus states, and cascades deletes', () => {
+    const db = migrated();
+    for (let i = 0; i < 6; i++) {
+      db.exec(
+        `INSERT INTO jobs (id, canonical_key, url, company, title, source_type) VALUES ('cj${i}','ck${i}','https://example.com/c${i}','Acme','Eng','manual')`,
+      );
+    }
+    db.exec("INSERT INTO sea_chest_finds (job_id) VALUES ('cj0')");
+    expect(db.prepare("SELECT state FROM sea_chest_finds WHERE job_id = 'cj0'").get()).toEqual({
+      state: 'sealed',
+    });
+    for (const [i, state] of ['sealed', 'opened', 'chased', 'kept', 'thrown_back'].entries()) {
+      db.exec(`INSERT INTO sea_chest_finds (job_id, state) VALUES ('cj${i + 1}', '${state}')`);
+    }
+    expect(() => db.exec("UPDATE sea_chest_finds SET state = 'bogus' WHERE job_id = 'cj0'")).toThrow();
+    expect(db.prepare('SELECT count(*) AS n FROM sea_chest_finds').get()).toEqual({ n: 6 });
+
+    db.exec("DELETE FROM jobs WHERE id = 'cj0'");
+    expect(db.prepare('SELECT count(*) AS n FROM sea_chest_finds').get()).toEqual({ n: 5 });
+  });
+});

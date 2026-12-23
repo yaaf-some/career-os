@@ -23,6 +23,7 @@ import { actionsFor, OUTCOME_WORDS, outcomesFor, paragraphsOf } from '../jobActi
 import { followUpFrom, nudgeText } from '../queue';
 import { CV_TEMPLATE_LINE, cvRefusalLine, refusalLine, TEMPLATE_LINE } from '../refusals';
 import { FitBlock } from '../Strip';
+import { chestStateForStage, chestStateForTriage, useSeaChest } from './chest';
 import { InventoryPage } from './Inventory';
 import { loadWords, type OwnWords, paragraphs, saveWords } from './letter';
 import { NOTE_DECIDE } from './Note';
@@ -165,6 +166,7 @@ function LogbookDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const grab = useRef<number | null>(null);
+  const chest = useSeaChest();
   const [view, setView] = useState<LogbookPage>(at ? { at: 'job', jobId: at } : { at: 'index' });
   const byJob = new Map(jobs.map((j) => [j.id, j]));
   const appOf = (jobId: string) => entries.find((e) => e.jobId === jobId) ?? null;
@@ -267,7 +269,10 @@ function LogbookDialog({
               rank: RANK[fitWords(o.matchScore)],
             }))}
             emptyMessage={emptyMessage}
-            onOpen={(jobId) => setView({ at: 'job', jobId })}
+            onOpen={(jobId) => {
+              chest.saveState(jobId, 'opened', { onlyIfSealed: true });
+              setView({ at: 'job', jobId });
+            }}
             onClose={onClose}
           />
         )}
@@ -284,6 +289,7 @@ function LogbookDialog({
             key={view.jobId}
             job={job}
             app={app}
+            chest={chest}
             onBack={at ? onClose : () => setView({ at: 'index' })}
             backWord={at ? 'Close the logbook' : openings ? 'Back to the inventory' : 'Back to the index'}
             onLetter={() => setView({ at: 'letter', jobId: view.jobId })}
@@ -293,6 +299,7 @@ function LogbookDialog({
           <LetterPage
             job={job}
             app={app}
+            chest={chest}
             onBack={() => setView({ at: 'job', jobId: view.jobId })}
             onSealed={onSealed}
           />
@@ -370,12 +377,14 @@ interface Done {
 function JobPage({
   job,
   app,
+  chest,
   onBack,
   backWord,
   onLetter,
 }: {
   job: Job | null;
   app: Application | null;
+  chest: ReturnType<typeof useSeaChest>;
   onBack: () => void;
   backWord: string;
   onLetter: () => void;
@@ -548,12 +557,24 @@ function JobPage({
                   type="button"
                   className="w-page-act seal"
                   disabled={busy}
-                  onClick={() =>
-                    void act(() => api.triage(job.id, 'shortlist'), {
-                      message: 'Kept in the logbook.',
-                      undo: () => api.triage(job.id, 'restore'),
-                    })
-                  }
+                  onClick={() => {
+                    const beforeChest = chest.stateOf(job.id);
+                    void act(
+                      async () => {
+                        const res = await api.triage(job.id, 'shortlist');
+                        chest.saveState(job.id, chestStateForTriage('shortlist'));
+                        return res;
+                      },
+                      {
+                        message: 'Kept in the logbook.',
+                        undo: async () => {
+                          const res = await api.triage(job.id, 'restore');
+                          chest.saveState(job.id, beforeChest);
+                          return res;
+                        },
+                      },
+                    );
+                  }}
                 >
                   Keep it in the logbook
                 </button>
@@ -563,12 +584,24 @@ function JobPage({
                   type="button"
                   className="w-page-act"
                   disabled={busy}
-                  onClick={() =>
-                    void act(() => api.triage(job.id, 'skip'), {
-                      message: 'Let go. It rests on the Seabed.',
-                      undo: () => api.triage(job.id, 'restore'),
-                    })
-                  }
+                  onClick={() => {
+                    const beforeChest = chest.stateOf(job.id);
+                    void act(
+                      async () => {
+                        const res = await api.triage(job.id, 'skip');
+                        chest.saveState(job.id, chestStateForTriage('skip'));
+                        return res;
+                      },
+                      {
+                        message: 'Let go. It rests on the Seabed.',
+                        undo: async () => {
+                          const res = await api.triage(job.id, 'restore');
+                          chest.saveState(job.id, beforeChest);
+                          return res;
+                        },
+                      },
+                    );
+                  }}
                 >
                   Let it go
                 </button>
@@ -579,10 +612,17 @@ function JobPage({
                   className="w-page-act"
                   disabled={busy}
                   onClick={() =>
-                    void act(() => api.triage(job.id, 'restore'), {
-                      message: 'Put back. It waits on your line.',
-                      undo: null,
-                    })
+                    void act(
+                      async () => {
+                        const res = await api.triage(job.id, 'restore');
+                        chest.saveState(job.id, chestStateForTriage('restore'));
+                        return res;
+                      },
+                      {
+                        message: 'Put back. It waits on your line.',
+                        undo: null,
+                      },
+                    )
                   }
                 >
                   Put back
@@ -593,7 +633,7 @@ function JobPage({
 
           {(sent || outcomes.length > 0) && (
             <div className="w-scrap tape">
-              {app && <EdgeCheck app={app} />}
+              {app && <EdgeCheck app={app} chest={chest} />}
 
               {sent && mark === 'sent' && app && <Nudge app={app} />}
 
@@ -614,12 +654,25 @@ function JobPage({
                             stage: effectiveJob.stage ?? 'applied',
                             nextFollowUpAt: effectiveJob.nextFollowUpAt,
                           };
+                          const beforeChest = chest.stateOf(job.id);
                           const nextFollowUpAt = to === 'closed' ? null : followUpFrom();
                           void act(
-                            () => api.updateApplication({ jobId: job.id, stage: to, nextFollowUpAt }),
+                            async () => {
+                              const res = await api.updateApplication({
+                                jobId: job.id,
+                                stage: to,
+                                nextFollowUpAt,
+                              });
+                              chest.saveState(job.id, chestStateForStage(to));
+                              return res;
+                            },
                             {
                               message: OUTCOME_WORDS[to].done,
-                              undo: () => api.updateApplication({ jobId: job.id, ...before }),
+                              undo: async () => {
+                                const res = await api.updateApplication({ jobId: job.id, ...before });
+                                chest.saveState(job.id, beforeChest);
+                                return res;
+                              },
                             },
                           );
                         }}
@@ -767,13 +820,14 @@ function Nudge({ app }: { app: Application }) {
 }
 
 /** A sent job quiet past 28 days: choose to keep waiting two more weeks or let it go, each undoable. */
-function EdgeCheck({ app }: { app: Application }) {
+function EdgeCheck({ app, chest }: { app: Application; chest: ReturnType<typeof useSeaChest> }) {
   const client = useQueryClient();
   const [state, setState] = useState<{
     done: 'waited' | 'closed' | null;
     until: string | null;
     beforeStage: Application['stage'];
     beforeFollowUp: string | null;
+    beforeChest: ReturnType<typeof chest.stateOf>;
     busy: boolean;
     error: string | null;
   }>({
@@ -781,6 +835,7 @@ function EdgeCheck({ app }: { app: Application }) {
     until: null,
     beforeStage: app.stage,
     beforeFollowUp: app.nextFollowUpAt,
+    beforeChest: chest.stateOf(app.jobId),
     busy: false,
     error: null,
   });
@@ -799,6 +854,7 @@ function EdgeCheck({ app }: { app: Application }) {
   async function keepWaiting() {
     const prevStage = app.stage;
     const prevFollowUp = app.nextFollowUpAt;
+    const prevChest = chest.stateOf(app.jobId);
     setState((s) => ({ ...s, busy: true, error: null }));
     try {
       await api.updateApplication({ jobId: app.jobId, nextFollowUpAt: until });
@@ -807,6 +863,7 @@ function EdgeCheck({ app }: { app: Application }) {
         until,
         beforeStage: prevStage,
         beforeFollowUp: prevFollowUp,
+        beforeChest: prevChest,
         busy: false,
         error: null,
       });
@@ -819,14 +876,17 @@ function EdgeCheck({ app }: { app: Application }) {
   async function letItGo() {
     const prevStage = app.stage;
     const prevFollowUp = app.nextFollowUpAt;
+    const prevChest = chest.stateOf(app.jobId);
     setState((s) => ({ ...s, busy: true, error: null }));
     try {
       await api.updateApplication({ jobId: app.jobId, stage: 'closed', nextFollowUpAt: null });
+      chest.saveState(app.jobId, chestStateForStage('closed'));
       setState({
         done: 'closed',
         until: null,
         beforeStage: prevStage,
         beforeFollowUp: prevFollowUp,
+        beforeChest: prevChest,
         busy: false,
         error: null,
       });
@@ -844,11 +904,13 @@ function EdgeCheck({ app }: { app: Application }) {
         stage: state.beforeStage,
         nextFollowUpAt: state.beforeFollowUp,
       });
+      if (state.done === 'closed') chest.saveState(app.jobId, state.beforeChest);
       setState({
         done: null,
         until: null,
         beforeStage: state.beforeStage,
         beforeFollowUp: state.beforeFollowUp,
+        beforeChest: state.beforeChest,
         busy: false,
         error: null,
       });
@@ -910,11 +972,13 @@ function EdgeCheck({ app }: { app: Application }) {
 function LetterPage({
   job,
   app,
+  chest,
   onBack,
   onSealed,
 }: {
   job: Job;
   app: Application | null;
+  chest: ReturnType<typeof useSeaChest>;
   onBack: () => void;
   onSealed: () => void;
 }) {
@@ -1024,6 +1088,7 @@ function LetterPage({
       if (cvNow?.status === 'draft')
         client.setQueryData<Cv | null>(['cv', job.id], await api.approveCv(job.id));
       await api.updateApplication({ jobId: job.id, stage: 'applied', nextFollowUpAt: followUpFrom() });
+      chest.saveState(job.id, chestStateForStage('applied'));
       setSealed(true);
       onSealed();
       await refresh();

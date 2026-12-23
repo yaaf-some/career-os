@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type PointerEvent, useEffect, useId, useRef, useState } from 'react';
 import { api, type Job, useFit, WRITE_KEYS } from '@/api/api';
+import { chestStateForTriage, useSeaChest } from './chest';
 import { GhostFinger } from './Ghost';
 import { useHints } from './hints';
 import { fitLine, noteFacts } from './scene';
@@ -59,6 +60,7 @@ function NoteDialog({
   onRead: (job: Job) => void;
 }) {
   const client = useQueryClient();
+  const chest = useSeaChest();
   const fit = useFit(job.id);
   const facts = noteFacts(fit.data);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -84,11 +86,16 @@ function NoteDialog({
     el.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
   }, []);
 
+  useEffect(() => {
+    chest.saveState(job.id, 'opened', { onlyIfSealed: true });
+  }, [chest.saveState, job.id]);
+
   const decide = useMutation({
     mutationFn: (action: 'shortlist' | 'skip') => api.triage(job.id, action),
     onMutate: () => setError(null),
     onSuccess: (_d, action) => {
       hints.done('note');
+      chest.saveState(job.id, chestStateForTriage(action));
       onDecided(job, action === 'shortlist' ? 'hold' : 'back');
       for (const key of WRITE_KEYS) void client.invalidateQueries({ queryKey: [...key] });
     },

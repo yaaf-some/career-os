@@ -97,6 +97,11 @@ export type Tracker = InferResponseType<typeof rpc.tracker.$get>;
 
 export type Application = Tracker['entries'][number];
 
+/** `GET /api/chest`: every saved sea chest find and its state. */
+export type ChestList = InferResponseType<typeof rpc.chest.$get>;
+export type ChestFind = ChestList['finds'][number];
+export type ChestState = ChestFind['state'];
+
 /**
  * `GET /api/sources`: the job boards the owner has added, read from the Worker's own route
  * (`rpc.ts`), as are the types below, so the demo data must match them to compile.
@@ -215,6 +220,18 @@ export const api = {
   version: (): Promise<InferResponseType<typeof rpc.version.$get>> =>
     demo() ? Promise.resolve({ commit: 'demo', environment: 'demo' }) : json(rpc.version.$get()),
   tracker: (): Promise<Tracker> => (demo() ? Promise.resolve(DEMO_TRACKER) : json(rpc.tracker.$get())),
+  chest: (): Promise<ChestList> => (demo() ? Promise.resolve({ finds: [] }) : json(rpc.chest.$get())),
+  setChestState: (jobId: string, state: ChestState): Promise<{ find: ChestFind }> =>
+    demo()
+      ? Promise.resolve({
+          find: {
+            jobId,
+            state,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+        })
+      : json(rpc.chest[':jobId'].$put({ param: { jobId: encodeURIComponent(jobId) }, json: { state } })),
   async jobs(): Promise<JobList> {
     if (demo()) return DEMO_JOBS;
     const byId = new Map<string, Job>();

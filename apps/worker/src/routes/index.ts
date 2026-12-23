@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { requireClientHeader } from '../csrf';
 import type { AppBindings } from '../env';
+import { chest } from './chest';
 import { cv } from './cv';
 import { extract } from './extract';
 import { facts } from './facts';
@@ -34,6 +35,7 @@ export const apiRoutes = new Hono<AppBindings>()
   .get('/me', (c) => c.json({ user: c.get('user') }))
   .get('/version', (c) => c.json({ commit: c.env.GIT_SHA || 'unknown', environment: c.env.ENVIRONMENT }))
   .route('/', jobs)
+  .route('/', chest)
   .route('/', intake)
   .route('/', tracker)
   .route('/', sources)

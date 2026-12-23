@@ -338,6 +338,10 @@ describe('Open water navigation, bottles, and 28-day edge drawer (#449 W4)', () 
     const spies = [
       vi.spyOn(api, 'jobs').mockResolvedValue(demo.DEMO_JOBS),
       vi.spyOn(api, 'tracker').mockResolvedValue(demo.DEMO_TRACKER),
+      vi.spyOn(api, 'chest').mockResolvedValue({ finds: [] }),
+      vi.spyOn(api, 'setChestState').mockImplementation(async (jobId, state) => ({
+        find: { jobId, state, createdAt: '2026-12-08T09:00:00Z', updatedAt: '2026-12-08T09:00:00Z' },
+      })),
       vi.spyOn(api, 'job').mockImplementation((id) => Promise.resolve(demo.demoJob(id))),
       vi.spyOn(api, 'fit').mockImplementation((id) => Promise.resolve(demo.demoFit(id))),
       vi.spyOn(api, 'prep').mockImplementation((id) => Promise.resolve(demo.demoPrep(id))),
@@ -378,7 +382,7 @@ describe('Open water navigation, bottles, and 28-day edge drawer (#449 W4)', () 
       const keepWaitingBtn = within(logbook).getByRole('button', { name: /Keep waiting until/i });
       fireEvent.click(keepWaitingBtn);
       await within(logbook).findByText(/Waiting until/i);
-      expect(spies[5]).toHaveBeenCalledWith(
+      expect(spies[7]).toHaveBeenCalledWith(
         expect.objectContaining({ jobId: 'd-9', nextFollowUpAt: expect.any(String) }),
       );
 
@@ -386,7 +390,7 @@ describe('Open water navigation, bottles, and 28-day edge drawer (#449 W4)', () 
       const letItGoBtn = await within(logbook).findByRole('button', { name: 'Let it go' });
       fireEvent.click(letItGoBtn);
       await within(logbook).findByText(/Let go\. Quiet, not erased\./i);
-      expect(spies[5]).toHaveBeenCalledWith({ jobId: 'd-9', stage: 'closed', nextFollowUpAt: null });
+      expect(spies[7]).toHaveBeenCalledWith({ jobId: 'd-9', stage: 'closed', nextFollowUpAt: null });
     } finally {
       for (const s of spies) s.mockRestore();
     }
