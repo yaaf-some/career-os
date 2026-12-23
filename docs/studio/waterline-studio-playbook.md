@@ -22,7 +22,7 @@ Status words: **adopt** (use now), **trial** (try on one task, measure), **watch
 Facts from `apps/web/src/app/world/CONTEXT.md` and `package.json`:
 
 - Three.js `0.187.0` pinned, `three/webgpu` `WebGPURenderer` with a WebGL 2 fallback, TSL shaders. All `three` imports stay under `stage/`.
-- Canvas MSAA off, render-pipeline MSAA `samples: 4` desktop / `2` mobile, half-resolution bloom, FXAA only on the fallback path.
+- Canvas MSAA off, render-pipeline MSAA `samples: 4` desktop / `2` mobile, half-resolution bloom, FXAA wherever there is no MSAA, phones included.
 - Thermal DRS in `engine/drs.ts`: 30-frame rolling window, steps DPR `2.0 → 1.5 → 1.25 → 1.0`.
 - Animation loop pauses on `document.hidden`. Screen Wake Lock in use.
 - GPU compute for the wake/sonar field and 320 fish on WebGPU, CPU or `DataTexture` fallback on WebGL 2.

@@ -67,6 +67,21 @@ async function fps(page: Page) {
   return Number(/(\d+) fps/.exec(text)?.[1] ?? Number.NaN);
 }
 
+test('?measure runs every switch on one tap and offers p50 and p95 for each to copy', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?measure=quick');
+  if (!(await settle(page))) return;
+  const panel = page.getByRole('region', { name: 'Speed test', exact: true });
+  await panel.getByRole('button', { name: 'Start' }).click();
+  await expect(panel.getByRole('button', { name: 'Copy' })).toBeVisible({ timeout: SCENE_MS });
+  const report = panel.locator('pre');
+  for (const label of ['Everything on', 'Sea detail off', 'Cliffs off', 'Everything on again']) {
+    await expect(report).toContainText(`${label}: `);
+  }
+  // The scene is still being drawn once every part is back.
+  await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live');
+});
+
 test.describe('The Boat', () => {
   test('a sharp joystick turn carries momentum and release coasts to rest', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });

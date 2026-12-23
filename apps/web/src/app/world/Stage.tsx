@@ -90,6 +90,7 @@ import type { Backend, BoatScene, HudScreenSpots, SceneTelemetry } from './stage
 import './stage/stage.css';
 
 const TechInspector = lazy(() => import('./TechInspector'));
+const MeasurePanel = lazy(() => import('./MeasurePanel'));
 
 function townLabelPositions(settings: number, content: number, width: number) {
   const clamp = (x: number) => Math.max(64, Math.min(width - 64, x));
@@ -158,6 +159,7 @@ export default function Stage() {
   const forceWebGL = params.get('renderer') === 'webgl';
   const stats = params.has('stats');
   const debug = params.has('debug');
+  const measure = params.has('measure');
   const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
   const [still] = useState(reduceMotion);
   // While the models load there is no live frame to fade. Commit chart actions before
@@ -769,6 +771,28 @@ export default function Stage() {
         }
         live = scene;
         sceneRef.current = scene;
+        // Starting takes seconds, and the effects above had no scene to tell while it ran. Hand it
+        // whatever arrived meanwhile; jobs usually do, and without them there is nothing to fish.
+        const cur = initRef.current;
+        if (cur.lamp !== snap.lamp) scene.setLamp(cur.lamp);
+        // A look-dev preset owns its sky, so live data must not replace it.
+        if (
+          !lookdev &&
+          (cur.dayMix !== snap.dayMix || cur.swell !== snap.swell || cur.starry !== snap.starry)
+        ) {
+          scene.setSolar(cur.dayMix, cur.swell, cur.starry);
+        }
+        if (cur.tuning !== snap.tuning) scene.setTuning(cur.tuning);
+        if (
+          cur.hold !== snap.hold ||
+          cur.sentCount !== snap.sentCount ||
+          cur.repliedCount !== snap.repliedCount
+        ) {
+          scene.setMilestones(cur.hold, cur.sentCount, cur.repliedCount);
+        }
+        if (cur.harbourLit !== snap.harbourLit) scene.setHarbourState(cur.harbourLit);
+        if (cur.buoys !== snap.buoys) scene.setBuoys(cur.buoys);
+        if (cur.bottles !== snap.bottles) scene.setBottles(cur.bottles);
         if (pendingDestination.current) {
           const destination = pendingDestination.current;
           pendingDestination.current = null;
@@ -1423,6 +1447,12 @@ export default function Stage() {
           {uptime} · DPR {telemetry.dpr.toFixed(2)}
           {losses > 0 ? ` · GPU lost ${losses}×` : ''}
         </p>
+      )}
+
+      {measure && (
+        <Suspense fallback={null}>
+          <MeasurePanel getScene={() => sceneRef.current} live={shown === 'live'} still={still} />
+        </Suspense>
       )}
 
       {debug && (

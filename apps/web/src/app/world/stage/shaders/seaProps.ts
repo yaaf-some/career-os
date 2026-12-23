@@ -23,7 +23,7 @@ import {
   SRGBColorSpace,
   Texture,
 } from 'three/webgpu';
-import { SEA_PROPS, type SeaPropPlacement, seaPropBob } from '../engine/seaPropsLayout';
+import { SEA_PROPS, type SeaPropPlacement, SOLID_FLOATS, seaPropBob } from '../engine/seaPropsLayout';
 import { WAVE_COMPONENTS } from '../engine/swells';
 import { type Kit, type KitPrimitive, readKit } from '../pipelineGlb';
 import { createStylizedMaterial } from './stylizedMaterial';
@@ -245,6 +245,10 @@ export async function createSeaProps(scene: Scene, url: string, u: SeaPropsUnifo
 
   const mesh = new Mesh(geo, mat);
   registerKitMesh(u.collision, mesh);
+  for (const { kind, x, z, scale } of SEA_PROPS) {
+    const radius = SOLID_FLOATS[kind];
+    if (radius) u.collision.addEdge({ x, z }, { x, z }, radius * scale);
+  }
   mesh.name = 'sea-props';
   mesh.castShadow = true;
   mesh.receiveShadow = true;

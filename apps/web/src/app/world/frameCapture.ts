@@ -2,7 +2,7 @@ const MINUTE_MS = 60_000;
 const CAPTURE_MS = 10 * MINUTE_MS;
 const FRAME_BUDGET_MS = 1000 / 30;
 
-function summarizeIntervals(intervals: number[]) {
+export function summarizeIntervals(intervals: number[]) {
   const sorted = [...intervals].sort((a, b) => a - b);
   const percentile = (p: number) => sorted[Math.ceil(sorted.length * p) - 1] ?? null;
   return {

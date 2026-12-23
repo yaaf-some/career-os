@@ -44,7 +44,7 @@ import type { Backend } from '../engine/bridge';
  * - 4x desktop MSAA, single-sampled mobile MRT. WebGPU supports 1 or 4 samples.
  * - Zero full-res RGB neighbor ink taps (silhouettes rely on baked `aAo` + Fresnel rim)
  * - Half-res 4-mip selective HDR bloom (`resolutionScale = 0.5`) on the `emissive` target only
- * - Peripheral dread vignette + ACES Filmic + sRGB conversion BEFORE fallback-only `fxaa()` + OLED dithering
+ * - Peripheral dread vignette + ACES Filmic + sRGB conversion BEFORE `fxaa()` (only without MSAA) + OLED dithering
  * - `PCFShadowMap` (`1024x1024`).
  */
 
@@ -53,8 +53,12 @@ export type BayRenderPipeline = {
   samples: number;
   render: () => void;
   setDread: (swell: number) => void;
+  /** Rebuilds the passes without edge smoothing or glow, for the `?measure` speed test. */
+  setFeatures: (next: PipelineFeatures) => void;
   dispose: () => void;
 };
+
+export type PipelineFeatures = { smoothing: boolean; glow: boolean };
 
 export function resolveDesiredSamples(backend: Backend, isMobile: boolean, param: string | null) {
   if (param === '0') return 0;
@@ -99,14 +103,17 @@ export function createBayRenderPipeline(
     typeof window !== 'undefined' &&
     (window.matchMedia?.('(pointer: coarse)').matches ||
       (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)));
-  const nativeSupersampled = isMobile && renderer.getPixelRatio() >= 1.5;
   const desiredSamples = resolveDesiredSamples(
     backend,
     isMobile,
     new URLSearchParams(globalThis.location?.search).get('msaa'),
   );
 
-  const buildPipeline = (samples: number): RenderPipeline => {
+  let features: PipelineFeatures = { smoothing: true, glow: true };
+  let disposeNodes = () => {};
+
+  const buildPipeline = (requested: number): RenderPipeline => {
+    const samples = features.smoothing ? requested : 0;
     const scenePass = pass(scene, camera, { samples, type: targetType });
     scenePass.setMRT(
       mrt({
@@ -119,7 +126,7 @@ export function createBayRenderPipeline(
     const emissiveColor = scenePass.getTextureNode('emissive');
 
     // Half-resolution selective bloom (75% less fragment work than full-res bloom)
-    const bloomPass = bloom(emissiveColor, 0.72, 0.34, 0.08).setResolutionScale(0.5);
+    const bloomPass = features.glow ? bloom(emissiveColor, 0.72, 0.34, 0.08).setResolutionScale(0.5) : null;
 
     // Peripheral dread vignette in linear HDR space (zero full-res RGB neighbor ink fetches)
     const baseUv = uv();
@@ -131,16 +138,17 @@ export function createBayRenderPipeline(
       smoothstep(float(0.02), float(0.46), dot(sceneColor.rgb, vec3(0.21, 0.72, 0.07))),
     );
     const graded = sceneColor.rgb.mul(vec3(1).sub(vec3(0.22, 0.09, 0.045).mul(shade)));
+    const lit = bloomPass ? graded.add(bloomPass.rgb) : graded;
     const preAa = vec4(
-      clamp(graded.add(bloomPass.rgb).mul(float(1).sub(pow(vigAmount, float(1.15)))), vec3(0), vec3(4)),
+      clamp(lit.mul(float(1).sub(pow(vigAmount, float(1.15)))), vec3(0), vec3(4)),
       sceneColor.a,
     );
 
-    // Convert linear HDR -> tone-mapped sRGB; run FXAA strictly on non-MSAA low-DPI fallbacks
-    // so hardware MSAA (`samples > 0`) and Retina `2.0x` mobile stay crisp without FXAA smearing.
+    // Convert linear HDR -> tone-mapped sRGB, then FXAA wherever there is no hardware MSAA. A phone
+    // needs it too: it draws at 2x or less and is stretched to a 3x screen, so edges stair-step.
     const tonemapped = renderOutput(preAa, ACESFilmicToneMapping, SRGBColorSpace) as unknown as Node<'vec4'>;
-    const useFxaa = samples === 0 && !nativeSupersampled;
-    const antialiased = useFxaa ? (fxaa(tonemapped) as unknown as Node<'vec4'>) : tonemapped;
+    const antialiased = samples === 0 ? (fxaa(tonemapped) as unknown as Node<'vec4'>) : tonemapped;
+    const smoothed = features.smoothing ? antialiased : tonemapped;
 
     // Fine 1/255 screen-space OLED dithering applied once post-AA
     const ditherHash = fract(sin(dot(screenUV, vec2(12.9898, 78.233))).mul(43758.5453));
@@ -149,9 +157,13 @@ export function createBayRenderPipeline(
     const pipeline = new RenderPipeline(renderer);
     pipeline.outputColorTransform = false;
     pipeline.outputNode = vec4(
-      clamp(antialiased.rgb.add(vec3(dither, dither, dither)), vec3(0), vec3(1)),
-      antialiased.a,
+      clamp(smoothed.rgb.add(vec3(dither, dither, dither)), vec3(0), vec3(1)),
+      smoothed.a,
     );
+    disposeNodes = () => {
+      scenePass.dispose();
+      bloomPass?.dispose();
+    };
     return pipeline;
   };
 
@@ -209,8 +221,16 @@ export function createBayRenderPipeline(
     setDread: (swell) => {
       uDread.value = Math.max(0, Math.min(1, swell * 0.65));
     },
+    setFeatures: (next) => {
+      if (!activePipeline || (next.smoothing === features.smoothing && next.glow === features.glow)) return;
+      features = { ...next };
+      activePipeline.dispose();
+      disposeNodes();
+      activePipeline = buildPipeline(currentSamples);
+    },
     dispose: () => {
       activePipeline?.dispose();
+      disposeNodes();
       activePipeline = null;
     },
   };

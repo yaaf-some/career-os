@@ -41,6 +41,17 @@
   -webkit-touch-callout: none;
 }
 
+/*
+ * Installed on iOS, `black-translucent` can leave the layout viewport short by the top safe area,
+ * so `inset: 0` stops that far above the bottom of the screen. The large viewport is the whole
+ * screen there, and the same as `inset: 0` wherever the viewport is reported correctly.
+ */
+@media (display-mode: standalone) {
+  .app .wl { bottom: auto; height: 100lvh; }
+}
+/* Whatever the scene does not reach is night water, never the light page. */
+html:has(.app .wl) { background: oklch(0.16 0.022 240); }
+
 .app .wl-xfade { position: absolute; inset: 0; }
 .app .wl-stage { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(var(--w-sky), var(--w-sea) 48%, var(--w-deep)); }
 .app .wl-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -173,6 +184,8 @@
   opacity: 0.72;
   pointer-events: none;
 }
+/* The flat lamp stands in for the boat only on the still picture; over the 3D boat it reads as a stray box. */
+.app .wl[data-shown="live"] .wl-cabin-warm { display: none; }
 
 .app .wl-harbour-tag {
   position: absolute;
@@ -723,6 +736,38 @@
   max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 84px);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.app .wl-measure p {
+  margin: 0;
+}
+.app .wl-measure-block {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: auto;
+  touch-action: none;
+}
+.app .wl-measure-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.app .wl-measure-check input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: #f3a73c;
+}
+.app .wl-measure-report {
+  margin: 0;
+  font: 500 12px/1.5 ui-monospace, Menlo, monospace;
+  white-space: pre-wrap;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.app .wl-measure button:disabled {
+  opacity: 0.5;
 }
 .app .wl-tech-presets {
   display: flex;
