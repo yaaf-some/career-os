@@ -1177,11 +1177,7 @@ export function createArchipelago(
   const shoreNight = float(1).sub(smoothstep(float(0.35), float(0.9), uDay).mul(0.85));
   const shed = shedLight(millhavenLayout.pieces, CONTENT_TOWN);
   const shoreWarm = vec3(1.0, 0.56, 0.24)
-    .mul(
-      attribute('aSpill', 'float')
-        .mul(float(1).sub(shed.front.mul(0.3)))
-        .add(shed.pool.mul(2.4)),
-    )
+    .mul(attribute('aSpill', 'float').mul(float(1).sub(shed.front)).add(shed.pool.mul(2.4)))
     .mul(shoreNight);
   // By day the back of an open shed still catches a little cool sky, and the boatyard's lamps barely
   // show on its wide wall.

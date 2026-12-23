@@ -78,7 +78,9 @@ export function shedLight(pieces: readonly KitPlacement[], origin: { x: number; 
     }
     room = max(room, back);
     if (e.piece === 'boatshed') yard = max(yard, back);
-    front = max(front, inside.mul(float(1).sub(back)));
+    // how much of the baked lamp spill is taken off what stands clear: more in the loft, where the
+    // approved room is darker at the front, than on the ship, whose timbers are already near black
+    front = max(front, inside.mul(float(1).sub(back)).mul(e.piece === 'boatshed' ? 0.3 : 0.7));
   }
   // blotchy, so the two pools never read as matching discs; dimmer high up under the roof
   const blotch = sin(p.x.mul(3.1).add(p.y.mul(1.7)))
