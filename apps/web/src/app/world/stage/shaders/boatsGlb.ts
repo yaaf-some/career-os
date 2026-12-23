@@ -20,13 +20,14 @@ export const BOATS_URL = `/models/${manifest.assets.boats.export.file.split('/')
 
 type BoatKind = 'skiff' | 'dory' | 'ferry';
 
-/** Where each hull lies: beside the docks of the two towns, clear of the fairway the trawler uses. */
+/** Where each hull lies: beside the docks of the two towns, on their outer sides, clear of the straight
+ * runs the trawler is steered along between the two landings and in from the bay. */
 export const TOWN_BOATS: readonly { kind: BoatKind; x: number; z: number; yaw: number }[] = [
-  { kind: 'skiff', x: -4.1, z: -21.4, yaw: 0.5 },
+  { kind: 'skiff', x: -8.9, z: -19.4, yaw: 0.5 },
   { kind: 'dory', x: -6.9, z: -21.2, yaw: -0.35 },
   { kind: 'dory', x: -7.9, z: -20.3, yaw: 0.2 },
   { kind: 'ferry', x: 6.7, z: -21.7, yaw: Math.PI / 2 + 0.12 },
-  { kind: 'dory', x: 4.0, z: -21.0, yaw: -0.5 },
+  { kind: 'dory', x: 9.7, z: -21.0, yaw: -0.5 },
   { kind: 'skiff', x: 8.2, z: -20.2, yaw: 2.6 },
 ];
 

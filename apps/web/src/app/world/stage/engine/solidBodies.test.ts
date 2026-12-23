@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CONTENT_ANCHOR, SETTINGS_ANCHOR } from '../bay';
 import { readKit } from '../pipelineGlb';
 import { createTownBoats, TOWN_BOATS } from '../shaders/boatsGlb';
+import { createSeaProps } from '../shaders/seaProps';
 import { buildLandmarks } from '../shaders/landmarks';
 import { createBoatState, stepBoat } from './boatController';
 import { KitCollision } from './collision';
@@ -93,10 +94,44 @@ describe('solid bodies', () => {
     expect(SEA_PROPS.some((p) => SOLID_FLOATS[p.kind])).toBe(true);
   });
 
+  it('registers contact for the bell buoys when the sea props load', async () => {
+    vi.stubGlobal('fetch', async () => new Response(bytes('seaprops')));
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1 }));
+    const marks = new KitCollision();
+    await createSeaProps(new Scene(), 'seaprops.glb', {
+      collision: marks,
+      uTime: uniform(0),
+      uSwell: uniform(0),
+      uDay: uniform(1),
+      uLampColor: uniform(new Color()),
+      uSunDir: uniform(new Vector3(0, 1, 0)),
+      uSkyHor: uniform(new Color()),
+      brushTex: new Texture(),
+    });
+    for (const { kind, x, z } of SEA_PROPS.filter((p) => SOLID_FLOATS[p.kind])) {
+      const hull = { x: x + 0.5, z, vx: -1, vz: 0 };
+      marks.slide(hull, hull, 0.72);
+      expect(hull.x - x, `${kind} at ${x},${z}`).toBeGreaterThan(0.9);
+    }
+  });
+
+  it('keeps the bow out of a wall, not only the middle of the hull', () => {
+    const wall = new KitCollision();
+    wall.addEdge({ x: 3, z: -5 }, { x: 3, z: 5 });
+    let boat = { ...createBoatState(), x: 0, z: 0, yaw: 0 };
+    for (let i = 0; i < 240; i++)
+      boat = stepBoat(boat, { active: true, dx: 1, dy: 0 }, null, 0, 1 / 60, i / 60, 0, undefined, [wall]);
+    // The trawler reaches about one unit ahead of its centre.
+    expect(3 - boat.x).toBeGreaterThan(0.98);
+    expect(3 - boat.x).toBeLessThan(1.05);
+  });
+
   it.each([
-    ['Bellwatch', SETTINGS_ANCHOR],
-    ['Millhaven', CONTENT_ANCHOR],
-  ])('can still sail from the start to the %s landing', async (_, anchor) => {
+    ['the start', 'Bellwatch', createBoatState(), SETTINGS_ANCHOR],
+    ['the start', 'Millhaven', createBoatState(), CONTENT_ANCHOR],
+    ['Bellwatch', 'Millhaven', SETTINGS_ANCHOR, CONTENT_ANCHOR],
+    ['Millhaven', 'Bellwatch', CONTENT_ANCHOR, SETTINGS_ANCHOR],
+  ])('can still sail from %s to the %s landing', async (_, __, from, to) => {
     const models = await buildLandmarks(
       new Uint8Array(bytes('bellwatch')),
       new Uint8Array(bytes('millhaven')),
@@ -110,12 +145,14 @@ describe('solid bodies', () => {
       mesh.position.set(town.x, 0, town.z);
       registerKitMesh(towns, mesh);
     }
-    let boat = createBoatState();
-    for (let i = 0; i < 1800; i++)
-      boat = stepBoat(boat, { active: false, dx: 0, dy: 0 }, anchor, 0, 1 / 60, i / 60, 0, undefined, [
-        towns,
-        field,
-      ]);
-    expect(Math.hypot(boat.x - anchor.x, boat.z - anchor.z)).toBeLessThan(0.6);
+    for (let quarter = 0; quarter < 4; quarter++) {
+      let boat = { ...createBoatState(), x: from.x, z: from.z, yaw: (quarter * Math.PI) / 2 };
+      for (let i = 0; i < 3600; i++)
+        boat = stepBoat(boat, { active: false, dx: 0, dy: 0 }, to, 0, 1 / 60, i / 60, 0, undefined, [
+          towns,
+          field,
+        ]);
+      expect(Math.hypot(boat.x - to.x, boat.z - to.z), `heading ${quarter}`).toBeLessThan(0.6);
+    }
   });
 });
