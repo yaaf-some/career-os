@@ -1368,6 +1368,19 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     );
   });
 
+  // Demo build only: `?drsstep` steps the render scale once a second, to film what a step shows.
+  let stepAt = 0;
+  let stepDpr = 2;
+  const stepTest =
+    import.meta.env.VITE_DEMO_MODE === 'true' && new URLSearchParams(window.location.search).has('drsstep')
+      ? () => {
+          if (performance.now() - stepAt < 1000) return null;
+          stepAt = performance.now();
+          stepDpr = stepDpr === 2 ? 1.25 : 2;
+          return stepDpr;
+        }
+      : null;
+
   if (frozen) {
     draw(frozenTime, 0);
   } else {
@@ -1381,7 +1394,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         skipDrsFrames--;
       } else if (rawMs > 0) {
         lastFrameMs = lastFrameMs * 0.85 + Math.min(100, rawMs) * 0.15;
-        const nextDpr = lookdev?.scale ? null : drs.recordFrame(rawMs);
+        const nextDpr = lookdev?.scale ? null : stepTest ? stepTest() : drs.recordFrame(rawMs);
         if (nextDpr !== null) {
           renderer.setPixelRatio(nextDpr);
           renderer.setSize(width, height, true);
