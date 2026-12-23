@@ -57,6 +57,7 @@ import {
   moundDrapes,
   westFalls,
 } from './marshCliffs';
+import { addMarshWall, MARSH_SLABS, MARSH_WALL_FROM, type WallVert } from './marshWall';
 import { MARSH_ZONE } from './marshZone';
 import { loadPineGeometry } from './pinesGlb';
 import { seeThrough, seeThroughFade } from './seeThrough';
@@ -116,12 +117,13 @@ function ridgedMultifractal2(x: number, z: number, octaves = 3): number {
   return sum;
 }
 
-type TriVert = { x: number; y: number; z: number; ao: number; moss?: number };
+type TriVert = WallVert;
 
 function createFacetedRockGeometry(tris: readonly (readonly [TriVert, TriVert, TriVert])[]): BufferGeometry {
   const positions = new Float32Array(tris.length * 9);
   const aos = new Float32Array(tris.length * 3);
   const moss = new Float32Array(tris.length * 3);
+  const pale = new Float32Array(tris.length * 3);
   for (let i = 0; i < tris.length; i++) {
     const [a, b, c] = tris[i];
     const po = i * 9;
@@ -141,11 +143,13 @@ function createFacetedRockGeometry(tris: readonly (readonly [TriVert, TriVert, T
     moss[ao] = a.moss ?? 0;
     moss[ao + 1] = b.moss ?? 0;
     moss[ao + 2] = c.moss ?? 0;
+    pale.set([a.pale ?? 0, b.pale ?? 0, c.pale ?? 0], ao);
   }
   const geo = new BufferGeometry();
   geo.setAttribute('position', new BufferAttribute(positions, 3));
   geo.setAttribute('aAo', new BufferAttribute(aos, 1));
   geo.setAttribute('aMoss', new BufferAttribute(moss, 1));
+  geo.setAttribute('aPale', new BufferAttribute(pale, 1));
   geo.computeVertexNormals();
   return geo;
 }
@@ -356,6 +360,10 @@ export function buildCoveCliffRingGeometry(rimPines?: PineSpot[], lips?: Lip[]):
   const west = radialSegs / 4 + cut;
   const east = radialSegs / 4 - cut;
   const inPassage = (u: number) => u >= east && u < west;
+  // The stretch behind Bell Marsh is built from its own broad shapes (`marshWall.ts`).
+  const marshFrom = Math.round((MARSH_WALL_FROM / (Math.PI * 2)) * radialSegs);
+  const marshTo = Math.round((MARSH_SLABS[MARSH_SLABS.length - 1][0] / (Math.PI * 2)) * radialSegs);
+  const inMarsh = (u: number) => u >= marshFrom && u < marshTo;
   const grid = Array.from({ length: 8 }, (): TriVert[] => []);
   const ridges = Array.from({ length: radialSegs / 4 }, (_, column) => {
     const axis = ((column * 4 + 1) / radialSegs) * Math.PI * 2;
@@ -399,14 +407,20 @@ export function buildCoveCliffRingGeometry(rimPines?: PineSpot[], lips?: Lip[]):
       const lip = face + tier * 1.55 - width * 0.45;
       add(1 + tier * 2, h, lip, shade);
       add(2 + tier * 2, h + 0.024, lip + width, shade + 0.08);
-      if (!inPassage(u) && width > 0.65 && !seam && channel === 0) {
+      if (!inPassage(u) && !inMarsh(u) && width > 0.65 && !seam && channel === 0) {
         const ledge = grid[1 + tier * 2][u];
         rimPines?.push([ledge.x, ledge.y - 0.16, ledge.z, 0.55 + hash2(u, tier) * 0.65]);
       }
     }
     add(7, 1, face + 5.2, shade);
     // Seed 3 frames the north valley with groves on both shoulders.
-    if (!inPassage(u) && !seam && channel < 0.35 && (valley > 0.6 || hash2(column, 3) < 0.51)) {
+    if (
+      !inPassage(u) &&
+      !inMarsh(u) &&
+      !seam &&
+      channel < 0.35 &&
+      (valley > 0.6 || hash2(column, 3) < 0.51)
+    ) {
       const crown = grid[7][u];
       rimPines?.push([crown.x, crown.y - 0.32, crown.z, 0.65 + hash2(u, 4) * 1.4]);
     }
@@ -431,7 +445,7 @@ export function buildCoveCliffRingGeometry(rimPines?: PineSpot[], lips?: Lip[]):
   // Ledge fronts and the crown edge, two columns wide, for whatever hangs off them.
   for (let u = 0; u < radialSegs; u += 2) {
     const next = (u + 2) % radialSegs;
-    if (inPassage(u) || inPassage(next)) continue;
+    if (inPassage(u) || inPassage(next) || inMarsh(u) || inMarsh(next)) continue;
     for (const row of [4, 6, 8]) {
       lips?.push(lipBetween(grid[row][u], grid[row][next], grid[row - 1][u], grid[row - 1][next]));
     }
@@ -441,17 +455,23 @@ export function buildCoveCliffRingGeometry(rimPines?: PineSpot[], lips?: Lip[]):
   for (let v = 0; v < heightSegs; v++) {
     for (let u = 0; u < radialSegs; u++) {
       const uNext = (u + 1) % radialSegs;
-      if (inPassage(u)) continue;
+      if (inPassage(u) || inMarsh(u)) continue;
       // Inward-facing cove wall (normals point toward bay origin)
       pushRockQuad(tris, grid[v][u], grid[v][uNext], grid[v + 1][uNext], grid[v + 1][u]);
     }
   }
   for (let u = 0; u < radialSegs; u++) {
     const uNext = (u + 1) % radialSegs;
-    if (inPassage(u)) continue;
+    if (inPassage(u) || inMarsh(u)) continue;
     // Upward-facing ridge cap
     pushRockQuad(tris, grid[heightSegs][u], grid[heightSegs][uNext], backRing[uNext], backRing[u]);
   }
+
+  const column = (u: number) => [...grid.map((row) => row[u]), backRing[u]];
+  addMarshWall(tris, column(marshFrom), column(marshTo), {
+    lip: (a, b, footA, footB) => lips?.push(lipBetween(a, b, footA, footB)),
+    pine: (spot, seed) => rimPines?.push([spot.x, spot.y - 0.2, spot.z, 0.6 + hash2(seed, 4) * 1.7]),
+  });
 
   // Turn the exposed ends seaward so the rock has a solid face from the channel.
   for (const edge of [east, west]) {
@@ -669,10 +689,15 @@ export function createArchipelago(
   const bedrock = mix(basalt, coral, coralZone);
   // The wall behind the marsh is green-grey wet stone with turf on every shelf, not bare slate.
   const marshWall = float(1).sub(smoothstep(24, 44, length(positionWorld.xz.sub(vec2(-50, -10)))));
+  const calm = attribute('aAo', 'float').mul(0.86).add(grain.mul(0.6));
   const greenStone = mix(vec3(0.038, 0.062, 0.044), vec3(0.25, 0.32, 0.22), smoothstep(0.2, 0.88, stone));
+  // The rebuilt stretch (aPale) is a paler grey with less speckle, so its faces part from the mist.
+  const pale = attribute('aPale', 'float');
+  const paleStone = mix(vec3(0.065, 0.085, 0.09), vec3(0.55, 0.6, 0.56), smoothstep(0.25, 1, calm));
   const seep = texture(brushTex, vec2(x.sub(z).mul(0.07), wy.mul(0.012))).x;
   const stain = smoothstep(0.48, 0.62, seep.add(grain.mul(0.3)));
-  const wallStone = mix(bedrock, mix(greenStone, vec3(0.07, 0.12, 0.028), stain.mul(0.7)), marshWall);
+  const oldStone = mix(bedrock, mix(greenStone, vec3(0.07, 0.12, 0.028), stain.mul(0.7)), marshWall);
+  const wallStone = mix(oldStone, mix(paleStone, vec3(0.08, 0.13, 0.05), stain.mul(0.4)), pale);
   const turf = attribute('aMoss', 'float')
     .add(slopeUp.mul(0.65))
     .add(grain.mul(2.5))
@@ -753,7 +778,18 @@ export function createArchipelago(
   // The coral headland holds a little of the day's warmth, so dusk does not turn it grey-brown.
   cliffMat.emissiveNode = cliffColorNode.mul(
     vec3(0.5, 0.76, 0.82)
-      .mul(float(1).sub(uDay).mul(marshWall).mul(0.2))
+      .mul(
+        float(1)
+          .sub(uDay)
+          .mul(marshWall)
+          .mul(0.2)
+          .add(
+            pale
+              .mul(smoothstep(float(0.3), float(1), uDay))
+              .mul(0.16)
+              .add(pale.mul(0.04)),
+          ),
+      )
       .add(
         vec3(0.36, 0.2, 0.16)
           .mul(coralZone)

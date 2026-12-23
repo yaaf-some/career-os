@@ -283,12 +283,13 @@ export function marshLedges(wall: BufferGeometry): Ledges {
         variant: seed % 2 ? 1 : 0,
       });
     }
-    for (const k of [-0.7, -0.35, 0.15, 0.62]) {
+    for (const k of [-0.82, -0.55, -0.28, 0.15, 0.4, 0.72]) {
       const spot = origin
         .clone()
         .addScaledVector(side, k * sx)
         .addScaledVector(front, sz * 0.3);
-      result.pines.push([spot.x, height - 0.25, spot.z, sx * 0.14 + 0.5 + hash(i + k) * 0.9]);
+      // on the ledge's top, which rises a little above its root
+      result.pines.push([spot.x, height + sy * 0.08, spot.z, sx * 0.16 + 0.6 + hash(i + k) * 1.1]);
     }
   });
   probeMat.dispose();
@@ -407,11 +408,14 @@ export async function loadMarshKit(
   const ao = new Float32Array(paint.count);
   const moss = new Float32Array(paint.count);
   for (let i = 0; i < paint.count; i++) {
-    ao[i] = paint.getX(i);
+    // the underside and root go darker than the faces, for a deep shadow beneath each overhang
+    ao[i] = paint.getX(i) < 0.75 ? paint.getX(i) * 0.5 : paint.getX(i);
     moss[i] = paint.getY(i);
   }
   ledgeGeo.setAttribute('aAo', new Float32BufferAttribute(ao, 1));
   ledgeGeo.setAttribute('aMoss', new Float32BufferAttribute(moss, 1));
+  // The ledges jut from the rebuilt stretch of wall and are the same pale stone.
+  ledgeGeo.setAttribute('aPale', new Float32BufferAttribute(new Float32Array(paint.count).fill(1), 1));
 
   // Faceted normals make each hank a hard strip. One soft normal lets a clump shade as a mass.
   const drapeGeo = (name: string) => {
