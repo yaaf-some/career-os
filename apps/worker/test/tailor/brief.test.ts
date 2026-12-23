@@ -1,7 +1,8 @@
 /** The job page's brief (S4-01). Every fact and posting line here is made up. */
 import { describe, expect, it } from 'vitest';
 import type { RequirementInput } from '../../src/scoring/adapter';
-import { briefFor } from '../../src/tailor/brief';
+import { briefFor, matchOf } from '../../src/tailor/brief';
+import { compose } from '../../src/tailor/compose';
 import type { TailorFact } from '../../src/tailor/types';
 
 const USES = ['cover', 'cv'];
@@ -42,6 +43,7 @@ describe('briefFor', () => {
       quote: 'run Linux servers',
       years: null,
       fact: 'Statement of linux',
+      factId: 'linux',
     });
     expect(brief.gap).toMatchObject({ skill: 'Terraform', reason: 'missing', fact: null });
   });
@@ -78,7 +80,7 @@ describe('briefFor', () => {
     for (const [skill, quote, tags, statement] of cases) {
       const brief = briefFor(quote, [need(skill, quote)], [fact('a', [...tags], { statement })], USES);
       expect(brief.point, skill).toBeNull();
-      expect(brief.gap, skill).toMatchObject({ skill, reason: 'related' });
+      expect(brief.gap, skill).toMatchObject({ skill, reason: 'close' });
     }
   });
 
@@ -88,6 +90,30 @@ describe('briefFor', () => {
     const bank = [fact('k', ['kubernetes']), fact('l', ['linux'])];
     expect(briefFor(posting, [years, need('Linux', 'and Linux')], bank, USES).point?.skill).toBe('Linux');
     expect(briefFor(posting, [years], bank, USES).point?.years).toBe(10);
+  });
+
+  it('words one requirement the same everywhere: close, not covered', () => {
+    const aws = fact('a', ['aws', 'cloud'], { statement: 'Ran workloads on AWS' });
+    expect(matchOf(need('Azure', 'Azure'), [aws]).match).toBe('close');
+  });
+
+  it('opens the letter with the fact the page leads with', () => {
+    const years = { ...need('Kubernetes', 'ten years of Kubernetes'), years: 10 };
+    const reqs = [years, need('Linux', 'and Linux')];
+    const bank = [fact('k', ['kubernetes']), fact('l', ['linux'])];
+    const { point } = briefFor('ten years of Kubernetes, and Linux', reqs, bank, USES);
+    const draft = compose({
+      templates: { default: { id: 't', version: 1, text: '- {{bullets}}' } },
+      family: 'platform',
+      citableUses: USES,
+      job: { company: 'Example Co', title: 'Engineer' },
+      requirements: reqs,
+      bank,
+      owner: {},
+      lead: { quote: point!.quote, factId: point!.factId },
+      bannedPhrases: [],
+    });
+    expect(draft.ok && draft.value.bullets.map((b) => b.factId)).toEqual(['l', 'k']);
   });
 
   it('lists a required skill it cannot weigh instead of judging it', () => {

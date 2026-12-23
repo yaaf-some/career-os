@@ -124,6 +124,7 @@ describe('W3 Boat on /', () => {
               quote: 'run k8s',
               years: null,
               fact: 'Ran a sample cluster.',
+              factId: 'f-0',
             },
             gap: {
               skill: 'Go',
@@ -538,6 +539,7 @@ describe('the brief on a job page', () => {
       quote: 'run clusters',
       years: null,
       fact: 'Ran a <b>sample</b> cluster.',
+      factId: 'f-1',
     },
     gap: { skill: 'Go', level: 'nice', quote: 'Go a plus', years: null, reason: 'missing', fact: null },
   };
@@ -574,8 +576,9 @@ describe('the brief on a job page', () => {
       templates: [{ family: 'default', version: 1, text: '{{bullets}}' }] as never,
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Write the letter' }));
-    const own = await screen.findByRole('region', { name: 'Your own words' });
-    await waitFor(() => expect(own.textContent).toContain('Don’t claim Go.'));
+    await screen.findByRole('region', { name: 'Your own words' });
+    expect(await screen.findByText(/The letter lists this first/)).toBeTruthy();
+    expect(screen.getByText(/The letter lists this first/).textContent).toContain('Don’t claim Go.');
   });
 
   it('is left out while the requirements are not read', async () => {

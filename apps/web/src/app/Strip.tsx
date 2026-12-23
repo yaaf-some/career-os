@@ -15,9 +15,10 @@ export const RULE_WORDS: Record<FitRule, string> = {
   degree: 'it makes a degree a hard requirement',
 };
 
-const READ: Record<'covered' | 'stretch' | 'missing', string> = {
+const READ: Record<'covered' | 'stretch' | 'close' | 'missing', string> = {
   covered: 'Covered by your facts.',
   stretch: 'A stretch: only lab or in-progress work backs it.',
+  close: 'Close: your facts show something like it, not this itself.',
   missing: 'Missing: nothing in your facts backs this yet.',
 };
 
@@ -95,6 +96,7 @@ export function Strip({ items }: { items: StripItem[] }) {
   const summary = [
     `${count('covered')} covered`,
     count('stretch') > 0 ? `${count('stretch')} ${count('stretch') === 1 ? 'stretch' : 'stretches'}` : null,
+    count('close') > 0 ? `${count('close')} close` : null,
     count('missing') > 0 ? `${count('missing')} missing` : null,
   ]
     .filter(Boolean)

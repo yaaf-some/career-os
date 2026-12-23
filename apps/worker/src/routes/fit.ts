@@ -8,7 +8,7 @@ import { HttpError, parseBody } from '../lib/http';
 import { type RequirementInput, stripFor } from '../scoring/adapter';
 import { loadProfile, MAX_SCORED_PER_RUN, runScoring } from '../scoring/run';
 import type { PartResult, StoredRuleId } from '../scoring/types';
-import { briefFor } from '../tailor/brief';
+import { briefFor, matchOf } from '../tailor/brief';
 import { COVER_USES, loadBank } from '../tailor/store';
 
 const runSchema = z.object({ limit: z.number().int().min(1).max(MAX_SCORED_PER_RUN).optional() });
@@ -92,7 +92,10 @@ export const fit = new Hono<AppBindings>()
             createdAt: row.createdAt,
           }
         : null,
-      strip: profile ? stripFor(reqs, bank) : [],
+      // As the page words it: what the score credits from a relative is shown as close.
+      strip: profile
+        ? stripFor(reqs, bank).map((item, i) => ({ ...item, coverage: matchOf(reqs[i]!, bank).match }))
+        : [],
       brief: profile ? briefFor(job.text, reqs, bank, COVER_USES) : null,
     });
   })

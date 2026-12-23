@@ -116,7 +116,7 @@ export function fitRows(fit: JobFit | null | undefined): { covered: StripItem[];
   const strip = fit.strip.filter((s) => s.coverage !== 'unknown');
   return {
     covered: strip.filter((s) => s.coverage === 'covered'),
-    gaps: strip.filter((s) => s.coverage === 'missing' || (s.coverage === 'stretch' && s.level === 'must')),
+    gaps: strip.filter((s) => s.coverage === 'missing' || (s.coverage !== 'covered' && s.level === 'must')),
   };
 }
 

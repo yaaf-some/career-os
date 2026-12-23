@@ -1063,9 +1063,10 @@ function LetterPage({
         </section>
       )}
 
+      {!alreadySent && brief && <LetterAngle brief={brief} />}
+
       {!alreadySent && hasTemplate && (
         <section className="w-letter-own" aria-label="Your own words">
-          {brief && <LetterAngle brief={brief} />}
           <label className="w-letter-label" htmlFor="w-why">
             Why this company
           </label>

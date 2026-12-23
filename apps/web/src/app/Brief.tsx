@@ -9,7 +9,7 @@ const NO_FIT = 'No fact a letter may quote names what they ask.';
 export function angleWords({ checked, point, gap }: Brief): string {
   if (checked === 0) return 'No angle to suggest: read the posting and judge it yourself.';
   const lead = point
-    ? `Open with the line above, as your answer to “${point.quote}”.`
+    ? `Your letter lists the fact above first, as your answer to “${point.quote}”.`
     : 'No opening to suggest from your facts.';
   if (!gap) return lead;
   return gap.reason === 'stretch'
@@ -22,10 +22,10 @@ const nice = (level: 'must' | 'nice') => (level === 'nice' ? ' (nice to have)' :
 const GAP_WORDS = {
   missing: 'Nothing in your facts backs it yet.',
   stretch: 'Only lab or unfinished work backs it.',
-  related: 'Your facts show something close, not this itself.',
+  close: 'Your facts show something close, not this itself.',
 } as const;
 
-/** Above the letter's two free paragraphs: the composer copies the facts in itself. */
+/** On the letter's page: the composer copies the facts in itself, this one first. */
 export function LetterAngle({ brief: { point, gap } }: { brief: Brief }) {
   if (!point) return null;
   return (
@@ -33,8 +33,8 @@ export function LetterAngle({ brief: { point, gap } }: { brief: Brief }) {
       <h3 className="w-page-h">An angle for your words</h3>
       <blockquote className="w-page-quote">{point.fact}</blockquote>
       <p className="w-page-sub">
-        That is your answer to their “{point.quote}”. In “Why this company”, say what draws you to that work
-        here.
+        The letter lists this first, as your answer to their “{point.quote}”. In your own words, say what
+        draws you to that work here.
         {gap && gap.reason !== 'stretch' ? ` Don’t claim ${gap.skill}.` : ''}
       </p>
     </>
