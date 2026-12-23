@@ -354,10 +354,10 @@
     },
     "sunken": {
       "title": "Sunken Sun village",
-      "version": 17,
+      "version": 20,
       "source": {
         "file": "src/sunken/sunken.studio.mjs",
-        "sha256": "99e103dc2cfd41df3213922157a21d045dceaab55fde92e973e2424085fa3c7f"
+        "sha256": "a1b1851a47a6738b1d76b63cb04c7a035940d4a501ad775d8687cea4e66b6783"
       },
       "masters": [],
       "consumers": [
@@ -365,19 +365,19 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "9e1686bbeda6338ee8c23b024d383c6ecd68547f7602dd640e8af3427b88eb0d"
+        "rawSha256": "7245612169b96a435755b04df97d1c31a367c1c3905e13a34b26bc2ebebe3bf0"
       },
       "export": {
         "store": "repo",
-        "file": "exports/sunken/sunken.c4789d238da5.glb",
-        "sha256": "c4789d238da5ca3cb12382e83112bc63dfd30c3e57216675b47a0fc5a87521ce",
-        "bytes": 63292,
+        "file": "exports/sunken/sunken.3eb8a28bd958.glb",
+        "sha256": "3eb8a28bd958d0a7c91b0cea511fca502ff1c1c49a434a306a1ec34b1d319209",
+        "bytes": 116532,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
         ],
-        "meshes": 19,
-        "primitives": 22,
+        "meshes": 30,
+        "primitives": 34,
         "textures": 0
       }
     },

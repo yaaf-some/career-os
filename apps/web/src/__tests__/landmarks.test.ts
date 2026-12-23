@@ -77,7 +77,7 @@ describe('Sunken Sun model', () => {
     const m = await buildSunken(new Uint8Array(readFileSync(resolve(MODELS, file))));
     expect(m.paint.getAttribute('aPaint')).toBeDefined();
     expect(m.glow).not.toBeNull();
-    expect(m.triangles).toBeLessThanOrEqual(3500);
+    expect(m.triangles).toBeLessThanOrEqual(7000);
     expect(m.perPiece.villa.count).toBe(5);
     expect(m.far.perPiece.distant_house.count).toBe(7);
     expect(m.perPiece.turn_stairs.count).toBe(2);

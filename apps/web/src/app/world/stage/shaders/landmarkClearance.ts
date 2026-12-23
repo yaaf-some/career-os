@@ -1,6 +1,8 @@
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { Box3, Triangle, Vector3 } from 'three/webgpu';
+import { Box3, Group, Mesh, Triangle, Vector3 } from 'three/webgpu';
+import { KitCollision } from '@/app/world/stage/engine/collision';
 import { type KitPlacement, mergeKit, readKit } from '@/app/world/stage/engine/glbKit';
+import { registerKitMesh } from '@/app/world/stage/engine/kitCollisionMesh';
 import { POI_LANDMARKS } from '@/app/world/stage/engine/pois';
 import { BAY_ISLANDS, SETTINGS_TOWN } from '@/app/world/stage/engine/sdf';
 import town from '@/app/world/stage/models/bellwatch-layout.json';
@@ -8,7 +10,7 @@ import watch from '@/app/world/stage/models/lastwatch-layout.json';
 import village from '@/app/world/stage/models/sunken-layout.json';
 import { buildSculptedIslandGeometry } from '@/app/world/stage/shaders/archipelago';
 import { POI_LAYOUTS, type PoiKitPrefix } from '@/app/world/stage/shaders/poiGlb';
-import { SUNKEN_SITE } from '@/app/world/stage/shaders/sunkenGlb';
+import { buildSunken, SUNKEN_SITE } from '@/app/world/stage/shaders/sunkenGlb';
 
 function island(id: string) {
   const site = BAY_ISLANDS.find((i) => i.id === id);
@@ -76,6 +78,35 @@ export async function checkLandmarkClearance(
   check('sunken', village.pieces, island(SUNKEN_SITE.islandId), SUNKEN_SITE.yaw, SUNKEN_SITE.scale);
   check('bellwatch', town.pieces, { ...SETTINGS_TOWN, height: 0 });
   return problems;
+}
+/** The village's solid edges at the waterline, placed as the scene places them. */
+export async function quayCollision(bytes: Uint8Array) {
+  const model = await buildSunken(bytes);
+  const site = island(SUNKEN_SITE.islandId);
+  const group = new Group();
+  group.position.set(site.x, site.height, site.z);
+  group.rotation.y = SUNKEN_SITE.yaw;
+  group.scale.setScalar(SUNKEN_SITE.scale);
+  group.add(new Mesh(model.paint));
+  const field = new KitCollision();
+  registerKitMesh(field, group);
+  return field;
+}
+
+/** World heights of each quay run: the bottom of its wall and its walking deck. */
+export async function quayHeights(bytes: Uint8Array) {
+  await MeshoptDecoder.ready;
+  const kit = readKit(bytes, MeshoptDecoder);
+  const { height } = island(SUNKEN_SITE.islandId);
+  const toWorld = (y: number) => height + y * SUNKEN_SITE.scale;
+  return village.pieces
+    .filter((p) => /^quay(_end)?$/.test(p.piece))
+    .map((run) => {
+      let foot = Infinity;
+      for (const part of Object.values(mergeKit(kit, [run]).parts))
+        for (let i = 1; i < part.position.length; i += 3) foot = Math.min(foot, toWorld(part.position[i]));
+      return { foot, deck: toWorld(run.at[1]) };
+    });
 }
 /** Endpoints in the village frame, decoded from the shipped kit. */
 export async function villagePaths(bytes: Uint8Array, distant: boolean) {
