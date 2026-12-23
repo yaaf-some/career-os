@@ -33,18 +33,16 @@ The WaterLine game inside career-os: a job search you play, by boat. The roadmap
 | Smoother edges on phones | #704 | Merged. Frame time on a real iPhone not measured; `?measure` times it |
 | Camera stays out of rock | #707, `claude/waterline-camera` | Draft. Checks pass. Measured by simulation, not looked at in a browser. Needs filming on the Mac and the owner's look |
 | Black frame on canvas resize | #708, `claude/frame-blink` | Draft until filmed in Safari on the Mac |
-| Fit, gap and letter angle on a job page (S4-01) | #700, `claude/project-thread-b74n6k` | Draft. Owner: wait for the new buttons before it ships |
-| Notes and menu designs (S9-10) | #709, `claude/project-thread-wgflgg` | Draft. Owner picked B, "Skipper's Scraps", and wants the sailing buttons rethought. Three takes are in `b-sea.html` on that branch; waiting for the owner's pick |
+| Fit, gap and letter angle on a job page (S4-01) | #700, `claude/project-thread-b74n6k` | Draft. Pictured at 390, 1440 and 1920 in CI WebKit and shown to the owner; waiting for their yes to ship |
+| Notes and menu designs (S9-10, S9-11) | #709 | Merged. Owner picked design B, "Skipper's Scraps", with "Iron and brass" sailing buttons (`docs/design/notes-menus/iron.css`). Nothing is built into the game yet |
 | Wheelhouse painting (S9-18) | no PR | Needs the Mac |
 | Phone speed test (S9-02) | `?measure` on the app | In place. Not yet run on a real iPhone or looked at by eye: S9-04 (Mac) and S9-05 (owner) |
 
 ## Queue, one at a time
 
-1. **Sailing buttons, design B** (#709). Waiting on the owner's pick between A iron and brass, B
-   Wheelhouse planks and C torn scraps (`?take=iron|planks|scraps`). Done when the picked take is
-   in the sea screen of the mock-up and #700 can ship with it.
-2. **Notes and menus.** Rows S9-11 onwards, from the owner's pick. Confirm the scope with the owner
-   first.
+1. **Job page** (#700). Waiting on the owner's yes. Then mark it ready and see it merged.
+2. **Notes and menus in the game.** Rows S9-12 onwards (shared paper, headings and buttons; S9-15
+   on-screen buttons). Confirm the scope with the owner first.
 
 S9-02 is done.
 
@@ -74,7 +72,7 @@ those pictures CI WebKit stand-ins, not iPhone checks.
 ## Waiting on the owner
 
 - A look at the camera (#707) once it is filmed on the Mac.
-- The choice of sailing buttons, which also releases #700.
+- A yes or no on the new job page (#700).
 - Deleting the three merged branches named under GitHub cleanup.
 - Older calls are the ⚑ rows in [ROADMAP.md](ROADMAP.md) and the list in
   [project-coordinator.md](project-coordinator.md).
