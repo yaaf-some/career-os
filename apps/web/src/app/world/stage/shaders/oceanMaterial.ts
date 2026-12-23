@@ -35,15 +35,9 @@ import {
   type Texture,
   Vector2,
 } from 'three/webgpu';
-import {
-  BAY_ISLANDS,
-  BREAKER_Z,
-  CONTENT_TOWN,
-  COVE_WALL_RADIUS,
-  MOUTH_WIDTH,
-  WATER_BANDS,
-} from '../engine/sdf';
+import { BAY_ISLANDS, BREAKER_Z, COVE_WALL_RADIUS, MOUTH_WIDTH, WATER_BANDS } from '../engine/sdf';
 import { WAVE_COMPONENTS } from '../engine/swells';
+import type { LampReflections } from './lampReflections';
 import { marshMask } from './marshZone';
 import {
   BATHY_RANGE_MAX,
@@ -97,6 +91,7 @@ export type OceanUniforms = {
   uSunDir: ReturnType<typeof uniform<'vec3'>>;
   uSunColor: ReturnType<typeof uniform<'color'>>;
   wakeSonarTex: Texture;
+  lamps: LampReflections;
   uWakeOrigin: ReturnType<typeof uniform<'vec2'>>;
   uWakeSize: ReturnType<typeof uniform<'float'>>;
   onBindWakeNode?: (node: { value: Texture }) => void;
@@ -383,24 +378,12 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   // Let the wavefront glow while the trailing field fades back to visible water.
   const sonarColor = vec3(0.16, 0.78, 0.7).mul(sonarWave.mul(sonarWave).mul(0.54));
 
-  // Broken amber reflections from the two landing lights. Project onto
-  // the viewing bearing so the paths turn with the camera.
-  const toDock = fragXZ.y.sub(CONTENT_TOWN.dockZ);
-  const reflectedX = fragXZ.x.mul(viewDir.z).sub(toDock.mul(viewDir.x));
-  const offset = abs(reflectedX).sub(abs(viewDir.z).mul(CONTENT_TOWN.dockX)).add(vorCellVec.y.mul(1.8));
-  const lampPath = smoothstep(0.53, 0.03, abs(offset))
-    .mul(smoothstep(-0.1, 0.65, toDock))
-    .mul(smoothstep(8, 0, range))
-    .mul(smoothstep(0, 0.55, viewDir.z))
-    .mul(float(1).sub(u.uDay))
-    .mul(wind);
   // Break broad reflections and lantern pools with wind silt and soft warped ripples.
   const turbidity = nB.z.mul(0.4).add(nA.w.mul(0.24)).add(rippleNoise.r.mul(0.34)).add(0.38);
   const lampChop = rippleNoise.r.mul(0.65).add(0.55);
   const waterLit = mix(baseWater.mul(turbidity), skyRefl, fresnel)
     .add(u.uWaterShallow.mul(wind).mul(0.11))
     .add(u.uSkyHor.mul(fleck).mul(0.075))
-    .add(u.uLampColor.mul(lampPath.mul(0.76).mul(lampChop)))
     .add(specLight.mul(rippleNoise.r.mul(0.85).add(0.4)))
     .add(u.uLampColor.mul(lAtten.mul(lWrap).mul(0.22).mul(lampChop)))
     .add(sonarColor);
@@ -495,7 +478,18 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const silt = mix(foamColor, vec3(0.2, 0.22, 0.15), smoothstep(-0.3, 0.45, short));
   const lipTint = mix(u.uSkyHor, silt, float(0.45)).mul(u.uDay.mul(0.4).add(0.5));
 
-  const open = mix(surface.add(bedShow).add(vec3(0.012, 0.068, 0.072).mul(wallLight)), foamColor, foamAmt);
+  // Lamp light (S8-04): the strokes that roughen the sea also bend and break each column, so it
+  // moves with the water and never repeats. In the marsh it turns a sick greenish amber and has to
+  // carry through the fog.
+  const lampRipple = short.mul(0.22).add(rippleNoise.r.sub(0.5).mul(0.3));
+  const lampLight = u.uLampColor.rgb
+    .mul(mix(vec3(1.0, 0.64, 0.34), vec3(0.85, 0.95, 0.42), marsh))
+    .mul(u.lamps.sample(fragXZ, normalize(viewDir.xz), lampRipple));
+  const lamplit = surface
+    .add(bedShow)
+    .add(vec3(0.012, 0.068, 0.072).mul(wallLight))
+    .add(lampLight.mul(1.25));
+  const open = mix(lamplit, foamColor, foamAmt);
   material.colorNode = mix(open.mul(float(1).sub(shade.mul(0.45))), lipTint, wetLip.mul(0.7));
   // Dense murky shallows darkening smoothly into opaque ink navy abyss
   const depthOpacity = mix(float(0.88), float(0.99), shallowToDeep);

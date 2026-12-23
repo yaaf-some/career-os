@@ -592,6 +592,8 @@ export type ArchipelagoRig = {
   lighthouseBeamPivot: Group;
   watchBeamPivot: Group;
   winMat: MeshBasicNodeMaterial;
+  /** Every material a lit window or lantern wears; the sea reflects what carries them. */
+  windowMats: readonly MeshBasicNodeMaterial[];
   setBuildingGlow: (opts: {
     lighthouse: number;
     signal: number;
@@ -1439,6 +1441,7 @@ export function createArchipelago(
     lighthouseBeamPivot,
     watchBeamPivot,
     winMat,
+    windowMats: [winMat, sigWinMat, bhWinMat, offWinMat],
     setBuildingGlow: (o) => {
       uLighthouseLit.value = o.lighthouse;
       uSignalLit.value = o.signal;
