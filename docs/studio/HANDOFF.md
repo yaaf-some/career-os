@@ -54,11 +54,13 @@ Closed #552 and #554 (shipped) and #559 (superseded by sharding in #682). Left o
 may be out of date: #560 (one brief template for all agents; this page and `AGENTS.md` cover
 resuming, the trial it asks for was not run) and #547 (Stage 1 gate; its iPhone check moved to S6).
 
-No branch was deleted. These look safe to delete, if the owner says so:
-`claude/ci-ready-for-review`, `cloud/studio-pilot`, `claude/sunken-coral-sunset-shots`,
-`dot/waterline-bellwatch-docs` (their work is on `main`), and, losing unmerged work that is no
-longer planned, `feat/waterline-landmarks` (shelved shore models), `codex/waterline-light` and
-`waterline/engine-ceiling`. Keep the rest.
+No branch was deleted. The owner said yes to deleting the merged ones, but GitHub refuses branch
+deletion from cloud sessions (403), so it is theirs to do on the repository's Branches page. Safe:
+`claude/ci-ready-for-review` (40064a3), `cloud/studio-pilot` (46a6bde) and
+`dot/waterline-bellwatch-docs` (1291ec9). Keep `claude/sunken-coral-sunset-shots`: two
+work-in-progress commits on it (c88f230, trial sun values; 86f7b78, trial quay reflections) never
+reached `main`. Keep the unmerged `feat/waterline-landmarks`, `codex/waterline-light` and
+`waterline/engine-ceiling` too.
 
 ## Checks
 
@@ -71,6 +73,6 @@ so in the PR.
 
 - A look at the camera (#707) once it is filmed on the Mac.
 - The choice of sailing buttons, which also releases #700.
-- Whether to delete the branches listed above.
+- Deleting the three merged branches named under GitHub cleanup.
 - Older calls are the ⚑ rows in [ROADMAP.md](ROADMAP.md) and the list in
   [project-coordinator.md](project-coordinator.md).
