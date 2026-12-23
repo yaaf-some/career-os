@@ -45,6 +45,7 @@ import {
   MOUTH_HALF_ANGLE,
   SETTINGS_TOWN,
 } from '../engine/sdf';
+import millhavenLayout from '../models/millhaven-layout.json';
 import {
   fallMist,
   type Lip,
@@ -57,6 +58,7 @@ import {
 import { MARSH_ZONE } from './marshZone';
 import { loadPineGeometry } from './pinesGlb';
 import { seeThrough, seeThroughFade } from './seeThrough';
+import { shedLight } from './shedLight';
 import { createStylizedMaterial } from './stylizedMaterial';
 import { BEACON, buildWaterfront, buildWaterwheel, CHIMNEYS, WHEEL } from './waterfront';
 import { weatheredStone } from './wornSurfaces';
@@ -890,7 +892,7 @@ export function createArchipelago(
 
   const makeWindowMat = (
     uStrength: ReturnType<typeof uniform<'float'>>,
-    glassDay = vec3(0.1, 0.15, 0.18),
+    glassDay: Node<'vec3'> = vec3(0.1, 0.15, 0.18),
   ) => {
     const m = trackMat(new MeshBasicNodeMaterial({ color: 0xf3a73c }));
     const dayFade = clamp(
@@ -917,7 +919,19 @@ export function createArchipelago(
   // The painted shore's lamps and windows never go out; they brighten when the boathouse is lit.
   const uShoreLit = uniform(0.65);
   // Its day glass is near black: the yard's broad windows looked like pale cut-outs through the fog.
-  const shoreWinMat = makeWindowMat(uShoreLit, vec3(0.025, 0.032, 0.038));
+  // A faint, uneven sheen of sky keeps the dark panes from reading as holes.
+  const sheen = sin(positionWorld.y.mul(17).add(positionWorld.x.add(positionWorld.z).mul(9)))
+    .mul(0.5)
+    .add(0.5)
+    .mul(
+      sin(positionWorld.x.mul(5.3).add(positionWorld.y.mul(2.9)))
+        .mul(0.3)
+        .add(0.7),
+    );
+  const shoreWinMat = makeWindowMat(
+    uShoreLit,
+    vec3(0.022, 0.028, 0.034).add(vec3(0.07, 0.09, 0.1).mul(sheen.mul(sheen))),
+  );
   const offWinMat = makeWindowMat(uOfficeLit);
 
   const postGeo = trackGeo(new CylinderGeometry(0.065, 0.075, 0.72, 6));
@@ -1161,9 +1175,20 @@ export function createArchipelago(
     boards: true,
   });
   const shoreNight = float(1).sub(smoothstep(float(0.35), float(0.9), uDay).mul(0.85));
-  const shoreWarm = vec3(1.0, 0.56, 0.24).mul(attribute('aSpill', 'float')).mul(shoreNight).mul(0.2);
+  const shed = shedLight(millhavenLayout.pieces, CONTENT_TOWN);
+  const shoreWarm = vec3(1.0, 0.56, 0.24)
+    .mul(
+      attribute('aSpill', 'float')
+        .mul(float(1).sub(shed.front.mul(0.7)))
+        .add(shed.pool.mul(2.4)),
+    )
+    .mul(shoreNight);
+  // By day the back of an open shed still catches a little cool sky.
+  const shedDay = vec3(0.3, 0.38, 0.46)
+    .mul(shed.room)
+    .mul(smoothstep(float(0.35), float(0.7), uDay));
   shorePaint.emissiveNode = (shorePaint.colorNode as Node<'vec3'>).mul(
-    shoreWarm.mul(5).add(vec3(0.1, 0.13, 0.17)),
+    shoreWarm.add(shedDay).add(vec3(0.1, 0.13, 0.17)),
   );
   shorePaint.maskNode = visible;
   shorePaint.maskShadowNode = clearOfEye;

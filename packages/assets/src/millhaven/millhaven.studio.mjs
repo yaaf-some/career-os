@@ -196,7 +196,9 @@ export default function build() {
     // lamps on iron arms off the back wall, so their light pools on the boards behind the work
     for (const x of lamps) {
       p.box(PAL.iron, [x, D / 2 - 0.15, WALL * 0.82], [0.03, 0.2, 0.03], { jit: 0.02 });
-      p.lantern([x, D / 2 - 0.22, WALL * 0.82 - 0.14], 0.11, true, 0.05);
+      p.lantern([x, D / 2 - 0.22, WALL * 0.82 - 0.12], 0.15, true, 0.08);
+      // at this size the cap sits clear of the glass, so a short neck joins them
+      p.box(PAL.iron, [x, D / 2 - 0.22, WALL * 0.82 - 0.12 + 0.088], [0.03, 0.03, 0.035], { jit: 0 });
     }
     // bench along the back, sawn timber stacked beside it
     const left = -(W / 2 - 0.4);
@@ -248,7 +250,7 @@ export default function build() {
         jit: 0.12,
       });
     interior(p, { W, D, WALL, lamps: [0.15] });
-    for (const sx of [-1, 1]) p.lantern([sx * (W / 2 - 0.1), -D / 2 - 0.1, 0.55], 0.08);
+    for (const sx of [-1, 1]) p.lantern([sx * (W / 2 - 0.1), -D / 2 - 0.1, 0.55], 0.11);
     cupola(p, -0.25, 0.05, WALL + R - 0.02, 0.4);
   }
 
@@ -289,7 +291,7 @@ export default function build() {
     // the open front: an arched timber frame, nothing across it, so the ribs show against the lit wall
     for (const sx of [-1, 1]) {
       p.box(PAL.trim, [sx * (W / 2 - 0.06), -D / 2, WALL / 2 + 0.02], [0.1, 0.1, WALL], { jit: 0.04 });
-      p.lantern([sx * (W / 2 - 0.16), -D / 2 - 0.08, WALL * 0.85], 0.09);
+      p.lantern([sx * (W / 2 - 0.16), -D / 2 - 0.08, WALL * 0.85], 0.12);
     }
     interior(p, { W, D, WALL, R, lamps: [-0.45, 0.5] });
     // a half-built hull on the slip, side on: a long keel sweeping up into a high stem, a square

@@ -237,10 +237,10 @@
     },
     "millhaven": {
       "title": "Millhaven working shore kit: deck tiles, boatshed, crane, mill wheel, stacks, houses (approved Field Notes plate)",
-      "version": 22,
+      "version": 23,
       "source": {
         "file": "src/millhaven/millhaven.studio.mjs",
-        "sha256": "23e686f561e3cdc92f51232446714d1c123688df8b715272c1adbe10480a127d"
+        "sha256": "eea22855018c2293fba8014427afc7b56712c3fca4163175a59797043e5b242f"
       },
       "masters": [],
       "consumers": [
@@ -248,13 +248,13 @@
       ],
       "built": {
         "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
-        "rawSha256": "d11b28b3efad676e6de1b5f7251f89b0ab488013b3176e6bfdfeef13b51a1fee"
+        "rawSha256": "47d882a6197809da96ca869422ceec4f3fc4f54087c9836fbf361f002d0fe98d"
       },
       "export": {
         "store": "repo",
-        "file": "exports/millhaven/millhaven.893c92a302ce.glb",
-        "sha256": "893c92a302ce2454e9a9016f49546c8dc4650f6bd170aab8c5d4ab23dd363376",
-        "bytes": 257672,
+        "file": "exports/millhaven/millhaven.73d9e2b487a5.glb",
+        "sha256": "73d9e2b487a5070d2d160288aeaa5e67ef11020a32ea8d955dcb613d36c601bd",
+        "bytes": 258620,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"

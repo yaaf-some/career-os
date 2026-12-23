@@ -42,7 +42,7 @@ export const LAMP_PLACES: readonly LampPlace[] = [
   // The Netters' Camp on its stilts (models/outposts-layout.json).
   { id: 'bell-marsh', x: -21, z: 5.2, radius: 4, apron: 4, gain: 1.15, ceiling: 0.3 },
   { id: 'bellwatch', x: SETTINGS_TOWN.x, z: SETTINGS_TOWN.z, radius: 6, apron: 4.5, gain: 0.6 },
-  { id: 'millhaven', x: CONTENT_TOWN.x, z: CONTENT_TOWN.z, radius: 7.5, apron: 5.5 },
+  { id: 'millhaven', x: CONTENT_TOWN.x, z: CONTENT_TOWN.z, radius: 7.5, apron: 5.5, gain: 0.6 },
 ];
 
 /** Columns drawn at once per place: each costs every water pixel near it a little. */
