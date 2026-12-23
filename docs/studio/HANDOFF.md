@@ -22,8 +22,8 @@ and S10 carry it into rows. If you can't open the page, this is the short of it:
   box holds four.
 - The map is the Broken Coast (B): about 5 times taller and 3 times wider, after a test sail.
 - Upgrades are mainly looks, earned by real job steps, paint first. Speed does not change.
-- If the sea can't load, a plain list still opens every job. Until the new Wheelhouse is ready, the
-  Jobs button works as today.
+- If the sea can't load, a plain list still opens every job. Until the new Wheelhouse is ready, jobs
+  stay reachable at sea (the Jobs button today; Menu, then Inventory, once #725 ships).
 
 ### Later, not to build yet
 
@@ -67,6 +67,11 @@ All on 2026-12-23:
   the game (#720).
 - The job page had lost the in-world feel. Build it from design B; the Wheelhouse hub and the Broken
   Coast map are still part of the plan and not started.
+- Sea screen, later that day: replace "Cast here" with one small themed action button, and put the
+  logbook, chart and an "inventory" behind a second themed button. The inventory is jobs for now,
+  "more like an inventory of items or notes" than a second logbook, and must later hold the demo
+  mode's catches.
+- Menus, buttons and labels must look like part of the game world, not placed on top of it.
 
 ## Where it stands (2026-12-23)
 
@@ -84,10 +89,13 @@ All on 2026-12-23:
 | Wheelhouse room (S9-18, S9-19, S9-21 preview) | #721, paintings in #718 | Owner picked A, Lantern shift, and asked for it live. It is the standalone `apps/wheelhouse` page (a private Claude artifact, republished by hand, not by the release; updated with this room on 2026-12-23, and its job board still shows the 20 December report). Catch handling and the in-game hub remain to build. #718 (source paintings) is still a draft |
 | Full screen in the installed iPhone app | #723 | Merged and live. **Confirmed full screen on the owner's iPhone** (2026-12-23). A page-level height rule for WebKit bug 301108 replaced #705's taller layers, which iOS 26 clips; keep it that way |
 | Phone speed test (S9-02) | `?measure` on the app | In place. Not yet run on a real iPhone or looked at by eye: S9-04 (Mac) and S9-05 (owner) |
+| Action button, sea menu and inventory (S9-15) | #725, `claude/waterline-action-menu` | Draft, waiting for the owner's look. Pictured at 390, 1440 and 1920 (CI WebKit stand-ins). Jobs becomes two taps, so it changes `REVIEW.md` and the Stage 1 acceptance test and needs the owner's CODEOWNERS approval. Leaves `Chart.tsx` and `chart.css` to #726 |
 
 ## Queue, one at a time
 
-1. **The rest of design B in the game.** S9-12 (shared paper and headings), S9-16 (loading) and
+1. **#725, the sea menu and inventory.** Mark it ready only after the owner says yes to the
+   pictures.
+2. **The rest of design B in the game.** S9-12 (shared paper and headings), S9-16 (loading) and
    the catch card. Reuse `apps/web/src/app/world/scraps.css`,
    `logbook.css` and `world/art/`.
 
