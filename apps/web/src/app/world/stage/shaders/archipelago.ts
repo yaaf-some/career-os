@@ -877,6 +877,9 @@ export function createArchipelago(
   const winMat = makeWindowMat(uLighthouseLit);
   const sigWinMat = makeWindowMat(uSignalLit);
   const bhWinMat = makeWindowMat(uBoathouseLit);
+  // The painted shore's lamps and windows never go out; they brighten when the boathouse is lit.
+  const uShoreLit = uniform(1);
+  const shoreWinMat = makeWindowMat(uShoreLit);
   const offWinMat = makeWindowMat(uOfficeLit);
 
   const postGeo = trackGeo(new CylinderGeometry(0.065, 0.075, 0.72, 6));
@@ -977,6 +980,8 @@ export function createArchipelago(
     [CONTENT_TOWN.x + CHIMNEYS[1][0], CHIMNEYS[1][1], CONTENT_TOWN.z + CHIMNEYS[1][2]],
     [-6.7, 0.16, -51],
     [10.8, 0.16, -50],
+    // Millhaven's second chimney, hidden under the water until the painted town loads.
+    [CONTENT_TOWN.x, -9, CONTENT_TOWN.z],
   ];
   const puffMat = trackMat(new MeshBasicNodeMaterial({ transparent: true, depthWrite: false }));
   const softEdge = smoothstep(0.49, 0.04, length(uv().sub(0.5)));
@@ -1014,7 +1019,7 @@ export function createArchipelago(
   const updatePlumes = (seconds: number, wind: number, facing: Quaternion) => {
     for (let i = 0; i < sources.length; i++) {
       const [x, y, z] = sources[i];
-      const spray = i >= 2;
+      const spray = i === 2 || i === 3;
       for (let j = 0; j < count; j++) {
         const age = (seconds * (spray ? 0.56 : 0.24) + j / count + i * 0.37) % 1;
         const sway = Math.sin(j * 17 + seconds * 0.8);
@@ -1070,6 +1075,7 @@ export function createArchipelago(
     winMat,
     sigWinMat,
     bhWinMat,
+    shoreWinMat,
     offWinMat,
     pennantMat,
   ]) {
@@ -1163,7 +1169,7 @@ export function createArchipelago(
       dockPennant.position.set(cDockOffX + 0.3, 0.445, cDockOffZ - 0.9);
 
       add(settingsGroup, models.bellwatch.paint, models.bellwatch.glow, winMat);
-      add(contentGroup, models.millhaven.paint, models.millhaven.glow, bhWinMat);
+      add(contentGroup, models.millhaven.paint, models.millhaven.glow, shoreWinMat);
 
       late.geos.push(models.millhaven.wheel);
       wheel.geometry = models.millhaven.wheel;
@@ -1175,13 +1181,17 @@ export function createArchipelago(
       );
 
       const bw = new Map(models.bellwatch.anchors.map((a) => [a.key, a.at]));
-      const mh = new Map(models.millhaven.anchors.map((a) => [a.key, a.at]));
       const beacon = bw.get('beacon');
       if (beacon) lighthouseBeamPivot.position.set(...beacon);
       const hearth = bw.get('chimney_0');
       if (hearth) sources[0] = [SETTINGS_TOWN.x + hearth[0], hearth[1], SETTINGS_TOWN.z + hearth[2]];
-      const stack = mh.get('stack:stack_smoke');
-      if (stack) sources[1] = [CONTENT_TOWN.x + stack[0], stack[1], CONTENT_TOWN.z + stack[2]];
+      // Both shed chimneys smoke; they come first in the layout, ahead of the plateau's stack.
+      const [netSmoke, yardSmoke] = models.millhaven.anchors.filter((a) => a.key === 'stack:stack_smoke');
+      for (const [i, stack] of [
+        [1, netSmoke],
+        [4, yardSmoke],
+      ] as const)
+        if (stack) sources[i] = [CONTENT_TOWN.x + stack.at[0], stack.at[1], CONTENT_TOWN.z + stack.at[2]];
 
       onLandmarksReady?.();
       document.documentElement.dataset.landmarks = 'ready';
@@ -1379,6 +1389,7 @@ export function createArchipelago(
       uLighthouseLit.value = o.lighthouse;
       uSignalLit.value = o.signal;
       uBoathouseLit.value = o.boathouse;
+      uShoreLit.value = Math.max(1, o.boathouse);
       uOfficeLit.value = o.office;
       dockMilestone.visible = o.sentCount >= 1;
       dockPennant.visible = o.sentCount >= 3 || o.repliedCount >= 1;

@@ -44,6 +44,27 @@ describe('kit contact', () => {
     }
   });
 
+  it('lets a hull slide the whole length of the Millhaven front while pushing in', async () => {
+    const bytes = (town: 'bellwatch' | 'millhaven') =>
+      new Uint8Array(readFileSync('public/models/' + manifest.assets[town].export.file.split('/').pop()));
+    const models = await buildLandmarks(bytes('bellwatch'), bytes('millhaven'));
+    const mesh = new Mesh(models.millhaven.paint);
+    mesh.position.set(CONTENT_TOWN.x, 0, CONTENT_TOWN.z);
+    const field = new KitCollision();
+    registerKitMesh(field, mesh);
+    for (const way of [-1, 1]) {
+      const start = CONTENT_TOWN.x + (way < 0 ? 7 : -3);
+      const hull = { x: start, z: CONTENT_TOWN.z + 6, vx: 0, vz: 0 };
+      for (let step = 0; step < 600; step++) {
+        const previous = { x: hull.x, z: hull.z };
+        hull.x += way * 0.03;
+        hull.z -= 0.02;
+        field.slide(hull, previous, 0.72);
+      }
+      expect((hull.x - start) * way).toBeGreaterThan(8.5); // westward this ends against the public berth
+    }
+  });
+
   it('takes the transformed near mesh of each instance and ignores raised spans', () => {
     const field = new KitCollision();
     const group = new Group();

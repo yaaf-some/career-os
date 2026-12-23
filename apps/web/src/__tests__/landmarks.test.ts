@@ -111,3 +111,31 @@ describe('Last Watch model', () => {
     }
   });
 });
+
+describe('Millhaven working shore (S8-05)', () => {
+  const at = (piece: string) => MILLHAVEN_LAYOUT.filter((p) => p.piece === piece);
+
+  it('has two arched sheds and a longer quay', () => {
+    expect(at('boatshed')).toHaveLength(1);
+    expect(at('netshed')).toHaveLength(1);
+    const quay = at('pier_edge').map((p) => p.at[0]);
+    // The old quay front ran from -3.6 to 4.0; with the wheel bay it now reaches past 6.5.
+    const wheelBay = at('wheelhouse')[0].at[0] + 1.5;
+    expect(Math.min(...quay) - 1).toBeLessThanOrEqual(-3.5);
+    expect(wheelBay).toBeGreaterThan(6.5);
+  });
+
+  it('stands the wheel clear of the quay deck and in front of the plateau', () => {
+    const [wheel] = at('wheel');
+    const deckEnd = Math.max(...at('pier_edge').map((p) => p.at[0] + 1));
+    expect(wheel.at[0] - 1.35).toBeGreaterThanOrEqual(deckEnd - 0.3);
+    expect(wheel.at[2]).toBeGreaterThanOrEqual(2.5);
+  });
+
+  it('smokes from both shed chimneys', async () => {
+    const m = await buildLandmarks(glb('bellwatch'), glb('millhaven'));
+    const smoke = m.millhaven.anchors.filter((a) => a.key === 'stack:stack_smoke');
+    expect(smoke.length).toBeGreaterThanOrEqual(2);
+    for (const stack of smoke.slice(0, 2)) expect(stack.at[1]).toBeLessThan(3.5);
+  });
+});
