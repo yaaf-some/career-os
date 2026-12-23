@@ -2,7 +2,6 @@
    Used by app.js (DOM hotspots) and scene.js (WebGL layers) so they always line up.
    Plate fractions are of the 16:9 painting: x from the left, y from the top. */
 (() => {
-  'use strict';
   const A = 1672 / 941;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 

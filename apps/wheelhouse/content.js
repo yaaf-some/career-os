@@ -1,6 +1,6 @@
 /* Everything the wheelhouse says. Source: Career OS Field Notes v46 (private mirror) + the status brief of 20 Dec 2026.
    Plain data, no behaviour. app.js reads window.WL. */
-window.WL = (function () {
+window.WL = (() => {
   const P = (n) => 'p/' + n + '.webp';
 
   /* ---------- live state: baked-in defaults, overlaid by db doc board/state (read only) ---------- */
