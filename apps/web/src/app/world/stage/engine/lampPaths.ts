@@ -26,6 +26,8 @@ export type LampPlace = {
   apron?: number;
   /** How strongly its lamps show on the water. */
   gain?: number;
+  /** The most of the night its lamps ever take: dark water and fog can make full night glare. */
+  ceiling?: number;
 };
 
 const island = (id: string) => {
@@ -38,7 +40,7 @@ export const LAMP_PLACES: readonly LampPlace[] = [
   { id: 'last-watch', ...island('bell-rise'), radius: 7 },
   { id: 'sunken-sun', ...island('stack-e'), radius: 7, gain: 0.85 },
   // The Netters' Camp on its stilts (models/outposts-layout.json).
-  { id: 'bell-marsh', x: -21, z: 5.2, radius: 4, apron: 4, gain: 1.15 },
+  { id: 'bell-marsh', x: -21, z: 5.2, radius: 4, apron: 4, gain: 1.15, ceiling: 0.3 },
   { id: 'bellwatch', x: SETTINGS_TOWN.x, z: SETTINGS_TOWN.z, radius: 6, apron: 4.5, gain: 0.6 },
   { id: 'millhaven', x: CONTENT_TOWN.x, z: CONTENT_TOWN.z, radius: 7.5, apron: 5.5 },
 ];

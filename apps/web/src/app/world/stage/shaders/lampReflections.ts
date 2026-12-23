@@ -146,7 +146,7 @@ export function createLampReflections() {
           const rate = 2 + lampSeed(c.x, c.z, 1) * 2.4;
           const drift = seconds * (0.7 + lampSeed(c.x, c.z, 2) * 0.8);
           const sway = lampSeed(c.x, c.z, 3) - 0.5;
-          lamps[slot].set(c.x, c.z, c.length, c.gain * night);
+          lamps[slot].set(c.x, c.z, c.length, c.gain * Math.min(night, LAMP_PLACES[p].ceiling ?? 1));
           shapes[slot].set(
             rate,
             (lampSeed(c.x, c.z, 4) * Math.PI * 2 - drift) % (Math.PI * 2),
