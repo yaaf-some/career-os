@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useId, useRef } from 'react';
-import { ACCENTS, type AccentId, lampOf } from '../accents';
+import { ACCENTS, type AccentId } from '../accents';
 import { useShell } from '../context';
 import coast from './art/broken-coast.webp';
 import type { Light, Place } from './scene';
@@ -27,25 +27,12 @@ function position({ x, y }: { x: number; y: number }): CSSProperties {
   return { left: `${x}%`, top: `${y}%` };
 }
 
-const LIGHTS: { id: Light; label: string; drawing: string }[] = [
-  { id: 'auto', label: 'Your clock', drawing: 'M12 3a9 9 0 1 0 .01 0M12 6v6l4 2' },
-  {
-    id: 'dawn',
-    label: 'Dawn',
-    drawing: 'M2 17h20M6 20h12M6 17a6 6 0 0 1 12 0M12 8V2M9 5l3-3 3 3M4 9l2 2M20 9l-2 2',
-  },
-  {
-    id: 'day',
-    label: 'Day',
-    drawing:
-      'M12 7a5 5 0 1 0 .01 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M19 5l-1.5 1.5M5 19l1.5-1.5M19 19l-1.5-1.5',
-  },
-  {
-    id: 'dusk',
-    label: 'Dusk',
-    drawing: 'M2 17h20M6 20h12M6 17a6 6 0 0 1 12 0M12 2v6M9 5l3 3 3-3M4 9l2 2M20 9l-2 2',
-  },
-  { id: 'night', label: 'Night', drawing: 'M10 3A9 9 0 1 0 21 14 9 9 0 0 1 10 3ZM17 3v6M14 6h6' },
+const LIGHTS: { id: Light; label: string }[] = [
+  { id: 'auto', label: 'Your clock' },
+  { id: 'dawn', label: 'Dawn' },
+  { id: 'day', label: 'Day' },
+  { id: 'dusk', label: 'Dusk' },
+  { id: 'night', label: 'Night' },
 ];
 
 interface ChartProps {
@@ -165,16 +152,16 @@ function ChartDialog({
         </div>
 
         <div className="w-chart-log">
-          <p className="wl-guide">Tap a name to sail or read a note.</p>
-          <div className="w-chips">
-            <button type="button" className="w-chip" aria-pressed={bearings} onClick={onPulse}>
+          <div className="w-chart-margin">
+            <span>Tap a name to sail or read a note.</span>
+            <button type="button" aria-pressed={bearings} onClick={onPulse}>
+              <svg viewBox="0 0 40 28" aria-hidden="true">
+                <path d="M3 19q5 3 10-1 6 4 12-1 7 4 12 0M8 24q4 2 8-1 6 3 12-1M15 14q5-9 10-1M10 12q8-16 20-1M6 9q11-17 28-1" />
+              </svg>
               Pulse the bay
             </button>
           </div>
-          <section
-            className="w-chart-lantern"
-            style={{ '--glass': lampOf(activeAccent).lamp } as CSSProperties}
-          >
+          <section className="w-chart-studies">
             <h3>Lamp colour</h3>
             <div className="w-chips" role="group" aria-label="Lamp colour">
               {ACCENTS.map((a) => (
@@ -184,7 +171,6 @@ function ChartDialog({
                   aria-pressed={activeAccent === a.id}
                   onClick={() => pickAccent(a.id)}
                 >
-                  <span className="w-glass" style={{ '--dot': a.lamp } as CSSProperties} aria-hidden="true" />
                   {a.label}
                 </button>
               ))}
@@ -202,9 +188,6 @@ function ChartDialog({
                       aria-pressed={light === l.id}
                       onClick={() => onLight(l.id)}
                     >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d={l.drawing} />
-                      </svg>
                       {l.id === 'auto' ? 'Clock' : l.label}
                     </button>
                   ))}
@@ -228,13 +211,13 @@ function ChartDialog({
               ))}
             </ul>
             <div className="w-chips">
-              <button type="button" className="w-chip" onClick={() => onExplore('shoal')}>
+              <button type="button" className="w-course" onClick={() => onExplore('shoal')}>
                 Sail to the shoal
               </button>
-              <button type="button" className="w-chip" onClick={() => onExplore('trench')}>
+              <button type="button" className="w-course" onClick={() => onExplore('trench')}>
                 Watch the trench
               </button>
-              <button type="button" className="w-chip" onClick={() => onExplore('passage')}>
+              <button type="button" className="w-course" onClick={() => onExplore('passage')}>
                 Sail south
               </button>
             </div>
@@ -242,7 +225,7 @@ function ChartDialog({
           {onAutoCast && (
             <button
               type="button"
-              className="w-page-act"
+              className="w-chart-action"
               aria-pressed={autoCast}
               onClick={() => onAutoCast(!autoCast)}
             >
@@ -250,7 +233,7 @@ function ChartDialog({
             </button>
           )}
           <div className="w-log-links">
-            <button type="button" className="w-page-act seal" onClick={onAdd}>
+            <button type="button" className="w-chart-action" onClick={onAdd}>
               Add a job you found
             </button>
           </div>
