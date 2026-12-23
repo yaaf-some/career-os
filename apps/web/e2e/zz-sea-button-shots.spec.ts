@@ -44,11 +44,70 @@ test('sea button takes are pictured in iPhone WebKit', async ({ browser }, testI
           return out;
         }, `${take} down=${down}`)),
       );
+      if (!down) {
+        // Contrast of each label against the pixels behind it, with the label hidden for the shot.
+        const runs = await phone.evaluate(() =>
+          [...document.querySelectorAll('.hud button')].map((b) => {
+            const range = document.createRange();
+            range.selectNodeContents(b);
+            const r = range.getBoundingClientRect();
+            const el = b.querySelector('span') ?? b;
+            return {
+              text: b.textContent ?? '',
+              color: getComputedStyle(el).color,
+              x: r.x,
+              y: r.y,
+              w: r.width,
+              h: r.height,
+            };
+          }),
+        );
+        const hide = await phone.addStyleTag({
+          content: '.hud button,.hud button span{color:transparent!important;text-shadow:none!important}',
+        });
+        const bare = (await phone.screenshot({ scale: 'css' })).toString('base64');
+        const ratios = await phone.evaluate(
+          async ([png, list]) => {
+            const img = new Image();
+            img.src = `data:image/png;base64,${png}`;
+            await img.decode();
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            const c = canvas.getContext('2d') as CanvasRenderingContext2D;
+            c.drawImage(img, 0, 0);
+            const lum = (rgb: number[]) =>
+              rgb
+                .map((v) => v / 255)
+                .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+                .reduce((a, v, i) => a + v * ([0.2126, 0.7152, 0.0722][i] ?? 0), 0);
+            return list.map((t) => {
+              const px = c.getImageData(
+                Math.round(t.x),
+                Math.round(t.y),
+                Math.round(t.w),
+                Math.round(t.h),
+              ).data;
+              const ls: number[] = [];
+              for (let i = 0; i < px.length; i += 4)
+                ls.push(lum([px[i] ?? 0, px[i + 1] ?? 0, px[i + 2] ?? 0]));
+              ls.sort((a, b) => a - b);
+              const f = lum((t.color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number));
+              const median = ls[ls.length >> 1] ?? 0;
+              const bg = ls[Math.floor(ls.length * (f < median ? 0.1 : 0.9))] ?? 0;
+              return `${t.text} ${((Math.max(f, bg) + 0.05) / (Math.min(f, bg) + 0.05)).toFixed(2)}`;
+            });
+          },
+          [bare, runs] as const,
+        );
+        console.log(`WL_CONTRAST ${take} ${ratios.join(' | ')}`);
+        await hide.evaluate((node) => (node as HTMLElement).remove());
+      }
       if (!down)
         full.push(
           `<figure><img src="${data(await phone.screenshot())}"><figcaption>${name}</figcaption></figure>`,
         );
-      const bottom = await phone.screenshot({ clip: { x: 0, y: 700, width: 390, height: 144 } });
+      const bottom = await phone.screenshot({ clip: { x: 0, y: 650, width: 390, height: 194 } });
       const top = await phone.screenshot({ clip: { x: 0, y: 0, width: 390, height: 92 } });
       near.push(
         `<figure><img src="${data(top)}"><img src="${data(bottom)}"><figcaption>${name} · ${down ? 'pressed' : 'resting'}</figcaption></figure>`,

@@ -11,6 +11,8 @@ body{font-size:1.0625rem}
 .h-place span{background:#0a0f11e6;padding:0 18px;font-family:Pencil;font-size:2.25rem;color:#eee5cc;text-shadow:0 0 12px #000,0 2px 4px #000}
 .hud button{font-size:1.0625rem;transition:translate .06s,box-shadow .06s,filter .06s}
 .hud button:focus-visible{outline-offset:4px}
+/* The bottom pair sit in a row, so they need their own anchor for eyelets, rivets and tacks. */
+.h-bottom button{position:relative}
 
 /* Now: the luggage tags from design B, kept for comparison. */
 [data-take=now] .hud button{font-family:Type;font-weight:700;color:#1c1c18;background:#c4a671;padding:10px 14px 10px 36px;clip-path:polygon(18px 0,100% 0,100% 100%,18px 100%,0 50%);min-height:56px;box-shadow:inset 0 -3px 0 #0004}
@@ -20,7 +22,7 @@ body{font-size:1.0625rem}
 
 /* A: dark iron plates in a tarnished brass rim, lettering stamped in, lamp amber on Cast only. */
 [data-take=iron]{
-  --rust:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.045 .07' numOctaves='5' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .40 0 0 0 0 .20 0 0 0 0 .09 3.4 0 0 0 -1.7'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --rust:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.045 .07' numOctaves='5' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .34 0 0 0 0 .18 0 0 0 0 .09 3 0 0 0 -1.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --grit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 0 0 -.62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --scratch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .5' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 .75 0 0 0 0 .72 0 0 0 0 .64 4 0 0 0 -2.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
@@ -33,7 +35,7 @@ body{font-size:1.0625rem}
 [data-take=iron] .hud button::before,[data-take=iron] .hud button::after{content:'';position:absolute;top:50%;translate:0 -50%;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e3c583,#7a6034 55%,#241b0d);box-shadow:0 1px 2px #000}
 [data-take=iron] .hud button::before{left:7px}[data-take=iron] .hud button::after{right:7px}
 [data-take=iron] .hud .h-cast{min-height:84px;font-size:1.375rem;padding:6px 34px;color:#170f04;text-shadow:0 1px 0 #ffd98a80;
-  background:var(--grit),var(--rust),radial-gradient(90% 120% at 50% 35%,#f7c166,#d8962f 55%,#a5671c) padding-box,
+  background:var(--scratch),radial-gradient(60% 45% at 8% 100%,#3a1f0799,transparent),radial-gradient(45% 55% at 100% 0,#3a1f0780,transparent),radial-gradient(90% 120% at 50% 35%,#f4bd5e,#cf8d2a 55%,#8f5817) padding-box,
     linear-gradient(155deg,#d0ad6a,#5d4a28 30%,#8c7040 62%,#2f2718) border-box;
   background-origin:border-box;
   box-shadow:inset 0 0 0 1px #3a2406,inset 0 -6px 10px #5a2f0699,0 5px 0 #07080a,0 0 26px #f0a53a66,0 11px 14px #000c}
@@ -41,9 +43,9 @@ body{font-size:1.0625rem}
 
 /* B: planks off the wheelhouse wall (the project's own painting), stencilled and nailed up. */
 [data-take=planks] .hud button{font-family:Stamp;text-transform:uppercase;letter-spacing:.14em;color:#ece4cd;min-height:58px;padding:6px 24px;border-radius:3px;
-  background:linear-gradient(#0a0d0d8c,#0a0d0da6),url(art/wall.webp) 30% 82%/520px auto;
+  background:linear-gradient(#2a292052,#0a0d0d73),url(art/wall.webp) 30% 82%/520px auto;
   clip-path:polygon(0 6%,4% 0,37% 3%,71% 0,100% 5%,98% 38%,100% 63%,97% 96%,66% 100%,33% 96%,2% 100%,3% 61%,0 40%);
-  box-shadow:inset 0 2px 0 #ffffff2b,inset 0 -6px 0 #00000085;text-shadow:0 2px 2px #000}
+  box-shadow:inset 0 3px 0 #d8d0b866,inset 0 -6px 0 #00000085;text-shadow:0 2px 2px #000}
 [data-take=planks] .hud .h-jobs{rotate:-2deg;background-position:12% 80%}
 [data-take=planks] .hud .h-chart{rotate:1.6deg;background-position:64% 78%}
 [data-take=planks] .hud .h-log{rotate:1deg;background-position:88% 84%}
