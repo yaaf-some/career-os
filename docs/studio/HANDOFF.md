@@ -38,23 +38,30 @@ The WaterLine game inside career-os: a job search you play, by boat. The roadmap
 
 ## Queue, one at a time
 
-1. **GitHub cleanup** (owner asked). Close stale or superseded PRs and issues, each with a one-line
-   reason. Leave live work and anything wanted later open; when unsure, leave it open and list it.
-   The shelved trawler model, sea props kit and Bellwatch/Millhaven shore models are in scope.
-   Delete no branches; list the ones that look safe to delete. Done when the open list holds only
-   live work and the owner has the list of branches.
-2. **S9-02, the phone measuring mode.** No code pushed yet. Plan: `?measure` opens a lazy panel
+1. **S9-02, the phone measuring mode.** No code pushed yet. Plan: `?measure` opens a lazy panel
    (like `TechInspector`); one Start tap runs everything on, then sea material, sky and mist, far
    places, cliffs, edge smoothing, shadows and glow off in turn, then everything on again; about
    3 s to settle and 20 s each; p50 and p95 per run (`summarizeIntervals` in `frameCapture.ts`) and a
    Copy button. Freeze render scaling, block touches, stop if the page is hidden, and mark steps the
    device does not draw. Done when the roadmap row passes.
-3. **Sailing buttons, design B** (#709). A few better takes on the buttons shown while sailing, with
+2. **Sailing buttons, design B** (#709). A few better takes on the buttons shown while sailing, with
    comparison pictures. Suggested, not decided: worn boat hardware, dark iron and tarnished brass,
    stamped lettering, rubbed edges, sinks when pressed, lamp amber on the main action only. Show
    #700 with them. Stays draft until the owner picks.
-4. **Notes and menus.** Rows S9-11 onwards, from the owner's pick. Confirm the scope with the owner
+3. **Notes and menus.** Rows S9-11 onwards, from the owner's pick. Confirm the scope with the owner
    first.
+
+## GitHub cleanup (done 2026-12-23)
+
+Closed #552 and #554 (shipped) and #559 (superseded by sharding in #682). Left open although they
+may be out of date: #560 (one brief template for all agents; this page and `AGENTS.md` cover
+resuming, the trial it asks for was not run) and #547 (Stage 1 gate; its iPhone check moved to S6).
+
+No branch was deleted. These look safe to delete, if the owner says so:
+`claude/ci-ready-for-review`, `cloud/studio-pilot`, `claude/sunken-coral-sunset-shots`,
+`dot/waterline-bellwatch-docs` (their work is on `main`), and, losing unmerged work that is no
+longer planned, `feat/waterline-landmarks` (shelved shore models), `codex/waterline-light` and
+`waterline/engine-ceiling`. Keep the rest.
 
 ## Checks
 
@@ -67,5 +74,6 @@ so in the PR.
 
 - A look at the camera (#707) once it is filmed on the Mac.
 - The choice of sailing buttons, which also releases #700.
+- Whether to delete the branches listed above.
 - Older calls are the ⚑ rows in [ROADMAP.md](ROADMAP.md) and the list in
   [project-coordinator.md](project-coordinator.md).
