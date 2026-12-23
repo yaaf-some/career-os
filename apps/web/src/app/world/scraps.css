@@ -45,6 +45,8 @@
   padding: 20px 20px 22px;
   color: var(--w-text);
 }
+/* A closed job has nothing left to follow up: no blank scrap. */
+.app .wl .w-report .w-scrap:empty { display: none; }
 .app .wl .w-report .w-scrap::before {
   content: "";
   position: absolute;
