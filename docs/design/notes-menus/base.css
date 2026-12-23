@@ -1,0 +1,34 @@
+/* What all three designs share: the sea behind, targets, focus, hidden text. */
+*,*::before,*::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { min-height: 100svh; font-size: 1.0625rem; line-height: 1.55; overflow-wrap: break-word; background: #070d10; }
+.sea { position: fixed; inset: 0; z-index: -1; background: #070d10 var(--sea, url(art/sea-night.webp)) center / cover; }
+.sea::after { content: ''; position: absolute; inset: 0; background: var(--dim, rgba(3, 9, 12, .72)); }
+html[data-screen=hud] .sea { --sea: url(art/sea-dusk.webp); --dim: transparent; }
+html[data-screen=catch] .sea { --sea: url(art/sea-dusk.webp); --dim: rgba(3, 9, 12, .35); }
+main { width: min(100%, 40rem); margin: 0 auto; }
+button { font: inherit; color: inherit; cursor: pointer; min-height: 48px; min-width: 48px; border: 0; background: none; line-height: 1.25; }
+:focus-visible { outline: 3px solid #ffd27a; outline-offset: 3px; }
+ul, ol { list-style: none; }
+h1, h2, h3 { font-weight: 400; line-height: 1.2; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.danger .second { display: none; }
+.danger.armed .first { display: none; }
+.danger.armed .second { display: block; }
+.map { position: relative; width: 100%; aspect-ratio: 100 / 130; }
+.map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map .route { fill: none; }
+.pin { position: absolute; transform: translate(-50%, -24px); display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 44vw; }
+.acts { display: flex; flex-wrap: wrap; gap: 12px; }
+.acts > * { flex: 1 1 9rem; }
+.hud { position: fixed; inset: 0; pointer-events: none; }
+.hud > * { position: absolute; pointer-events: auto; }
+.hud .h-jobs { left: 12px; top: max(16px, env(safe-area-inset-top)); }
+.hud .h-chart { right: 12px; top: max(16px, env(safe-area-inset-top)); }
+.hud .h-place { left: 0; right: 0; top: 22vh; text-align: center; pointer-events: none; }
+.hud .h-bottom { left: 12px; right: 12px; bottom: max(20px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap-reverse; justify-content: space-between; align-items: flex-end; gap: 14px; pointer-events: none; }
+.h-bottom > * { pointer-events: auto; }
+.h-bottom .h-cast { margin-left: auto; }
+.catch { min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; padding: 24px 16px max(24px, env(safe-area-inset-bottom)); }
+.load { min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; text-align: center; padding: 32px 24px max(48px, env(safe-area-inset-bottom)); }
+progress { appearance: none; -webkit-appearance: none; width: min(100%, 20rem); height: 12px; border: 0; }

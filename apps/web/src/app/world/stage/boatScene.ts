@@ -59,6 +59,7 @@ import {
   Vector2,
   Vector3,
 } from 'three/webgpu';
+import type { MeasureSwitch } from '../measure';
 import {
   type BayBottle,
   type BayBuoy,
@@ -110,6 +111,7 @@ import {
   TelemetryTrait,
   TuningTrait,
 } from './engine/world';
+import { createMeasureSwitches } from './measureSwitches';
 import { createArchipelago } from './shaders/archipelago';
 import { createTownBoats, type TownBoats } from './shaders/boatsGlb';
 import { createBoidsSystem } from './shaders/boidsCompute';
@@ -197,6 +199,14 @@ export type BoatScene = {
   setCastLine: (buoyId: string | null) => void;
   triggerPulse: (force?: boolean) => void;
   flare: () => void;
+  /**
+   * The `?measure` speed test. A run freezes the render scale (or draws at the screen's full
+   * resolution) and turns one part off; `null` ends it and puts everything back.
+   */
+  setMeasure: (run: { off: MeasureSwitch | null; fullScale: boolean } | null) => void;
+  measureSupports: (off: MeasureSwitch) => boolean;
+  /** Backend, render scale and canvas size, for the copied report. */
+  measureContext: () => string;
   dispose: () => void;
 };
 
@@ -544,6 +554,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uSunDir,
     uSkyHor,
     brushTex,
+    collision: arch.collision,
   });
 
   const dryMask = buildDryHullMask();
@@ -885,6 +896,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
 
   // --- 6. Single-Pass MRT RenderPipeline + Half-Res Selective Bloom ---
   const renderPipe = createBayRenderPipeline(renderer, scene, camera, backend, drs.software);
+  const switches = createMeasureSwitches({ scene, sea: oceanRig.mesh, sun: sunLight, pipeline: renderPipe });
+  let measuring: { off: MeasureSwitch | null; fullScale: boolean } | null = null;
 
   // --- Dynamic Simulation State ---
   let width = 1;
@@ -1074,7 +1087,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     oceanRig.snapToBoat(boat.x, boat.z);
 
     if (!frozen) {
-      wakeSonar.update(renderer, boat, sonar, dt);
+      if (measuring?.off !== 'sea') wakeSonar.update(renderer, boat, sonar, dt);
       boids.update(renderer, boat.x, boat.z, sonar, s, dt);
     }
 
@@ -1401,7 +1414,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         skipDrsFrames--;
       } else if (rawMs > 0) {
         lastFrameMs = lastFrameMs * 0.85 + Math.min(100, rawMs) * 0.15;
-        const nextDpr = lookdev?.scale ? null : stepTest ? stepTest() : drs.recordFrame(rawMs);
+        // A speed test holds one render scale, or its rows could not be compared.
+        const nextDpr = lookdev?.scale || measuring ? null : stepTest ? stepTest() : drs.recordFrame(rawMs);
         if (nextDpr !== null) {
           renderer.setPixelRatio(nextDpr);
           renderer.setSize(width, height, true);
@@ -1574,8 +1588,25 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       flareLeft = 1.8;
       pulseBaySonar(bayWorld, true);
     },
+    setMeasure: (run) => {
+      const wasFull = measuring?.fullScale ?? false;
+      measuring = run;
+      switches.apply(run?.off ?? null);
+      if ((run?.fullScale ?? false) !== wasFull) {
+        renderer.setPixelRatio(run?.fullScale ? window.devicePixelRatio : (lookdev?.scale ?? drs.currentDpr));
+        renderer.setSize(width, height, true);
+      }
+      // Rebuilding shaders hitches a few frames; do not let that cost render scale afterwards.
+      skipDrsFrames = 90;
+      redraw();
+    },
+    measureSupports: (off) => switches.supports(off),
+    measureContext: () =>
+      `${backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'} · render scale ${renderer.getPixelRatio().toFixed(2)} · ` +
+      `${width}x${height} at ${window.devicePixelRatio}x`,
     dispose: () => {
       sceneDisposed = true;
+      switches.dispose();
       drawReady = false;
       if (pendingFrame !== null) cancelAnimationFrame(pendingFrame);
       unsubVis();

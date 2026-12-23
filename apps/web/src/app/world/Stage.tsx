@@ -88,8 +88,10 @@ import {
 } from './stage/bay';
 import type { Backend, BoatScene, HudScreenSpots, SceneTelemetry } from './stage/boatScene';
 import './stage/stage.css';
+import './iron.css';
 
 const TechInspector = lazy(() => import('./TechInspector'));
+const MeasurePanel = lazy(() => import('./MeasurePanel'));
 
 function townLabelPositions(settings: number, content: number, width: number) {
   const clamp = (x: number) => Math.max(64, Math.min(width - 64, x));
@@ -123,6 +125,8 @@ function canDraw(): boolean {
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+/** Floating targets stop this far above the bottom edge, clear of the Logbook and "Cast here" buttons. */
+const HELM_CLEAR = 104;
 
 /** Describe a circle SVG arc from angle `start` spanning `span` radians on radius `r` centered at `(cx, cy)`. */
 function arcPath(cx: number, cy: number, r: number, start: number, span: number): string {
@@ -158,6 +162,7 @@ export default function Stage() {
   const forceWebGL = params.get('renderer') === 'webgl';
   const stats = params.has('stats');
   const debug = params.has('debug');
+  const measure = params.has('measure');
   const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
   const [still] = useState(reduceMotion);
   // While the models load there is no live frame to fade. Commit chart actions before
@@ -321,6 +326,9 @@ export default function Stage() {
   const buoys = useMemo(() => placeBuoys(visibleFloats), [visibleFloats]);
   const buoysRef = useRef(buoys);
   buoysRef.current = buoys;
+  // The float the boat sits beside, if any. It puts "Cast here" on the helm.
+  const [besideId, setBesideId] = useState<string | null>(null);
+  const beside = townZone === null ? buoys.find((b) => b.id === besideId) : undefined;
   const bayBottles = useMemo(() => placeBottles(sea.bottles, edge.edge), [sea.bottles, edge.edge]);
   const [caught, setCaught] = useState<Job | null>(null);
   const caughtRef = useRef<Job | null>(null);
@@ -417,25 +425,25 @@ export default function Stage() {
     const cabinAnchor = {
       id: 'cabin',
       x: Math.max(40, Math.min(size.w - 40, cabinP.x)),
-      y: Math.max(110, Math.min(size.h - 48, cabinP.y)),
+      y: Math.max(110, Math.min(size.h - HELM_CLEAR, cabinP.y)),
     };
     // At long range the two projections converge. Keep both touch targets reachable.
     const townX = townLabelPositions(settingsP.x, contentP.x, size.w);
     const settingsAnchor = {
       id: 'settingsTown',
       x: townX.west,
-      y: openWater ? 148 : Math.max(106, Math.min(size.h - 60, settingsP.y)),
+      y: openWater ? 148 : Math.max(106, Math.min(size.h - HELM_CLEAR, settingsP.y)),
     };
     const contentAnchor = {
       id: 'contentTown',
       x: townX.east,
-      y: openWater ? 148 : Math.max(106, Math.min(size.h - 60, contentP.y)),
+      y: openWater ? 148 : Math.max(106, Math.min(size.h - HELM_CLEAR, contentP.y)),
     };
     const anchors = townZone !== null ? [cabinAnchor] : [cabinAnchor, settingsAnchor, contentAnchor];
     const visiblePills = [...rawBuoyList, ...rawBottleList]
       .filter((p) => p.visible)
       .map(({ id, x, y }) => ({ id, x, y }));
-    const resolved = deconflictPills(visiblePills, size.w, size.h, 144, 54, anchors);
+    const resolved = deconflictPills(visiblePills, size.w, size.h - HELM_CLEAR + 34, 144, 54, anchors);
     const resolvedMap = new Map(resolved.map((p) => [p.id, p]));
     return {
       cabin: { x: cabinAnchor.x, y: cabinAnchor.y },
@@ -466,7 +474,7 @@ export default function Stage() {
       const cabinEl = cabinBtnRef.current;
       if (cabinEl && spots.cabin.visible) {
         const cx = Math.max(36, Math.min(w - 36, spots.cabin.x));
-        const cy = Math.max(104, Math.min(h - 40, spots.cabin.y));
+        const cy = Math.max(104, Math.min(h - HELM_CLEAR, spots.cabin.y));
         cabinEl.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -50%)`;
         anchors.push({ id: 'cabin', x: cx, y: cy });
       }
@@ -476,7 +484,7 @@ export default function Stage() {
         if (inTown === null && spots.settingsTown.visible) {
           settingsEl.hidden = false;
           const sx = townX.west;
-          const sy = openWater ? 148 : Math.max(104, Math.min(h - 48, spots.settingsTown.y));
+          const sy = openWater ? 148 : Math.max(104, Math.min(h - HELM_CLEAR, spots.settingsTown.y));
           placeHarbour(settingsEl, spots.settingsTown, sx, sy);
           anchors.push({ id: 'settingsTown', x: sx, y: sy });
         } else {
@@ -488,7 +496,7 @@ export default function Stage() {
         if (inTown === null && spots.contentTown.visible) {
           contentEl.hidden = false;
           const tx = townX.east;
-          const ty = openWater ? 148 : Math.max(104, Math.min(h - 48, spots.contentTown.y));
+          const ty = openWater ? 148 : Math.max(104, Math.min(h - HELM_CLEAR, spots.contentTown.y));
           placeHarbour(contentEl, spots.contentTown, tx, ty);
           anchors.push({ id: 'contentTown', x: tx, y: ty });
         } else {
@@ -502,7 +510,7 @@ export default function Stage() {
         if (inTown === null && p.visible && p.x >= 0 && p.x <= w && p.y >= 72 && p.y <= h) {
           btn.hidden = false;
           const bx = Math.max(28, Math.min(w - 28, p.x));
-          const by = Math.max(96, Math.min(h - 32, p.y));
+          const by = Math.max(96, Math.min(h - HELM_CLEAR, p.y));
           btn.style.transform = `translate3d(${bx.toFixed(1)}px, ${by.toFixed(1)}px, 0) translate(-50%, -50%)`;
         } else {
           btn.hidden = true;
@@ -516,7 +524,7 @@ export default function Stage() {
           btn.hidden = true;
         }
       }
-      const placed = deconflictPills(rawPills, w, h, 144, 54, anchors);
+      const placed = deconflictPills(rawPills, w, h - HELM_CLEAR + 34, 144, 54, anchors);
       for (const p of placed) {
         const btn = bottleBtnRefs.current[p.id.slice(7)];
         if (btn) {
@@ -701,6 +709,16 @@ export default function Stage() {
                 : null;
             setOpenWater((prev) => (prev === inSea ? prev : inSea));
             setTownZone((prev) => (prev === nextTown ? prev : nextTown));
+            let nearest: string | null = null;
+            let reach = CAST_RANGE;
+            for (const b of buoysRef.current) {
+              const gap = Math.hypot(bState.x - b.x, bState.z - b.z);
+              if (gap <= reach) {
+                reach = gap;
+                nearest = b.id;
+              }
+            }
+            setBesideId((prev) => (prev === nearest ? prev : nearest));
             const pending = pendingCastRef.current;
             if (pending && Math.hypot(bState.x - pending.x, bState.z - pending.z) <= CAST_RANGE) {
               pendingCastRef.current = null;
@@ -1247,24 +1265,24 @@ export default function Stage() {
         <div className="wl-hud" data-bearings={showBearings}>
           <div className="wl-tools">
             {!ring && (
-              <button type="button" className="wl-jobs" aria-label="Jobs" title="Jobs" onClick={openJobs}>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M6 9h2m-2 4h2m8-4h2m-2 4h2" />
-                </svg>
+              <button
+                type="button"
+                className="iron wl-jobs"
+                aria-label="Jobs"
+                title="Jobs"
+                onClick={openJobs}
+              >
+                Jobs
               </button>
             )}
             <button
               type="button"
-              className="w-corner"
+              className="iron w-corner"
               onClick={() => setChart(true)}
               aria-label="Open your chart"
               title="Chart and sightings"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="12" r="9.5" />
-                <path d="M17 6.5 14 14l-7 3.5L10 10Z" fill="currentColor" />
-                <path d="M12 2v2m0 16v2M2 12h2m16 0h2" />
-              </svg>
+              Chart
             </button>
           </div>
           <header className="vh" aria-live="polite">
@@ -1404,6 +1422,24 @@ export default function Stage() {
               </button>
             );
           })}
+
+          {!ring && (
+            <div className="wl-helm">
+              <button
+                type="button"
+                className="iron h-log"
+                aria-label={hold > 0 ? `Logbook, ${hold} kept` : 'Logbook'}
+                onClick={() => setLogbook({ open: true, at: null })}
+              >
+                {hold > 0 ? `Logbook · ${hold}` : 'Logbook'}
+              </button>
+              {beside && (
+                <button type="button" className="iron h-cast" onClick={() => onBuoyClick(beside)}>
+                  Cast here
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -1445,6 +1481,12 @@ export default function Stage() {
           {uptime} · DPR {telemetry.dpr.toFixed(2)}
           {losses > 0 ? ` · GPU lost ${losses}×` : ''}
         </p>
+      )}
+
+      {measure && (
+        <Suspense fallback={null}>
+          <MeasurePanel getScene={() => sceneRef.current} live={shown === 'live'} still={still} />
+        </Suspense>
       )}
 
       {debug && (

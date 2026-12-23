@@ -167,9 +167,15 @@ export function demoFit(id: string): JobFit {
         createdAt: '2026-12-01T00:00:00.000Z',
       },
       strip: [],
+      brief: { checked: 0, unchecked: [], point: null, gap: null, also: [], near: null, unquotable: false },
     };
   }
-  return {
+  const req = (
+    skill: string,
+    quote: string,
+    coverage: JobFit['strip'][number]['coverage'],
+  ): JobFit['strip'][number] => ({ skill, level: 'must', quote, tags: [skill.toLowerCase()], coverage });
+  const scored = (strip: JobFit['strip'], brief: JobFit['brief']): JobFit => ({
     profileLoaded: true,
     overriddenRule: null,
     fit: {
@@ -183,44 +189,78 @@ export function demoFit(id: string): JobFit {
       engineVersion: 1,
       createdAt: '2026-12-01T00:00:00.000Z',
     },
-    strip: [
+    strip,
+    brief,
+  });
+  // Three cases: a clear fit (d-1 and any other), only something close (d-2), no evidence (d-3).
+  const asked = { level: 'must', years: null } as const;
+  if (id === 'd-2') {
+    return scored(
+      [req('Terraform', 'write Terraform', 'close'), req('CI pipelines', 'own CI pipelines', 'close')],
       {
-        skill: 'Kubernetes',
-        level: 'must',
-        quote: 'run Kubernetes clusters',
-        tags: ['kubernetes'],
-        coverage: 'covered',
+        checked: 2,
+        unchecked: [],
+        point: null,
+        gap: { ...asked, skill: 'Terraform', quote: 'write Terraform', reason: 'close', fact: null },
+        also: [{ skill: 'CI pipelines', reason: 'close' }],
+        near: { skill: 'Terraform', fact: 'Maintained CloudFormation stacks for a sample project.' },
+        unquotable: false,
       },
+    );
+  }
+  if (id === 'd-3') {
+    return scored(
+      [
+        req('Kubernetes', 'run Kubernetes clusters', 'missing'),
+        req('Terraform', 'write Terraform', 'missing'),
+      ],
       {
-        skill: 'Terraform',
-        level: 'must',
-        quote: 'write Terraform',
-        tags: ['iac', 'terraform'],
-        coverage: 'stretch',
+        checked: 2,
+        unchecked: [],
+        point: null,
+        gap: {
+          ...asked,
+          skill: 'Kubernetes',
+          quote: 'run Kubernetes clusters',
+          reason: 'missing',
+          fact: null,
+        },
+        also: [{ skill: 'Terraform', reason: 'missing' }],
+        near: null,
+        unquotable: false,
       },
-      {
-        skill: 'CI pipelines',
-        level: 'must',
-        quote: 'own CI pipelines',
-        tags: ['ci-cd'],
-        coverage: 'covered',
-      },
-      {
-        skill: 'On-call',
-        level: 'nice',
-        quote: 'take a share of on-call',
-        tags: ['on-call'],
-        coverage: 'missing',
-      },
-      {
-        skill: 'Public cloud',
-        level: 'must',
-        quote: 'experience with a public cloud',
-        tags: ['cloud'],
-        coverage: 'covered',
-      },
+    );
+  }
+  return scored(
+    [
+      req('Kubernetes', 'run Kubernetes clusters', 'covered'),
+      req('Terraform', 'write Terraform', 'stretch'),
+      req('CI pipelines', 'own CI pipelines', 'covered'),
+      { ...req('On-call', 'take a share of on-call', 'missing'), level: 'nice' },
+      req('Public cloud', 'experience with a public cloud', 'covered'),
     ],
-  };
+    {
+      checked: 5,
+      unchecked: [],
+      also: [{ skill: 'On-call', reason: 'missing' }],
+      near: null,
+      unquotable: false,
+      point: {
+        ...asked,
+        skill: 'Kubernetes',
+        quote: 'run Kubernetes clusters',
+        fact: 'Ran a small Kubernetes cluster for a sample team project.',
+        factId: 'demo-fact',
+      },
+      gap: {
+        ...asked,
+        skill: 'Terraform',
+        quote: 'write Terraform',
+        reason: 'stretch',
+        fact: 'Wrote Terraform for a sample home lab.',
+      },
+    },
+  );
 }
 
 export function demoJob(id: string): JobDetail {

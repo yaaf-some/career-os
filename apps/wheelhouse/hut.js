@@ -6,7 +6,6 @@
 
 import { createAudio } from './hut-audio.js';
 import { loadHandFonts, renderInk } from './hut-ink.js';
-import { startHarbour } from './hut-scene.js';
 import {
   BLOCKERS,
   BOATS,
@@ -118,7 +117,7 @@ function applyState(d) {
           .filter(Boolean)
           .slice(0, 6),
       }));
-    if (jobs.length) live.jobs = jobs;
+    if (jobs.length || !d.jobs.length) live.jobs = jobs;
   }
   if (typeof d.stage === 'number') live.stage = clamp(Math.round(d.stage), 1, 12);
   if (Array.isArray(d.blocked)) {
@@ -246,7 +245,31 @@ const scrim = h('div', 'scrim');
 scrim.hidden = true;
 const sheet = h('section', 'sheet', '', { role: 'dialog', 'aria-modal': 'true' });
 sheet.hidden = true;
-root.append(canvas, rig, hud, zones, scrim, sheet, sr);
+const classic = new URLSearchParams(location.search).get('classic') === '1';
+const room = h('nav', 'lantern', '', { 'aria-label': 'Wheelhouse stations' });
+const slate = h('button', 'station slate', '', { 'aria-label': 'Job board' });
+const table = h('button', 'station catch');
+table.append(h('span', '', 'Catch table'));
+if (classic) root.append(canvas, rig, hud, zones);
+else {
+  root.classList.add('shift');
+  for (const [control, name, label] of [
+    [win, 'panes', 'Window'],
+    [clip, 'notes', 'Wall of notes'],
+    [book, 'desk', 'Desk'],
+  ]) {
+    control.className = 'station ' + name;
+    control.setAttribute('aria-label', label);
+    control.textContent = label;
+  }
+  win.removeAttribute('aria-describedby');
+  themeBtn.className = 'wick';
+  soundBtn.className = 'bell';
+  walkLink.className = 'walk';
+  room.append(slate, win, clip, book, table, themeBtn, soundBtn, walkLink);
+  root.append(room);
+}
+root.append(scrim, sheet, sr);
 
 /* ---------- layout: one painting, covered; on a narrow screen you look left and right between three spots ---------- */
 const view = { s: 1, ox: 0, oy: 0, vw: window.innerWidth, vh: window.innerHeight };
@@ -490,7 +513,7 @@ function renderBook() {
 
 /* Tap cards use the same fonts on separate paper art. */
 const fonts = loadHandFonts();
-const surfaces = [rig, hud, zones];
+const surfaces = classic ? [rig, hud, zones] : [room];
 let openFrom = null;
 function paper(el, kind) {
   const img = new Image();
@@ -498,6 +521,11 @@ function paper(el, kind) {
   img.src = `H/paper-${kind}.webp`;
 }
 function showSheet(kind, label, from) {
+  if (!classic && sheet.hidden) {
+    const rect = from.getBoundingClientRect();
+    const bounds = room.getBoundingClientRect();
+    room.style.transformOrigin = `${rect.left - bounds.left + rect.width / 2}px ${rect.top - bounds.top + rect.height / 2}px`;
+  }
   if (kind !== 'ledger') audio.tap();
   openFrom = from;
   sheet.className = `sheet ${kind}`;
@@ -538,6 +566,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeSheet();
   if (e.key === 'Tab') {
     const keys = [...sheet.querySelectorAll('button:enabled')];
+    if (!keys.length) return;
     const i = keys.indexOf(document.activeElement);
     e.preventDefault();
     keys[(i + keys.length + (e.shiftKey ? -1 : 1)) % keys.length].focus();
@@ -774,6 +803,26 @@ function openBook() {
   draw(0);
 }
 clip.addEventListener('click', openClip);
+slate.addEventListener('click', () => {
+  showSheet('roster', 'Job board', slate);
+  const list = h('div', 'assignments');
+  list.append(h('h2', '', 'Job board'), h('small', '', live.stamp));
+  const entries = jobs().sort((a, b) => Number(a.done) - Number(b.done));
+  if (!entries.length) list.append(h('p', '', 'No jobs posted.'));
+  for (const job of entries) {
+    const row = h('button', '', job.title);
+    row.append(h('small', '', job.done ? 'Done' : job.tag));
+    row.addEventListener('click', () => openChit(job.id, slate));
+    list.append(row);
+  }
+  sheet.append(list);
+});
+table.addEventListener('click', () => {
+  showSheet('notice', 'Catch table', table);
+  const note = h('div', 'catch-note');
+  note.append(h('h2', '', 'Catch table'), h('p', '', 'This Wheelhouse can’t receive or open catches yet.'));
+  sheet.append(note);
+});
 win.addEventListener('click', openHarbour);
 book.addEventListener('click', openBook);
 
@@ -810,6 +859,22 @@ setTheme(saved || (mqLight.matches ? 'light' : 'dark'));
 /* ---------- render everything that depends on live state ---------- */
 
 function render() {
+  if (!classic) {
+    const work = jobs();
+    const pending = work.filter((job) => !job.done);
+    slate.replaceChildren(h('strong', '', 'Job board'), h('small', '', `${pending.length} open`));
+    for (const job of pending.slice(0, 3)) slate.append(h('span', '', job.title));
+    const holds = blockers().length;
+    const scraps = ['Notes', `Stage ${stageNow().n}`, `${holds} ${holds === 1 ? 'hold' : 'holds'}`];
+    clip.replaceChildren(...scraps.map((word) => h('span', '', word)));
+    book.textContent = 'Desk';
+    book.append(h('small', '', dayOf()));
+    win.textContent = 'Window';
+    win.append(h('small', '', WEATHER[live.ci].title));
+    audio.setWeather(live.ci);
+    audio.setBoats(boatsIn());
+    return;
+  }
   $('.stampline', plaque).textContent = shorten(live.stamp);
   writing = [];
   layoutBoard();
@@ -931,6 +996,7 @@ function fadeEdgeHint() {
 }
 if (!edgeHold) setTimeout(fadeEdgeHint, 7000);
 function refreshCues() {
+  if (!classic) return;
   const cues = objects.map(([, kind, x, y]) => ({ kind, x, y, weight: seen.has(kind) ? 0 : 1 }));
   const target = (kind) => cues.find((c) => c.kind === kind);
   const slips = writing.filter((s) => s.key.startsWith('job:'));
@@ -982,6 +1048,7 @@ reducedMQ.addEventListener('change', () => {
 let drag = null,
   moved = false;
 root.addEventListener('pointerdown', (e) => {
+  if (!classic) return;
   if (!sheet.hidden || e.button > 0) return;
   cancelAnimationFrame(fallbackFrame);
   easing = false;
@@ -1070,6 +1137,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') lookAt(ZONES[Math.max(0, i - 1)][1]);
 });
 window.addEventListener('resize', () => {
+  if (!classic) return;
   applyView();
   scene?.resize();
   scene?.setText(writing);
@@ -1077,10 +1145,15 @@ window.addEventListener('resize', () => {
 
 /* ---------- go ---------- */
 render();
-applyView();
+if (classic) applyView();
 connectDb();
 (async () => {
+  if (!classic) {
+    root.classList.add('ready');
+    return;
+  }
   try {
+    const { startHarbour } = await import('./hut-scene.js');
     await fonts;
     scene = await startHarbour(canvas, { onFrame, rig });
   } catch (e) {

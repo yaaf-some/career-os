@@ -61,7 +61,9 @@ export function createAudio() {
     hum.connect(gain(0.005)).connect(master);
     hum.start();
     // Sparse impulses, softened through the metal lamp housing.
-    const fire = noise();
+    // Safari permits only one non-null buffer assignment per source.
+    const fire = ctx.createBufferSource();
+    fire.loop = true;
     fire.buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
     const sparks = fire.buffer.getChannelData(0);
     for (let i = 0; i < sparks.length; i++) if (Math.random() < 0.00045) sparks[i] = samples[i];

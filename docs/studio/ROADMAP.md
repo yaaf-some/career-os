@@ -85,7 +85,7 @@ moved to S6, at the end, and no longer blocks later stages.
 | S3-04 | Sound ([#454](https://github.com/yaaf-some/career-os/issues/454)) | cloud | S3-01 | todo | Silence and Reduce Motion paths verified |
 | S3-05 | iPad layout ([#455](https://github.com/yaaf-some/career-os/issues/455)) | cloud | S3-01 | todo | Verify shots at iPad sizes in the PR |
 
-## S4 · Integrate the career work (backlog)
+## S4 · Integrate the career work (active)
 
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
@@ -102,7 +102,7 @@ S5-09 to S5-12 (the career track) may run beside the look work. S5-09 is a
 one-tap passkey check on the phone, not a test of the game.
 
 The world half (S5-01 to S5-08) finished on December 22, 2026; only the career
-track is left here. World work continues in S8.
+track is left here. World work continued in S8 and goes on in S9.
 
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
@@ -119,18 +119,18 @@ track is left here. World work continues in S8.
 | S5-11 | The Worker refuses owner changes without the passkey re-check ([#459](https://github.com/yaaf-some/career-os/issues/459)) | cloud | S5-10 | todo | Tests cover pass, fail and expired; a failed check fails closed |
 | S5-12 | Profile editor in the Boathouse, and edit any letter line ([#457](https://github.com/yaaf-some/career-os/issues/457)) | cloud | S5-11 | todo | An e2e test edits the profile behind the re-check and a letter line, and both are stored as new versions |
 
-## S8 · Match the five places to the concept art (active)
+## S8 · Match the five places to the concept art (done)
 
 Approved by the owner on December 22, 2026: "Everything looks good", in answer to
 the pictures of Sunken Sun, Last Watch and the boat and to the question whether to
 carry on with the lamp light and Millhaven. The sunset choice is quoted in S8-01.
 
-Where the rows stood that evening:
-
-- Approved and on their way to merge: S8-02 ([#687](https://github.com/yaaf-some/career-os/pull/687)),
-  S8-03 ([#688](https://github.com/yaaf-some/career-os/pull/688)) and
-  S8-06 ([#689](https://github.com/yaaf-some/career-os/pull/689)).
-- Starting now: S8-05, Millhaven. Next: S8-04, the lamp light.
+Closed on December 23, 2026. All the work on the five places is merged: S8-02 ([#687](https://github.com/yaaf-some/career-os/pull/687)), S8-03
+([#688](https://github.com/yaaf-some/career-os/pull/688)), S8-04
+([#693](https://github.com/yaaf-some/career-os/pull/693)), S8-05
+([#692](https://github.com/yaaf-some/career-os/pull/692)) and S8-06
+([#689](https://github.com/yaaf-some/career-os/pull/689)). The full Mac set and the
+owner's sign-off moved to the end of S10, because the places move to a new map first.
 
 All five places are in the world. Before this stage, compared with the concept boards in
 `docs/design/art-references` (S5-03 shots and the Mac set, December 22, 2026):
@@ -154,27 +154,139 @@ together stay under the 2,000 KB budget (1,009 KB today).
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
 | S8-01 | ⚑ Choose how far the coral sunset goes. Owner, December 22, 2026: "Yes coral around sunken sun". The rest of the bay keeps its dreary dusk | owner | - | done | The owner's choice is quoted here |
-| S8-02 | Sunken Sun meets the sea: a coral headland, a stone quay with arches at the waterline, umbrella pines and cypresses, as kit pieces (Sculta and Hullyeah through `scripts/assets/build.sh`) | cloud | - | todo | `landmarkClearance.test.ts` also proves the quay stands at the waterline and joins the village stairs; hull contact works at the quay; the new triangle cap is written in `kits.md`; concept beside before and after shots, day and dusk |
-| S8-03 | Last Watch becomes a hillside settlement: more cottages at different heights, lamps up the stair, and two sheds on a short pier, reusing the Bellwatch and Millhaven kits before modelling anything new | cloud | - | todo | A layout test finds at least four cottages and two pier sheds, all clear of the rock and reachable from the stair; the Bellwatch landing stays navigable; the new triangle cap is written in `kits.md`; concept beside before and after shots, day and storm |
-| S8-05 | Millhaven as the larger working shore: a longer pier, a second arched shed, a fish shed with its awning, and the red wheel standing clear of the rock behind it, from the existing kit | cloud | - | todo | A layout test finds both arched sheds and a longer quay than today, within `TOWN_BUDGET`; the public berth stays navigable; the wheel reads red in the portrait shot; concept beside before and after shots |
-| S8-04 | Lamp light on the water: broken amber paths under the lit windows of all five places from dusk to dawn, in the existing three.js TSL ocean shader | cloud | - | todo | A unit test finds a light path for each place and none by day; no added draw calls; no repeating pattern in shots taken near and far; both WebGPU and WebGL2 checked |
-| S8-06 | Coral sunset around Sunken Sun only (S8-01), in the existing sky, fog and light shaders | cloud | S8-01, S8-02 | todo | Dusk shots of Sunken Sun beside its board, and of the other four places unchanged; the change fades in and out while sailing with no visible edge |
-| S8-07 | One full Mac set of the finished world: each place beside its board, by day and dusk, at iPhone portrait, 1440 and 1920 (`apps/web/scripts/shots.mjs`) | mac | S8-02, S8-03, S8-04, S8-05, S8-06 | todo | One comparison sheet with draw calls and triangles, and no console errors |
-| S8-08 | ⚑ Accept the five places or send one back | owner | S8-07 | todo | The owner's decision on the S8-07 sheet |
+| S8-02 | Sunken Sun meets the sea: a coral headland, a stone quay with arches at the waterline, umbrella pines and cypresses, as kit pieces (Sculta and Hullyeah through `scripts/assets/build.sh`) | cloud | - | done | `landmarkClearance.test.ts` also proves the quay stands at the waterline and joins the village stairs; hull contact works at the quay; the new triangle cap is written in `kits.md`; concept beside before and after shots, day and dusk |
+| S8-03 | Last Watch becomes a hillside settlement: more cottages at different heights, lamps up the stair, and two sheds on a short pier, reusing the Bellwatch and Millhaven kits before modelling anything new | cloud | - | done | A layout test finds at least four cottages and two pier sheds, all clear of the rock and reachable from the stair; the Bellwatch landing stays navigable; the new triangle cap is written in `kits.md`; concept beside before and after shots, day and storm |
+| S8-05 | Millhaven as the larger working shore: a longer pier, a second arched shed, a fish shed with its awning, and the red wheel standing clear of the rock behind it, from the existing kit | cloud | - | done | A layout test finds both arched sheds and a longer quay than today, within `TOWN_BUDGET`; the public berth stays navigable; the wheel reads red in the portrait shot; concept beside before and after shots |
+| S8-04 | Lamp light on the water: broken amber paths under the lit windows of all five places from dusk to dawn, in the existing three.js TSL ocean shader | cloud | - | done | A unit test finds a light path for each place and none by day; no added draw calls; no repeating pattern in shots taken near and far; both WebGPU and WebGL2 checked |
+| S8-06 | Coral sunset around Sunken Sun only (S8-01), in the existing sky, fog and light shaders | cloud | S8-01, S8-02 | done | Dusk shots of Sunken Sun beside its board, and of the other four places unchanged; the change fades in and out while sailing with no visible edge |
+| S8-07 | Moved to S10-14: one full Mac set of the finished world: each place beside its board, by day and dusk, at iPhone portrait, 1440 and 1920 (`apps/web/scripts/shots.mjs`) | mac | S8-02, S8-03, S8-04, S8-05, S8-06 | dropped | One comparison sheet with draw calls and triangles, and no console errors |
+| S8-08 | Moved to S10-15: accept the five places or send one back | owner | S8-07 | dropped | The owner's decision on the S8-07 sheet |
+
+## S9 · A solid base and a home to sail back to (active)
+
+Approved by the owner on December 23, 2026: "Let's keep it a web app but really boost
+the fidelity and finalization for what it has", then "Sounds good. Let's start" to
+building speed, menus, the Wheelhouse and one quest first. Later the same day: "Broken
+coast is excellent" (the map), "The wheelhouse could and should undergo a major revamp.
+The 2d look is still ideal", and "Don't worry about 2 minutes. Playing the game will be
+fun." To the finished plan (Wheelhouse layout, first reward, go-ahead for this stage) the
+owner answered: "1. Yes 2. Upgrades should be primarily visual, not functional. The
+current speed is fine. The look and feel of the boat can be changed. 3. Yes"
+
+What those words change:
+
+- **Playing comes first.** In the finished game you sail home to open a catch. "Jobs one
+  tap away" stays the rule until S9-34 merges; after it, a plain jobs list remains as
+  the safety net when 3D can't load and for VoiceOver.
+- **The notes and menus are open again.** Field Notes stays the source of mood, not the
+  final design. The new design is the owner's pick in S9-11.
+- **The Wheelhouse is a tall 2D painting** you move around in, never a 3D room. Reuse
+  the pictures, prompts and recipes in `apps/wheelhouse/ASSETS.md`, not its raw WebGL.
+- **Upgrades change how the boat looks and feels, not what it can do.** Its speed stays as
+  it is. The first is a new coat of paint: the hull is the biggest thing the normal camera
+  shows, by day and night, so the change is plain on every trip.
+- Rows build behind a preview switch until S9-34, so the live app keeps working.
+- Protected files change once, in S9-34.
+
+The end goal, maps and Wheelhouse sketch are the owner's private page "WaterLine: the
+finished game". Rows are about half an hour each. Every visible row also needs the
+usual shots at 390 portrait, 1440 and 1920.
+
+| ID | Task | Pool | Needs | Status | Done when |
+|----|------|------|-------|--------|-----------|
+| S9-01 | Place names fade in, small and calm, as you arrive | cloud | - | todo | A test sails into each of the five places and the Wheelhouse and sees its name once per arrival, gone within 5 seconds, announced to VoiceOver; Reduce Motion shows it without movement |
+| S9-02 | A measuring mode for the phone: switches for the sea's detail, sky and mist, far places, cliffs and edge smoothing, each timed for 20 seconds | cloud | - | done | One tap runs every switch in turn and shows frame p50 and p95 for each, with a Copy button; off by default and absent from normal play |
+| S9-03 | The test sail: marker buoys in empty water at the Broken Coast distances, at the boat's current speed | cloud | - | todo | A test drives the boat between each pair of buoys and gets the planned time within 10%; opened only by its own address |
+| S9-04 | Time each switch on the Mac's Safari with the real GPU | mac | S9-02 | todo | A dated table in `docs/research` names the three costliest layers |
+| S9-05 | ⚑ One iPhone sitting of about ten minutes: run the measuring mode, then the test sail | owner | S9-02, S9-03 | todo | The copied numbers and the owner's word on the distances are recorded here |
+| S9-06 | Draw only the places near the boat; far ones become a simple outline in the mist | cloud | S9-04 | todo | Triangles in open water fall by at least a third from today's 267,000 to 325,000; no visible pop in a recorded sail |
+| S9-07 | Make the costliest layer in S9-04 cheaper | cloud | S9-04 | todo | The same Mac run shows a lower p95 at the same render scale, with before and after shots that look the same |
+| S9-08 | Stop drawing the bay while a page or the Wheelhouse covers it | cloud | - | todo | A test counts no frames while covered and a clean picture within one frame of closing |
+| S9-09 | Full screen: a button on iPad and computers, and a one-time Home Screen tip on iPhone, where Safari allows no button | cloud | - | todo | Tests cover both paths and that the tip never returns once closed |
+| S9-10 | Three designs for the notes, menus and loading screen as things from this world, each shown on the report, logbook, chart, catch note, buttons and loading | cloud | - | done | One comparison sheet at iPhone size; each design keeps 16 px text, 4.5:1 contrast, 44 pt targets and double-size text |
+| S9-11 | ⚑ Pick the notes and menus design. Owner, December 23, 2026: "option B but I want to rework the buttons", then "Iron and brass" for the sea buttons | owner | S9-10 | done | The owner's pick is quoted here |
+| S9-12 | Build the shared paper, headings and buttons from the pick | cloud | S9-11 | todo | A page shows every piece at normal and double text size; axe finds no errors |
+| S9-13 | The job report in the new design, from the S4-01 fit, gap and letter angle | cloud | S9-12, S4-01 | todo | An e2e test reads a report, keeps it and lets it go, with no new model call |
+| S9-14 | The logbook, letters and CVs in the new design | cloud | S9-12 | todo | The existing logbook e2e tests pass unchanged; keyboard and VoiceOver names are the same |
+| S9-15 | The chart and the on-screen buttons in the new design | cloud | S9-12 | todo | Existing chart tests pass; every target is at least 44 pt |
+| S9-16 | The loading screen in the new design, handing over to the sea without a flash | cloud | S9-12 | todo | It shows real progress, works with Reduce Motion, and a frame-by-frame capture has no blank frame |
+| S9-17 | ⚑ Accept the Wheelhouse layout sketch or send it back. Owner, December 23, 2026: "Yes" | owner | - | done | The owner's answer is quoted here |
+| S9-18 | Paint the main room, tall: two or three candidates with Codex image generation, approved plates as style references, surfaces left blank for text | mac | S9-17 | todo | A sheet of candidates at iPhone size with the station spots marked; prompts saved beside the earlier ones |
+| S9-19 | ⚑ Pick the main room painting | owner | S9-18 | todo | The owner's pick is quoted here |
+| S9-20 | Paint the boat shed to match, extend both rooms for wide screens, cut out the pieces that change (rembg), and make depth and surface maps (Marigold) | mac | S9-19 | todo | The two rooms join with no seam at 390, 1440 and 1920; web files under 1.5 MB in all; sources recorded |
+| S9-21 | The Wheelhouse shell with grey boxes: rooms stacked in one tall view, drag to climb, tap to lean in, Back to lean out | cloud | S9-08, S9-17 | todo | An e2e test reaches every station by touch, by keyboard and from a plain list for VoiceOver; leaning in is instant with Reduce Motion |
+| S9-22 | Put the paintings in, with depth as you drag, stove and lamp light on the wood, and restrained edge light | cloud | S9-20, S9-21 | todo | p95 under 17 ms on the Mac's Safari at iPhone size; all writing is real text, checked at double size |
+| S9-23 | The window shows the game's own weather and hour; the lamp, stove door and papers answer a touch | cloud | S9-22 | todo | Shots of clear, rain, dusk and night; touch effects have tests and stay still with Reduce Motion |
+| S9-24 | The catch box: a catch at sea shows role, place and "promising" or "strong", then waits aboard, four at most | cloud | S9-12 | todo | Catches survive a reload and a second device (a key in `settings`, no migration); a fifth asks you to sail home; ADR-049 amended |
+| S9-25 | The catch table: unfold each wet note, read its report, keep it or let it go | cloud | S9-13, S9-21, S9-24 | todo | An e2e test catches at sea, sails home, unpacks and keeps; the box is then empty |
+| S9-26 | The board and the desk: every job found, and the jobs you kept with their letters and CVs | cloud | S9-14, S9-21 | todo | An e2e test finds an uncaught job on the board and a kept job's letter at the desk; closing dates come first |
+| S9-27 | The wall: what's due and what's coming, from the dates the app already has | cloud | S9-12, S9-21 | todo | Tests cover due, overdue and nothing due; a note opens its job |
+| S9-28 | Rumours on the wall, worked out by code from true things: a new match, a follow-up due, a company kept before, tonight's light | cloud | S9-27 | todo | Every rumour carries the record it came from; no data gives no rumour; three at most |
+| S9-29 | Home on its rock: a tall narrow hut with a lit window, smoke and a boat shed, as kit pieces | cloud | S9-17 | todo | Clearance and docking tests pass; readable from the far side of the bay by day and dusk; within the triangle budget |
+| S9-30 | Coming in and going out: sail to the shed to enter, use the chart by the door to pick a place, tap the boat to leave | cloud | S9-15, S9-21, S9-29 | todo | An e2e test makes the round trip, and the boat leaves from where it docked |
+| S9-31 | The first quest and upgrade: approve a letter and send that application, find tins of paint on the bench, choose a colour, and the boat wears it | cloud | S9-21, S9-24, S9-32 | todo | A test proves the paint comes only from a recorded sent application with an approved letter, once; the colour survives a reload, can be changed back, and top speed is the same before and after |
+| S9-32 | Three coats of paint for the trawler, old and salt-worn, with darker smoke to match each | cloud | - | todo | Mac shots of each beside today's boat from the normal camera, by day and dusk; no added draw calls; the owner's yes to the colours is quoted here |
+| S9-33 | One Mac set of the Wheelhouse and the new pages, with frame times | mac | S9-16, S9-23, S9-25, S9-26, S9-28, S9-30, S9-31 | todo | One sheet at iPhone portrait, 1440 and 1920 with no console errors |
+| S9-34 | **Jobs moves into the Wheelhouse.** Turn the switch on for everyone, remove the Jobs button, keep the plain list for a failed 3D start and VoiceOver. Changes `REVIEW.md`, the Stage 1 acceptance test and the rule in `AGENTS.md` in one PR; the first two need the owner's approval by CODEOWNERS | cloud | S9-33 | todo | The failed-3D test still reaches a job; a VoiceOver-order test finds the plain list; no other route opens Jobs at sea |
+| S9-35 | ⚑ Play it on the iPhone and say whether it is fun | owner | S9-34 | todo | The owner's words, and a yes or no to S10, are quoted here |
+
+## S10 · The Broken Coast (backlog)
+
+The owner chose this map on December 23, 2026. The stage starts after S9-35 and uses the
+distances the owner accepted in S9-05. Same places, more water between them. Findings on what
+assumes a round bay are in `end-goal/planning-notes.md` in the project files. Cliffs reuse today's kit; the
+costly cliff trial ([#699](https://github.com/yaaf-some/career-os/pull/699)) is not part of it.
+
+| ID | Task | Pool | Needs | Status | Done when |
+|----|------|------|-------|--------|-----------|
+| S10-01 | The coastline as one data file: shore, islands, places, routes | cloud | S9-05 | todo | A test walks every route on water and matches the accepted times within 10% |
+| S10-02 | Collision and the edge of the world follow the coastline instead of a circle | cloud | S10-01 | todo | A test pushes the boat at the whole shore and never lands or leaves the map |
+| S10-03 | The sea sheet follows the boat, and shore depth and surf follow the coastline | cloud | S10-01 | todo | No visible edge at the far corners; surf touches every shore; no added draw calls |
+| S10-04 | The camera and the mist fit narrow channels and open water | cloud | S10-02 | todo | A recorded sail through the narrowest gap keeps the boat in view and never cuts into rock |
+| S10-05 | One finished stretch of the new shore, sea to clifftop | cloud | S10-02, S10-03 | todo | Shots from the water by day and dusk, at a cost no higher than today's cliffs |
+| S10-06 | ⚑ Accept the stretch or send it back | owner | S10-05 | todo | The owner's decision is quoted here |
+| S10-07 | The rest of the mainland shore from the same kit | cloud | S10-06 | todo | No visible repeat along a full coastal sail |
+| S10-08 | The islands and sea rocks | cloud | S10-06 | todo | Each channel stays navigable in a test and reads differently in shots |
+| S10-09 | Move the five places and the Wheelhouse to their new spots | cloud | S10-02 | todo | Clearance, docking and name tests pass at every place |
+| S10-10 | Load a place as you come near and let it go when you leave | cloud | S9-06, S10-09 | todo | Memory after three laps matches memory after one; no hitch over 50 ms |
+| S10-11 | Spread the fishing spots so each trip passes one | cloud | S10-09 | todo | A test finds a spot in reach of every route and none in a channel too narrow to stop |
+| S10-12 | The chart drawn as the new coast, and the boat follows real routes round the land | cloud | S9-15, S10-01 | todo | A test sails every pair of places by chart without touching land |
+| S10-13 | Something new at least every 20 seconds on each route: a headland, a light through mist, a change of weather | cloud | S10-07, S10-08 | todo | A list per route with times, checked against a recorded sail |
+| S10-14 | One full Mac set: each place beside its concept board, by day and dusk, plus each route (was S8-07) | mac | S10-04, S10-10, S10-11, S10-12, S10-13 | todo | One sheet with draw calls, triangles and frame times, and no console errors |
+| S10-15 | ⚑ Accept the new coast and its five places, or send one back (was S8-08) | owner | S10-14 | todo | The owner's decision on the S10-14 sheet |
+
+## S11 · More reasons to go out (backlog)
+
+Only if the owner enjoys S9 and S10. The owner asked for notifications, scenes in the other
+places and more upgrades on December 23, 2026.
+
+| ID | Task | Pool | Needs | Status | Done when |
+|----|------|------|-------|--------|-----------|
+| S11-01 | Notifications, server half: one message for what the wall already says is due, sent from its own schedule. Prepares every protected file in one PR | cloud | S9-27 | todo | Tests cover sending, a dead subscription and nothing due; one message stays under the free plan's 10 ms on Workers |
+| S11-02 | ⚑ Say yes to notifications, add the key pair as a secret, approve the protected files | owner | S11-01 | todo | The secret is set and the PR is merged |
+| S11-03 | Ask for permission from the wall, never at start; choose quiet hours; turn it off in one tap | cloud | S11-02 | todo | A test message arrives on the installed iPhone app, with nothing private in its text |
+| S11-04 | A deeper look at one report on request, three a day | cloud | S9-25 | todo | Every claim quotes the posting or an approved fact; the daily cap test proves job reading still fits |
+| S11-05 | Paint the loft: the chair by the stove pipe and the shelf | mac | S9-35 | todo | It joins the main room with no seam; the owner has picked it |
+| S11-06 | The chair and the shelf work: today's look back, tomorrow's first thing, and finds you can pick up | cloud | S11-05 | todo | Tests cover a busy day, an empty day and an empty shelf |
+| S11-07 | A brass lamp with a warmer glow, earned by a follow-up on time | cloud | S9-31 | todo | Needs a recorded follow-up first; it reads at play size by dusk, lights no further than today, and adds no light cost |
+| S11-08 | One place to step into, painted like the Wheelhouse: Last Watch first | mac | S9-35 | todo | Two candidates for the owner |
+| S11-09 | ⚑ Pick the scene, and decide whether the other places get one | owner | S11-08 | todo | The owner's decision is quoted here |
 
 ## S6 · Accept the voyage on the iPhone (backlog)
 
-The last step, after S5 and S8. If the Mac is ever unavailable, S6-01 is
+The last step, after S5, S9 and S10. If the Mac is ever unavailable, S6-01 is
 dropped and the game's stats line on the iPhone supplies the numbers.
 
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|
-| S6-01 | Measure one named build on the Mac's Safari with the real GPU: time to steering, time to Jobs, frame p50 and p95 over ten minutes | mac | S5-02, S5-04, S8-08 | todo | A dated measurement note in `docs/research` with the build SHA |
-| S6-02 | ⚑ Play the voyage on the iPhone and accept or send it back | owner | S5-01, S5-02, S5-05, S5-08, S8-08 | todo | The owner's recorded run and decision on #547 |
+| S6-01 | Measure one named build on the Mac's Safari with the real GPU: time to steering, frame p50 and p95 over ten minutes | mac | S5-02, S5-04, S10-15 | todo | A dated measurement note in `docs/research` with the build SHA |
+| S6-02 | ⚑ Play the voyage on the iPhone and accept or send it back | owner | S5-01, S5-02, S5-05, S5-08, S10-15 | todo | The owner's recorded run and decision on #547 |
 
-## S7 · Wheelhouse, on hold (backlog)
+## S7 · The studio status board, on hold (backlog)
 
-On hold by the owner since December 22, 2026.
+On hold by the owner since December 22, 2026. This is only the web page in
+`apps/wheelhouse` that shows the studio's state. The Wheelhouse inside the
+game is S9.
 
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|

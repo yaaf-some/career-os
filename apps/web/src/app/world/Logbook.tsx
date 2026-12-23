@@ -6,6 +6,7 @@ import {
   type Cv,
   type Draft,
   type Job,
+  type JobFit,
   useCv,
   useCvTemplates,
   useDraft,
@@ -14,6 +15,7 @@ import {
   useTemplates,
   WRITE_KEYS,
 } from '@/api/api';
+import { JobBrief, LetterAngle } from '../Brief';
 import { host, safeLink, showsPrep } from '../board';
 import { ExportButtons } from '../ExportButtons';
 import { InterviewPrep } from '../InterviewPrep';
@@ -23,17 +25,9 @@ import { CV_TEMPLATE_LINE, cvRefusalLine, refusalLine, TEMPLATE_LINE } from '../
 import { FitBlock } from '../Strip';
 import { loadWords, type OwnWords, paragraphs, saveWords } from './letter';
 import { NOTE_DECIDE } from './Note';
-import {
-  fitWords,
-  LINE,
-  logbookOf,
-  MARK_WORD,
-  type Mark,
-  markOf,
-  noteFacts,
-  QUIET_DAYS,
-  waitUntil,
-} from './scene';
+import './scraps.css';
+import './logbook.css';
+import { fitLine, LINE, logbookOf, MARK_WORD, type Mark, markOf, QUIET_DAYS, waitUntil } from './scene';
 
 /** Which page of the logbook is open: the index, a job's page, or a job's letter. */
 export type LogbookPage = { at: 'index' } | { at: 'job' | 'letter'; jobId: string };
@@ -44,6 +38,13 @@ const dayMonth = (iso: string) =>
 /** A follow-up is due once its date has come. */
 const isDue = (app: Application, now = Date.now()) =>
   app.nextFollowUpAt !== null && Date.parse(app.nextFollowUpAt) <= now;
+
+/**
+ * The brief, unless there is nothing to weigh (no requirements read) or the posting was filtered
+ * out: the fit block says why, and encouragement above it would mislead.
+ */
+const briefOf = (fit: JobFit | undefined) =>
+  fit?.strip.length && fit.fit?.verdict !== 'drop' ? fit.brief : null;
 
 /** A small inked mark for where a job stands: a ring when kept, filling in and growing as it goes. */
 export function MarkGlyph({ mark }: { mark: Mark }) {
@@ -197,11 +198,26 @@ function LogbookDialog({
         ? jobFromApp(app)
         : rawJob;
 
+  const veilClass =
+    view.at === 'job' && job
+      ? 'w-note-veil w-report-veil'
+      : view.at === 'index' || (view.at === 'letter' && job)
+        ? 'w-note-veil w-logbook-veil'
+        : 'w-note-veil';
+  const pageClass =
+    view.at === 'job' && job
+      ? 'w-page w-report'
+      : view.at === 'index'
+        ? 'w-page w-logbook'
+        : view.at === 'letter' && job
+          ? 'w-page w-letter-page'
+          : 'w-page';
+
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it (onCancel); this click only catches a tap on the water around the page.
     <dialog
       ref={dialog}
-      className="w-note-veil"
+      className={veilClass}
       aria-label={openings ? 'Jobs' : 'Your logbook'}
       onCancel={(e) => {
         e.preventDefault();
@@ -215,7 +231,7 @@ function LogbookDialog({
     >
       <div
         ref={page}
-        className="w-page"
+        className={pageClass}
         data-turn={view.at}
         onPointerDown={down}
         onPointerMove={move}
@@ -227,13 +243,17 @@ function LogbookDialog({
       >
         {view.at === 'index' && openings && (
           <>
-            <h2 className="w-page-title" tabIndex={-1}>
-              Jobs
-            </h2>
             <button type="button" className="w-page-back" onClick={onClose}>
               Close Jobs
             </button>
-            {openings.length === 0 && <p className="w-page-empty">{emptyMessage}</p>}
+            <h2 className="w-page-title" tabIndex={-1}>
+              Jobs
+            </h2>
+            {openings.length === 0 && (
+              <div className="w-scrap tape w-log-empty">
+                <p className="w-page-empty">{emptyMessage}</p>
+              </div>
+            )}
             <ul className="w-page-lines">
               {openings.map((opening) => (
                 <li key={opening.id}>
@@ -296,11 +316,16 @@ function IndexPage({
   const lines = logbookOf(entries);
   return (
     <>
+      <button type="button" className="w-page-back" onClick={onClose}>
+        Close the logbook
+      </button>
       <h2 className="w-page-title" tabIndex={-1}>
         Your logbook
       </h2>
       {lines.length === 0 ? (
-        <p className="w-page-empty">Nothing kept yet. Reel one in and push it up.</p>
+        <div className="w-scrap tape w-log-empty">
+          <p className="w-page-empty">Nothing kept yet. Reel one in and push it up.</p>
+        </div>
       ) : (
         <ul className="w-page-lines">
           {lines.map((app) => {
@@ -310,9 +335,8 @@ function IndexPage({
               <>
                 <span className="w-page-markbox">{mark && <MarkGlyph mark={mark} />}</span>
                 <span className="w-page-role">{app.title}</span>
-                <span className="w-page-org">
-                  {app.company} <span className="w-page-stage">· {word}</span>
-                </span>
+                <span className="w-page-org">{app.company}</span>
+                {word && <span className="w-page-stage">{word}</span>}
               </>
             );
             return (
@@ -329,9 +353,6 @@ function IndexPage({
           })}
         </ul>
       )}
-      <button type="button" className="vh" onClick={onClose}>
-        Close the logbook
-      </button>
     </>
   );
 }
@@ -393,7 +414,7 @@ function JobPage({
     triageStatus: app && job.triageStatus === 'pending_triage' ? 'shortlisted' : job.triageStatus,
   };
   const mark = app ? markOf(app) : null;
-  const facts = noteFacts(fit.data);
+  const brief = briefOf(fit.data);
   const href = safeLink(detail.data?.job.url ?? job.url);
   const sent = mark !== null && mark !== 'kept';
   const paragraphsList = paragraphsOf(detail.data?.job.description);
@@ -441,19 +462,27 @@ function JobPage({
       <button type="button" className="w-page-back" onClick={onBack}>
         {backWord}
       </button>
-      <h2 className="w-page-title" tabIndex={-1}>
-        {job.title}
-      </h2>
-      <p className="w-note-org">
-        {job.company}
-        {job.location && !mark ? ` · ${job.location}` : ''}
-        {mark && (
-          <span className="w-page-stage">
-            {' '}
-            · <MarkGlyph mark={mark} /> {MARK_WORD[mark]}
-          </span>
+      <div className="w-scrap tape">
+        <h2 className="w-page-title" tabIndex={-1}>
+          {job.title}
+        </h2>
+        <p className="w-note-org">
+          {job.company}
+          {job.location && !mark ? ` · ${job.location}` : ''}
+          {mark && (
+            <span className="w-page-stage">
+              {' '}
+              · <MarkGlyph mark={mark} /> {MARK_WORD[mark]}
+            </span>
+          )}
+        </p>
+        {!removed && (job.matchScore ?? 0) >= LINE && (
+          <p className="w-note-fit">{fitLine(job.matchScore, fit.data)}</p>
         )}
-      </p>
+        {!removed && fit.data?.profileLoaded && (
+          <FitBlock fit={fit.data} jobId={job.id} fold={brief !== null} />
+        )}
+      </div>
 
       {removed ? (
         done && (
@@ -468,53 +497,49 @@ function JobPage({
         )
       ) : (
         <>
-          {(job.matchScore ?? 0) >= LINE && <p className="w-note-fit">{fitWords(job.matchScore)}</p>}
-          {facts.length > 0 && (
-            <ul className="w-note-facts">
-              {facts.map((f) => (
-                <li key={f.skill}>{f.skill}</li>
-              ))}
-            </ul>
-          )}
+          {brief && <JobBrief brief={brief} />}
 
-          {fit.data && <FitBlock fit={fit.data} jobId={job.id} />}
+          <div className="w-scrap pin">
+            <h3 className="w-page-h">What they wrote</h3>
+            {detail.isPending && (
+              <p className="w-page-sub" role="status">
+                Loading the posting.
+              </p>
+            )}
+            {detail.isError && (
+              <p className="w-note-err" role="alert">
+                Could not load the posting: {detail.error.message}
+              </p>
+            )}
+            {detail.data && paragraphsList.length === 0 && (
+              <p className="w-page-sub">
+                No posting text is saved for this one. Open the posting to read it.
+              </p>
+            )}
+            {paragraphsList.length > 0 && (
+              <div className="post">
+                {paragraphsList.slice(0, 2).map((p, i) => (
+                  <p key={i}>{p}</p>
+                ))}
+                {paragraphsList.length > 2 && (
+                  <details className="more">
+                    <summary>Read the whole posting</summary>
+                    {paragraphsList.slice(2).map((p, i) => (
+                      <p key={i}>{p}</p>
+                    ))}
+                  </details>
+                )}
+              </div>
+            )}
 
-          {detail.isPending && (
-            <p className="w-page-sub" role="status">
-              Loading the posting.
-            </p>
-          )}
-          {detail.isError && (
-            <p className="w-note-err" role="alert">
-              Could not load the posting: {detail.error.message}
-            </p>
-          )}
-          {detail.data && paragraphsList.length === 0 && (
-            <p className="w-page-sub">No posting text is saved for this one. Open the posting to read it.</p>
-          )}
-          {paragraphsList.length > 0 && (
-            <div className="post">
-              {paragraphsList.slice(0, 2).map((p, i) => (
-                <p key={i}>{p}</p>
-              ))}
-              {paragraphsList.length > 2 && (
-                <details className="more">
-                  <summary>Read the whole posting</summary>
-                  {paragraphsList.slice(2).map((p, i) => (
-                    <p key={i}>{p}</p>
-                  ))}
-                </details>
-              )}
-            </div>
-          )}
-
-          {href && (
-            <p className="w-page-link">
-              <a href={href} target="_blank" rel="noopener noreferrer">
-                Open the posting{host(job.url) ? ` at ${host(job.url)}` : ''}
-              </a>
-            </p>
-          )}
+            {href && (
+              <p className="w-page-link">
+                <a href={href} target="_blank" rel="noopener noreferrer">
+                  Open the posting{host(job.url) ? ` at ${host(job.url)}` : ''}
+                </a>
+              </p>
+            )}
+          </div>
 
           {(actions.includes('pursue') || actions.includes('pass') || actions.includes('back')) && (
             <div className="w-page-acts">
@@ -566,39 +591,46 @@ function JobPage({
             </div>
           )}
 
-          {app && <EdgeCheck app={app} />}
+          {(sent || outcomes.length > 0) && (
+            <div className="w-scrap tape">
+              {app && <EdgeCheck app={app} />}
 
-          {sent && mark === 'sent' && app && <Nudge app={app} />}
+              {sent && mark === 'sent' && app && <Nudge app={app} />}
 
-          {outcomes.length > 0 && (
-            <section className="w-page-sec" aria-labelledby="w-page-stand">
-              <h3 id="w-page-stand" className="w-page-h">
-                Where it stands
-              </h3>
-              <div className="w-page-acts">
-                {outcomes.map((to) => (
-                  <button
-                    key={to}
-                    type="button"
-                    className={to === 'closed' ? 'w-page-act' : 'w-page-act seal'}
-                    disabled={busy}
-                    onClick={() => {
-                      const before = {
-                        stage: effectiveJob.stage ?? 'applied',
-                        nextFollowUpAt: effectiveJob.nextFollowUpAt,
-                      };
-                      const nextFollowUpAt = to === 'closed' ? null : followUpFrom();
-                      void act(() => api.updateApplication({ jobId: job.id, stage: to, nextFollowUpAt }), {
-                        message: OUTCOME_WORDS[to].done,
-                        undo: () => api.updateApplication({ jobId: job.id, ...before }),
-                      });
-                    }}
-                  >
-                    {OUTCOME_WORDS[to].button}
-                  </button>
-                ))}
-              </div>
-            </section>
+              {outcomes.length > 0 && (
+                <section className="w-page-sec" aria-labelledby="w-page-stand">
+                  <h3 id="w-page-stand" className="w-page-h">
+                    Where it stands
+                  </h3>
+                  <div className="w-page-acts">
+                    {outcomes.map((to) => (
+                      <button
+                        key={to}
+                        type="button"
+                        className={to === 'closed' ? 'w-page-act' : 'w-page-act seal'}
+                        disabled={busy}
+                        onClick={() => {
+                          const before = {
+                            stage: effectiveJob.stage ?? 'applied',
+                            nextFollowUpAt: effectiveJob.nextFollowUpAt,
+                          };
+                          const nextFollowUpAt = to === 'closed' ? null : followUpFrom();
+                          void act(
+                            () => api.updateApplication({ jobId: job.id, stage: to, nextFollowUpAt }),
+                            {
+                              message: OUTCOME_WORDS[to].done,
+                              undo: () => api.updateApplication({ jobId: job.id, ...before }),
+                            },
+                          );
+                        }}
+                      >
+                        {OUTCOME_WORDS[to].button}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
           )}
 
           {canWrite && (
@@ -607,7 +639,11 @@ function JobPage({
             </button>
           )}
 
-          {showsPrep(effectiveJob) && <InterviewPrep jobId={job.id} />}
+          {showsPrep(effectiveJob) && (
+            <div className="w-scrap pin">
+              <InterviewPrep jobId={job.id} />
+            </div>
+          )}
 
           {canRemove && !done && (
             <div className="w-page-remove">
@@ -887,6 +923,7 @@ function LetterPage({
   const cvTemplates = useCvTemplates();
   const draft = useDraft(job.id);
   const cv = useCv(job.id);
+  const brief = briefOf(useFit(job.id).data);
   const [words, setWords] = useState<OwnWords>(() => loadWords(job.id));
   const [busy, setBusy] = useState(false);
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
@@ -1008,12 +1045,14 @@ function LetterPage({
       <button type="button" className="w-page-back" onClick={onBack}>
         Back to the page
       </button>
-      <h2 className="w-page-title" tabIndex={-1}>
-        {alreadySent && !sealed ? 'The letter as sent' : 'The letter'}
-      </h2>
-      <p className="w-note-org">
-        {job.title} · {job.company}
-      </p>
+      <div className="w-scrap tape">
+        <h2 className="w-page-title" tabIndex={-1}>
+          {alreadySent && !sealed ? 'The letter as sent' : 'The letter'}
+        </h2>
+        <p className="w-note-org">
+          {job.title} · {job.company}
+        </p>
+      </div>
 
       <p className="w-page-sub" role="status" aria-live="polite">
         {copyMessage ?? ''}
@@ -1026,9 +1065,11 @@ function LetterPage({
       )}
 
       {templates.isPending ? null : !hasTemplate ? (
-        <p className="w-page-sub">{TEMPLATE_LINE}</p>
+        <div className="w-scrap pin">
+          <p className="w-page-sub">{TEMPLATE_LINE}</p>
+        </div>
       ) : (
-        <section className="w-letter" aria-label="Cover letter">
+        <section className="w-letter w-scrap pin" aria-label="Cover letter">
           {note ? (
             paragraphs(note.text).map((p) => (
               <p key={p} className="w-letter-line">
@@ -1069,8 +1110,14 @@ function LetterPage({
         </section>
       )}
 
+      {!alreadySent && brief && (
+        <div className="w-scrap tape">
+          <LetterAngle brief={brief} />
+        </div>
+      )}
+
       {!alreadySent && hasTemplate && (
-        <section className="w-letter-own" aria-label="Your own words">
+        <section className="w-letter-own w-scrap pin" aria-label="Your own words">
           <label className="w-letter-label" htmlFor="w-why">
             Why this company
           </label>
@@ -1100,9 +1147,11 @@ function LetterPage({
       )}
 
       {cvTemplates.isPending ? null : !hasCvTemplate ? (
-        <p className="w-page-sub">{CV_TEMPLATE_LINE}</p>
+        <div className="w-scrap tape">
+          <p className="w-page-sub">{CV_TEMPLATE_LINE}</p>
+        </div>
       ) : (
-        <section className="w-letter" aria-label="Tailored CV">
+        <section className="w-letter w-scrap tape" aria-label="Tailored CV">
           <h3 className="w-page-h">Tailored CV</h3>
           {cvNow ? (
             <p className="w-letter-line w-letter-cv">{cvNow.text}</p>
@@ -1133,7 +1182,7 @@ function LetterPage({
       )}
 
       {!alreadySent && (
-        <div className="w-seal">
+        <div className="w-seal w-scrap pin">
           <button
             type="button"
             className="w-page-act seal"
@@ -1150,7 +1199,7 @@ function LetterPage({
       )}
 
       {sealed && (
-        <div className="w-sealed" role="status">
+        <div className="w-sealed w-scrap tape" role="status">
           <p className="w-note-fit">Sealed. Marked sent; the next follow-up is in a week.</p>
           <p className="w-page-sub">The letter is kept as it was sealed.</p>
           {href && (

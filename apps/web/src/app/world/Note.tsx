@@ -3,7 +3,7 @@ import { type PointerEvent, useEffect, useId, useRef, useState } from 'react';
 import { api, type Job, useFit, WRITE_KEYS } from '@/api/api';
 import { GhostFinger } from './Ghost';
 import { useHints } from './hints';
-import { fitWords, noteFacts } from './scene';
+import { fitLine, noteFacts } from './scene';
 
 /** How far (px) a note is pushed or pulled before it is kept or let go, or swiped aside to hang back. */
 export const NOTE_DECIDE = 90;
@@ -204,7 +204,7 @@ function NoteDialog({
           {job.title}
         </h2>
         <p className="w-note-org">{job.company}</p>
-        <p className="w-note-fit">{fitWords(job.matchScore)}</p>
+        <p className="w-note-fit">{fitLine(job.matchScore, fit.data)}</p>
         {facts.length > 0 && (
           <ul className="w-note-facts">
             {facts.map((f) => (

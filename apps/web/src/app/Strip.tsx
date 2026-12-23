@@ -5,7 +5,7 @@ import { api, type FitRule, type JobFit, type StripItem, WRITE_KEYS } from '@/ap
 /** Why a posting was filtered out, in the owner's words. */
 export const RULE_WORDS: Record<FitRule, string> = {
   kind: 'its title is not the kind of work you look for',
-  clearance: 'it needs a security clearance you already hold',
+  clearance: 'it needs a security clearance you do not hold',
   location: 'it is not where you can work from',
   dealbreakers: 'its title is in a field you ruled out',
   level_title: 'its title is more senior than you target',
@@ -15,9 +15,10 @@ export const RULE_WORDS: Record<FitRule, string> = {
   degree: 'it makes a degree a hard requirement',
 };
 
-const READ: Record<'covered' | 'stretch' | 'missing', string> = {
+const READ: Record<'covered' | 'stretch' | 'close' | 'missing', string> = {
   covered: 'Covered by your facts.',
-  stretch: 'A stretch: only lab or in-progress work backs it.',
+  stretch: 'A stretch: only lab or unfinished work backs it.',
+  close: 'Close: your facts show something like it, not this itself.',
   missing: 'Missing: nothing in your facts backs this yet.',
 };
 
@@ -95,6 +96,7 @@ export function Strip({ items }: { items: StripItem[] }) {
   const summary = [
     `${count('covered')} covered`,
     count('stretch') > 0 ? `${count('stretch')} ${count('stretch') === 1 ? 'stretch' : 'stretches'}` : null,
+    count('close') > 0 ? `${count('close')} close` : null,
     count('missing') > 0 ? `${count('missing')} missing` : null,
   ]
     .filter(Boolean)
@@ -176,7 +178,7 @@ function useOverrule(jobId: string | undefined) {
 }
 
 /** The fit block on the decide card: why it was filtered, or how much is covered and the strip. */
-export function FitBlock({ fit, jobId }: { fit: JobFit; jobId?: string }) {
+export function FitBlock({ fit, jobId, fold }: { fit: JobFit; jobId?: string; fold?: boolean }) {
   const overrule = useOverrule(jobId);
   if (!fit.profileLoaded) return null;
   const err = overrule.error && (
@@ -241,7 +243,14 @@ export function FitBlock({ fit, jobId }: { fit: JobFit; jobId?: string }) {
           covered by your facts{unknown > 0 ? `, and ${unknown} more the app cannot match to a skill` : ''}
         </span>
       </p>
-      <Strip items={scored} />
+      {fold ? (
+        <details className="more">
+          <summary>Each ask, one by one</summary>
+          <Strip items={scored} />
+        </details>
+      ) : (
+        <Strip items={scored} />
+      )}
     </div>
   );
 }
