@@ -820,9 +820,9 @@ export function createArchipelago(
     [-15.8, 6.65, -30.9, 1.15],
     [-13.3, 5.5, -31.5, 1.4],
     [-16.2, 6.3, -28.9, 1.0],
-    [11.6, 1.64, -29.5, 1.4],
-    [12.8, 1.64, -29, 1.15],
-    [10.6, 1.64, -30.3, 0.92],
+    [11.6, 0.98, -29.5, 1.4],
+    [12.8, 1.14, -29, 1.15],
+    [10.6, 0.45, -30.3, 0.92],
     [28.0, 3.45, 8.0, 1.22],
     [19.0, 2.9, 25.0, 1.06],
   ];
@@ -888,7 +888,10 @@ export function createArchipelago(
   const uBoathouseLit = uniform(0.45);
   const uOfficeLit = uniform(0.45);
 
-  const makeWindowMat = (uStrength: ReturnType<typeof uniform<'float'>>) => {
+  const makeWindowMat = (
+    uStrength: ReturnType<typeof uniform<'float'>>,
+    glassDay = vec3(0.1, 0.15, 0.18),
+  ) => {
     const m = trackMat(new MeshBasicNodeMaterial({ color: 0xf3a73c }));
     const dayFade = clamp(
       float(1).sub(clamp(uDay.sub(0.35).div(0.45), float(0), float(1))),
@@ -903,7 +906,6 @@ export function createArchipelago(
       .mul(uStrength)
       .mul(level)
       .mul(dayFade.mul(1.38));
-    const glassDay = vec3(0.1, 0.15, 0.18);
     m.colorNode = mix(glassDay, warmGlow, dayFade);
     m.mrtNode = mrt({ emissive: warmGlow });
     return m;
@@ -914,7 +916,8 @@ export function createArchipelago(
   const bhWinMat = makeWindowMat(uBoathouseLit);
   // The painted shore's lamps and windows never go out; they brighten when the boathouse is lit.
   const uShoreLit = uniform(0.65);
-  const shoreWinMat = makeWindowMat(uShoreLit);
+  // Its day glass is near black: the yard's broad windows looked like pale cut-outs through the fog.
+  const shoreWinMat = makeWindowMat(uShoreLit, vec3(0.025, 0.032, 0.038));
   const offWinMat = makeWindowMat(uOfficeLit);
 
   const postGeo = trackGeo(new CylinderGeometry(0.065, 0.075, 0.72, 6));
@@ -1221,12 +1224,12 @@ export function createArchipelago(
       pineInstances.instanceMatrix.needsUpdate = true;
       for (const m of [...settingsStreet, ...contentStreet, sDock, sPosts, cDock, cPosts]) m.visible = false;
       // The milestones move from the old dock onto Millhaven's deck (0.445 above the water).
-      dockMilestone.position.set(cDockOffX + 0.55, 0.55, cDockOffZ - 0.45);
-      dockPennant.position.set(cDockOffX + 0.3, 0.445, cDockOffZ - 0.9);
+      dockMilestone.position.set(cDockOffX + 0.02, 0.55, cDockOffZ - 0.6);
+      dockPennant.position.set(cDockOffX, 0.445, cDockOffZ - 0.1);
 
       add(settingsGroup, models.bellwatch.paint, models.bellwatch.glow, winMat);
       // The yard catches its own lamps as the villages do: baked per vertex, no lights, no draws.
-      if (models.millhaven.glow) bakeSpill(models.millhaven.paint, models.millhaven.glow, 0.6);
+      if (models.millhaven.glow) bakeSpill(models.millhaven.paint, models.millhaven.glow, 0.8);
       // The wheel turns, so it takes one even share of the hub lamp.
       const wheelVerts = models.millhaven.wheel.getAttribute('position').count;
       models.millhaven.wheel.setAttribute(
@@ -1249,7 +1252,7 @@ export function createArchipelago(
       if (beacon) lighthouseBeamPivot.position.set(...beacon);
       const hearth = bw.get('chimney_0');
       if (hearth) sources[0] = [SETTINGS_TOWN.x + hearth[0], hearth[1], SETTINGS_TOWN.z + hearth[2]];
-      // Both shed chimneys smoke; they come first in the layout, ahead of the plateau's stack.
+      // Both shed chimneys smoke, in layout order.
       const [netSmoke, yardSmoke] = models.millhaven.anchors.filter((a) => a.key === 'stack:stack_smoke');
       for (const [i, stack] of [
         [1, netSmoke],
@@ -1476,7 +1479,7 @@ export function createArchipelago(
     lighthouseBeamPivot,
     watchBeamPivot,
     winMat,
-    windowMats: [winMat, sigWinMat, bhWinMat, offWinMat],
+    windowMats: [winMat, sigWinMat, bhWinMat, shoreWinMat, offWinMat],
     setBuildingGlow: (o) => {
       uLighthouseLit.value = o.lighthouse;
       uSignalLit.value = o.signal;
