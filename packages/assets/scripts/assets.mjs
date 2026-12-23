@@ -150,7 +150,9 @@ function resolveSource(manifest, id, asset) {
 function previewSource(manifest, target, ref) {
   if (target.endsWith('.glb')) return { bytes: readFileSync(resolve(target)), label: basename(target) };
   if (!ref) {
-    const file = join(PKG_DIR, getAsset(manifest, target).export.file);
+    const exported = getAsset(manifest, target).export?.file;
+    if (!exported) die(`${target} has no export in the repo: build it first, or pass a GLB file`);
+    const file = join(PKG_DIR, exported);
     return { bytes: readFileSync(file), label: 'new.glb' };
   }
   const git = (path) => {
@@ -168,6 +170,10 @@ function previewSource(manifest, target, ref) {
 
 async function cmdPreview(manifest, target, values) {
   if (!target) die('usage: preview <id|file.glb>');
+  if (values.before && target.endsWith('.glb') && !values.before.endsWith('.glb')) {
+    die('--before with a git ref needs an asset id; for a GLB file give the old GLB');
+  }
+  if (values.size && !/^[1-9]\d*$/.test(values.size)) die('--size takes a number of pixels');
   const glbs = [previewSource(manifest, target)];
   if (values.before) {
     const old = values.before.endsWith('.glb')
@@ -200,10 +206,14 @@ async function cmdBuild(manifest, id, values) {
     if (!values['no-preview']) {
       // day and dusk pictures of the raw model (needs Blender): look before the game sees it
       const glbs = [{ bytes: readFileSync(rawPath), label: 'raw.glb' }];
-      const shots = await previewGlb(glbs, join(work, 'preview'), { blender: values.blender });
-      console.log(
-        shots ? `${id}: preview\n  ${shots.join('\n  ')}` : `${id}: no Blender, skipped the preview`,
-      );
+      try {
+        const shots = await previewGlb(glbs, join(work, 'preview'), { blender: values.blender });
+        console.log(
+          shots ? `${id}: preview\n  ${shots.join('\n  ')}` : `${id}: no Blender, skipped the preview`,
+        );
+      } catch (err) {
+        console.warn(`${id}: preview failed, building anyway: ${err.message}`);
+      }
     }
   } else if (!values.raw) {
     const blender = findBlender(values.blender);

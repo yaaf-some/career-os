@@ -48,8 +48,14 @@ export function previewJob(glbs, out, { pieces = null, whole = false, size = 360
  * Returns null when Blender is not installed (the preview is optional).
  */
 export async function previewGlb(glbs, outDir, options = {}) {
-  const blender = options.blender || process.env.BLENDER || 'blender';
-  if (spawnSync(blender, ['--version'], { encoding: 'utf8' }).error) return null;
+  const candidates = [
+    options.blender,
+    process.env.BLENDER,
+    'blender',
+    '/Applications/Blender.app/Contents/MacOS/Blender',
+  ];
+  const blender = candidates.filter(Boolean).find((c) => spawnSync(c, ['--version']).status === 0);
+  if (!blender) return null;
   mkdirSync(outDir, { recursive: true });
   const plain = [];
   for (const [i, { bytes, label }] of glbs.entries()) {

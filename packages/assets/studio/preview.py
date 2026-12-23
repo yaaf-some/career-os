@@ -187,7 +187,7 @@ def load(spec):
     for o in new:
         if o.parent is None and any(x.type == "MESH" for x in family(o)):
             roots[o.name.split(".")[0]] = [x for x in family(o) if x.type == "MESH"]
-    if JOB["whole"] or len(roots) == 1:
+    if JOB["whole"]:
         return {"all": [o for o in new if o.type == "MESH"]}
     return roots
 
@@ -284,7 +284,9 @@ def main():
         corners = [o.matrix_world @ mathutils.Vector(c) for m in models for o in m.get(name, []) for c in o.bound_box]
         lo = mathutils.Vector([min(c[i] for c in corners) for i in range(3)])
         hi = mathutils.Vector([max(c[i] for c in corners) for i in range(3)])
-        lo.z = max(lo.z, 0.0)
+        # a part that sits low (a footing, a ramp, a wheel) would vanish under the sea: drop the water below it
+        sea.location.z = 0.0 if hi.z > 0.05 and lo.z > -0.3 else lo.z - 0.02
+        lo.z = max(lo.z, sea.location.z)
         centre = (lo + hi) / 2
         distance = (hi - lo).length / 2 / math.sin(FOV / 2) * 1.02
         for model in models:

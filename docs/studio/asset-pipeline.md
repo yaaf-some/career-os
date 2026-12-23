@@ -77,7 +77,7 @@ Stages and what each one is for:
 | Contact check | `studio/contact.mjs` | Fails the build when any primitive does not touch the rest of the model or the water line. Reports where, and how far from the nearest part. |
 | Conditioning | Hullyeah | `weld`, LOD chain (LOD1 6,050 and LOD2 3,024 triangles for Bellwatch), collision hulls. Runs in 0.2 s. |
 | Paint and AO | `studio/finish.mjs` | Per-face paint with the Blender builder's jitter, flat shading, ray-cast AO into `COLOR_0` alpha, the two contract materials, anchors as named empties. |
-| Preview | Blender (`studio/preview.mjs` and `preview.py`) | A day and dusk picture sheet of the raw GLB in `.work/<id>/preview/`. See "Build, render, look" below. `--no-preview` skips it, and a machine without Blender skips it by itself. |
+| Preview | Blender (`studio/preview.mjs` and `preview.py`) | A day and dusk picture sheet of the raw GLB in `.work/<id>/preview/`. See "Build, render, look" above. `--no-preview` skips it, and a machine without Blender skips it by itself. |
 | Optimize | glTF Transform | The same optimizer every other asset uses. |
 
 **The contact check exists because of a real miss:** Bellwatch's turret spire hovered above the house ridge, held up only by a chimney touching its underside. The check now fails on a spire that hovers 8 cm above a slab (a test), and it found five more real gaps in the first Bellwatch port: the footbridge canopy and its three lanterns, the stair handrails, the ladder, and the door lanterns. A bridge held up by one thin part still passes, so look at the shots as well.
