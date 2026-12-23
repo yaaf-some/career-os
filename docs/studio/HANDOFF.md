@@ -64,16 +64,16 @@ All on 2026-12-23:
 | Camera stays out of rock | #707, `claude/waterline-camera` | Draft. Checks pass. Measured by simulation, not looked at in a browser. Needs filming on the Mac and the owner's look |
 | Black frame on canvas resize | #708, `claude/frame-blink` | Draft until filmed in Safari on the Mac |
 | Job report as design B, with fit, gap and letter angle (S4-01, S9-13) | #700 | Merged and live (release run passed its health and Access checks). Not yet looked at on the owner's iPhone |
-| Notes and menu designs (S9-10, S9-11) | #709 | Merged. In the game so far: only the job report (#700). Logbook list, letter page, chart, catch card, loading and sailing buttons still have the old look |
-| Wheelhouse painting (S9-18) | no PR | Needs the Mac. No room is painted yet, so the report says "Back to the index" or "Back to Jobs", not "Back to the room" |
+| Notes and menu designs (S9-10, S9-11) | #709 | Merged. In the game: the job report (#700) and the logbook with its letter page (#722). Chart, catch card and loading still have the old look; sailing buttons are #720 |
+| Logbook and letter page as design B (S9-14) | #722 | Merged. Checked in Mac WebKit and CI; empty logbook and a filled letter form not pictured (demo mode has no templates). Not yet looked at on the owner's iPhone |
+| Wheelhouse room (S9-18, S9-19, S9-21 preview) | #721, paintings in #718 | Owner picked A, Lantern shift, and asked for it live. It is the standalone `apps/wheelhouse` page (a Claude artifact, republished by hand, not by the release). Catch handling and the in-game hub remain to build. #718 (source paintings) is still a draft |
 | Phone speed test (S9-02) | `?measure` on the app | In place. Not yet run on a real iPhone or looked at by eye: S9-04 (Mac) and S9-05 (owner) |
 
 ## Queue, one at a time
 
-1. **The rest of design B in the game.** S9-12 (shared paper, headings and buttons), S9-14 (logbook,
-   letters, CVs), S9-15 (chart and the smaller iron and brass buttons), S9-16 (loading). Reuse
-   `apps/web/src/app/world/scraps.css` and `world/art/` from #700. The owner has seen the smaller
-   buttons only as a mock-up picture and has not said yes to them.
+1. **The rest of design B in the game.** S9-12 (shared paper and headings), S9-15 (chart; the smaller
+   iron and brass buttons are #720), S9-16 (loading). Reuse `apps/web/src/app/world/scraps.css`,
+   `logbook.css` and `world/art/`.
 
 S9-02 is done.
 

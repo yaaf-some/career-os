@@ -1,8 +1,13 @@
 # WaterLine Wheelhouse
 
-Published as a Claude artifact. Two modes, chosen by `boot.js`:
+Published as a Claude artifact.
 
-- **The foreman's hut (default).** One painted first-person interior where a dock worker plans the day, with no walking:
+- **Lantern shift (default).** Tap the board for project chits, the window for the harbour report,
+  the notes for shipment blockers and the desk for the day book. The catch table explains that
+  catches are unavailable here. The lamp changes light and the music note toggles sound.
+  Escape or the brass seal returns to the room. Reduced Motion stops the lamp and zoom.
+  `H/lantern-shift.webp` is the 852 × 1846 WebP of option A from PR #718 (38a8d9d1).
+- **The foreman's hut (`?classic=1`).** One painted first-person interior where a dock worker plans the day, with no walking:
   a chalk task board with pinned chits (merged chits move to the done side), a log book you flip page by page (one day
   per page), a clipboard with today's shipment (current stage and what is blocking it), and a window onto the living
   harbour (boats arriving are new work, the weather is CI health). Files: `hut.js` (state, room and paper cards), `hut-words.js` (short copy and live jottings),
@@ -26,7 +31,7 @@ The hut also understands optional fields `ci` (`green`/`amber`/`red`), `boats` (
 Plates marked "new" were generated for this scene and are **new, unapproved concept art**. Only the Bellwatch,
 Millhaven and trawler-aft boards are approved art.
 
-## Inside the hut
+## Inside the classic hut
 
 Tap the brass desk lamp for first light or blue hour, the sill bell for sound, and the hanging
 wooden tag for the older walk. The pennant and chalk slate report CI. A change catches the bell
