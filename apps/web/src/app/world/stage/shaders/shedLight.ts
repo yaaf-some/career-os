@@ -31,8 +31,8 @@ const SHEDS = {
 /**
  * Lamp light inside the two open sheds, worked out per pixel so it costs no triangles:
  * `pool` is warm light on the back wall and floor that fades unevenly into the upper corners,
- * `room` marks that lit part (for a cool daylight fill), and `front` marks what stands in the
- * opening (the hull), which stays dark against it. `yard` is the boatyard shed's part of `room`: its
+ * `room` marks that lit part (for a cool daylight fill), and `front` marks what stands clear
+ * of it (the hull), which stays dark against it. `yard` is the boatyard shed's part of `room`: its
  * wide wall takes less light by day than the net loft's.
  */
 export function shedLight(pieces: readonly KitPlacement[], origin: { x: number; z: number }) {
@@ -59,7 +59,14 @@ export function shedLight(pieces: readonly KitPlacement[], origin: { x: number; 
       .mul(step(z, float(shed.d / 2 - 0.02)))
       .mul(step(float(0), y))
       .mul(under);
-    const back = inside.mul(step(z, float(shed.d / 2 - 0.45)));
+    // The loft lights everything behind its opening. The boatyard lights only its walls, floor and
+    // arch, so the hull standing in the middle of the floor stays dark against them.
+    const behind = step(z, float(shed.d / 2 - 0.45));
+    const shell = max(
+      max(step(z, float(0.36 - shed.d / 2)), step(float(shed.w / 2 - 0.13), x.abs())),
+      max(step(y, float(0.075)), step(float(shed.wall), y)),
+    );
+    const back = e.piece === 'boatshed' ? inside.mul(shell) : inside.mul(behind);
     for (const [lx, strength] of shed.lamps) {
       const lamp = vec3(
         x.sub(lx),
@@ -71,7 +78,9 @@ export function shedLight(pieces: readonly KitPlacement[], origin: { x: number; 
     }
     room = max(room, back);
     if (e.piece === 'boatshed') yard = max(yard, back);
-    front = max(front, inside.mul(step(float(shed.d / 2 - 0.45), z)));
+    // how much of the baked lamp spill is taken off what stands clear: more in the loft, where the
+    // approved room is darker at the front, than on the ship, whose timbers are already near black
+    front = max(front, inside.mul(float(1).sub(back)).mul(e.piece === 'boatshed' ? 0.3 : 0.7));
   }
   // blotchy, so the two pools never read as matching discs; dimmer high up under the roof
   const blotch = sin(p.x.mul(3.1).add(p.y.mul(1.7)))
