@@ -1179,7 +1179,7 @@ export function createArchipelago(
   const shoreWarm = vec3(1.0, 0.56, 0.24)
     .mul(
       attribute('aSpill', 'float')
-        .mul(float(1).sub(shed.front.mul(0.7)))
+        .mul(float(1).sub(shed.front.mul(0.3)))
         .add(shed.pool.mul(2.4)),
     )
     .mul(shoreNight);
