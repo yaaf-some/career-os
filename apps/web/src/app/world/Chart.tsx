@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useId, useRef } from 'react';
-import { ACCENTS, type AccentId } from '../accents';
+import { ACCENTS, type AccentId, lampOf } from '../accents';
 import { useShell } from '../context';
 import coast from './art/broken-coast.webp';
 import type { Light, Place } from './scene';
@@ -12,7 +12,7 @@ import './chart.css';
 const PINS: { name: string; x: number; y: number; place: Place }[] = [
   { name: 'Bellwatch', x: 25, y: 27, place: 'port' },
   { name: 'Millhaven', x: 25, y: 60, place: 'shore' },
-  { name: 'Boat', x: 55, y: 74, place: 'surface' },
+  { name: 'Boat', x: 55, y: 68, place: 'surface' },
   { name: 'Open water', x: 52, y: 93, place: 'sea' },
 ];
 
@@ -27,12 +27,25 @@ function position({ x, y }: { x: number; y: number }): CSSProperties {
   return { left: `${x}%`, top: `${y}%` };
 }
 
-const LIGHTS: { id: Light; label: string }[] = [
-  { id: 'auto', label: 'Your clock' },
-  { id: 'dawn', label: 'Dawn' },
-  { id: 'day', label: 'Day' },
-  { id: 'dusk', label: 'Dusk' },
-  { id: 'night', label: 'Night' },
+const LIGHTS: { id: Light; label: string; drawing: string }[] = [
+  { id: 'auto', label: 'Your clock', drawing: 'M12 3a9 9 0 1 0 .01 0M12 6v6l4 2' },
+  {
+    id: 'dawn',
+    label: 'Dawn',
+    drawing: 'M2 17h20M6 20h12M6 17a6 6 0 0 1 12 0M12 8V2M9 5l3-3 3 3M4 9l2 2M20 9l-2 2',
+  },
+  {
+    id: 'day',
+    label: 'Day',
+    drawing:
+      'M12 7a5 5 0 1 0 .01 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M19 5l-1.5 1.5M5 19l1.5-1.5M19 19l-1.5-1.5',
+  },
+  {
+    id: 'dusk',
+    label: 'Dusk',
+    drawing: 'M2 17h20M6 20h12M6 17a6 6 0 0 1 12 0M12 2v6M9 5l3 3 3-3M4 9l2 2M20 9l-2 2',
+  },
+  { id: 'night', label: 'Night', drawing: 'M10 3A9 9 0 1 0 21 14 9 9 0 0 1 10 3ZM17 3v6M14 6h6' },
 ];
 
 interface ChartProps {
@@ -123,6 +136,7 @@ function ChartDialog({
                 key={pin.name}
                 type="button"
                 className="w-pin"
+                data-place={pin.place}
                 style={position(pin)}
                 aria-current={pin.place === here ? 'location' : undefined}
                 onClick={() => onGo(pin.place)}
@@ -151,18 +165,54 @@ function ChartDialog({
         </div>
 
         <div className="w-chart-log">
-          <p className="wl-guide">
-            Red marks your position. Tap a pin to steer or an inked name for notes.
-            <br />
-            Bellwatch · signals and settings
-            <br />
-            Millhaven · documents and replies
-          </p>
+          <p className="wl-guide">Tap a name to sail or read a note.</p>
           <div className="w-chips">
             <button type="button" className="w-chip" aria-pressed={bearings} onClick={onPulse}>
               Pulse the bay
             </button>
           </div>
+          <section
+            className="w-chart-lantern"
+            style={{ '--glass': lampOf(activeAccent).lamp } as CSSProperties}
+          >
+            <h3>Lamp colour</h3>
+            <div className="w-chips" role="group" aria-label="Lamp colour">
+              {ACCENTS.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  aria-pressed={activeAccent === a.id}
+                  onClick={() => pickAccent(a.id)}
+                >
+                  <span className="w-glass" style={{ '--dot': a.lamp } as CSSProperties} aria-hidden="true" />
+                  {a.label}
+                </button>
+              ))}
+            </div>
+
+            {light !== undefined && onLight && (
+              <>
+                <h3>Time of day</h3>
+                <div className="w-chips" role="group" aria-label="Light">
+                  {LIGHTS.map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      aria-label={l.label}
+                      aria-pressed={light === l.id}
+                      onClick={() => onLight(l.id)}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d={l.drawing} />
+                      </svg>
+                      {l.id === 'auto' ? 'Clock' : l.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+
           <section className="w-scrap tape">
             <h3 className="w-page-h">
               Sightings this voyage · {sightings.length}/{Object.keys(SIGHTINGS).length}
@@ -189,47 +239,6 @@ function ChartDialog({
               </button>
             </div>
           </section>
-          <section className="w-scrap pin">
-            <h3 className="w-page-h">Lamp colour</h3>
-            <div className="w-chips" role="group" aria-label="Lamp colour">
-              {ACCENTS.map((a) => (
-                <button
-                  key={a.id}
-                  type="button"
-                  className="w-chip"
-                  aria-pressed={activeAccent === a.id}
-                  onClick={() => pickAccent(a.id)}
-                >
-                  <span
-                    className="w-lamp-dot"
-                    style={{ '--dot': a.lamp } as CSSProperties}
-                    aria-hidden="true"
-                  />
-                  {a.label}
-                </button>
-              ))}
-            </div>
-
-            {light !== undefined && onLight && (
-              <>
-                <h3 className="w-page-h">Light</h3>
-                <div className="w-chips" role="group" aria-label="Light">
-                  {LIGHTS.map((l) => (
-                    <button
-                      key={l.id}
-                      type="button"
-                      className="w-chip"
-                      aria-pressed={light === l.id}
-                      onClick={() => onLight(l.id)}
-                    >
-                      {l.label}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </section>
-
           {onAutoCast && (
             <button
               type="button"

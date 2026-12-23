@@ -69,32 +69,20 @@
   white-space: nowrap;
   cursor: pointer;
   font: 600 clamp(17px, 5.5cqw, 27px)/1 var(--pencil);
-}
-.app .wl .w-chartpage .w-mark {
   text-shadow: 0 0 3px #ffe5b8, 0 0 4px #ffe5b8, 0 0 5px #ffe5b8;
   rotate: -3deg;
 }
-.app .wl .w-chartpage .w-pin span {
-  display: block;
-  padding: 3px 9px 5px 21px;
-  background: #eed7a8 url("./art/paper.webp") center / cover;
-  box-shadow: 1px 2px 4px #27170291;
-  rotate: -2deg;
-}
-.app .wl .w-chartpage .w-pin span::before {
-  content: "";
+/* Only the drawn hull is visible. Keep its name for assistive technology. */
+.app .wl .w-chartpage .w-pin[data-place="surface"] span {
   position: absolute;
-  width: 13px;
-  height: 13px;
-  left: 4px;
-  top: 24%;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 25%, #fff0c6, #586159 33%, #162124 70%);
-  box-shadow: 1px 3px 3px #2b170cc9;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
-.app .wl .w-chartpage .w-pin[aria-current] span { background: #741e12; color: #fff0ce; }
-.app .wl .w-chartpage .w-pin[aria-current] span::before {
-  background: radial-gradient(circle at 35% 25%, #ffe7c0, #e24424 35%, #710900 75%);
+.app .wl .w-chartpage .w-pin[aria-current]:not([data-place="surface"]) span {
+  border-bottom: 2px solid #852e18;
+  border-radius: 45%;
 }
 .app .wl .w-chartpage :is(.w-mark, .w-pin):focus-visible { outline: 3px solid #1c1c18; outline-offset: 1px; }
 .app .wl .w-chartpage .w-chart-note {
@@ -114,7 +102,94 @@
 .app .wl .w-chart-log > .w-chips { margin: 0 0 16px; padding: 0 4px; }
 .app .wl .w-chartpage .w-scrap .w-chips + .w-page-h { margin-top: 16px; }
 
-/* Every button is a small luggage tag with an eyelet, 44px tall; the chosen one is inked red. */
+/* Brass and smoked glass on the lantern board. */
+.app .wl .w-chart-log { container-type: inline-size; }
+.app .wl .w-chart-lantern {
+  position: relative;
+  isolation: isolate;
+  margin: 0 0 22px;
+  padding: 5% 5% 6%;
+  color: #f7e9c6;
+  background: #121811 url("./art/chart-lamp.webp") center / 100% 100%;
+  box-shadow: 1px 5px 9px #0009;
+}
+.app .wl .w-chart-lantern::before {
+  content: "";
+  position: absolute;
+  inset: 25% 10% 48% 72%;
+  background: radial-gradient(ellipse, var(--glass), transparent 72%);
+  mix-blend-mode: color;
+  pointer-events: none;
+}
+.app .wl .w-chart-lantern h3 {
+  margin: 0 0 4px;
+  color: #efd195;
+  font: 600 1.6rem/1.1 var(--pencil);
+}
+.app .wl .w-chart-lantern .w-chips {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(44px, 1fr));
+  margin: 0;
+  gap: 0;
+}
+.app .wl .w-chart-lantern .w-chips:first-of-type {
+  width: 68%;
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 14px;
+}
+.app .wl .w-chart-lantern button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 5px 0;
+  gap: 6px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: 700 clamp(14px, 3.2cqw, 16px)/1.1 var(--w-hand);
+  text-shadow: 0 1px 3px #000;
+  cursor: pointer;
+}
+.app .wl .w-chart-lantern .w-glass {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 24%, #fffbe7 3%, var(--dot) 28%, #301606 90%);
+  box-shadow: 0 0 0 2px #271808, 0 0 0 3px #967039;
+}
+.app .wl .w-chart-lantern [aria-pressed="true"] .w-glass {
+  box-shadow: 0 0 0 2px #231709, 0 0 0 4px #ffde91, 0 0 16px 4px var(--dot);
+}
+.app .wl .w-chartpage .w-chart-lantern svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.app .wl .w-chart-lantern [aria-pressed="true"] {
+  color: #ffda84;
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
+}
+.app .wl .w-chart-lantern button:focus-visible { outline: 2px solid #ffd98b; }
+@container (max-width: 435px) {
+  .app .wl .w-chart-lantern .w-chips:first-of-type {
+    grid-template-columns: repeat(2, 1fr);
+    row-gap: 6px;
+  }
+  .app .wl .w-chart-lantern .w-chips:first-of-type button {
+    flex-direction: row;
+    gap: 8px;
+  }
+}
+
+/* Voyage actions use a small luggage tag with an eyelet, 44px tall; the chosen one is inked red. */
 .app .wl .w-chartpage :is(.w-chip, .w-page-act) {
   position: relative;
   display: inline-flex;
