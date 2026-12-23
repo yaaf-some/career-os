@@ -37,7 +37,7 @@ it('keeps one Menu button on the sea, holding the logbook, chart and inventory',
   expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
 });
 
-it('lays the inventory out as notes on shelves, best first, without numbers', async () => {
+it('lays the inventory out as finds in the sea chest, five per view, strongest first, without numbers', async () => {
   const jobs = [
     job({ id: 'a', title: 'Role Strong', matchScore: 92 }),
     job({ id: 'b', title: 'Role Good', matchScore: 80 }),
@@ -47,38 +47,44 @@ it('lays the inventory out as notes on shelves, best first, without numbers', as
   await fromMenu(/^Inventory/);
   const inventory = screen.getByRole('dialog', { name: 'Inventory' });
   await within(inventory).findByText('Role Strong');
-  const shelves = within(inventory).getAllByRole('region');
-  expect(shelves.map((shelf) => shelf.getAttribute('aria-label'))).toEqual([
-    'Strong',
-    'Good',
-    'Worth a look',
-  ]);
-  expect(shelves.map((shelf) => shelf.querySelector('.w-page-role')?.textContent)).toEqual([
+  const finds = within(inventory).getAllByRole('button', { name: /^Role / });
+  expect(finds.map((el) => el.querySelector('.w-page-role')?.textContent)).toEqual([
     'Role Strong',
     'Role Good',
     'Role Look',
   ]);
-  expect(shelves[0]?.querySelector('.w-item')?.getAttribute('data-rank')).toBe('2');
+  expect(finds.map((el) => el.getAttribute('data-rank'))).toEqual(['2', '1', '0']);
   expect(inventory.textContent).not.toMatch(/\d/);
   fireEvent.click(within(inventory).getByRole('button', { name: /Role Good/ }));
   fireEvent.click(await within(inventory).findByRole('button', { name: 'Back to the inventory' }));
   expect(within(inventory).getByText('Role Good')).toBeTruthy();
 });
 
-it.each([0, 1, 7])('opens all %i eligible jobs from the fallback without casting', async (count) => {
+it.each([0, 1, 7])('opens all %i eligible jobs from the sea chest, paging five per view', async (count) => {
   const openings = Array.from({ length: count }, (_, i) =>
-    job({ id: 'role-' + i, title: 'Role ' + i, matchScore: 70 + i }),
+    job({ id: `role-${i}`, title: `Role ${i}`, matchScore: 70 + i }),
   );
   const jobs = [...openings, job({ id: 'hidden', title: 'Excluded', matchScore: 58 })];
   await openApp('/', { jobs: { jobs, total: jobs.length } });
   await fromMenu(/^Inventory/);
-  if (!count) await screen.findByText('No openings right now.');
-  else await screen.findByText('Role 0');
-  expect(screen.queryByText('Excluded')).toBeNull();
-  const rows = screen.queryAllByRole('button', { name: /^Role / });
-  expect(rows.map((row) => row.querySelector('.w-page-role')?.textContent)).toEqual(
-    openings.reverse().map((opening) => opening.title),
-  );
+  if (!count) {
+    await screen.findByText('No openings right now.');
+  } else {
+    const ordered = openings
+      .slice()
+      .reverse()
+      .map((opening) => opening.title);
+    const firstTitle = ordered[0];
+    if (firstTitle) await screen.findByText(firstTitle);
+    expect(screen.queryByText('Excluded')).toBeNull();
+    const first = screen.queryAllByRole('button', { name: /^Role / });
+    expect(first.map((row) => row.querySelector('.w-page-role')?.textContent)).toEqual(ordered.slice(0, 5));
+    if (count > 5) {
+      fireEvent.click(screen.getByRole('button', { name: 'Next finds in the chest' }));
+      const second = screen.queryAllByRole('button', { name: /^Role / });
+      expect(second.map((row) => row.querySelector('.w-page-role')?.textContent)).toEqual(ordered.slice(5));
+    }
+  }
   fireEvent.click(screen.getByRole('button', { name: 'Close the inventory' }));
   expect(screen.queryByRole('dialog', { name: 'Inventory' })).toBeNull();
 });

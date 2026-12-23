@@ -287,3 +287,4 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 planks.webp, ledge.webp and brass.webp are cut from the Wheelhouse paintings in apps/wheelhouse/H (made for this repo).
 sightings-paper.webp is copied from draft PR #728 (made for this repo).
 seamenu-icons.webp, inventory-marks.webp and inventory-pins.webp are watercolour spot illustrations generated for this repo with the built-in image generator and packed to WebP.
+sea-chest.webp, chest-bottle-green.webp, chest-bottle-amber.webp, chest-scroll-a.webp, chest-scroll-b.webp and chest-scroll-c.webp are Dredge-style hand-painted sea chest illustrations generated for this repo with the built-in image generator and extracted to transparent WebP with macOS Vision.
