@@ -735,6 +735,30 @@ test.describe('The Boat with motion allowed', () => {
   });
 });
 
+test('the helm carries Jobs, Chart and Logbook, and "Cast here" beside a float', async ({ page }) => {
+  test.setTimeout(120_000);
+  // Sailing to a float and casting from the boat both need motion.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: SCENE_MS });
+  expect(await settle(page), 'the boat has to sail to a float').toBe(true);
+  // The sail to the float is paced by frames, and only the page's controls are read from here on.
+  await stopPainting(page);
+  await expect(page.getByRole('button', { name: 'Jobs', exact: true })).toHaveText('Jobs');
+  await expect(page.getByRole('button', { name: 'Open your chart' })).toHaveText('Chart');
+  await expect(page.getByRole('button', { name: /^Logbook/ })).toBeVisible();
+  expect(await smallTargets(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Cast at ripples with fish' }).first().press('Enter');
+  const ring = page.getByRole('dialog', { name: 'Fishing line' });
+  await expect(ring).toBeVisible({ timeout: SAIL_MS });
+  await ring.getByRole('button', { name: 'Hang back' }).click();
+  const cast = page.getByRole('button', { name: 'Cast here' });
+  await expect(cast).toBeVisible();
+  expect(await smallTargets(page)).toEqual([]);
+  await cast.click();
+  await expect(ring).toBeVisible();
+});
+
 test('a chart selection made while models load survives the first rendered frame', async ({ page }) => {
   let release: () => void = () => undefined;
   const loading = new Promise<void>((resolve) => {

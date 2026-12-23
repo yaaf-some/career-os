@@ -108,7 +108,7 @@ html:has(.app .wl) { background: oklch(0.16 0.022 240); }
   z-index: 2;
 }
 .app .wl-hud button { pointer-events: auto; }
-.app .wl-tools, .app .wl-landing {
+.app .wl-landing {
   position: absolute;
   display: flex;
   border-radius: 24px;
@@ -118,11 +118,7 @@ html:has(.app .wl) { background: oklch(0.16 0.022 240); }
   box-shadow: 0 3px 12px oklch(0.12 0.025 225 / 25%);
   z-index: 4;
 }
-.app .wl-tools {
-  top: calc(env(safe-area-inset-top, 0px) + 12px);
-  right: max(14px, env(safe-area-inset-right, 0px));
-}
-.app .wl-tools button, .app .wl-landing button {
+.app .wl-landing button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -135,10 +131,8 @@ html:has(.app .wl) { background: oklch(0.16 0.022 240); }
   cursor: pointer;
   border-radius: 24px;
 }
-.app .wl-tools .wl-jobs { background: oklch(0.94 0.044 85 / 8%); }
-.app .wl-tools button:active, .app .wl-landing button:active { background: oklch(0.95 0.04 85 / 18%); }
-.app .wl-tools svg { width: 23px; height: 23px; stroke: currentColor; stroke-width: 1.45; fill: none; stroke-linejoin: round; stroke-linecap: round; }
-.app .wl-tools button + button::before, .app .wl-landing button + button::before {
+.app .wl-landing button:active { background: oklch(0.95 0.04 85 / 18%); }
+.app .wl-landing button + button::before {
   content: "";
   position: absolute;
   left: 50%;
@@ -655,7 +649,7 @@ html:has(.app .wl) { background: oklch(0.16 0.022 240); }
 /* Lazy CSP-safe TechInspector (?debug). */
 .app .wl-tech {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  top: calc(env(safe-area-inset-top, 0px) + 72px);
   right: max(12px, env(safe-area-inset-right, 0px));
   z-index: 6;
   width: min(280px, calc(100vw - 24px));
