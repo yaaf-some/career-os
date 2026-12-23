@@ -1,52 +1,30 @@
 import { type CSSProperties, useEffect, useId, useRef } from 'react';
 import { ACCENTS, type AccentId } from '../accents';
 import { useShell } from '../context';
+import coast from './art/broken-coast.webp';
 import type { Light, Place } from './scene';
-
 import { SIGHTINGS, type Sighting } from './stage/bay';
 import './scraps.css';
 import './logbook.css';
 import './chart.css';
 
-/** A place on the chart and where its pin stands, in the drawing's own units (100 x 130). */
-type Pin = { name: string; x: number; y: number; place: Place };
-
-/** The places in the WaterLine v2 enclosed cove (`#537`): the towns north, the mouth south. */
-const PINS: Pin[] = [
-  { name: 'Bellwatch', x: 27, y: 25, place: 'port' },
-  { name: 'Millhaven', x: 73, y: 25, place: 'shore' },
-  { name: 'Boat', x: 48, y: 62, place: 'surface' },
-  { name: 'Open water', x: 55, y: 106, place: 'sea' },
+// Percentages on broken-coast.webp. Only the four existing courses can steer the boat.
+const PINS: { name: string; x: number; y: number; place: Place }[] = [
+  { name: 'Bellwatch', x: 25, y: 27, place: 'port' },
+  { name: 'Millhaven', x: 25, y: 60, place: 'shore' },
+  { name: 'Boat', x: 55, y: 74, place: 'surface' },
+  { name: 'Open water', x: 52, y: 93, place: 'sea' },
 ];
 
-/** The cove as the skipper drew it: the two headlands, the four sea stacks and the cliffs at the mouth. */
-function Coast() {
-  return (
-    <svg viewBox="0 0 100 130" aria-hidden="true">
-      <path
-        className="w-land"
-        d="M5 6C16 2 30 4 39 9C45 13 43 19 35 18C29 17 27 14 21 17C15 20 17 27 11 29C4 31 2 24 3 17C3 12 3 8 5 6Z"
-      />
-      <path
-        className="w-land"
-        d="M62 9C72 3 87 3 95 8C99 14 98 25 92 29C86 33 85 24 81 19C76 13 68 18 62 16C57 14 58 11 62 9Z"
-      />
-      <path
-        className="w-land"
-        d="M3 44C10 40 15 48 13 58C11 68 17 74 13 84C10 94 22 98 29 106C33 112 27 117 18 114C7 111 3 103 4 92C5 78 2 70 3 60C4 54 1 47 3 44Z"
-      />
-      <path
-        className="w-land"
-        d="M97 46C92 42 85 50 87 60C89 70 83 78 87 88C90 96 80 100 73 108C70 113 76 118 84 115C94 111 97 102 96 90C95 78 98 68 97 58C97 53 99 49 97 46Z"
-      />
-      <circle className="w-land" cx="22" cy="55" r="5" />
-      <circle className="w-land" cx="29" cy="86" r="4.6" />
-      <circle className="w-land" cx="77" cy="58" r="5" />
-      <circle className="w-land" cx="69" cy="83" r="4.4" />
-      <path className="w-route" d="M48 62L27 25M48 62L73 25M48 62L55 106" />
-      <path className="w-mouth" d="M34 118h6M47 120h6M60 118h6" />
-    </svg>
-  );
+const LANDMARKS = [
+  { name: 'Last Watch', x: 77, y: 23, note: 'Look for the light high above the eastern cliffs.' },
+  { name: 'Wheelhouse', x: 50, y: 44, note: 'Home rock. The boat shed sits just below the loft.' },
+  { name: 'Sunken Sun', x: 78, y: 58, note: 'Stone arches mark the old quay. Mind the reefs.' },
+  { name: 'Bell Marsh', x: 18, y: 87, note: 'In fog, listen for the bell beyond the reeds.' },
+];
+
+function position({ x, y }: { x: number; y: number }): CSSProperties {
+  return { left: `${x}%`, top: `${y}%` };
 }
 
 const LIGHTS: { id: Light; label: string }[] = [
@@ -131,119 +109,142 @@ function ChartDialog({
         <button type="button" className="w-page-back" onClick={onClose}>
           Close the chart
         </button>
-        <h2 id={titleId} className="w-page-title" tabIndex={-1}>
-          Your chart
+        <h2 id={titleId} className="w-page-title" aria-label="Your chart" tabIndex={-1}>
+          The Broken Coast
         </h2>
 
-        <div className="w-coast" role="group" aria-label="Places">
-          <Coast />
-          {PINS.map((pin) => (
-            <button
-              key={pin.name}
-              type="button"
-              className="w-pin"
-              style={{ '--x': `${pin.x}%`, '--y': `${(pin.y / 130) * 100}%` } as CSSProperties}
-              aria-current={pin.place === here ? 'location' : undefined}
-              onClick={() => onGo(pin.place)}
-            >
-              <span>{pin.name}</span>
-            </button>
-          ))}
-        </div>
-
-        <p className="wl-guide">
-          The red pin is where you are. Press a place to steer for it.
-          <br />
-          Bellwatch · signals and settings
-          <br />
-          Millhaven · documents and replies
-        </p>
-        <div className="w-chips">
-          <button type="button" className="w-chip" aria-pressed={bearings} onClick={onPulse}>
-            Pulse the bay
-          </button>
-        </div>
-        <section className="w-scrap tape">
-          <h3 className="w-page-h">
-            Sightings this voyage · {sightings.length}/{Object.keys(SIGHTINGS).length}
-          </h3>
-          <p className="wl-guide">
-            A gilded fish joins the shoal at twilight. Watch the deep trench for the leviathan.
-          </p>
-          <ul className="wl-sightings">
-            {(Object.keys(SIGHTINGS) as Sighting[]).map((id) => (
-              <li key={id}>
-                {sightings.includes(id) ? '✓ Seen' : '○ Unseen'} · {SIGHTINGS[id]}
-              </li>
-            ))}
-          </ul>
-          <div className="w-chips">
-            <button type="button" className="w-chip" onClick={() => onExplore('shoal')}>
-              Sail to the shoal
-            </button>
-            <button type="button" className="w-chip" onClick={() => onExplore('trench')}>
-              Watch the trench
-            </button>
-            <button type="button" className="w-chip" onClick={() => onExplore('passage')}>
-              Sail south
-            </button>
-          </div>
-        </section>
-        <section className="w-scrap pin">
-          <h3 className="w-page-h">Lamp colour</h3>
-          <div className="w-chips" role="group" aria-label="Lamp colour">
-            {ACCENTS.map((a) => (
+        <div className="w-coast">
+          <div role="group" aria-label="Places">
+            <svg viewBox="0 0 812 1218" aria-hidden="true">
+              <image className="w-land" href={coast} width="812" height="1218" />
+            </svg>
+            {PINS.map((pin) => (
               <button
-                key={a.id}
+                key={pin.name}
                 type="button"
-                className="w-chip"
-                aria-pressed={activeAccent === a.id}
-                onClick={() => pickAccent(a.id)}
+                className="w-pin"
+                style={position(pin)}
+                aria-current={pin.place === here ? 'location' : undefined}
+                onClick={() => onGo(pin.place)}
               >
-                <span
-                  className="w-lamp-dot"
-                  style={{ '--dot': a.lamp } as CSSProperties}
-                  aria-hidden="true"
-                />
-                {a.label}
+                <span>{pin.name}</span>
               </button>
             ))}
           </div>
-
-          {light !== undefined && onLight && (
-            <>
-              <h3 className="w-page-h">Light</h3>
-              <div className="w-chips" role="group" aria-label="Light">
-                {LIGHTS.map((l) => (
-                  <button
-                    key={l.id}
-                    type="button"
-                    className="w-chip"
-                    aria-pressed={light === l.id}
-                    onClick={() => onLight(l.id)}
-                  >
-                    {l.label}
-                  </button>
-                ))}
+          <div role="group" aria-label="Landmark notes">
+            {LANDMARKS.map((mark) => (
+              <div key={mark.name}>
+                <button
+                  type="button"
+                  className="w-mark"
+                  style={position(mark)}
+                  popoverTarget={titleId + mark.name.replace(' ', '-')}
+                >
+                  {mark.name}
+                </button>
+                <div popover="auto" id={titleId + mark.name.replace(' ', '-')} className="w-chart-note">
+                  <strong>{mark.name}</strong> · {mark.note}
+                </div>
               </div>
-            </>
-          )}
-        </section>
+            ))}
+          </div>
+        </div>
 
-        {onAutoCast && (
-          <button
-            type="button"
-            className="w-page-act"
-            aria-pressed={autoCast}
-            onClick={() => onAutoCast(!autoCast)}
-          >
-            Auto-cast near fishing spots · {autoCast ? 'On' : 'Off'}
-          </button>
-        )}
-        <div className="w-log-links">
-          <button type="button" className="w-page-act seal" onClick={onAdd}>
-            Add a job you found
-          </button>
+        <div className="w-chart-log">
+          <p className="wl-guide">
+            Red marks your position. Tap a pin to steer or an inked name for notes.
+            <br />
+            Bellwatch · signals and settings
+            <br />
+            Millhaven · documents and replies
+          </p>
+          <div className="w-chips">
+            <button type="button" className="w-chip" aria-pressed={bearings} onClick={onPulse}>
+              Pulse the bay
+            </button>
+          </div>
+          <section className="w-scrap tape">
+            <h3 className="w-page-h">
+              Sightings this voyage · {sightings.length}/{Object.keys(SIGHTINGS).length}
+            </h3>
+            <p className="wl-guide">
+              A gilded fish joins the shoal at twilight. Watch the deep trench for the leviathan.
+            </p>
+            <ul className="wl-sightings">
+              {(Object.keys(SIGHTINGS) as Sighting[]).map((id) => (
+                <li key={id}>
+                  {sightings.includes(id) ? '✓ Seen' : '○ Unseen'} · {SIGHTINGS[id]}
+                </li>
+              ))}
+            </ul>
+            <div className="w-chips">
+              <button type="button" className="w-chip" onClick={() => onExplore('shoal')}>
+                Sail to the shoal
+              </button>
+              <button type="button" className="w-chip" onClick={() => onExplore('trench')}>
+                Watch the trench
+              </button>
+              <button type="button" className="w-chip" onClick={() => onExplore('passage')}>
+                Sail south
+              </button>
+            </div>
+          </section>
+          <section className="w-scrap pin">
+            <h3 className="w-page-h">Lamp colour</h3>
+            <div className="w-chips" role="group" aria-label="Lamp colour">
+              {ACCENTS.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  className="w-chip"
+                  aria-pressed={activeAccent === a.id}
+                  onClick={() => pickAccent(a.id)}
+                >
+                  <span
+                    className="w-lamp-dot"
+                    style={{ '--dot': a.lamp } as CSSProperties}
+                    aria-hidden="true"
+                  />
+                  {a.label}
+                </button>
+              ))}
+            </div>
+
+            {light !== undefined && onLight && (
+              <>
+                <h3 className="w-page-h">Light</h3>
+                <div className="w-chips" role="group" aria-label="Light">
+                  {LIGHTS.map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      className="w-chip"
+                      aria-pressed={light === l.id}
+                      onClick={() => onLight(l.id)}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+
+          {onAutoCast && (
+            <button
+              type="button"
+              className="w-page-act"
+              aria-pressed={autoCast}
+              onClick={() => onAutoCast(!autoCast)}
+            >
+              Auto-cast near fishing spots · {autoCast ? 'On' : 'Off'}
+            </button>
+          )}
+          <div className="w-log-links">
+            <button type="button" className="w-page-act seal" onClick={onAdd}>
+              Add a job you found
+            </button>
+          </div>
         </div>
       </div>
     </dialog>

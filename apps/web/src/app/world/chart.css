@@ -1,65 +1,117 @@
-/* The chart as design B draws it (docs/design/notes-menus): a torn paper map pinned to the tarred wall.
- * The wall, back link, headings and scraps come from logbook.css. */
-
+/* Keep the map registered to the 2:3 plate, including when the page scrolls. */
+.app .wl .w-note-veil.w-chart-veil {
+  background: radial-gradient(ellipse at 45% 25%, #21302e, #0a1214 85%);
+}
+.app .wl .w-page.w-chartpage {
+  padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+}
+.app .wl .w-page.w-chartpage > .w-page-back {
+  float: right;
+  font-size: 1.25rem;
+}
+.app .wl .w-page.w-chartpage > .w-page-title {
+  font-size: clamp(1.5rem, 7vw, 2.125rem);
+  line-height: 44px;
+  margin-bottom: 8px;
+}
 .app .wl .w-chartpage .w-coast {
+  clear: both;
   position: relative;
   isolation: isolate;
-  width: min(100%, 26rem);
-  aspect-ratio: 100 / 130;
+  container-type: inline-size;
+  width: min(100%, 28rem);
+  aspect-ratio: 2 / 3;
   margin: 0 auto 16px;
+  filter: drop-shadow(1px 6px 6px #0009);
 }
-.app .wl .w-chartpage .w-coast::before {
-  content: "";
+@media (min-width: 960px) {
+  .app .wl .w-page.w-chartpage {
+    width: min(96%, 70rem);
+    padding-top: max(20px, env(safe-area-inset-top));
+  }
+  .app .wl .w-chartpage .w-coast {
+    float: left;
+    width: min(50%, max(420px, 56dvh));
+  }
+  .app .wl .w-chart-log { margin-left: 53%; }
+  .app .wl .w-chartpage .w-chart-log .w-scrap { padding-block: 16px; }
+  .app .wl .w-chartpage .w-chart-log .w-chip { padding-inline: 26px 9px; }
+}
+.app .wl .w-chartpage .w-coast svg {
+  width: 100%;
+  height: 100%;
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: #a9a184 url("./art/paper.webp") center / 100% 100%;
-  background-blend-mode: multiply;
-  clip-path: polygon(0 1%, 12% 0, 33% 1.5%, 58% 0, 80% 1%, 100% 0, 99% 40%, 100% 71%, 98.5% 100%, 70% 99%, 44% 100%, 20% 98.5%, 0 100%, 1.5% 62%, 0 34%);
+  background: #cfb98f;
+  clip-path: polygon(0 1%, 8% .4%, 13% .8%, 18% 0, 31% .6%, 32% 2%, 32% .6%, 55% 0, 71% 1%, 88% .2%, 98% .6%, 100% 3%, 99% 16%, 100% 32%, 99% 40%, 96% 41%, 99% 41%, 100% 65%, 99% 83%, 100% 98%, 94% 99%, 81% 98.7%, 73% 100%, 61% 99%, 49% 100%, 48% 97%, 48% 99%, 30% 99.6%, 14% 99%, 3% 100%, 0 98%, .7% 81%, 0 64%, 1% 61%, 5% 60%, 0 60%, .8% 34%, 0 19%);
 }
-.app .wl .w-chartpage .w-coast svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.app .wl .w-chartpage .w-land { fill: #4b554466; stroke: #20343c; stroke-width: 0.8; stroke-linejoin: round; }
-.app .wl .w-chartpage .w-route { fill: none; stroke: #8d2418; stroke-width: 0.7; }
-.app .wl .w-chartpage .w-mouth { fill: none; stroke: #20343c; stroke-width: 0.7; stroke-linecap: round; }
-
-/* A pin head on the spot, with its name on a paper label below. */
-.app .wl .w-chartpage .w-pin {
+.app .wl .w-chartpage .w-coast::after {
+  content: "";
   position: absolute;
-  left: var(--x);
-  top: var(--y);
-  translate: -50% -24px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 64px;
+  top: 2%;
+  left: 48%;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 33% 25%, #ffe3a8, #976338 35%, #2c170f 74%);
+  box-shadow: 2px 4px 4px #291602bf;
+}
+.app .wl .w-chartpage :is(.w-pin, .w-mark) {
+  position: absolute;
+  translate: -50% -50%;
+  min-width: 50px;
   min-height: 44px;
-  margin: 0;
-  padding: 0;
+  padding: 0 4px;
   border: 0;
   background: none;
-  color: #1c1c18;
-  font: 600 1.375rem/1 ScrapPencil, cursive;
+  color: #261c11;
   white-space: nowrap;
   cursor: pointer;
+  font: 600 clamp(17px, 5.5cqw, 27px)/1 var(--pencil);
 }
-.app .wl .w-chartpage .w-pin::before {
+.app .wl .w-chartpage .w-mark {
+  text-shadow: 0 0 3px #ffe5b8, 0 0 4px #ffe5b8, 0 0 5px #ffe5b8;
+  rotate: -3deg;
+}
+.app .wl .w-chartpage .w-pin span {
+  display: block;
+  padding: 3px 9px 5px 21px;
+  background: #eed7a8 url("./art/paper.webp") center / cover;
+  box-shadow: 1px 2px 4px #27170291;
+  rotate: -2deg;
+}
+.app .wl .w-chartpage .w-pin span::before {
   content: "";
-  width: 16px;
-  height: 16px;
-  margin: 16px 0 3px;
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  left: 4px;
+  top: 24%;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #d8d2c0, #4d4a40 70%);
-  box-shadow: 2px 4px 4px rgb(0 0 0 / 0.55);
+  background: radial-gradient(circle at 35% 25%, #fff0c6, #586159 33%, #162124 70%);
+  box-shadow: 1px 3px 3px #2b170cc9;
 }
-.app .wl .w-chartpage .w-pin span { padding: 4px 6px; background: #d6cba9; box-shadow: 0 1px 3px rgb(0 0 0 / 0.4); }
-.app .wl .w-chartpage .w-pin[aria-current] span { background: #6e1b11; color: #f6ead0; }
-.app .wl .w-chartpage .w-pin:focus-visible { outline: 3px solid #1c1c18; outline-offset: 2px; }
+.app .wl .w-chartpage .w-pin[aria-current] span { background: #741e12; color: #fff0ce; }
+.app .wl .w-chartpage .w-pin[aria-current] span::before {
+  background: radial-gradient(circle at 35% 25%, #ffe7c0, #e24424 35%, #710900 75%);
+}
+.app .wl .w-chartpage :is(.w-mark, .w-pin):focus-visible { outline: 3px solid #1c1c18; outline-offset: 1px; }
+.app .wl .w-chartpage .w-chart-note {
+  width: min(82vw, 20rem);
+  border: 1px solid #ad8d60;
+  font: 1rem/1.45 var(--w-hand);
+  padding: 12px;
+  color: var(--chalk);
+  background: #182021;
+  box-shadow: 1px 4px 8px #0007;
+}
 
 /* Typed notes on the wall and on the scraps. */
 .app .wl .w-chartpage .wl-guide { margin: 0 0 12px; padding: 0 6px; font: 400 1rem/1.45 var(--w-hand); }
 .app .wl .w-chartpage .w-scrap .wl-guide { padding: 0; }
 .app .wl .w-chartpage .wl-sightings { margin: 0 0 12px; font: 400 1rem/1.5 var(--w-hand); }
-.app .wl .w-chartpage > .w-chips { margin: 0 0 16px; padding: 0 4px; }
+.app .wl .w-chart-log > .w-chips { margin: 0 0 16px; padding: 0 4px; }
 .app .wl .w-chartpage .w-scrap .w-chips + .w-page-h { margin-top: 16px; }
 
 /* Every button is a small luggage tag with an eyelet, 44px tall; the chosen one is inked red. */
@@ -95,6 +147,6 @@
 .app .wl .w-chartpage .w-chip[aria-pressed="true"], .app .wl .w-chartpage .w-page-act.seal { background: #6e1b11; color: #f4e8cc; }
 .app .wl .w-chartpage :is(.w-chip, .w-page-act):focus-visible { outline: 3px solid #1c1c18; outline-offset: -5px; }
 .app .wl .w-chartpage :is(.w-chip[aria-pressed="true"], .w-page-act.seal):focus-visible { outline-color: #ffd27a; }
-.app .wl .w-chartpage > .w-page-act { display: flex; width: calc(100% - 8px); margin: 0 4px; }
-.app .wl .w-chartpage > .w-log-links { padding: 0 4px; }
+.app .wl .w-chart-log > .w-page-act { display: flex; width: calc(100% - 8px); margin: 0 4px; }
+.app .wl .w-chart-log > .w-log-links { padding: 0 4px; }
 .app .wl .w-chartpage .w-log-links .w-page-act { width: 100%; min-height: 48px; }
