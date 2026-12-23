@@ -23,8 +23,8 @@ const GRIME = 0x5a2c22; // the wheel's own red, brighter than PAL.red_wheel so i
 const BOARD = 0xa47a55;
 const PLANKS = [0x9c7a58, 0x886647, 0xa78560]; // interior boards, three ages of timber // shed boards, light enough to read on a phone in the dark
 const FOAM = 0xbdd2cc;
-const NEW_PLANK = 0xc69c6d; // fresh-cut planking, the palest thing on the slip
-const RIB = 0x3e2a22; // tarred frames, dark against the lit wall behind them
+const KEEL = 0x241915; // the ship on the slip: stem, keel and frames nearly black against the wall
+const HULL_LOW = 0x46302a;
 const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 const mid = (a, b) => a.map((v, i) => (v + b[i]) / 2);
 
@@ -155,7 +155,7 @@ export default function build() {
   // The inside of an open shed: boards on the back and side walls, a tie beam on two posts, a work
   // bench, stacked timber and hanging lamps. The boards are cut short so the lamp light baked into
   // their corners can fall off towards the dark ends.
-  const interior = (p, { W, D, WALL, R = 0, lamps }) => {
+  const interior = (p, { W, D, WALL, R = 0, tie = WALL, lamps }) => {
     const back = D / 2 - 0.055;
     const n = Math.round((W - 0.16) / 0.22);
     const step = (W - 0.16) / n;
@@ -190,9 +190,9 @@ export default function build() {
             },
           );
       }
-      p.box(PAL.timber_dark, [sx * (W / 2 - 0.12), 0.28, WALL / 2 + 0.02], [0.11, 0.09, WALL], { jit: 0.05 });
+      p.box(PAL.timber_dark, [sx * (W / 2 - 0.12), 0.28, tie / 2 + 0.02], [0.11, 0.09, tie], { jit: 0.05 });
     }
-    p.box(PAL.timber_dark, [0, 0.28, WALL], [W - 0.06, 0.09, 0.08], { jit: 0.05 });
+    p.box(PAL.timber_dark, [0, 0.28, tie], [W - 0.06, 0.09, 0.08], { jit: 0.05 });
     if (R) p.box(PAL.timber_dark, [0, 0.28, WALL + R / 2 - 0.02], [0.07, 0.07, R - 0.04], { jit: 0.05 });
     // lamps on iron arms off the back wall, so their light pools on the boards behind the work
     for (const x of lamps) {
@@ -260,8 +260,8 @@ export default function build() {
     const p = piece('float', 32);
     p.deck(-1.3, 1.3, -0.24, 0.24, 0.14, { plank: 0.17 });
     for (const x of [-1.05, -0.38, 0.34, 1.02]) {
-      p.cyl(PAL.rust_dark, [x, 0, 0.02], 0.12, 0.12, 0.5, { seg: 8, rot: [PI / 2, 0, 0], jit: 0.08 });
-      p.cyl(PAL.iron, [x, -0.16, 0.02], 0.128, 0.128, 0.03, { seg: 8, rot: [PI / 2, 0, 0], jit: 0.02 });
+      p.cyl(PAL.rust_dark, [x, 0, 0.02], 0.12, 0.12, 0.5, { seg: 6, rot: [PI / 2, 0, 0], jit: 0.08 });
+      p.cyl(PAL.iron, [x, -0.16, 0.02], 0.128, 0.128, 0.03, { seg: 6, rot: [PI / 2, 0, 0], jit: 0.02 });
     }
     for (const [x, h] of [
       [-1.26, 0.22],
@@ -294,14 +294,14 @@ export default function build() {
       p.box(PAL.trim, [sx * (W / 2 - 0.06), -D / 2, WALL / 2 + 0.02], [0.1, 0.1, WALL], { jit: 0.04 });
       p.lantern([sx * (W / 2 - 0.16), -D / 2 - 0.08, WALL * 0.85], 0.12);
     }
-    interior(p, { W, D, WALL, R, lamps: [-0.45, 0.5] });
+    interior(p, { W, D, WALL, R, tie: WALL + 0.26, lamps: [-0.45, 0.5] });
     // a half-built hull on the slip, well back under the roof and turned so the bow comes round to the
     // bay: keel and curved stem, raised frames, planking begun from the stern, shores and a ladder
-    const yaw = 0.56;
+    const yaw = 0.3;
     const [dx, dy] = [Math.cos(yaw), -Math.sin(yaw)];
     // (u along the keel toward the bow, v out to the near side, z up)
-    const at = (u, v, z) => [dx * u * 1.22 + dy * v * 1.22, dy * u * 1.22 - dx * v * 1.22 + 0.02, z];
-    const beam = (from, to, w, h, color = RIB, jit = 0.05) => {
+    const at = (u, v, z) => [(dx * u + dy * v) * 1.13 - 0.02, (dy * u - dx * v) * 1.13 + 0.02, z];
+    const beam = (from, to, w, h, color = KEEL, jit = 0.04) => {
       const [a, b] = [at(...from), at(...to)];
       const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
       p.box(color, mid(a, b), [dist(a, b) + 0.03, w, h], {
@@ -312,52 +312,70 @@ export default function build() {
     const along = (pts, w, h, color) => {
       for (let i = 0; i < pts.length - 1; i++) beam(pts[i], pts[i + 1], w, h, color);
     };
-    // station: u, half beam, top of the frame, whether the near-side frame still stands bare
-    const stations = [
-      [-0.66, 0.2, 0.62, false],
-      [-0.36, 0.3, 0.64, false],
-      [-0.06, 0.33, 0.66, false],
-      [0.24, 0.3, 0.7, true],
-      [0.5, 0.18, 0.76, true],
-    ];
-    // the far frames stand up behind the planking; on the near side only the unplanked bow ones show
-    for (const [u, b, top, bare] of stations) {
-      beam([u, -b, 0.43], [u, -b * 1.04, top], 0.055, 0.06);
-      if (bare) beam([u, b, 0.43], [u, b * 1.04, top], 0.055, 0.06);
+    // an even row of frames standing open above the planking, curving away from amidships
+    for (const [u, b, top] of [
+      [-0.52, 0.27, 0.98],
+      [-0.3, 0.31, 0.95],
+      [-0.08, 0.32, 0.93],
+      [0.14, 0.31, 0.95],
+      [0.36, 0.26, 1.0],
+      [0.57, 0.16, 1.08],
+    ]) {
+      const bow = (t) => (u + 0.04) * 0.3 * t * t;
+      along(
+        [0, 0.55, 1].map((t) => [u + bow(t), b * (1 + 0.1 * Math.sin(t * 2.4)), 0.43 + (top - 0.43) * t]),
+        0.065,
+        0.07,
+        KEEL,
+      );
     }
-    // keel, curved stem and sternpost
+    // keel, a tall curved stem and a raked sternpost
     along(
       [
-        [-0.72, 0, 0.235],
-        [0.55, 0, 0.235],
-        [0.74, 0, 0.4],
-        [0.8, 0, 0.72],
-        [0.76, 0, 0.98],
+        [-0.74, 0, 0.23],
+        [0.56, 0, 0.23],
+        [0.75, 0, 0.36],
+        [0.85, 0, 0.6],
+        [0.87, 0, 0.9],
+        [0.83, 0, 1.18],
+        [0.74, 0, 1.38],
       ],
-      0.08,
       0.09,
+      0.1,
+      KEEL,
     );
-    beam([-0.72, 0, 0.24], [-0.74, 0, 0.7], 0.08, 0.08);
-    for (const z of [0.35, 0.5]) beam([-0.71, -0.2, z], [-0.71, 0.2, z], 0.035, 0.09, PLANKS[0], 0.14); // transom
-    beam([-0.72, 0.2, 0.3], [-0.72, 0.21, 0.62], 0.05, 0.05); // quarter post
-    // new timber, paler than the tarred frames: two strakes run the whole way to the stem, the third
-    // has only reached amidships
-    const [aft, , waist, , bow] = stations;
-    for (const [out, z, end, color] of [
-      [0.8, 0.3, 0.67, BOARD],
-      [1, 0.405, 0.74, NEW_PLANK],
-    ])
-      along([...[aft, waist, bow].map(([u, b]) => [u, b * out, z]), [end, 0, z + 0.04]], 0.04, 0.105, color);
-    beam([aft[0], aft[1] * 1.04, 0.505], [waist[0], waist[1] * 1.04, 0.505], 0.04, 0.1, BOARD);
-    // the far sheer ties the frame heads to the stem, so the whole hull has one curved outline
     along(
-      [...[aft, waist, bow].map(([u, b, top]) => [u, -b * 1.04, top]), [0.77, 0, 0.93]],
-      0.05,
-      0.06,
-      PAL.trim,
+      [
+        [-0.74, 0, 0.23],
+        [-0.8, 0, 0.55],
+        [-0.79, 0, 0.92],
+      ],
+      0.09,
+      0.09,
+      KEEL,
     );
+    // planking stays low and dark; its wale sweeps up to the stem and the stern
+    const sheer = [
+      [-0.78, 0.2, 0.55],
+      [-0.46, 0.29, 0.47],
+      [-0.08, 0.33, 0.44],
+      [0.34, 0.28, 0.47],
+      [0.66, 0.14, 0.57],
+      [0.84, 0, 0.66],
+    ];
+    for (const [out, drop, color] of [
+      [0.92, 0.11, HULL_LOW],
+      [1.04, 0, KEEL],
+    ])
+      along(
+        sheer.map(([u, b, z]) => [u, b * out, z - drop]),
+        0.04,
+        out > 1 ? 0.06 : 0.19,
+        color,
+      );
+    beam([-0.77, -0.2, 0.39], [-0.77, 0.2, 0.39], 0.04, 0.24, HULL_LOW); // transom
     for (const u of [-0.45, 0.35]) beam([u, -0.11, 0.13], [u, 0.11, 0.13], 0.15, 0.17, PAL.timber_dark); // blocks
-    for (const u of [-0.36, 0.24]) beam([u, 0.48, 0.06], [u, 0.31, 0.42], 0.045, 0.045, PAL.timber); // shores
+    for (const u of [-0.3, 0.36]) beam([u, 0.52, 0.06], [u, 0.31, 0.42], 0.045, 0.045, PAL.timber); // shores
   }
 
   // --- Derrick crane with a net basket ----------------------------------------------------------
