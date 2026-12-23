@@ -47,6 +47,7 @@ const scored = (strip: StripItem[]): JobFit => ({
     createdAt: '2026-12-10T00:00:00.000Z',
   },
   strip,
+  brief: null,
 });
 
 const STRIP = [
@@ -129,7 +130,7 @@ describe('the strip on the job sheet', () => {
     expect(within(group).getByRole('button', { name: 'B: stretch' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
-    expect(screen.getByText(/A stretch: only lab or in-progress work backs it/)).toBeTruthy();
+    expect(screen.getByText(/A stretch: only lab or unfinished work backs it/)).toBeTruthy();
   });
 
   it('says why a posting was filtered, with no match number', async () => {
@@ -150,6 +151,7 @@ describe('the strip on the job sheet', () => {
           createdAt: '2026-12-10T00:00:00.000Z',
         },
         strip: [],
+        brief: null,
       }),
     });
     expect(await screen.findByText('Filtered out')).toBeTruthy();
@@ -174,6 +176,7 @@ describe('the strip on the job sheet', () => {
         createdAt: '2026-12-10T00:00:00.000Z',
       },
       strip: [],
+      brief: null,
     };
     const through: JobFit = { ...scored([item('Kubernetes', 'covered')]), overriddenRule: 'dealbreakers' };
     let state = dropped;
@@ -216,6 +219,7 @@ describe('the strip on the job sheet', () => {
           createdAt: '2026-12-10T00:00:00.000Z',
         },
         strip: [],
+        brief: null,
       }),
     });
     fireEvent.click(await screen.findByRole('button', { name: 'The filter was wrong' }));

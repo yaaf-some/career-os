@@ -213,6 +213,8 @@ dialog { padding: 0; }
   animation: grow 420ms var(--spring) backwards; animation-delay: calc(var(--n) * 45ms);
 }
 .app .strip [data-s="stretch"] .b { height: 55%; background: var(--accent-tint); box-shadow: inset 0 0 0 2px var(--accent-text); }
+.app .strip [data-s="close"] .b { height: 30%; background: transparent; box-shadow: inset 0 0 0 2px var(--accent-text); }
+.app .strip [data-s="close"][aria-pressed="true"] .b { box-shadow: inset 0 0 0 2px var(--accent-text), 0 8px 0 -2px var(--ink); }
 .app .strip [data-s="missing"] .b {
   background: transparent; box-shadow: inset 0 0 0 2px var(--soft);
   background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--wash) 6px 12px);
