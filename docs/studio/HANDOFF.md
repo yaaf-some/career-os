@@ -52,7 +52,8 @@ All on 2026-12-23:
   pinned notes for the job report, tags for the logbook, a pinned chart, a loading scrap. "This is
   the look we went with."
 - Sailing buttons: "Iron and brass" (`iron.css`), not the tags in the B sheet. Then: they were all
-  too big for an iPhone, Cast here most. They are now 46px and Cast 52px in the mock-up.
+  too big for an iPhone, Cast here most. They are now 46px and Cast 52px, in the mock-up and in
+  the game (#720).
 - The job page had lost the in-world feel. Build it from design B; the Wheelhouse hub and the Broken
   Coast map are still part of the plan and not started.
 
@@ -64,15 +65,16 @@ All on 2026-12-23:
 | Camera stays out of rock | #707, `claude/waterline-camera` | Draft. Checks pass. Measured by simulation, not looked at in a browser. Needs filming on the Mac and the owner's look |
 | Black frame on canvas resize | #708, `claude/frame-blink` | Draft until filmed in Safari on the Mac |
 | Job report as design B, with fit, gap and letter angle (S4-01, S9-13) | #700 | Merged and live (release run passed its health and Access checks). Not yet looked at on the owner's iPhone |
-| Notes and menu designs (S9-10, S9-11) | #709 | Merged. In the game: the job report (#700) and the logbook with its letter page (#722). Chart, catch card and loading still have the old look; sailing buttons are #720 |
+| Notes and menu designs (S9-10, S9-11) | #709 | Merged. In the game: the job report (#700), the logbook with its letter page (#722) and the sailing buttons (#720). Chart, catch card and loading still have the old look |
 | Logbook and letter page as design B (S9-14) | #722 | Merged. Checked in Mac WebKit and CI; empty logbook and a filled letter form not pictured (demo mode has no templates). Not yet looked at on the owner's iPhone |
-| Wheelhouse room (S9-18, S9-19, S9-21 preview) | #721, paintings in #718 | Owner picked A, Lantern shift, and asked for it live. It is the standalone `apps/wheelhouse` page (a Claude artifact, republished by hand, not by the release). Catch handling and the in-game hub remain to build. #718 (source paintings) is still a draft |
+| Iron and brass buttons at sea (S9-15, buttons only) | #720 | Merged. Jobs top left, Chart top right, Logbook with its count bottom left, Cast here bottom right only beside a float. Pictured at 390, 1440 and 1920 with demo data, printed by CI. Not yet looked at on the owner's iPhone |
+| Wheelhouse room (S9-18, S9-19, S9-21 preview) | #721, paintings in #718 | Owner picked A, Lantern shift, and asked for it live. It is the standalone `apps/wheelhouse` page (a private Claude artifact, republished by hand, not by the release; updated with this room on 2026-12-23, and its job board still shows the 20 December report). Catch handling and the in-game hub remain to build. #718 (source paintings) is still a draft |
 | Phone speed test (S9-02) | `?measure` on the app | In place. Not yet run on a real iPhone or looked at by eye: S9-04 (Mac) and S9-05 (owner) |
 
 ## Queue, one at a time
 
-1. **The rest of design B in the game.** S9-12 (shared paper and headings), S9-15 (chart; the smaller
-   iron and brass buttons are #720), S9-16 (loading). Reuse `apps/web/src/app/world/scraps.css`,
+1. **The rest of design B in the game.** S9-12 (shared paper and headings), the rest of S9-15 (the chart),
+   S9-16 (loading). Reuse `apps/web/src/app/world/scraps.css`,
    `logbook.css` and `world/art/`.
 
 S9-02 is done.
