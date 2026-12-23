@@ -488,15 +488,15 @@ export async function startHarbour(canvas, opts = {}) {
         uniform vec2 spill;
         float pool(vec2 p){p/=245.0; float f=max(0.0,1.0-dot(p,p));return f*f;}
         void main(){
-          float shade=smoothstep(0.24,1.52,dot(screen*screen,vec2(0.66,1.08)))*0.26*(1.0-day*0.5);
+          float shade=smoothstep(0.28,1.25,dot(screen*screen,vec2(0.78,1.08)))*0.52*(1.0-day*0.5);
           float glow=pool(room-vec2(490,292))+pool(room-vec2(1445,432));
           float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(0.06711,0.00584))+abs(grain)))*step(0.0,grain);
           // NDC spans two units. Add the spill before the vignette attenuates it.
           float side=step(0.0,screen.x);
-          float light=mix(spill.x,spill.y,side)*pow(smoothstep(0.88,1.0,abs(screen.x)),2.2);
+          float light=mix(spill.x,spill.y,side)*pow(smoothstep(0.92,1.0,abs(screen.x)),2.6);
           light*=1.0-smoothstep(0.18,1.12,abs(screen.y));
           vec3 tint=mix(vec3(1.0,0.73,0.42),vec3(1.0,0.63,0.27),side);
-          vec3 rgb=0.045*light*tint*(1.0-shade)+glow*vec3(0.048,0.024,0.008);
+          vec3 rgb=0.015*light*tint*(1.0-shade)+glow*vec3(0.048,0.024,0.008);
           gl_FragColor=vec4(rgb+noise*0.009,shade+step(0.0,grain)*0.009);
         }`,
       }),
@@ -582,7 +582,7 @@ export async function startHarbour(canvas, opts = {}) {
         const previous = pulseLevels.get(kind) ?? weight;
         const level = reduced ? weight : weight + (previous - weight) * Math.exp(-6 * dt);
         pulseLevels.set(kind, level);
-        if (level > 0.005) shine(x, y, radius, radius * 0.82, level * (0.06 + 0.16 * pulse));
+        if (level > 0.005) shine(x, y, radius, radius * 0.82, level * (0.01 + 0.02 * pulse));
       }
     }
     for (let i = count; i < cueGlows.length; i++) cueGlows[i].visible = false;
