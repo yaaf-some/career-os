@@ -5,7 +5,7 @@
 The owner-approved concept books and private Field Notes govern visual decisions. The [art guide](art-style.md) is supporting reference; the [roadmap](waterline-roadmap.md) governs work order. The active release gate is one short Bellwatch voyage, not a redesign of the whole bay.
 
 - WaterLine is a surface-only 3D voyage linking the Boat, Bellwatch, Millhaven and Open water. Rocks frame Bellwatch rather than support it; the eventual town is on pilings with connected bridges. Use current assets in the first playable slice.
-- Fishing is optional. Physical floats, dock lights and cabin cues belong to the scene rather than an always-on layer of graphics. Maintain accessible controls and fallback. On a fictional fixture prove cast, miss/retry, catch, Wet Note, same role in Logbook, and return. Preserve a direct Jobs entry without requiring a cast, including when the renderer fails.
+- Fishing is optional. Physical floats, dock lights and cabin cues belong to the scene rather than an always-on layer of graphics. Maintain accessible controls and fallback. On a fictional fixture prove cast, miss/retry, catch, Wet Note, same role in Logbook, and return. Preserve a Jobs entry two taps away (Menu, then Inventory) without requiring a cast, including when the renderer fails.
 - In-world entry, clean editor. A role may have compact notes on fit, strengths, a gap and a draft angle only where the posting and approved evidence support them. Stage 1 uses fiction only, and cannot mutate eligibility, applications or real documents. Evidence precedes claims; a person decides what to keep or send; nothing is auto-applied.
 - The first acceptance run is on physical iPhone Safari, with exact build and renderer. A test build and passing emulation are not sign-off.
 

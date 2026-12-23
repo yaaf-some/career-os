@@ -175,8 +175,9 @@ current speed is fine. The look and feel of the boat can be changed. 3. Yes"
 
 What those words change:
 
-- **Playing comes first.** In the finished game you sail home to open a catch. "Jobs one
-  tap away" stays the rule until S9-34 merges; after it, a plain jobs list remains as
+- **Playing comes first.** In the finished game you sail home to open a catch. Since
+  December 23, 2026 the rule is "Jobs two taps away": the owner asked for one Menu button
+  holding the logbook, chart and inventory. After S9-34, a plain jobs list remains as
   the safety net when 3D can't load and for VoiceOver.
 - **The notes and menus are open again.** Field Notes stays the source of mood, not the
   final design. The new design is the owner's pick in S9-11.

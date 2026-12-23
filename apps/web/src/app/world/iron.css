@@ -1,5 +1,5 @@
 /* The buttons at sea: iron plates in a tarnished brass rim (design B, docs/design/notes-menus/iron.css).
-   Lamp amber stays on "Cast here" only. */
+   Lamp amber stays on the action button only. */
 @font-face { font-family: HelmStamp; font-weight: 500; src: url("./art/oswald-latin-500-normal.woff2") format("woff2"); font-display: swap; }
 
 .app .wl .wl-hud button.iron {
@@ -41,20 +41,25 @@
 }
 .app .wl .wl-hud button.iron::before { left: 4px; }
 .app .wl .wl-hud button.iron::after { right: 4px; }
+/* The action button: a brass boss with a hook, in reach of the right thumb. */
 .app .wl .wl-hud button.iron.h-cast {
-  min-height: 52px;
-  padding: 2px 22px;
-  font-size: 1.0625rem;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  font-size: 0.875rem;
+  line-height: 1.1;
   color: #170f04;
   text-shadow: 0 1px 0 #ffd98a80;
-  background: var(--stain), radial-gradient(60% 45% at 8% 100%, #3a1f07b3, transparent),
-    radial-gradient(45% 55% at 100% 0, #3a1f0799, transparent),
-    radial-gradient(90% 120% at 50% 40%, #e3a94c, #bd7f28 55%, #7d4d14) padding-box,
-    linear-gradient(155deg, #d0ad6a, #5d4a28 30%, #8c7040 62%, #2f2718) border-box;
-  background-color: #a36d21;
-  background-origin: border-box;
-  box-shadow: inset 0 0 0 1px #3a2406, inset 0 0 12px #3a1f07b3, 0 3px 0 #07080a, 0 0 14px #d8902e59, 0 7px 9px #000c;
+  background: url("./art/brass.webp") center / 100% 100% no-repeat;
+  box-shadow: 0 4px 0 #07080a, 0 0 16px #d8902e73, 0 8px 12px #000c;
 }
+.app .wl .wl-hud button.iron.h-cast::before, .app .wl .wl-hud button.iron.h-cast::after { content: none; }
+.app .wl .h-cast svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .app .wl .wl-hud button.iron:active {
   translate: 0 4px;
   filter: brightness(0.82);
@@ -62,19 +67,7 @@
 }
 .app .wl .wl-hud button.iron:focus-visible { outline-offset: 4px; }
 
-/* Jobs top left, Chart top right. */
-.app .wl .wl-tools {
-  position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 12px);
-  left: max(12px, env(safe-area-inset-left, 0px));
-  right: max(12px, env(safe-area-inset-right, 0px));
-  display: flex;
-  justify-content: space-between;
-  z-index: 4;
-}
-.app .wl .wl-tools .w-corner { margin-left: auto; }
-
-/* Logbook bottom left, "Cast here" bottom right; above the harbour bar when docked. */
+/* Menu bottom left, the action button bottom right; above the harbour bar when docked. */
 .app .wl .wl-helm {
   position: absolute;
   left: max(12px, env(safe-area-inset-left, 0px));

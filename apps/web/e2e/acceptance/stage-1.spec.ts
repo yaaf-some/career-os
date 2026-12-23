@@ -29,15 +29,17 @@ test.describe('Stage 1 gate', () => {
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
   });
 
-  test('Jobs is one tap away without a cast and reaches a job page', async ({ page }) => {
+  // Jobs moved behind the Menu button, as the owner asked on December 23, 2026: two taps, not one.
+  test('Jobs is two taps away without a cast and reaches a job page', async ({ page }) => {
     await page.goto('/');
-    const jobs = page.getByRole('button', { name: 'Jobs', exact: true });
-    await expect(jobs).toBeVisible({ timeout: 20_000 });
-    await jobs.press('Enter');
-    const dialog = page.getByRole('dialog', { name: 'Jobs' });
+    const menu = page.getByRole('button', { name: 'Menu', exact: true });
+    await expect(menu).toBeVisible({ timeout: 20_000 });
+    await menu.press('Enter');
+    await page.getByRole('button', { name: /^Inventory/ }).press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Inventory' });
     await dialog.locator('.w-page-line').first().press('Enter');
-    await dialog.getByRole('button', { name: 'Back to Jobs' }).click();
-    await dialog.getByRole('button', { name: 'Close Jobs' }).click();
+    await dialog.getByRole('button', { name: 'Back to the inventory' }).click();
+    await dialog.getByRole('button', { name: 'Close the inventory' }).click();
     await expect(dialog).toBeHidden();
   });
 

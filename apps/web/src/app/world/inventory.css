@@ -1,0 +1,117 @@
+/* The inventory: notes stowed in the compartments of a tarred crate, one shelf for each rank. */
+.app .wl .w-note-veil.w-inventory-veil { background: rgb(5 9 10 / 0.93); }
+.app .wl .w-page.w-inventory {
+  width: min(100%, 56rem);
+  height: 100%;
+  max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: max(12px, env(safe-area-inset-top)) 10px max(32px, env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #e7dfc8;
+  font: 400 1.0625rem/1.5 ScrapType, "Courier New", monospace;
+}
+.app .wl .w-inventory > .w-page-back {
+  min-height: 44px;
+  margin: 0 0 4px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #e7dfc8;
+  font: 600 1.625rem/1 ScrapPencil, cursive;
+  cursor: pointer;
+}
+.app .wl .w-inventory > .w-page-back::before { content: "‹\00a0" / ""; }
+.app .wl .w-inventory > .w-page-title { margin: 0 4px 12px; font: 700 1.5rem/1.2 ScrapType, "Courier New", monospace; color: #e7dfc8; }
+
+/* Dark oiled planks with an iron edge. */
+.app .wl .w-crate {
+  --wood: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006 .14' numOctaves='5' seed='9'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .24 0 0 0 0 .13 2.4 0 0 0 -.95'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  margin: 0 0 16px;
+  padding: 10px 8px 12px;
+  border: 3px solid #2b2418;
+  border-radius: 6px;
+  background: var(--wood), repeating-linear-gradient(180deg, transparent 0 62px, #000a 62px 64px), #221a11;
+  box-shadow: inset 0 0 0 1px #8c704066, inset 0 0 28px #000c, 0 8px 14px #000a;
+}
+.app .wl .w-crate-empty { padding: 22px 16px; text-align: center; }
+.app .wl .w-shelf {
+  display: inline-block;
+  margin: 0 0 10px;
+  padding: 2px 14px;
+  border: 2px solid #8c7040;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #2c3133, #15181a);
+  color: #dcc592;
+  font: 500 1rem/1.4 HelmStamp, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.app .wl .w-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* One compartment of the crate, with its note lying in it. */
+.app .wl .w-slots li { display: flex; min-width: 0; padding: 6px; border-radius: 4px; background: #0b0806b3; box-shadow: inset 0 3px 8px #000, 0 1px 0 #ffe9b01a; }
+.app .wl .w-slots li:nth-child(odd) .w-item { rotate: -0.9deg; }
+.app .wl .w-slots li:nth-child(even) .w-item { rotate: 0.8deg; }
+.app .wl .w-inventory .w-item {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 156px;
+  padding: 14px 10px 14px;
+  border: 0;
+  background: none;
+  color: #1c1c18;
+  text-align: left;
+  font: 400 1rem/1.25 ScrapType, "Courier New", monospace;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+/* The paper is on its own layer, so the words stay crisp. */
+.app .wl .w-inventory .w-item::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 12px solid transparent;
+  border-image: url("./art/slip.webp") 44 fill / 16px stretch;
+  filter: brightness(0.86) saturate(0.7);
+}
+.app .wl .w-inventory .w-item[data-rank="1"] { padding: 30px 8px 14px 18px; }
+.app .wl .w-inventory .w-item[data-rank="1"]::before { border-image: url("./art/note-carbon.webp") 80 30 36 44 fill / 26px 8px 10px 14px stretch; }
+.app .wl .w-inventory .w-item[data-rank="2"] { padding: 34px 12px 16px; }
+.app .wl .w-inventory .w-item[data-rank="2"]::before { border-image: url("./art/note-notice.webp") 76 36 36 36 fill / 30px 14px 14px stretch; }
+/* The best finds carry a brass seal. */
+.app .wl .w-inventory .w-item[data-rank="2"]::after {
+  content: "";
+  position: absolute;
+  right: -7px;
+  bottom: -9px;
+  width: 38px;
+  height: 38px;
+  background: url("./art/brass.webp") center / contain no-repeat;
+  filter: drop-shadow(0 3px 4px #000a);
+}
+.app .wl .w-inventory .w-item .w-page-role {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  font-weight: 700;
+}
+.app .wl .w-inventory .w-item .w-page-org { display: block; color: #35322a; }
+.app .wl .w-inventory .w-item:active { translate: 0 2px; }
+.app .wl .w-inventory .w-item:focus-visible { outline: 3px solid #ffd27a; outline-offset: 1px; }

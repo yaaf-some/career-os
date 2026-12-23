@@ -67,6 +67,12 @@ async function fps(page: Page) {
   return Number(/(\d+) fps/.exec(text)?.[1] ?? Number.NaN);
 }
 
+/** The logbook, chart and inventory sit behind the Menu button on the sea. */
+async function fromMenu(page: Page, name: RegExp | string) {
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name }).click();
+}
+
 test('?measure runs every switch on one tap and offers p50 and p95 for each to copy', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/?measure=quick');
@@ -150,43 +156,43 @@ test.describe('The Boat', () => {
     expect(await axeViolations(page)).toEqual([]);
   });
 
-  test('records sightings on a quiet voyage and leaves Jobs one tap away', async ({ page }) => {
+  test('records sightings on a quiet voyage and leaves the inventory two taps away', async ({ page }) => {
     await page.goto('/');
     if (!(await settle(page))) return;
-    const chart = page.getByRole('button', { name: 'Open your chart' });
-    await chart.click();
+    const chart = () => fromMenu(page, 'Open your chart');
+    await chart();
     await page.getByRole('button', { name: 'Dusk', exact: true }).click();
     await page.getByRole('button', { name: 'Sail to the shoal' }).click();
-    await chart.click();
+    await chart();
     await expect(page.locator('.wl-sightings')).toContainText('✓ Seen · Silver shoal');
     await expect(page.locator('.wl-sightings')).toContainText('✓ Seen · Gilded fish');
     await page.getByRole('button', { name: 'Watch the trench' }).click();
-    await chart.click();
+    await chart();
     await expect(page.locator('.wl-sightings')).toContainText('✓ Seen · Leviathan');
     await page.getByRole('button', { name: 'Sail south' }).click();
-    await chart.click();
+    await chart();
     await expect(page.locator('.wl-sightings')).toContainText('✓ Seen · South breakers');
     await page.getByRole('button', { name: 'Close the chart' }).click();
-    await page.getByRole('button', { name: 'Jobs', exact: true }).click();
-    await expect(page.getByRole('dialog', { name: 'Jobs' })).toBeVisible();
+    await fromMenu(page, /^Inventory/);
+    await expect(page.getByRole('dialog', { name: 'Inventory' })).toBeVisible();
   });
 
-  test('Pulse reveals town names without gating fishing or Jobs', async ({ page }) => {
+  test('Pulse reveals town names without gating fishing or the menu', async ({ page }) => {
     await page.goto('/');
     await settle(page);
     const pulse = page.getByRole('button', { name: 'Pulse the bay' });
     const label = page.locator('.wl-harbour-tag span').first();
     await expect(label).toHaveCSS('opacity', '0');
-    await expect(page.locator('.wl-jobs')).toBeVisible();
+    await expect(page.locator('.h-menu')).toBeVisible();
     await expect(page.locator('.wl-fish-spot .wl-spot-cue').first()).toBeVisible();
     await expect(page.locator('.wl-fish-spot .wl-spot-cue').first()).toHaveCSS('animation-name', 'none');
-    await page.getByRole('button', { name: 'Open your chart' }).click();
+    await fromMenu(page, 'Open your chart');
     await pulse.click();
     await expect(page.locator('.wl-hud')).toHaveAttribute('data-bearings', 'true');
     await expect(label).toHaveCSS('opacity', '1');
     await expect(page.locator('.w-head, .wl-a2hs, .wl-pulse-btn')).toHaveCount(0);
     expect(await axeViolations(page)).toEqual([]);
-    await page.getByRole('button', { name: 'Open your chart' }).click();
+    await fromMenu(page, 'Open your chart');
     await pulse.click();
     await expect(label).toHaveCSS('opacity', '0');
   });
@@ -254,20 +260,21 @@ test.describe('The Boat', () => {
     await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: SAIL_MS });
   });
 
-  test('Jobs opens the Logbook by keyboard without a cast', async ({ page }) => {
+  test('the inventory opens by keyboard without a cast', async ({ page }) => {
     await page.goto('/');
-    const jobs = page.getByRole('button', { name: 'Jobs', exact: true });
-    await expect(jobs).toBeVisible({ timeout: 20_000 });
-    await expect(jobs).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await jobs.press('Enter');
-    const dialog = page.getByRole('dialog', { name: 'Jobs' });
+    const menu = page.getByRole('button', { name: 'Menu', exact: true });
+    await expect(menu).toBeVisible({ timeout: 20_000 });
+    await expect(menu).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await menu.press('Enter');
+    await page.getByRole('button', { name: /^Inventory/ }).press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Inventory' });
     await dialog.locator('.w-page-line').first().press('Enter');
-    await dialog.getByRole('button', { name: 'Back to Jobs' }).click();
-    await dialog.getByRole('button', { name: 'Close Jobs' }).click();
+    await dialog.getByRole('button', { name: 'Back to the inventory' }).click();
+    await dialog.getByRole('button', { name: 'Close the inventory' }).click();
     await expect(dialog).toBeHidden();
   });
 
-  test('Jobs is one tap away when the renderer fails to start', async ({ page }) => {
+  test('the inventory is two taps away when the renderer fails to start', async ({ page }) => {
     // The browser claims a GPU but hands out no context, so the scene starts to boot and fails.
     await page.addInitScript(() => {
       if (!('gpu' in navigator)) {
@@ -287,10 +294,10 @@ test.describe('The Boat', () => {
     await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'fallback');
     await expect(page.locator('.wl-stats')).toContainText('still picture');
 
-    await page.getByRole('button', { name: 'Jobs', exact: true }).click();
-    const jobs = page.getByRole('dialog', { name: 'Jobs' });
+    await fromMenu(page, /^Inventory/);
+    const jobs = page.getByRole('dialog', { name: 'Inventory' });
     await jobs.locator('.w-page-line').first().click();
-    await expect(jobs.getByRole('button', { name: 'Back to Jobs' })).toBeVisible();
+    await expect(jobs.getByRole('button', { name: 'Back to the inventory' })).toBeVisible();
   });
 
   test('fishing spots carry zero job cards on the water and cast into the wet note, which turns straight into the logbook job page', async ({
@@ -363,7 +370,7 @@ test.describe('The Boat', () => {
     await settle(page);
 
     await expect(page.locator('.app')).toHaveAttribute('data-accent', 'amber');
-    await page.getByRole('button', { name: 'Open your chart' }).click();
+    await fromMenu(page, 'Open your chart');
     const chart = page.getByRole('dialog', { name: 'Your chart' });
     await expect(chart.getByRole('button', { name: 'Amber' })).toHaveAttribute('aria-pressed', 'true');
     await expect(chart.getByRole('button', { name: 'Add a job you found' })).toBeVisible();
@@ -445,7 +452,7 @@ test.describe('The Boat', () => {
     await expect(inspector).toBeVisible();
     await inspector.getByRole('button', { name: 'Pulse Bay' }).click();
     await inspector.getByRole('button', { name: 'Hide diagnostics' }).click();
-    await page.getByRole('button', { name: 'Open your chart' }).click();
+    await fromMenu(page, 'Open your chart');
     await page.getByRole('button', { name: 'Pulse the bay' }).click();
   });
 });
@@ -494,7 +501,7 @@ test.describe('The Boat with motion allowed', () => {
     // The sail to the spot is paced by frames, and only the page's controls are read from here on.
     await stopPainting(page);
 
-    await page.getByRole('button', { name: 'Open your chart' }).click();
+    await fromMenu(page, 'Open your chart');
     const assist = page.getByRole('button', { name: /Auto-cast near fishing spots/ });
     await expect(assist).toHaveAttribute('aria-pressed', 'false');
     await assist.click();
@@ -508,7 +515,7 @@ test.describe('The Boat with motion allowed', () => {
     await expect(page.locator('.wl-ring-veil')).toBeHidden();
   });
 
-  test('Jobs is one tap away during a cast', async ({ page }) => {
+  test('the inventory is one tap away during a cast', async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto('/');
     await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: SCENE_MS });
@@ -520,11 +527,11 @@ test.describe('The Boat with motion allowed', () => {
     const ring = page.getByRole('dialog', { name: 'Fishing line' });
     await expect(ring).toBeVisible({ timeout: SAIL_MS });
 
-    await ring.getByRole('button', { name: 'Jobs', exact: true }).click();
-    const jobs = page.getByRole('dialog', { name: 'Jobs' });
+    await ring.getByRole('button', { name: 'Inventory', exact: true }).click();
+    const jobs = page.getByRole('dialog', { name: 'Inventory' });
     await expect(jobs.locator('.w-page-line').first()).toBeVisible();
     await expect(ring).toBeHidden();
-    await jobs.getByRole('button', { name: 'Close Jobs' }).click();
+    await jobs.getByRole('button', { name: 'Close the inventory' }).click();
     await expect(jobs).toBeHidden();
     await expect(ring).toBeHidden();
   });
@@ -740,7 +747,7 @@ test.describe('The Boat with motion allowed', () => {
   });
 });
 
-test('the helm carries Jobs, Chart and Logbook, and "Cast here" beside a float', async ({ page }) => {
+test('the helm carries Menu, and the action button beside a float', async ({ page }) => {
   test.setTimeout(120_000);
   // Sailing to a float and casting from the boat both need motion.
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -749,10 +756,17 @@ test('the helm carries Jobs, Chart and Logbook, and "Cast here" beside a float',
   expect(await settle(page), 'the boat has to sail to a float').toBe(true);
   // The sail to the float is paced by frames, and only the page's controls are read from here on.
   await stopPainting(page);
-  await expect(page.getByRole('button', { name: 'Jobs', exact: true })).toHaveText('Jobs');
-  await expect(page.getByRole('button', { name: 'Open your chart' })).toHaveText('Chart');
-  await expect(page.getByRole('button', { name: /^Logbook/ })).toBeVisible();
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  await expect(menu).toHaveText('Menu');
   expect(await smallTargets(page)).toEqual([]);
+  await menu.click();
+  const tags = page.getByRole('dialog', { name: 'Menu' });
+  await expect(tags.getByRole('button', { name: /^Logbook/ })).toBeVisible();
+  await expect(tags.getByRole('button', { name: 'Open your chart' })).toBeVisible();
+  await expect(tags.getByRole('button', { name: /^Inventory/ })).toBeVisible();
+  expect(await smallTargets(page)).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
+  await tags.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Cast at ripples with fish' }).first().press('Enter');
   const ring = page.getByRole('dialog', { name: 'Fishing line' });
   await expect(ring).toBeVisible({ timeout: SAIL_MS });
@@ -775,7 +789,7 @@ test('a chart selection made while models load survives the first rendered frame
   });
   try {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Open your chart' }).click();
+    await fromMenu(page, 'Open your chart');
     await page
       .getByRole('dialog', { name: 'Your chart' })
       .getByRole('button', { name: /^Bellwatch$/ })
@@ -796,7 +810,7 @@ test('Open water surfaces drifting & 28-day edge bottles without numbers and han
   await settle(page);
   await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: SAIL_MS });
 
-  await page.getByRole('button', { name: 'Open your chart' }).click();
+  await fromMenu(page, 'Open your chart');
   const chartDialog = page.getByRole('dialog', { name: 'Your chart' });
   await expect(chartDialog).toBeVisible();
   await chartDialog.getByRole('button', { name: /Open water/ }).click();
@@ -846,7 +860,7 @@ test('Bellwatch & Millhaven expose Lighthouse, Signal shed, Boathouse, and Harbo
   await settle(page);
   await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: SAIL_MS });
 
-  await page.getByRole('button', { name: 'Open your chart' }).click();
+  await fromMenu(page, 'Open your chart');
   const chartDialog = page.getByRole('dialog', { name: 'Your chart' });
   await chartDialog.getByRole('button', { name: /^Bellwatch$/ }).click();
 
@@ -880,7 +894,7 @@ test('Bellwatch & Millhaven expose Lighthouse, Signal shed, Boathouse, and Harbo
   await sigSheet.getByRole('button', { name: 'Back to Bellwatch' }).click();
   await expect(sigSheet).toBeHidden();
 
-  await page.getByRole('button', { name: 'Open your chart' }).click();
+  await fromMenu(page, 'Open your chart');
   const chart2 = page.getByRole('dialog', { name: 'Your chart' });
   await chart2.getByRole('button', { name: /^Millhaven$/ }).click();
 
@@ -922,7 +936,7 @@ test('Living solar light keeps contrast, touch targets, and overflow clean acros
   await page.goto('/');
   await settle(page);
 
-  await page.getByRole('button', { name: 'Open your chart' }).click();
+  await fromMenu(page, 'Open your chart');
   const chart = page.getByRole('dialog', { name: 'Your chart' });
 
   for (const [label, expected] of [
