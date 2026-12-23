@@ -1,0 +1,80 @@
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { expect, test } from '@playwright/test';
+
+// TEMPORARY: prints comparison pictures of the sea-button takes to the job log. Remove before merge.
+test('sea button takes are pictured in iPhone WebKit', async ({ browser }, testInfo) => {
+  if (testInfo.project.name !== 'iPhone 17 Pro') return;
+  const page0 = pathToFileURL(resolve(process.cwd(), '../../docs/design/notes-menus/b-sea.html')).href;
+  const takes = [
+    ['now', 'Now'],
+    ['iron', 'A · Iron and brass'],
+    ['planks', 'B · Wheelhouse planks'],
+    ['scraps', 'C · Torn scraps'],
+  ] as const;
+  const problems: string[] = [];
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    reducedMotion: 'reduce',
+  });
+  const phone = await context.newPage();
+  const data = (b: Buffer) => `data:image/png;base64,${b.toString('base64')}`;
+  const full: string[] = [];
+  const rows: string[] = [];
+  for (const [take, name] of takes) {
+    const near: string[] = [];
+    for (const down of [0, 1]) {
+      await phone.goto(`${page0}?take=${take}&down=${down}`);
+      await phone.evaluate(() => document.fonts.ready);
+      await phone.waitForTimeout(700);
+      problems.push(
+        ...(await phone.evaluate((tag) => {
+          const out: string[] = [];
+          const boxes = [...document.querySelectorAll('.hud button')].map(
+            (b) => [b.textContent ?? '', b.getBoundingClientRect()] as const,
+          );
+          for (const [i, [n, a]] of boxes.entries()) {
+            if (a.width < 44 || a.height < 44) out.push(`${tag} small target ${n}`);
+            if (a.left < 0 || a.right > innerWidth) out.push(`${tag} offscreen ${n}`);
+            for (const [m, b] of boxes.slice(i + 1))
+              if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+                out.push(`${tag} overlap ${n}/${m}`);
+          }
+          return out;
+        }, `${take} down=${down}`)),
+      );
+      if (!down)
+        full.push(
+          `<figure><img src="${data(await phone.screenshot())}"><figcaption>${name}</figcaption></figure>`,
+        );
+      const bottom = await phone.screenshot({ clip: { x: 0, y: 700, width: 390, height: 144 } });
+      const top = await phone.screenshot({ clip: { x: 0, y: 0, width: 390, height: 92 } });
+      near.push(
+        `<figure><img src="${data(top)}"><img src="${data(bottom)}"><figcaption>${name} · ${down ? 'pressed' : 'resting'}</figcaption></figure>`,
+      );
+    }
+    rows.push(`<div class="row">${near.join('')}</div>`);
+  }
+  const sheet = await context.newPage();
+  const save = async (name: string, width: number, body: string) => {
+    await sheet.setViewportSize({ width, height: 800 });
+    await sheet.setContent(
+      `<style>body{margin:0;padding:20px;background:#111;color:#eee;font:19px/1.4 system-ui,sans-serif}
+      .row{display:flex;gap:18px;margin-bottom:18px}figure{margin:0;width:390px}img{width:390px;display:block}figcaption{margin-top:8px}</style>${body}`,
+    );
+    await sheet.waitForTimeout(400);
+    const jpg = await sheet.screenshot({
+      type: 'jpeg',
+      quality: 82,
+      fullPage: true,
+      scale: width > 1000 ? 'css' : 'device',
+    });
+    console.log(`WL_B64_BEGIN ${name}\n${jpg.toString('base64')}\nWL_B64_END ${name}`);
+  };
+  await save('sea-buttons-compare.jpg', 1654, `<div class="row">${full.join('')}</div>`);
+  await save('sea-buttons-pressed.jpg', 838, rows.join(''));
+  console.log(`WL_PROBLEMS ${JSON.stringify(problems)}`);
+  await context.close();
+  expect(problems).toEqual([]);
+});
