@@ -8,6 +8,10 @@
 /* Reset: the browser's default margins, list markers, borders and form styling off. */
 *, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
 html { line-height: 1.5; -webkit-text-size-adjust: 100%; font-family: "Iowan Old Style", Palatino, ui-serif, Georgia, serif; background: var(--ground); }
+/* Installed on iOS 26, `black-translucent` starts the app one status bar short, and WebKit draws no
+   fixed layer past that edge (bug 301108), so every full-screen screen stops early. A taller page
+   makes iOS grow the viewport to the whole screen; the cap stops a correct one from scrolling. */
+@media (display-mode: standalone) { html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); } }
 body { line-height: inherit; }
 h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
 a { color: inherit; text-decoration: inherit; }
@@ -115,8 +119,6 @@ dialog { padding: 0; }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   .world-wait { position: fixed; inset: 0; background: var(--w-wait); }
-  /* The wait shows before stage.css loads, so it fills the installed iPhone screen the same way. */
-  @media (display-mode: standalone) { .world-wait { bottom: auto; height: 100lvh; } }
   html:has(.world-wait) { background: var(--w-wait); }
   .where { color: var(--soft); font-size: 0.9375rem; }
   .read { margin-top: 1rem; font-size: 0.9375rem; color: var(--soft); }
