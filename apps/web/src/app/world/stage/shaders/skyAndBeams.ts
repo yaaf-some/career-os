@@ -6,6 +6,7 @@ import {
   float,
   floor,
   fract,
+  length,
   max,
   mix,
   mrt,
@@ -37,6 +38,7 @@ import {
   type Scene,
   SphereGeometry,
 } from 'three/webgpu';
+import { CORAL_SUN } from '../engine/coral';
 import { WEAR_STRENGTH } from './wornSurfaces';
 
 /**
@@ -52,7 +54,7 @@ function hash21(p: Vec2Node): FloatNode {
   return fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453123));
 }
 
-function valueNoise2D(p: Vec2Node): FloatNode {
+export function valueNoise2D(p: Vec2Node): FloatNode {
   const i = floor(p);
   const f = fract(p);
   const u = f.mul(f).mul(vec2(3, 3).sub(f.mul(2)));
@@ -93,6 +95,8 @@ export function createSkyAndBeam(
   uStarAlpha: ReturnType<typeof uniform<'float'>>,
   uLampColor: ReturnType<typeof uniform<'color'>>,
   uDay: ReturnType<typeof uniform<'float'>>,
+  /** xy: flat direction toward Sunken Sun, z: how far its coral sunset has risen (`engine/coral.ts`). */
+  uCoralSky: ReturnType<typeof uniform<'vec3'>>,
 ): SkyRig {
   const geos: BufferGeometry[] = [];
   const mats: { dispose: () => void }[] = [];
@@ -147,8 +151,30 @@ export function createSkyAndBeam(
     .mul(smoothstep(float(0.74), float(0.56), torn))
     .mul(horizonFade);
   const cloudShade = mix(uSkyHor, uCloudColor, smoothstep(float(0.46), float(0.86), torn));
-  skyDomeMat.colorNode = mix(skyGrad, cloudShade, cloudMask).mul(
-    float(1).sub(belly.mul(0.34 * WEAR_STRENGTH)),
+  // Sunken Sun's sunset fills only the sky behind the village and fades round to the bay's own.
+  const facing = smoothstep(float(-0.1), float(0.95), dot(normalize(skyDir.xz), uCoralSky.xy));
+  const coralGrad = mix(vec3(0.78, 0.23, 0.15), vec3(0.3, 0.09, 0.14), pow(skyH, float(1.3)));
+  const coralSky = mix(coralGrad, coralGrad.mul(1.45), cloudMask);
+  skyDomeMat.colorNode = mix(
+    mix(skyGrad, cloudShade, cloudMask),
+    coralSky,
+    facing.mul(uCoralSky.z).mul(0.85),
+  ).mul(float(1).sub(belly.mul(0.34 * WEAR_STRENGTH)));
+  // The sunken sun itself: a soft low disc east of the village, banded by the cloud in front of it.
+  const sunDir = vec3(
+    Math.cos(CORAL_SUN.bearing) * Math.cos(CORAL_SUN.elevation),
+    Math.sin(CORAL_SUN.elevation),
+    Math.sin(CORAL_SUN.bearing) * Math.cos(CORAL_SUN.elevation),
+  );
+  const off = length(normalize(positionWorld.sub(cameraPosition)).sub(sunDir));
+  const disc = smoothstep(float(CORAL_SUN.radius * 1.08), float(CORAL_SUN.radius * 0.92), off);
+  const halo = smoothstep(float(CORAL_SUN.radius * 4), float(CORAL_SUN.radius), off).mul(0.3);
+  const veil = float(1).sub(cloudMask.mul(0.35));
+  const sunsetSky = skyDomeMat.colorNode as Node<'vec3'>;
+  skyDomeMat.colorNode = mix(
+    sunsetSky,
+    vec3(1.5, 0.3, 0.14),
+    clamp(disc.mul(veil).add(halo), 0, 1).mul(clamp(uCoralSky.z.mul(1.3), 0, 1)),
   );
 
   const skyDome = new Mesh(skyDomeGeo, skyDomeMat);
