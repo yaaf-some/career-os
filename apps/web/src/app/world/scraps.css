@@ -1,0 +1,121 @@
+/* The job report as the skipper's scraps: design B, the owner's S9-11 pick (docs/design/notes-menus). */
+@font-face { font-family: ScrapType; src: url("./art/courier-prime-latin-400-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: ScrapType; font-weight: 700; src: url("./art/courier-prime-latin-700-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: ScrapPencil; font-weight: 600; src: url("./art/caveat-latin-600-normal.woff2") format("woff2"); font-display: swap; }
+
+/* The tarred wall of the wheelhouse. */
+.app .wl .w-note-veil.w-report-veil { background: rgb(5 9 10 / 0.9); }
+.app .wl .w-page.w-report {
+  --pencil: ScrapPencil, cursive;
+  --w-hand: ScrapType, "Courier New", monospace;
+  --w-serif: ScrapType, "Courier New", monospace;
+  --chalk: #e7dfc8;
+  width: min(100%, 40rem);
+  height: 100%;
+  max-height: 100%;
+  overflow-x: hidden;
+  padding: max(12px, env(safe-area-inset-top)) 10px max(32px, env(safe-area-inset-bottom));
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--chalk);
+  font: 400 1.0625rem/1.5 var(--w-hand);
+}
+.app .wl .w-report > .w-page-back { margin: 0 0 8px; font: 600 1.625rem/1 var(--pencil); color: var(--chalk); }
+
+/* One torn scrap, taped or pinned. The paper is on its own layer, so the words stay crisp. */
+.app .wl .w-report .w-scrap {
+  --w-ink: #1c1c18;
+  --w-text: #1c1c18;
+  --w-textsoft: #35322a;
+  --w-link: #6e1b11;
+  --w-paper: #d6c9a3;
+  --ink: #1c1c18;
+  --soft: #35322a;
+  --line: rgb(28 28 24 / 0.28);
+  --wash: rgb(28 28 24 / 0.08);
+  --accent: #6e1b11;
+  --accent-text: #6e1b11;
+  --accent-tint: #b9a06a;
+  --white: #1c1c18;
+  position: relative;
+  isolation: isolate;
+  margin: 0 0 16px;
+  padding: 20px 20px 22px;
+  color: var(--w-text);
+}
+.app .wl .w-report .w-scrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 14px solid transparent;
+  border-image: url("./art/slip.webp") 44 fill / 22px stretch;
+  filter: brightness(0.9) saturate(0.7) drop-shadow(0 8px 10px rgb(0 0 0 / 0.7));
+}
+.app .wl .w-report .w-scrap::after { content: ""; position: absolute; left: 50%; translate: -50% 0; pointer-events: none; }
+.app .wl .w-report .w-scrap.tape::after { top: -7px; width: 86px; height: 22px; rotate: -3deg; background: rgb(183 171 131 / 0.85); box-shadow: 0 1px 3px rgb(0 0 0 / 0.4); }
+.app .wl .w-report .w-scrap.pin::after { top: -4px; width: 17px; height: 17px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #e0b77a, #6a4218 60%, #241404); box-shadow: 2px 5px 6px rgb(0 0 0 / 0.55); }
+
+.app .wl .w-report .w-page-title { font: 700 1.5rem/1.2 var(--w-serif); margin: 0 0 8px; }
+.app .wl .w-report .w-note-org { font: 400 1.0625rem/1.4 var(--w-hand); color: var(--w-text); }
+.app .wl .w-report .w-note-fit {
+  display: inline-block;
+  margin: 14px 0 6px;
+  padding: 0 18px 4px;
+  border: 2.5px solid currentColor;
+  border-radius: 52% 46% 50% 48% / 58% 52% 46% 44%;
+  rotate: -2deg;
+  font: 600 1.75rem/1.2 var(--pencil);
+  color: var(--w-link);
+}
+.app .wl .w-report .w-page-sec { margin: 0; }
+.app .wl .w-report .w-page-h {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding-right: 8px;
+  font: 600 1.875rem/1.1 var(--pencil);
+  text-transform: lowercase;
+  color: #20343c;
+  border-bottom: 2.5px solid #84261a;
+}
+.app .wl .w-report :is(.w-page-sub, .w-page-quote, .fit, .read, .post) { font: 400 1.0625rem/1.5 var(--w-hand); color: var(--w-text); }
+.app .wl .w-report .w-page-sub { margin: 8px 0 0; }
+.app .wl .w-report .w-page-quote { margin: 8px 0 0; padding: 0; border: 0; }
+.app .wl .w-report .w-page-h + .w-page-quote::before { content: "✓ "; color: var(--w-link); }
+.app .wl .w-report .w-page-quote + .w-page-sub { margin-top: 2px; padding-left: 12px; font: 600 1.375rem/1.2 var(--pencil); color: #20343c; }
+.app .wl .w-report .post { user-select: text; }
+.app .wl .w-report .post p + p { margin-top: 0.8em; }
+.app .wl .w-report .fit { margin-top: 10px; }
+.app .wl .w-report .verdict b { font-weight: 700; }
+.app .wl .w-report summary { display: flex; align-items: center; min-height: 44px; font: 700 1rem/1.3 var(--w-hand); color: var(--w-link); text-decoration: underline; text-underline-offset: 4px; }
+.app .wl .w-report .readout { min-height: 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; font: 400 1rem/1.45 var(--w-hand); color: var(--w-text); }
+.app .wl .w-report .readout :is(b, .quote) { color: var(--w-text); }
+.app .wl .w-report .w-page-link a { font-weight: 700; }
+
+/* Buttons are luggage tags with an eyelet. 48px, a little over Apple's 44pt. */
+.app .wl .w-report .w-page-act {
+  position: relative;
+  min-height: 48px;
+  padding: 6px 12px 6px 34px;
+  border: 0;
+  border-radius: 0;
+  clip-path: polygon(16px 0, 100% 0, 100% 100%, 16px 100%, 0 50%);
+  background: #c4a671;
+  color: #1c1c18;
+  font: 700 1rem/1.2 var(--w-hand);
+}
+.app .wl .w-report .w-page-act::before { content: ""; position: absolute; left: 13px; top: 50%; translate: 0 -50%; width: 9px; height: 9px; border-radius: 50%; background: #10181a; box-shadow: 0 0 0 3px #7c6238; }
+.app .wl .w-report .w-page-act.seal { background: #6e1b11; color: #f4e8cc; }
+.app .wl .w-report .w-page-act:focus-visible { outline: 3px solid #1c1c18; outline-offset: -6px; }
+.app .wl .w-report .w-page-act.seal:focus-visible { outline-color: #ffd27a; }
+.app .wl .w-report > .w-page-act { margin: 0 0 16px; }
+.app .wl .w-report > .w-page-acts { margin: 0 0 16px; gap: 12px; }
+.app .wl .w-report > .w-page-remove { margin: 24px 0 0; padding: 0; border: 0; text-align: center; }
+.app .wl .w-report .w-page-remove .w-page-act { display: inline-block; width: auto; margin: 0; padding: 0 12px; clip-path: none; background: none; font: 600 1.625rem/1.2 var(--pencil); color: #efb3a4; text-decoration: underline wavy; text-underline-offset: 6px; }
+.app .wl .w-report .w-page-remove .w-page-act::before { content: none; }
+.app .wl .w-report > .w-page-remove .w-page-sub { color: var(--chalk); font-size: 1rem; }
+.app .wl .w-report > .w-page-done { background: #d6c9a3; color: #1c1c18; font: 700 1rem/1.3 var(--w-hand); }
+.app .wl .w-report > .w-page-done button { color: #6e1b11; }
+.app .wl .w-report > .w-note-err { color: #efb3a4; font: 700 1rem/1.4 var(--w-hand); }
+.app .wl .w-report > :not(.w-scrap, .w-page-back, .w-page-sec, .w-page-acts, .w-page-act, .w-page-remove, .w-page-done, .w-note-err) { color: var(--chalk); }

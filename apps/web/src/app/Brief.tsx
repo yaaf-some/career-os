@@ -65,56 +65,65 @@ export function JobBrief({ brief }: { brief: Brief }) {
   return (
     <section className="w-page-sec" aria-label="Whether to apply">
       {checked === 0 ? (
-        <p className="w-page-sub">{NOTHING_CHECKED}</p>
+        <div className="w-scrap pin">
+          <p className="w-page-sub">{NOTHING_CHECKED}</p>
+          {unchecked.length > 0 && (
+            <p className="w-page-sub">Check these yourself: {unchecked.join(', ')}.</p>
+          )}
+        </div>
       ) : (
         <>
-          <h3 className="w-page-h">Why you fit</h3>
-          {point ? (
-            <>
-              <blockquote className="w-page-quote">{point.fact}</blockquote>
-              <p className="w-page-sub">
-                They ask{nice(point.level)}: “{point.quote}”
-              </p>
-              {point.years !== null && (
-                <p className="w-page-sub">The app has not checked the years they ask for.</p>
-              )}
-            </>
-          ) : (
-            <>
-              <p className="w-page-sub">{noFitWords(brief)}</p>
-              {near?.fact && <blockquote className="w-page-quote">{near.fact}</blockquote>}
-            </>
-          )}
+          <div className="w-scrap pin">
+            <h3 className="w-page-h">Why you’d fit</h3>
+            {point ? (
+              <>
+                <blockquote className="w-page-quote">{point.fact}</blockquote>
+                <p className="w-page-sub">
+                  They ask{nice(point.level)}: “{point.quote}”
+                </p>
+                {point.years !== null && (
+                  <p className="w-page-sub">The app has not checked the years they ask for.</p>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="w-page-sub">{noFitWords(brief)}</p>
+                {near?.fact && <blockquote className="w-page-quote">{near.fact}</blockquote>}
+              </>
+            )}
+          </div>
 
-          <h3 className="w-page-h">The gap</h3>
-          {gap ? (
-            <>
-              <p className="w-page-sub">
-                {gap.skill}
-                {nice(gap.level)}. {GAP_WORDS[gap.reason]}
-              </p>
-              {gap.fact && <blockquote className="w-page-quote">{gap.fact}</blockquote>}
-              <p className="w-page-sub">They ask: “{gap.quote}”</p>
-            </>
-          ) : (
-            <p className="w-page-sub">No gap among the requirements the app could check.</p>
-          )}
-          {(['missing', 'close', 'stretch'] as const).map((reason) => {
-            const skills = also.filter((a) => a.reason === reason).map((a) => a.skill);
-            return skills.length > 0 ? (
-              <p key={reason} className="w-page-sub">
-                {ALSO_WORDS[reason]}: {skills.join(', ')}.
-              </p>
-            ) : null;
-          })}
-        </>
-      )}
-      {unchecked.length > 0 && <p className="w-page-sub">Check these yourself: {unchecked.join(', ')}.</p>}
+          <div className="w-scrap tape">
+            <h3 className="w-page-h">Mind the gap</h3>
+            {gap ? (
+              <>
+                <p className="w-page-sub">
+                  {gap.skill}
+                  {nice(gap.level)}. {GAP_WORDS[gap.reason]}
+                </p>
+                {gap.fact && <blockquote className="w-page-quote">{gap.fact}</blockquote>}
+                <p className="w-page-sub">They ask: “{gap.quote}”</p>
+              </>
+            ) : (
+              <p className="w-page-sub">No gap among the requirements the app could check.</p>
+            )}
+            {(['missing', 'close', 'stretch'] as const).map((reason) => {
+              const skills = also.filter((a) => a.reason === reason).map((a) => a.skill);
+              return skills.length > 0 ? (
+                <p key={reason} className="w-page-sub">
+                  {ALSO_WORDS[reason]}: {skills.join(', ')}.
+                </p>
+              ) : null;
+            })}
+            {unchecked.length > 0 && (
+              <p className="w-page-sub">Check these yourself: {unchecked.join(', ')}.</p>
+            )}
+          </div>
 
-      {checked > 0 && (
-        <>
-          <h3 className="w-page-h">An angle for your letter</h3>
-          <p className="w-page-sub">{angleWords(brief)}</p>
+          <div className="w-scrap pin">
+            <h3 className="w-page-h">For the letter</h3>
+            <p className="w-page-sub">{angleWords(brief)}</p>
+          </div>
         </>
       )}
     </section>

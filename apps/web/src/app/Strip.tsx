@@ -178,7 +178,7 @@ function useOverrule(jobId: string | undefined) {
 }
 
 /** The fit block on the decide card: why it was filtered, or how much is covered and the strip. */
-export function FitBlock({ fit, jobId }: { fit: JobFit; jobId?: string }) {
+export function FitBlock({ fit, jobId, fold }: { fit: JobFit; jobId?: string; fold?: boolean }) {
   const overrule = useOverrule(jobId);
   if (!fit.profileLoaded) return null;
   const err = overrule.error && (
@@ -243,7 +243,14 @@ export function FitBlock({ fit, jobId }: { fit: JobFit; jobId?: string }) {
           covered by your facts{unknown > 0 ? `, and ${unknown} more the app cannot match to a skill` : ''}
         </span>
       </p>
-      <Strip items={scored} />
+      {fold ? (
+        <details className="more">
+          <summary>Each ask, one by one</summary>
+          <Strip items={scored} />
+        </details>
+      ) : (
+        <Strip items={scored} />
+      )}
     </div>
   );
 }
