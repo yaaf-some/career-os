@@ -3,6 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>B · The Skipper's Wall</title>
 <link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="iron.css">
 <style>
 @font-face{font-family:Type;src:url(fonts/courier-prime-latin-400-normal.woff2)}
 @font-face{font-family:Type;font-weight:700;src:url(fonts/courier-prime-latin-700-normal.woff2)}
@@ -66,9 +67,6 @@ h1.wallhead{font-family:Pencil;font-weight:600;font-size:2.25rem;color:#e7dfc8;p
 .wet{rotate:-1.5deg!important}
 .wet::after{content:'';position:absolute;inset:-8px;pointer-events:none;background:radial-gradient(60% 45% at 88% 92%,#2b403a55,#2b403a33 60%,transparent 62%),radial-gradient(circle at 92% 12%,#ffffff88 0 3px,#2b403a66 4px 8px,transparent 9px),radial-gradient(circle at 80% 28%,#ffffff88 0 2px,#2b403a55 3px 5px,transparent 6px)}
 .wet .acts{margin-top:14px;position:relative;z-index:1}
-.hud>.tag{position:absolute;font-size:1.0625rem;filter:drop-shadow(0 4px 6px #000c)}
-.hud>.tag{filter:none;box-shadow:inset 0 -3px 0 #0004}
-.hud .h-cast{min-height:80px;font-size:1.25rem;padding-right:20px}
 .h-place span{background:#0a0f11e6;padding:0 18px;font-family:Pencil;font-size:2.25rem;color:#eee5cc;text-shadow:0 0 12px #000,0 2px 4px #000}
 /* loading: a line pays out over the sea */
 html[data-screen=load] .sea{--sea:url(art/concept-sea.webp);background-position:center 68%;--dim:linear-gradient(rgba(5,9,12,.1) 45%,rgba(5,9,12,.92) 80%)}
@@ -99,7 +97,7 @@ log:()=>wall(`<h1 class="wallhead">on the line: ten</h1><ol class="log">${D.log.
 empty:()=>wall(scrap('tape',`<div class="empty"><h2>nothing on the line yet</h2><p>Haul one up and keep it. It gets a tag and hangs here.</p><button class="tag go">Look at the chart</button></div>`)),
 chart:()=>wall(`<h1 class="wallhead">the broken coast</h1><div class="map" role="group" aria-label="Places"><svg viewBox="0 0 100 130" aria-hidden="true">${COAST}</svg>${D.places.map(p=>`<button class="pin" style="left:${p[1]}%;top:${p[2]}%" ${p[0]==='Wheelhouse'?'aria-current="location"':''}><span>${p[0]}</span></button>`).join('')}</div><p class="on-wall">The red pin is home. Press a place to steer for it.</p>`),
 catch:()=>`<main class="catch">${scrap('wet tape',`<h1>${D.role}</h1><p>${D.company}<br>${D.place}</p><p class="circled">strong one</p><p class="scrawl">too wet to read here. dry it at home.</p><div class="acts"><button class="tag go">Haul aboard</button><button class="tag">Put it back</button></div>`)}</main>`,
-hud:()=>`<div class="hud"><button class="tag h-jobs">Jobs</button><button class="tag h-chart">Chart</button><p class="h-place"><span>Bellwatch</span></p><div class="h-bottom"><button class="tag h-log" aria-label="Logbook, 10 kept">Logbook · 10</button><button class="tag go h-cast">Cast here</button></div></div>`,
+hud:()=>`<div class="hud"><button class="iron h-jobs">Jobs</button><button class="iron h-chart">Chart</button><p class="h-place"><span>Bellwatch</span></p><div class="h-bottom"><button class="iron h-log" aria-label="Logbook, 10 kept">Logbook · 10</button><button class="iron h-cast">Cast here</button></div></div>`,
 load:()=>`<main class="load">${scrap('tape',`<h1>WaterLine</h1><p>Back before dark.</p>`)}<progress max="100" value="62" aria-label="Loading"></progress><p role="status">paying out line… 62%</p></main>`};
 document.getElementById('app').innerHTML=V[S]();
 </script>

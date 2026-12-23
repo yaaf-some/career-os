@@ -11,13 +11,12 @@ Flat HTML mock-ups with made-up jobs, outside the app. The owner picks one in S9
 Open a page with `?s=report|log|empty|chart|catch|hud|load`; add `&t=2` for double-size text.
 The loading screens hold still at 62%; real progress is S9-16.
 
-## Sea button takes (design B)
+## Sea buttons (design B)
 
-The owner picked B and asked to rethink the buttons shown while sailing. `b-sea.html` shows the
-sea screen with `?take=now|iron|planks|scraps` (`&down=1` for the pressed look): the current luggage
-tags, iron and brass plates, painted Wheelhouse planks, and torn scraps on brass tacks. No take is
-chosen yet, and #700 waits for that choice. The pictures were rendered in CI's WebKit at 390x844,
-not on a real iPhone, and nothing here is in the game.
+The owner picked B, asked to rethink the buttons shown while sailing, and on 2026-12-23 picked
+**iron and brass** from three takes. `iron.css` holds that look and `b.html?s=hud` uses it.
+`b-sea.html?take=now|iron|planks|scraps` (`&down=1` for the pressed look) keeps the takes side by
+side. None of this is in the game yet.
 
 ## Checks
 
