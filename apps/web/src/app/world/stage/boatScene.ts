@@ -1022,7 +1022,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uTime.value = s;
     uSwell.value = clamp01(swell * activeTuning.ocean.waveScale);
     uDay.value = dayMix;
-    lamps.setDay(dayMix);
     // Keep twilight centered on dawn/dusk so overcast day shots (e.g. millhaven-day at 0.72) stay cold slate
     const phase = dayMix < 0.82 ? Math.max(0, Math.sin(clamp01(dayMix / 0.82) * Math.PI)) ** 1.8 : 0;
     const twilightMix = applySolarColors(dayMix, swell, baseStarry, phase);
@@ -1218,6 +1217,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     camera.fov = pose.fov;
     camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
     camera.lookAt(pose.targetX, pose.targetY, pose.targetZ);
+    lamps.aim(camera.position.x, camera.position.z, dayMix, s);
     const toX = CORAL_CENTRE.x - camera.position.x;
     const toZ = CORAL_CENTRE.z - camera.position.z;
     const toLen = Math.hypot(toX, toZ) || 1;

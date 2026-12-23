@@ -24,6 +24,8 @@ export type LampPlace = {
   radius: number;
   /** How far out its decks and piers cover the water; a column must reach past them to be seen. */
   apron?: number;
+  /** How strongly its lamps show on the water. */
+  gain?: number;
 };
 
 const island = (id: string) => {
@@ -34,14 +36,16 @@ const island = (id: string) => {
 /** The five places of the Field Notes, and how far out their lit windows stand. */
 export const LAMP_PLACES: readonly LampPlace[] = [
   { id: 'last-watch', ...island('bell-rise'), radius: 7 },
-  { id: 'sunken-sun', ...island('stack-e'), radius: 7 },
+  { id: 'sunken-sun', ...island('stack-e'), radius: 7, gain: 0.85 },
   // The Netters' Camp on its stilts (models/outposts-layout.json).
-  { id: 'bell-marsh', x: -21, z: 5.2, radius: 4 },
-  { id: 'bellwatch', x: SETTINGS_TOWN.x, z: SETTINGS_TOWN.z, radius: 6, apron: 4.5 },
+  { id: 'bell-marsh', x: -21, z: 5.2, radius: 4, apron: 4, gain: 1.15 },
+  { id: 'bellwatch', x: SETTINGS_TOWN.x, z: SETTINGS_TOWN.z, radius: 6, apron: 4.5, gain: 0.6 },
   { id: 'millhaven', x: CONTENT_TOWN.x, z: CONTENT_TOWN.z, radius: 7.5, apron: 5.5 },
 ];
 
-export const LAMPS_PER_PLACE = 8;
+/** Columns drawn at once per place: each costs every water pixel near it a little. */
+export const LAMPS_PER_PLACE = 5;
+const COLUMNS_KEPT = 8;
 /** Windows closer together than this, seen from above, throw one column. */
 const MERGE = 0.75;
 const TAIL = 2.2;
@@ -93,7 +97,7 @@ export function buildLampColumns(emitters: readonly LampEmitter[]): LampColumn[]
     }
     clusters.sort((a, b) => b.area - a.area);
     const brightest = clusters[0]?.area ?? 1;
-    return clusters.slice(0, LAMPS_PER_PLACE).map((c) => {
+    return clusters.slice(0, COLUMNS_KEPT).map((c) => {
       const dx = c.x - place.x;
       const dz = c.z - place.z;
       const d = Math.hypot(dx, dz);
@@ -107,10 +111,42 @@ export function buildLampColumns(emitters: readonly LampEmitter[]): LampColumn[]
           MAX_LENGTH,
           Math.max(toShore(c.x, c.z, outX, outZ), (place.apron ?? 0) - d) + TAIL + Math.max(0, c.y) * 0.9,
         ),
-        gain: 0.45 + 0.55 * Math.sqrt(c.area / brightest),
+        gain: (0.45 + 0.55 * Math.sqrt(c.area / brightest)) * (place.gain ?? 1),
         outX,
         outZ,
       };
     });
   });
+}
+
+/** A repeatable number in 0..1 for a lamp, so no two columns share a shape. */
+export function lampSeed(x: number, z: number, salt: number): number {
+  const v = Math.sin(x * 127.1 + z * 311.7 + salt * 74.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+
+export type LitColumns = {
+  columns: LampColumn[];
+  /** A disc on the map outside which none of them shows. */
+  x: number;
+  z: number;
+  radius: number;
+};
+
+/** The columns a camera at (x, z) can see: brightest first, lamps facing away left out. */
+export function litColumns(columns: readonly LampColumn[], camX: number, camZ: number): LitColumns {
+  const lit = columns
+    .map((c) => {
+      const d = Math.hypot(camX - c.x, camZ - c.z) || 1;
+      const facing = (c.outX * (camX - c.x) + c.outZ * (camZ - c.z)) / d;
+      const t = Math.max(0, Math.min(1, (facing + 0.35) / 0.95));
+      return { ...c, gain: c.gain * t * t * (3 - 2 * t) };
+    })
+    .filter((c) => c.gain > 0.04)
+    .sort((a, b) => b.gain - a.gain)
+    .slice(0, LAMPS_PER_PLACE);
+  const x = lit.reduce((sum, c) => sum + c.x, 0) / (lit.length || 1);
+  const z = lit.reduce((sum, c) => sum + c.z, 0) / (lit.length || 1);
+  const radius = Math.max(0, ...lit.map((c) => Math.hypot(c.x - x, c.z - z) + c.length + 0.3));
+  return { columns: lit, x, z, radius };
 }

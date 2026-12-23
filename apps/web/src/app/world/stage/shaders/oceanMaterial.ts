@@ -478,22 +478,17 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const silt = mix(foamColor, vec3(0.2, 0.22, 0.15), smoothstep(-0.3, 0.45, short));
   const lipTint = mix(u.uSkyHor, silt, float(0.45)).mul(u.uDay.mul(0.4).add(0.5));
 
-  // Lamp light (S8-04): the strokes that roughen the sea also bend each column and break it into
-  // uneven dashes, so it moves with the water and never repeats.
-  const toCam = normalize(viewDir.xz);
+  // Lamp light (S8-04): the strokes that roughen the sea also bend and break each column, so it
+  // moves with the water and never repeats. In the marsh it turns a sick greenish amber and has to
+  // carry through the fog.
   const lampRipple = short.mul(0.22).add(rippleNoise.r.sub(0.5).mul(0.3));
-  const lampDash = smoothstep(float(-0.22), float(0.26), short.add(long.mul(0.4)))
-    .mul(0.92)
-    .add(0.08);
   const lampLight = u.uLampColor.rgb
-    .mul(vec3(1.0, 0.64, 0.34))
-    .mul(u.lamps.sample(fragXZ, toCam, lampRipple))
-    .mul(lampDash)
-    .mul(float(1).sub(marsh.mul(0.35)));
+    .mul(mix(vec3(1.0, 0.64, 0.34), vec3(0.85, 0.95, 0.42), marsh))
+    .mul(u.lamps.sample(fragXZ, normalize(viewDir.xz), lampRipple));
   const lamplit = surface
     .add(bedShow)
     .add(vec3(0.012, 0.068, 0.072).mul(wallLight))
-    .add(lampLight.mul(1.35));
+    .add(lampLight.mul(1.25));
   const open = mix(lamplit, foamColor, foamAmt);
   material.colorNode = mix(open.mul(float(1).sub(shade.mul(0.45))), lipTint, wetLip.mul(0.7));
   // Dense murky shallows darkening smoothly into opaque ink navy abyss

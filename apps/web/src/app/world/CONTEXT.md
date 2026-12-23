@@ -19,7 +19,7 @@ The 52-unit cliff radius ends at the two headlands. The SDF opens between them. 
 
 Sunken Sun has its own coral dusk (`engine/coral.ts`). Warm light and pink haze are bound to world position in the scene fog node, so the other towns never take them. The sky turns only toward the village and only as the boat nears it. Day, night and storm are unchanged.
 
-Lamp light on the water is one effect for all five places (`engine/lampPaths.ts`, `shaders/lampReflections.ts`). Whenever a model arrives, every mesh wearing a window material is read and grouped into up to eight light columns per place; the ocean shader lays each toward the camera, bent and broken by the sea's own strokes, from dusk to dawn. It adds no draw. A lit part is picked up only if it wears one of `ArchipelagoRig.windowMats`; a place whose decks grow past its `apron` needs that number raised.
+Lamp light on the water is one effect for all five places (`engine/lampPaths.ts`, `shaders/lampReflections.ts`). Whenever a model arrives, every mesh wearing a window material is read and grouped into light columns per place. Each frame the CPU picks the five facing the camera (`litColumns`); the ocean shader lays each toward it, bent and broken in its own way, from dusk to dawn. It adds no draw. A lit part is picked up only if it wears one of `ArchipelagoRig.windowMats`; a place whose decks grow past its `apron` needs that number raised.
 
 `engine/sdf.ts` defines the range bands mirrored in `shaders/oceanMaterial.ts`. Distance from the nearer dock controls colour, from the shallow shelf at 6 units through deep at 24 to the abyss transition at 32–46. Distance to rock controls foam and shelter independently. A distant cliff never resets the depth. See `voyage.test.ts` and `coveCliff.test.ts`.
 
