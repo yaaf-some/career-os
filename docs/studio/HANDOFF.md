@@ -31,6 +31,8 @@ The WaterLine game inside career-os: a job search you play, by boat. How the own
 run is in [project-coordinator.md](project-coordinator.md).
 
 - iPhone Safari in portrait first. Also check 1440 and 1920 desktop. No phone landscape.
+- The app fills the whole iPhone screen, above all installed from the Home Screen (the owner's
+  December 23 report).
 - three.js stays. Web app first.
 - Dredge is the main inspiration: intense, dreary, old, worn. Not a real ocean, not smooth or
   "play-dough". CC0 textures.
@@ -69,6 +71,7 @@ All on 2026-12-23:
 | Logbook and letter page as design B (S9-14) | #722 | Merged. Checked in Mac WebKit and CI; empty logbook and a filled letter form not pictured (demo mode has no templates). Not yet looked at on the owner's iPhone |
 | Iron and brass buttons at sea (S9-15, buttons only) | #720 | Merged. Jobs top left, Chart top right, Logbook with its count bottom left, Cast here bottom right only beside a float. Pictured at 390, 1440 and 1920 with demo data, printed by CI. Not yet looked at on the owner's iPhone |
 | Wheelhouse room (S9-18, S9-19, S9-21 preview) | #721, paintings in #718 | Owner picked A, Lantern shift, and asked for it live. It is the standalone `apps/wheelhouse` page (a private Claude artifact, republished by hand, not by the release; updated with this room on 2026-12-23, and its job board still shows the 20 December report). Catch handling and the in-game hub remain to build. #718 (source paintings) is still a draft |
+| Full screen in the installed iPhone app | `claude/pwa-full-screen` | A page-level height rule for WebKit bug 301108 replaces #705's taller layers, which iOS 26 clips. **Not confirmed on an iPhone.** Check after release, with the app closed and reopened from the Home Screen: the sea reaches the bottom edge and behind the clock; Logbook and Cast here sit whole above the home bar; the chart, logbook and a job page are dark to the bottom edge; nothing scrolls or bounces |
 | Phone speed test (S9-02) | `?measure` on the app | In place. Not yet run on a real iPhone or looked at by eye: S9-04 (Mac) and S9-05 (owner) |
 
 ## Queue, one at a time
