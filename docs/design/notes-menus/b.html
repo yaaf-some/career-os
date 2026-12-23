@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B · The Skipper's Wall</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="iron.css">
+<style>
+@font-face{font-family:Type;src:url(fonts/courier-prime-latin-400-normal.woff2)}
+@font-face{font-family:Type;font-weight:700;src:url(fonts/courier-prime-latin-700-normal.woff2)}
+@font-face{font-family:Pencil;font-weight:600;src:url(fonts/caveat-latin-600-normal.woff2)}
+:root{--ink:#1c1c18;--pencil:#20343c;--red:#6e1b11}
+body{font-family:Type,monospace;color:var(--ink);font-size:1.0625rem;line-height:1.5}
+/* The tarred wall of the wheelhouse. */
+.sea{--dim:rgba(5,9,10,.82)}
+main.wall{padding:12px 10px 40px}
+/* One torn scrap, pinned or taped. */
+.scrap{position:relative;border:14px solid transparent;border-image:url(art/slip.webp) 44 fill/22px stretch;padding:6px 6px 10px;margin:0 0 16px;filter:brightness(.88) saturate(.7) drop-shadow(0 8px 10px #000b)}
+.scrap:nth-of-type(odd){rotate:-.5deg}.scrap:nth-of-type(even){rotate:.45deg}
+.tape::before,.pinned::before{content:'';position:absolute;left:50%;translate:-50% 0}
+.tape::before{top:-18px;width:86px;height:26px;background:#b7ab83d9;rotate:-3deg;box-shadow:0 1px 3px #0006;clip-path:polygon(0 8%,6% 0,10% 12%,96% 0,100% 90%,92% 100%,8% 88%,2% 100%)}
+.pinned::before{top:-12px;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e0b77a,#6a4218 60%,#241404);box-shadow:2px 6px 6px #0008}
+.back{font-family:Pencil;font-size:1.625rem;color:#e7dfc8;text-align:left;padding:0 6px 10px}
+h1{font-family:Type;font-weight:700;font-size:1.625rem}
+h2{font-family:Pencil;font-size:2rem;color:var(--pencil);display:inline-block;margin-bottom:6px;padding-right:8px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'%3E%3Cpath d='M2 5C50 2 120 7 198 3' fill='none' stroke='%2384261a' stroke-width='2.5'/%3E%3C/svg%3E") bottom/100% 7px no-repeat}
+p+p{margin-top:.8em}
+.scrawl{font-family:Pencil;font-size:1.5rem;line-height:1.2;color:var(--red)}
+.circled{display:inline-block;font-family:Pencil;font-size:1.875rem;line-height:1.2;color:var(--red);padding:2px 18px;border:2.5px solid currentColor;border-radius:52% 46% 50% 48%/58% 52% 46% 44%;rotate:-2deg;margin:8px 0}
+.entry{margin-top:12px}
+.entry small{display:block;font-weight:400;font-family:Pencil;font-size:1.5rem;line-height:1.15;color:var(--pencil);padding-left:12px}
+.entry::before{content:'✓ ';color:var(--red)}
+/* buttons are luggage tags with an eyelet */
+.tag{position:relative;background:#c4a671;color:var(--ink);font-family:Type;font-weight:700;padding:10px 14px 10px 36px;clip-path:polygon(18px 0,100% 0,100% 100%,18px 100%,0 50%);min-height:56px}
+.tag::before{content:'';position:absolute;left:14px;top:50%;translate:0 -50%;width:11px;height:11px;border-radius:50%;background:#10181a;box-shadow:0 0 0 3px #7c6238}
+.tag.go{background:var(--red);color:#f4e8cc}
+.tag:focus-visible{outline-offset:-6px;outline-color:#000}
+.tag.go:focus-visible{outline-color:#ffd27a}
+.acts{margin-top:8px}
+.danger{margin-top:40px;text-align:center}
+.danger .knot{font-family:Pencil;font-size:1.625rem;color:#efb3a4;text-decoration:underline wavy;text-underline-offset:6px;padding:0 12px}
+.danger .second{text-align:left}
+.danger .second p{margin-bottom:14px;font-weight:700;color:var(--red)}
+/* ten tags strung on one line */
+.log{position:relative;padding-left:20px}
+.log::before{content:'';position:absolute;left:7px;top:-8px;bottom:-8px;width:4px;border-radius:2px;background:repeating-linear-gradient(160deg,#b99a62 0 4px,#7b6136 4px 7px)}
+.log li{position:relative;margin-bottom:12px}
+.log li::before{content:'';position:absolute;left:-13px;top:28px;width:24px;height:3px;background:#a98b55;z-index:1}
+.log button{position:relative;display:block;width:100%;text-align:left;background:#cbc6b4 url(art/paper.webp) center/100% 100%;background-blend-mode:multiply;padding:10px 12px 10px 26px;clip-path:polygon(14px 0,100% 0,100% 100%,14px 100%,0 28px)}
+.log button::before{content:'';position:absolute;left:8px;top:23px;width:10px;height:10px;border-radius:50%;background:#10181a}
+.log button:focus-visible{outline-offset:-6px;outline-color:#000}
+.log b{display:block}
+.log span{display:block}
+.log em{font-style:normal;font-family:Pencil;font-size:1.5rem;color:#3f0c06;line-height:1.2}
+.empty{text-align:center;padding:16px 0 8px}
+.empty .tag{margin-top:20px}
+h1.wallhead{font-family:Pencil;font-weight:600;font-size:2.25rem;color:#e7dfc8;padding:0 6px 14px}
+.on-wall{color:#e7dfc8;padding:0 6px}
+.map{margin-bottom:28px;isolation:isolate}
+.map::before{content:'';position:absolute;inset:0;z-index:-1;background:#a9a184 url(art/paper.webp) center/100% 100%;background-blend-mode:multiply;clip-path:polygon(0 1%,12% 0,33% 1.5%,58% 0,80% 1%,100% 0,99% 40%,100% 71%,98.5% 100%,70% 99%,44% 100%,20% 98.5%,0 100%,1.5% 62%,0 34%)}
+.map .land{fill:#4b554466;stroke:var(--pencil);stroke-width:.8;stroke-linejoin:round}
+.map .route{stroke:#8d2418;stroke-width:.7}
+.pin{font-family:Pencil;font-size:1.375rem;line-height:1;min-width:64px}
+.pin::before{content:'';width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d8d2c0,#4d4a40 70%);box-shadow:2px 4px 4px #0008;margin:16px 0 3px}
+.pin span{background:#d6cba9;padding:4px 6px}
+.pin[aria-current] span{background:var(--red);color:#f6ead0}
+/* the catch: a wet scrap */
+.wet{rotate:-1.5deg!important}
+.wet::after{content:'';position:absolute;inset:-8px;pointer-events:none;background:radial-gradient(60% 45% at 88% 92%,#2b403a55,#2b403a33 60%,transparent 62%),radial-gradient(circle at 92% 12%,#ffffff88 0 3px,#2b403a66 4px 8px,transparent 9px),radial-gradient(circle at 80% 28%,#ffffff88 0 2px,#2b403a55 3px 5px,transparent 6px)}
+.wet .acts{margin-top:14px;position:relative;z-index:1}
+.h-place span{background:#0a0f11e6;padding:0 18px;font-family:Pencil;font-size:2.25rem;color:#eee5cc;text-shadow:0 0 12px #000,0 2px 4px #000}
+/* loading: a line pays out over the sea */
+html[data-screen=load] .sea{--sea:url(art/concept-sea.webp);background-position:center 68%;--dim:linear-gradient(rgba(5,9,12,.1) 45%,rgba(5,9,12,.92) 80%)}
+.load .scrap{width:min(100%,19rem);rotate:-2deg;margin-bottom:28px}
+.load h1{font-family:Pencil;font-size:min(3rem,14vw)}
+.load progress{background:transparent;height:20px}
+.load progress::-webkit-progress-bar{background:repeating-linear-gradient(90deg,transparent 0 18px,#8a7a55 18px 26px,transparent 26px 40px) ,linear-gradient(#0000 8px,#5b5039 8px 12px,#0000 12px)}
+.load progress::-webkit-progress-value{background:repeating-linear-gradient(90deg,transparent 0 18px,#e8c87e 18px 26px,transparent 26px 40px),linear-gradient(#0000 8px,#e8c87e 8px 12px,#0000 12px)}
+.load p[role=status]{font-family:Pencil;font-size:1.75rem;color:#eee5cc;margin-top:8px}
+@media (prefers-reduced-motion:no-preference){.scrap{animation:pin .35s ease-out}@keyframes pin{from{opacity:0;translate:0 -8px}}}
+</style>
+<div class="sea"></div>
+<div id="app"></div>
+<script src="data.js"></script>
+<script>
+const wall=(b)=>`<main class="wall"><button class="back">‹ back to the room</button>${b}</main>`;
+const scrap=(c,b)=>`<div class="scrap ${c}">${b}</div>`;
+const V={
+report:()=>wall(scrap('tape',`<h1>${D.role}</h1><p>${D.company}<br>${D.place}</p><p class="circled">${D.match.toLowerCase()}!</p><p>${D.covered}.</p><p class="scrawl">${D.closes}</p>`)
+  +scrap('pinned',`<h2>why you’d fit</h2>${D.fit.map(f=>`<p class="entry">${f.fact}<small>they ask: “${f.ask}”</small></p>`).join('')}`)
+  +scrap('tape',`<h2>mind the gap</h2><p>${D.gap}</p><p class="entry">${D.gapFact}<small>they ask: “${D.gapAsk}”</small></p>`)
+  +scrap('pinned',`<h2>for the letter</h2>${D.angle.map(p=>`<p>${p}</p>`).join('')}`)
+  +scrap('tape',`<h2>what they wrote</h2>${D.posting.map(p=>`<p>${p}</p>`).join('')}`)
+  +`<div class="acts"><button class="tag go">Keep it</button><button class="tag">Let it go</button></div>
+  <div class="danger"><div class="first"><button class="knot" data-arm>cut it loose for good…</button></div>
+  <div class="second">${scrap('pinned',`<p>This throws away the job and its letter. There is no fishing it back.</p><div class="acts"><button class="tag" data-disarm>Keep hold</button><button class="tag go">Cut it loose</button></div>`)}</div></div>`),
+log:()=>wall(`<h1 class="wallhead">on the line: ten</h1><ol class="log">${D.log.map(r=>`<li><button><b>${r[0]}</b><span>${r[1]}</span><em>${r[2].toLowerCase()} · ${r[3]}</em></button></li>`).join('')}</ol>`),
+empty:()=>wall(scrap('tape',`<div class="empty"><h2>nothing on the line yet</h2><p>Haul one up and keep it. It gets a tag and hangs here.</p><button class="tag go">Look at the chart</button></div>`)),
+chart:()=>wall(`<h1 class="wallhead">the broken coast</h1><div class="map" role="group" aria-label="Places"><svg viewBox="0 0 100 130" aria-hidden="true">${COAST}</svg>${D.places.map(p=>`<button class="pin" style="left:${p[1]}%;top:${p[2]}%" ${p[0]==='Wheelhouse'?'aria-current="location"':''}><span>${p[0]}</span></button>`).join('')}</div><p class="on-wall">The red pin is home. Press a place to steer for it.</p>`),
+catch:()=>`<main class="catch">${scrap('wet tape',`<h1>${D.role}</h1><p>${D.company}<br>${D.place}</p><p class="circled">strong one</p><p class="scrawl">too wet to read here. dry it at home.</p><div class="acts"><button class="tag go">Haul aboard</button><button class="tag">Put it back</button></div>`)}</main>`,
+hud:()=>`<div class="hud"><button class="iron h-jobs">Jobs</button><button class="iron h-chart">Chart</button><p class="h-place"><span>Bellwatch</span></p><div class="h-bottom"><button class="iron h-log" aria-label="Logbook, 10 kept">Logbook · 10</button><button class="iron h-cast">Cast here</button></div></div>`,
+load:()=>`<main class="load">${scrap('tape',`<h1>WaterLine</h1><p>Back before dark.</p>`)}<progress max="100" value="62" aria-label="Loading"></progress><p role="status">paying out line… 62%</p></main>`};
+document.getElementById('app').innerHTML=V[S]();
+</script>
+</html>
