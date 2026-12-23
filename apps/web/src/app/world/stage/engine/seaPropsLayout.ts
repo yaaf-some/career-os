@@ -34,6 +34,10 @@ export const FLOATING_PROPS: ReadonlySet<SeaPropKind> = new Set<SeaPropKind>([
   'flotsam',
 ]);
 
+/** Floating marks big enough to stop a hull, with their radius at scale 1. They heave on the swell but
+ * never drift, so contact is a fixed disk. Fixed props (rocks, dolphins) are solid by their mesh. */
+export const SOLID_FLOATS: Partial<Record<SeaPropKind, number>> = { bell_buoy: 0.3 };
+
 export const isRock = (kind: SeaPropKind) => kind.startsWith('rock_');
 
 export type SeaPropPlacement = {

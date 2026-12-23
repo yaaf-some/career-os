@@ -12,6 +12,12 @@ import { type BoatTuning, DEFAULT_WORLD_TUNING } from './worldConfig';
 export const HULL_RADIUS = 0.72;
 /** Maximum radial position of the hull center on the enclosing shoreline. */
 export const BAY_RADIUS = COVE_WALL_RADIUS - HULL_RADIUS;
+/** The trawler is longer than its beam, so against solid things the bow and stern are probed too:
+ * `[distance ahead of the centre, radius]`, matching the model's two ends. */
+export const HULL_ENDS: readonly (readonly [number, number])[] = [
+  [0.55, 0.45],
+  [-0.45, 0.45],
+];
 
 export const BOAT_START = {
   x: 0.3,
@@ -181,7 +187,20 @@ export function stepBoat(
   }
 
   const hull = { x, z, vx, vz };
-  for (const field of fields) field.slide(hull, state, HULL_RADIUS);
+  const fx = Math.cos(yaw);
+  const fz = -Math.sin(yaw);
+  for (const field of fields) {
+    field.slide(hull, state, HULL_RADIUS);
+    for (const [ahead, radius] of HULL_ENDS) {
+      const end = { x: hull.x + fx * ahead, z: hull.z + fz * ahead, vx: hull.vx, vz: hull.vz };
+      const before = { x: end.x, z: end.z };
+      field.slide(end, { x: state.x + fx * ahead, z: state.z + fz * ahead }, radius);
+      hull.x += end.x - before.x;
+      hull.z += end.z - before.z;
+      hull.vx = end.vx;
+      hull.vz = end.vz;
+    }
+  }
   ({ x, z, vx, vz } = hull);
 
   // 3-point visual slope-tracking (zero vertical spring lag, smoothly damped tilt).
