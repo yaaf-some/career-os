@@ -9,6 +9,8 @@ import {
   type Scene,
   type Texture,
 } from 'three/webgpu';
+import type { KitCollision } from '../engine/collision';
+import { registerKitMesh } from '../engine/kitCollisionMesh';
 import { waveHeight, waveSlope } from '../engine/swells';
 import { readKit } from '../pipelineGlb';
 import { createStylizedMaterial } from './stylizedMaterial';
@@ -35,6 +37,8 @@ type Uniforms = {
   uSunDir: ReturnType<typeof uniform<'vec3'>>;
   uSkyHor: ReturnType<typeof uniform<'color'>>;
   brushTex: Texture;
+  /** The moored hulls are solid: their edges at the waterline join the bay's contact field. */
+  collision: KitCollision;
 };
 
 export type TownBoats = {
@@ -128,6 +132,8 @@ export async function createTownBoats(scene: Scene, u: Uniforms, url = BOATS_URL
       root.add(g);
       return { g, b };
     });
+    // Registered before the first swell moves them: they only heave and tilt, never drift.
+    registerKitMesh(u.collision, root);
     scene.add(root);
 
     return {

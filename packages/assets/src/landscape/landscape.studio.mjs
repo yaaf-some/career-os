@@ -305,8 +305,10 @@ export default function build() {
     p.box(PAL.stone_dark, [-0.18, 0.38, 2.22], [1.85, 1.08, 1.25], { taper: 0.82, jit: 0.09 });
     p.box(PAL.stone, [0.28, -0.1, 2.3], [1.08, 1.72, 1.35], { taper: 0.8, jit: 0.09 });
     // Mossy corner crown
-    p.box(PAL.moss, [0.05, 0.15, 3.0], [1.78, 1.68, 0.36], { rot: [0, 0, 0.25], taper: 0.82, jit: 0.08 });
-    p.box(PAL.moss_light, [-0.52, 0.42, 2.94], [0.9, 0.82, 0.22], { taper: 0.75, jit: 0.09 });
+    // Turf in the crag's own L shape, one slab per upper step, so none of it hangs over the notch.
+    p.box(PAL.moss, [-0.18, 0.38, 2.92], [1.54, 0.9, 0.24], { taper: 0.84, jit: 0.05 });
+    p.box(PAL.moss, [0.28, -0.1, 3.02], [0.88, 1.4, 0.24], { taper: 0.82, jit: 0.05 });
+    p.box(PAL.moss_light, [-0.52, 0.42, 3.04], [0.72, 0.68, 0.16], { taper: 0.75, jit: 0.06 });
   }
   {
     const p = piece('cliff_corner_lod1', 356);
@@ -316,7 +318,7 @@ export default function build() {
       taper: 0.82,
       jit: 0.09,
     });
-    p.box(PAL.moss, [0.05, 0.15, 2.96], [1.75, 1.65, 0.32], { rot: [0, 0, 0.2], taper: 0.8, jit: 0.08 });
+    p.box(PAL.moss, [0.05, 0.12, 2.92], [1.76, 1.72, 0.28], { rot: [0, 0, 0.2], taper: 0.84, jit: 0.05 });
   }
 
   // --- Beach / shoreline strip (-Y meets the water) -----------------------------------------

@@ -544,6 +544,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uSunDir,
     uSkyHor,
     brushTex,
+    collision: arch.collision,
   });
 
   const dryMask = buildDryHullMask();
