@@ -26,6 +26,7 @@ import { FitBlock } from '../Strip';
 import { loadWords, type OwnWords, paragraphs, saveWords } from './letter';
 import { NOTE_DECIDE } from './Note';
 import './scraps.css';
+import './logbook.css';
 import { fitLine, LINE, logbookOf, MARK_WORD, type Mark, markOf, QUIET_DAYS, waitUntil } from './scene';
 
 /** Which page of the logbook is open: the index, a job's page, or a job's letter. */
@@ -197,11 +198,26 @@ function LogbookDialog({
         ? jobFromApp(app)
         : rawJob;
 
+  const veilClass =
+    view.at === 'job' && job
+      ? 'w-note-veil w-report-veil'
+      : view.at === 'index' || (view.at === 'letter' && job)
+        ? 'w-note-veil w-logbook-veil'
+        : 'w-note-veil';
+  const pageClass =
+    view.at === 'job' && job
+      ? 'w-page w-report'
+      : view.at === 'index'
+        ? 'w-page w-logbook'
+        : view.at === 'letter' && job
+          ? 'w-page w-letter-page'
+          : 'w-page';
+
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it (onCancel); this click only catches a tap on the water around the page.
     <dialog
       ref={dialog}
-      className={view.at === 'job' && job ? 'w-note-veil w-report-veil' : 'w-note-veil'}
+      className={veilClass}
       aria-label={openings ? 'Jobs' : 'Your logbook'}
       onCancel={(e) => {
         e.preventDefault();
@@ -215,7 +231,7 @@ function LogbookDialog({
     >
       <div
         ref={page}
-        className={view.at === 'job' && job ? 'w-page w-report' : 'w-page'}
+        className={pageClass}
         data-turn={view.at}
         onPointerDown={down}
         onPointerMove={move}
@@ -227,13 +243,17 @@ function LogbookDialog({
       >
         {view.at === 'index' && openings && (
           <>
-            <h2 className="w-page-title" tabIndex={-1}>
-              Jobs
-            </h2>
             <button type="button" className="w-page-back" onClick={onClose}>
               Close Jobs
             </button>
-            {openings.length === 0 && <p className="w-page-empty">{emptyMessage}</p>}
+            <h2 className="w-page-title" tabIndex={-1}>
+              Jobs
+            </h2>
+            {openings.length === 0 && (
+              <div className="w-scrap tape w-log-empty">
+                <p className="w-page-empty">{emptyMessage}</p>
+              </div>
+            )}
             <ul className="w-page-lines">
               {openings.map((opening) => (
                 <li key={opening.id}>
@@ -296,11 +316,16 @@ function IndexPage({
   const lines = logbookOf(entries);
   return (
     <>
+      <button type="button" className="w-page-back" onClick={onClose}>
+        Close the logbook
+      </button>
       <h2 className="w-page-title" tabIndex={-1}>
         Your logbook
       </h2>
       {lines.length === 0 ? (
-        <p className="w-page-empty">Nothing kept yet. Reel one in and push it up.</p>
+        <div className="w-scrap tape w-log-empty">
+          <p className="w-page-empty">Nothing kept yet. Reel one in and push it up.</p>
+        </div>
       ) : (
         <ul className="w-page-lines">
           {lines.map((app) => {
@@ -310,9 +335,8 @@ function IndexPage({
               <>
                 <span className="w-page-markbox">{mark && <MarkGlyph mark={mark} />}</span>
                 <span className="w-page-role">{app.title}</span>
-                <span className="w-page-org">
-                  {app.company} <span className="w-page-stage">· {word}</span>
-                </span>
+                <span className="w-page-org">{app.company}</span>
+                {word && <span className="w-page-stage">{word}</span>}
               </>
             );
             return (
@@ -329,9 +353,6 @@ function IndexPage({
           })}
         </ul>
       )}
-      <button type="button" className="vh" onClick={onClose}>
-        Close the logbook
-      </button>
     </>
   );
 }
@@ -1024,12 +1045,14 @@ function LetterPage({
       <button type="button" className="w-page-back" onClick={onBack}>
         Back to the page
       </button>
-      <h2 className="w-page-title" tabIndex={-1}>
-        {alreadySent && !sealed ? 'The letter as sent' : 'The letter'}
-      </h2>
-      <p className="w-note-org">
-        {job.title} · {job.company}
-      </p>
+      <div className="w-scrap tape">
+        <h2 className="w-page-title" tabIndex={-1}>
+          {alreadySent && !sealed ? 'The letter as sent' : 'The letter'}
+        </h2>
+        <p className="w-note-org">
+          {job.title} · {job.company}
+        </p>
+      </div>
 
       <p className="w-page-sub" role="status" aria-live="polite">
         {copyMessage ?? ''}
@@ -1042,9 +1065,11 @@ function LetterPage({
       )}
 
       {templates.isPending ? null : !hasTemplate ? (
-        <p className="w-page-sub">{TEMPLATE_LINE}</p>
+        <div className="w-scrap pin">
+          <p className="w-page-sub">{TEMPLATE_LINE}</p>
+        </div>
       ) : (
-        <section className="w-letter" aria-label="Cover letter">
+        <section className="w-letter w-scrap pin" aria-label="Cover letter">
           {note ? (
             paragraphs(note.text).map((p) => (
               <p key={p} className="w-letter-line">
@@ -1085,10 +1110,14 @@ function LetterPage({
         </section>
       )}
 
-      {!alreadySent && brief && <LetterAngle brief={brief} />}
+      {!alreadySent && brief && (
+        <div className="w-scrap tape">
+          <LetterAngle brief={brief} />
+        </div>
+      )}
 
       {!alreadySent && hasTemplate && (
-        <section className="w-letter-own" aria-label="Your own words">
+        <section className="w-letter-own w-scrap pin" aria-label="Your own words">
           <label className="w-letter-label" htmlFor="w-why">
             Why this company
           </label>
@@ -1118,9 +1147,11 @@ function LetterPage({
       )}
 
       {cvTemplates.isPending ? null : !hasCvTemplate ? (
-        <p className="w-page-sub">{CV_TEMPLATE_LINE}</p>
+        <div className="w-scrap tape">
+          <p className="w-page-sub">{CV_TEMPLATE_LINE}</p>
+        </div>
       ) : (
-        <section className="w-letter" aria-label="Tailored CV">
+        <section className="w-letter w-scrap tape" aria-label="Tailored CV">
           <h3 className="w-page-h">Tailored CV</h3>
           {cvNow ? (
             <p className="w-letter-line w-letter-cv">{cvNow.text}</p>
@@ -1151,7 +1182,7 @@ function LetterPage({
       )}
 
       {!alreadySent && (
-        <div className="w-seal">
+        <div className="w-seal w-scrap pin">
           <button
             type="button"
             className="w-page-act seal"
@@ -1168,7 +1199,7 @@ function LetterPage({
       )}
 
       {sealed && (
-        <div className="w-sealed" role="status">
+        <div className="w-sealed w-scrap tape" role="status">
           <p className="w-note-fit">Sealed. Marked sent; the next follow-up is in a week.</p>
           <p className="w-page-sub">The letter is kept as it was sealed.</p>
           {href && (
