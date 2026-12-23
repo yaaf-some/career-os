@@ -2,7 +2,7 @@
    Lamp amber stays on the action button only. */
 @font-face { font-family: HelmStamp; font-weight: 500; src: url("./art/oswald-latin-500-normal.woff2") format("woff2"); font-display: swap; }
 
-.app .wl .wl-hud button.iron {
+.app .wl :is(.wl-hud, .w-inventory) button.iron {
   --rust: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.045 .07' numOctaves='5' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .34 0 0 0 0 .18 0 0 0 0 .09 3 0 0 0 -1.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --stain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.03 .05' numOctaves='5' seed='23'/%3E%3CfeColorMatrix values='0 0 0 0 .22 0 0 0 0 .12 0 0 0 0 .03 3.2 0 0 0 -1.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --grit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 0 0 -.62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -28,7 +28,7 @@
   transition: translate 0.06s, box-shadow 0.06s, filter 0.06s;
 }
 /* A rivet at each end. */
-.app .wl .wl-hud button.iron::before, .app .wl .wl-hud button.iron::after {
+.app .wl :is(.wl-hud, .w-inventory) button.iron::before, .app .wl :is(.wl-hud, .w-inventory) button.iron::after {
   content: "";
   position: absolute;
   top: 50%;
@@ -39,8 +39,8 @@
   background: radial-gradient(circle at 35% 30%, #e3c583, #7a6034 55%, #241b0d);
   box-shadow: 0 1px 2px #000;
 }
-.app .wl .wl-hud button.iron::before { left: 4px; }
-.app .wl .wl-hud button.iron::after { right: 4px; }
+.app .wl :is(.wl-hud, .w-inventory) button.iron::before { left: 4px; }
+.app .wl :is(.wl-hud, .w-inventory) button.iron::after { right: 4px; }
 /* The action button: a brass boss with a hook, in reach of the right thumb. */
 .app .wl .wl-hud button.iron.h-cast {
   display: grid;
@@ -60,7 +60,7 @@
 }
 .app .wl .wl-hud button.iron.h-cast::before, .app .wl .wl-hud button.iron.h-cast::after { content: none; }
 .app .wl .h-cast svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.app .wl .wl-hud button.iron:active {
+.app .wl :is(.wl-hud, .w-inventory) button.iron:active {
   translate: 0 4px;
   filter: brightness(0.82);
   box-shadow: inset 0 0 0 1px #000, inset 0 4px 9px #000c, 0 1px 0 #07080a, 0 3px 5px #000b;
@@ -76,7 +76,8 @@
   display: flex;
   flex-wrap: wrap-reverse;
   justify-content: space-between;
-  align-items: flex-end;
+  /* With wrap-reverse, flex-start is the bottom: Menu and Cast stand on one line. */
+  align-items: flex-start;
   gap: 14px;
   z-index: 5;
 }
@@ -84,5 +85,5 @@
 .app .wl[data-harbour="true"] .wl-helm { bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); }
 
 @media (prefers-reduced-motion: reduce) {
-  .app .wl .wl-hud button.iron { transition: none; }
+  .app .wl :is(.wl-hud, .w-inventory) button.iron { transition: none; }
 }

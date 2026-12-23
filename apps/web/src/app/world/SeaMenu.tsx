@@ -39,6 +39,8 @@ export function SeaMenu({
     if (!open || !el || el.open) return;
     if (typeof el.showModal === 'function') el.showModal();
     else el.setAttribute('open', '');
+    // Focus the menu itself, so no tag looks already chosen; Tab goes to Logbook.
+    el.focus();
   }, [open]);
 
   const shut = () => {
@@ -61,6 +63,7 @@ export function SeaMenu({
           ref={dialog}
           className="w-seamenu"
           aria-label="Menu"
+          tabIndex={-1}
           onCancel={(e) => {
             e.preventDefault();
             shut();

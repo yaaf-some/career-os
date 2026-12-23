@@ -16,6 +16,7 @@
   overflow: auto;
   background: rgb(5 9 10 / 0.55);
   pointer-events: auto;
+  outline: none;
 }
 .app .wl .w-seamenu:not([open]) { display: none; }
 .app .wl .w-seamenu::backdrop { background: transparent; }

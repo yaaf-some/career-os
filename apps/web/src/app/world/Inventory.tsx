@@ -28,12 +28,14 @@ export function InventoryPage({
 }) {
   return (
     <>
-      <button type="button" className="w-page-back" onClick={onClose}>
-        Close the inventory
-      </button>
-      <h2 className="w-page-title" tabIndex={-1}>
-        Inventory
-      </h2>
+      <div className="w-locker-head">
+        <h2 className="w-page-title" tabIndex={-1}>
+          Inventory
+        </h2>
+        <button type="button" className="iron w-page-back" aria-label="Close the inventory" onClick={onClose}>
+          Close
+        </button>
+      </div>
       {items.length === 0 && <p className="w-crate w-crate-empty">{emptyMessage}</p>}
       {SHELVES.map(({ rank, label }) => {
         const shelf = items.filter((item) => item.rank === rank);
