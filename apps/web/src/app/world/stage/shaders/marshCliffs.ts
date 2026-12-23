@@ -304,9 +304,18 @@ export function marshLedges(wall: BufferGeometry): Ledges {
     if (!hit) return;
     const front = dir.clone().negate();
     const side = new Vector3().crossVectors(new Vector3(0, 1, 0), front);
+    // The columns stand at different depths: seat the ledge where its ends touch rock too, so
+    // neither side hangs in the air. A fall's deep notch beside it must not swallow it.
+    let seat = hit.distance;
+    for (const x of [-0.6, 0.6]) {
+      const from = new Vector3(0, height - sy * 0.6, 0).addScaledVector(side, x * sx);
+      ray.set(from, dir);
+      const end = ray.intersectObject(probe)[0];
+      if (end) seat = Math.max(seat, Math.min(end.distance, hit.distance + 1.5));
+    }
     const origin = dir
       .clone()
-      .multiplyScalar(hit.distance - sz * 0.3)
+      .multiplyScalar(seat - sz * 0.3)
       .setY(height);
     result.matrices.push(
       new Matrix4()

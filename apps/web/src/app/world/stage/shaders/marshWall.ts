@@ -15,8 +15,8 @@ type Kind = 'tower' | 'step' | 'over' | 'fall';
 /** The stretch starts and ends exactly on columns of the ring (240 round the bay), so the joins close. */
 const bearingOf = (column: number) => (column / 240) * Math.PI * 2;
 
-/** [bearing it runs to, shape, how far back its foot stands, height, how much higher its left end is] */
-export const MARSH_SLABS: readonly (readonly [number, Kind, number, number, number])[] = [
+/** [bearing it runs to, shape, how far back its foot stands, height, left end's extra height, tone] */
+export const MARSH_SLABS: readonly (readonly [number, Kind, number, number, number, number?])[] = [
   [2.58, 'step', 3, 13, -2],
   [2.73, 'tower', 0.8, 23, 3],
   [2.86, 'step', 6, 13, -1],
@@ -24,7 +24,7 @@ export const MARSH_SLABS: readonly (readonly [number, Kind, number, number, numb
   [3.165, 'fall', 7, 15.5, 0],
   [3.358, 'tower', 0.6, 23, -4],
   [3.482, 'fall', 8, 21.5, 0],
-  [3.62, 'over', 1.2, 17, 2],
+  [3.62, 'step', 1.2, 17, 2, 0.66],
   [3.765, 'step', 4, 26, -3],
   [3.875, 'fall', 7, 19.5, 0],
   [4.04, 'tower', 0.8, 29, 4],
@@ -180,9 +180,9 @@ export function addMarshWall(
   let from = MARSH_WALL_FROM;
   let before: readonly WallVert[] = ringEnd(MARSH_WALL_FROM);
   let n = 0;
-  MARSH_SLABS.forEach(([to, kind, setback, height, tilt], i) => {
+  MARSH_SLABS.forEach(([to, kind, setback, height, tilt, own], i) => {
     // Neighbours take tones well apart, so each face reads on its own from across the water.
-    const tone = kind === 'fall' ? 0.55 : [1.2, 0.72, 1.05, 0.82][i % 4];
+    const tone = own ?? (kind === 'fall' ? 0.55 : [1.2, 0.72, 1.05, 0.82][i % 4]);
     const parts = columns(from, to, kind, i + 1);
     parts.forEach((part, k) => {
       n++;
