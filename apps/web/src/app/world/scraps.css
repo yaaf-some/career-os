@@ -21,6 +21,7 @@
   color: var(--chalk);
   font: 400 1.0625rem/1.5 var(--w-hand);
 }
+.app .wl .w-report > .w-page-back::before { content: "‹ " / ""; }
 .app .wl .w-report > .w-page-back { margin: 0 0 8px; font: 600 1.625rem/1 var(--pencil); color: var(--chalk); }
 
 /* One torn scrap, taped or pinned. The paper is on its own layer, so the words stay crisp. */
@@ -91,7 +92,9 @@
 .app .wl .w-report summary { display: flex; align-items: center; min-height: 44px; font: 700 1rem/1.3 var(--w-hand); color: var(--w-link); text-decoration: underline; text-underline-offset: 4px; }
 .app .wl .w-report .readout { min-height: 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; font: 400 1rem/1.45 var(--w-hand); color: var(--w-text); }
 .app .wl .w-report .readout :is(b, .quote) { color: var(--w-text); }
-.app .wl .w-report .w-page-link a { font-weight: 700; }
+.app .wl .w-report .w-page-link a { display: block; min-height: 44px; padding: 10px 0; font-weight: 700; line-height: 1.4; }
+.app .wl .w-report .w-page-edge { margin: 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.app .wl .w-report .w-page-edge .w-page-act { flex-basis: 100%; }
 
 /* Buttons are luggage tags with an eyelet. 48px, a little over Apple's 44pt. */
 .app .wl .w-report .w-page-act {
@@ -109,7 +112,7 @@
 .app .wl .w-report .w-page-act.seal { background: #6e1b11; color: #f4e8cc; }
 .app .wl .w-report .w-page-act:focus-visible { outline: 3px solid #1c1c18; outline-offset: -6px; }
 .app .wl .w-report .w-page-act.seal:focus-visible { outline-color: #ffd27a; }
-.app .wl .w-report > .w-page-act { margin: 0 0 16px; }
+.app .wl .w-report > .w-page-act { width: calc(100% - 8px); margin: 0 4px 16px; }
 .app .wl .w-report > .w-page-acts { margin: 0 0 16px; gap: 12px; }
 .app .wl .w-report > .w-page-remove { margin: 24px 0 0; padding: 0; border: 0; text-align: center; }
 .app .wl .w-report .w-page-remove .w-page-act { display: inline-block; width: auto; margin: 0; padding: 0 12px; clip-path: none; background: none; font: 600 1.625rem/1.2 var(--pencil); color: #efb3a4; text-decoration: underline wavy; text-underline-offset: 6px; }
