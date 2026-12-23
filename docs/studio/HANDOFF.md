@@ -23,6 +23,7 @@ The WaterLine game inside career-os: a job search you play, by boat. The roadmap
 - Live iPhone testing is the very last step.
 - Art taste and direction stay draft until the owner says yes. The job is done when the check in
   the roadmap row passes and what a player sees has been looked at, not only measured.
+- Show the owner pictures when new visual work is ready.
 - One task at a time and cheap models where they do the job: usage is the budget.
 
 ## Where it stands (2026-12-23)
@@ -33,16 +34,15 @@ The WaterLine game inside career-os: a job search you play, by boat. The roadmap
 | Camera stays out of rock | #707, `claude/waterline-camera` | Draft. Checks pass. Measured by simulation, not looked at in a browser. Needs filming on the Mac and the owner's look |
 | Black frame on canvas resize | #708, `claude/frame-blink` | Draft until filmed in Safari on the Mac |
 | Fit, gap and letter angle on a job page (S4-01) | #700, `claude/project-thread-b74n6k` | Draft. Owner: wait for the new buttons before it ships |
-| Notes and menu designs (S9-10) | #709, `claude/project-thread-wgflgg` | Draft. Owner picked B, "Skipper's Scraps", and wants the sailing buttons rethought |
+| Notes and menu designs (S9-10) | #709, `claude/project-thread-wgflgg` | Draft. Owner picked B, "Skipper's Scraps", and wants the sailing buttons rethought. Three takes are in `b-sea.html` on that branch; waiting for the owner's pick |
 | Wheelhouse painting (S9-18) | no PR | Needs the Mac |
 | Phone speed test (S9-02) | `?measure` on the app | In place. Not yet run on a real iPhone or looked at by eye: S9-04 (Mac) and S9-05 (owner) |
 
 ## Queue, one at a time
 
-1. **Sailing buttons, design B** (#709). A few better takes on the buttons shown while sailing, with
-   comparison pictures. Suggested, not decided: worn boat hardware, dark iron and tarnished brass,
-   stamped lettering, rubbed edges, sinks when pressed, lamp amber on the main action only. Show
-   #700 with them. Stays draft until the owner picks.
+1. **Sailing buttons, design B** (#709). Waiting on the owner's pick between A iron and brass, B
+   Wheelhouse planks and C torn scraps (`?take=iron|planks|scraps`). Done when the picked take is
+   in the sea screen of the mock-up and #700 can ship with it.
 2. **Notes and menus.** Rows S9-11 onwards, from the owner's pick. Confirm the scope with the owner
    first.
 
@@ -67,7 +67,9 @@ reached `main`. Keep the unmerged `feat/waterline-landmarks`, `codex/waterline-l
 `bash scripts/check.sh` before every PR (`--full` adds build and e2e). PRs open only through the
 Agent PR workflow ([cloud-sessions.md](../runbooks/cloud-sessions.md)). Screenshots and the other
 evidence a change needs are in `AGENTS.md` rule 3; where no browser or real GPU is available, say
-so in the PR.
+so in the PR. A cloud session without a browser can still get pictures: push a temporary spec in
+`apps/web/e2e` that prints JPEGs as base64 into the CI log, decode them, then remove the spec. Call
+those pictures CI WebKit stand-ins, not iPhone checks.
 
 ## Waiting on the owner
 
