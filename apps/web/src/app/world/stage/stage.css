@@ -184,6 +184,8 @@ html:has(.app .wl) { background: oklch(0.16 0.022 240); }
   opacity: 0.72;
   pointer-events: none;
 }
+/* The flat lamp stands in for the boat only on the still picture; over the 3D boat it reads as a stray box. */
+.app .wl[data-shown="live"] .wl-cabin-warm { display: none; }
 
 .app .wl-harbour-tag {
   position: absolute;
