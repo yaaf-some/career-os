@@ -63,17 +63,17 @@ All on 2026-12-23:
 | Smoother edges on phones | #704 | Merged. Frame time on a real iPhone not measured; `?measure` times it |
 | Camera stays out of rock | #707, `claude/waterline-camera` | Draft. Checks pass. Measured by simulation, not looked at in a browser. Needs filming on the Mac and the owner's look |
 | Black frame on canvas resize | #708, `claude/frame-blink` | Draft until filmed in Safari on the Mac |
-| Job report as design B, with fit, gap and letter angle (S4-01, S9-13) | #700, `claude/project-thread-b74n6k` | Draft. Built and pictured at 390, 1440 and 1920 in CI WebKit; waiting for the owner's yes to ship |
-| Notes and menu designs (S9-10, S9-11) | #709 | Merged. In the game so far: only the job report, on #700. Logbook list, letter page, chart, catch card, loading and sailing buttons still have the old look |
+| Job report as design B, with fit, gap and letter angle (S4-01, S9-13) | #700 | Merged and live (release run passed its health and Access checks). Not yet looked at on the owner's iPhone |
+| Notes and menu designs (S9-10, S9-11) | #709 | Merged. In the game so far: only the job report (#700). Logbook list, letter page, chart, catch card, loading and sailing buttons still have the old look |
 | Wheelhouse painting (S9-18) | no PR | Needs the Mac. No room is painted yet, so the report says "Back to the index" or "Back to Jobs", not "Back to the room" |
 | Phone speed test (S9-02) | `?measure` on the app | In place. Not yet run on a real iPhone or looked at by eye: S9-04 (Mac) and S9-05 (owner) |
 
 ## Queue, one at a time
 
-1. **Job report** (#700). Waiting on the owner's yes. Then mark it ready and see it merged.
-2. **The rest of design B in the game.** S9-12 (shared paper, headings and buttons), S9-14 (logbook,
+1. **The rest of design B in the game.** S9-12 (shared paper, headings and buttons), S9-14 (logbook,
    letters, CVs), S9-15 (chart and the smaller iron and brass buttons), S9-16 (loading). Reuse
-   `apps/web/src/app/world/scraps.css` and `world/art/` from #700.
+   `apps/web/src/app/world/scraps.css` and `world/art/` from #700. The owner has seen the smaller
+   buttons only as a mock-up picture and has not said yes to them.
 
 S9-02 is done.
 
@@ -103,7 +103,6 @@ those pictures CI WebKit stand-ins, not iPhone checks.
 ## Waiting on the owner
 
 - A look at the camera (#707) once it is filmed on the Mac.
-- A yes or no on the job report (#700).
 - Deleting the three merged branches named under GitHub cleanup.
 - Older calls are the ⚑ rows in [ROADMAP.md](ROADMAP.md) and the list in
   [project-coordinator.md](project-coordinator.md).
