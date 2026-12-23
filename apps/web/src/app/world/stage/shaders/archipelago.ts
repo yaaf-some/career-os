@@ -467,11 +467,34 @@ export function buildCoveCliffRingGeometry(rimPines?: PineSpot[], lips?: Lip[]):
     pushRockQuad(tris, grid[heightSegs][u], grid[heightSegs][uNext], backRing[uNext], backRing[u]);
   }
 
-  const column = (u: number) => [...grid.map((row) => row[u]), backRing[u]];
-  addMarshWall(tris, column(marshFrom), column(marshTo), {
+  const ringAt = (bearing: number) => {
+    const u = Math.round((bearing / (Math.PI * 2)) * radialSegs);
+    const column = [...grid.map((row) => row[u]), backRing[u]];
+    // between two of the ring's columns, take their points at this bearing
+    const exact = (bearing / (Math.PI * 2)) * radialSegs;
+    const [lo, t] = [Math.floor(exact), exact - Math.floor(exact)];
+    const next = [...grid.map((row) => row[lo + 1]), backRing[lo + 1]];
+    const last = [...grid.map((row) => row[lo]), backRing[lo]];
+    if (Math.abs(exact - u) < 1e-6) return column;
+    return last.map((v, k) => ({
+      ...v,
+      x: v.x + (next[k].x - v.x) * t,
+      y: v.y + (next[k].y - v.y) * t,
+      z: v.z + (next[k].z - v.z) * t,
+    }));
+  };
+  addMarshWall(tris, ringAt, {
     lip: (a, b, footA, footB) => lips?.push(lipBetween(a, b, footA, footB)),
     pine: (spot, seed) => rimPines?.push([spot.x, spot.y - 0.2, spot.z, 0.6 + hash2(seed, 4) * 1.7]),
   });
+  // The falls' notches are lower than the old crown, which would leave sky showing between this wall
+  // and the hills behind it. A dark backing closes that.
+  for (let u = marshFrom; u < marshTo; u += 6) {
+    const next = Math.min(marshTo, u + 6);
+    const [a, b] = [backRing[u], backRing[next]];
+    const low = (v: TriVert) => ({ ...v, y: 2, ao: 0.3 });
+    pushRockQuad(tris, low(a), low(b), { ...b, ao: 0.4 }, { ...a, ao: 0.4 });
+  }
 
   // Turn the exposed ends seaward so the rock has a solid face from the channel.
   for (const edge of [east, west]) {

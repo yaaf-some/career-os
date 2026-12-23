@@ -19,7 +19,7 @@ import {
   vec3,
 } from 'three/tsl';
 import {
-  type BufferGeometry,
+  BufferGeometry,
   DoubleSide,
   Float32BufferAttribute,
   InstancedMesh,
@@ -242,17 +242,65 @@ const LEDGES: readonly (readonly [number, number, number, number, number])[] = [
 
 export type Ledges = { matrices: Matrix4[]; drapes: Drape[]; pines: [number, number, number, number][] };
 
+/** [x, how far it juts, how high its top is] along each ledge shape's front (marshkit.py). */
+const LEDGE_FRONTS: readonly (readonly (readonly [number, number, number])[])[] = [
+  [
+    [-1, 0.25, 0],
+    [-0.68, 0.74, 0.05],
+    [-0.2, 1, 0],
+    [0.3, 0.86, 0.08],
+    [0.74, 0.96, 0],
+    [1, 0.3, 0],
+  ],
+  [
+    [-0.8, 0.2, 0.15],
+    [-0.35, 0.55, 0.05],
+    [0.05, 1.05, -0.05],
+    [0.35, 0.6, 0.1],
+    [0.9, 0.2, 0.25],
+  ],
+  [
+    [-1, 0.5, 0.25],
+    [-0.55, 0.82, 0.2],
+    [-0.12, 0.35, 0.15],
+    [0.18, 0.66, -0.35],
+    [0.7, 0.76, -0.4],
+    [1, 0.25, -0.3],
+  ],
+];
+/** Which shape each ledge takes, and how many pines stand on it. */
+export const LEDGE_SHAPES = [0, 1, 2, 1, 2, 0, 1, 2] as const;
+const LEDGE_PINES = [4, 1, 0, 3, 2, 0, 5, 1];
+
+/** The front edge of a ledge shape at `x`, in the ledge's own space. */
+function ledgeFront(shape: number, x: number): { jut: number; top: number } {
+  const front = LEDGE_FRONTS[shape];
+  const next = Math.max(
+    1,
+    front.findIndex((p) => p[0] >= x),
+  );
+  const [a, b] = [front[next - 1], front[next]];
+  const t = Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0])));
+  return { jut: a[1] + (b[1] - a[1]) * t, top: a[2] + (b[2] - a[2]) * t };
+}
+
 /** Sets each ledge into the wall where a ray from the bay centre meets it, and hangs drapes under its front. */
 export function marshLedges(wall: BufferGeometry): Ledges {
   const probeMat = new MeshBasicMaterial({ side: DoubleSide });
   const probe = new Probe(wall, probeMat);
   const ray = new Raycaster();
   const result: Ledges = { matrices: [], drapes: [], pines: [] };
-  LEDGES.forEach(([bearing, height, sx, sy, sz], i) => {
+  LEDGES.forEach(([bearing, wanted, sx, sy, sz], i) => {
     const dir = new Vector3(Math.cos(bearing), 0, Math.sin(bearing));
-    // The wall leans back, so meet it at the ledge's root or the ledge floats.
-    ray.set(new Vector3(0, height - sy * 0.6, 0), dir);
-    const hit = ray.intersectObject(probe)[0];
+    // The wall leans back, so meet it at the ledge's root or the ledge floats. Where the crown is
+    // lower than the ledge asks for, come down until there is rock to grow from.
+    let height = wanted;
+    let hit: { distance: number } | undefined;
+    for (; !hit && height > 4; height--) {
+      ray.set(new Vector3(0, height - sy * 0.6, 0), dir);
+      hit = ray.intersectObject(probe)[0];
+      if (hit) break;
+    }
     if (!hit) return;
     const front = dir.clone().negate();
     const side = new Vector3().crossVectors(new Vector3(0, 1, 0), front);
@@ -271,11 +319,14 @@ export function marshLedges(wall: BufferGeometry): Ledges {
     for (let k = 0; k < hanks; k++) {
       const seed = i * 7 + k + 7;
       const across = ((k + 0.2 + hash(seed + 2) * 0.6) / hanks) * 2 - 1;
+      const x = across * 0.82;
+      const edge = ledgeFront(LEDGE_SHAPES[i], x);
+      // just under the lip of this shape's own front
       const top = origin
         .clone()
-        .addScaledVector(side, across * sx * 0.82)
-        .addScaledVector(front, sz * (0.9 - Math.abs(across) * 0.3))
-        .setY(height - sy * 0.12);
+        .addScaledVector(side, x * sx)
+        .addScaledVector(front, sz * edge.jut * 0.9)
+        .setY(height + sy * (edge.top - 0.18));
       const length = Math.min(top.y - 1, 1 + sy * (0.25 + hash(seed) ** 2 * 0.95));
       result.drapes.push({
         top,
@@ -283,13 +334,15 @@ export function marshLedges(wall: BufferGeometry): Ledges {
         variant: seed % 2 ? 1 : 0,
       });
     }
-    for (const k of [-0.82, -0.55, -0.28, 0.15, 0.4, 0.72]) {
+    // unevenly spaced, set back from the edge
+    for (let k = 0; k < LEDGE_PINES[i]; k++) {
+      const x = -0.75 + 1.5 * hash(i * 13 + k);
+      const edge = ledgeFront(LEDGE_SHAPES[i], x);
       const spot = origin
         .clone()
-        .addScaledVector(side, k * sx)
-        .addScaledVector(front, sz * 0.3);
-      // on the ledge's top, which rises a little above its root
-      result.pines.push([spot.x, height + sy * 0.08, spot.z, sx * 0.16 + 0.6 + hash(i + k) * 1.1]);
+        .addScaledVector(side, x * sx)
+        .addScaledVector(front, sz * edge.jut * (0.25 + hash(i + k * 7) * 0.45));
+      result.pines.push([spot.x, height + sy * edge.top, spot.z, sx * 0.14 + 0.5 + hash(i + k) * 1.3]);
     }
   });
   probeMat.dispose();
@@ -403,19 +456,35 @@ export async function loadMarshKit(
     return mesh;
   };
 
-  const ledgeGeo = part('ledge');
-  const paint = ledgeGeo.getAttribute('color');
-  const ao = new Float32Array(paint.count);
-  const moss = new Float32Array(paint.count);
-  for (let i = 0; i < paint.count; i++) {
-    // the underside and root go darker than the faces, for a deep shadow beneath each overhang
-    ao[i] = paint.getX(i) < 0.75 ? paint.getX(i) * 0.5 : paint.getX(i);
-    moss[i] = paint.getY(i);
-  }
-  ledgeGeo.setAttribute('aAo', new Float32BufferAttribute(ao, 1));
-  ledgeGeo.setAttribute('aMoss', new Float32BufferAttribute(moss, 1));
+  // All the ledges merge into one mesh: three shapes, one draw.
+  const shapes = ['ledge', 'ledge_b', 'ledge_c'].map(part);
+  const merged = {
+    position: [] as number[],
+    normal: [] as number[],
+    aAo: [] as number[],
+    aMoss: [] as number[],
+  };
+  ledges.forEach((matrix, i) => {
+    const geo = shapes[LEDGE_SHAPES[i]];
+    const placed = geo.clone().applyMatrix4(matrix);
+    const paint = geo.getAttribute('color');
+    for (const v of placed.getAttribute('position').array) merged.position.push(v);
+    for (const v of placed.getAttribute('normal').array) merged.normal.push(v);
+    for (let k = 0; k < paint.count; k++) {
+      // the underside and root go darker than the faces, for a deep shadow beneath each overhang
+      merged.aAo.push(paint.getX(k) < 0.75 ? paint.getX(k) * 0.5 : paint.getX(k));
+      merged.aMoss.push(paint.getY(k));
+    }
+    placed.dispose();
+  });
+  const ledgeGeo = new BufferGeometry();
+  ledgeGeo.setAttribute('position', new Float32BufferAttribute(merged.position, 3));
+  ledgeGeo.setAttribute('normal', new Float32BufferAttribute(merged.normal, 3));
+  ledgeGeo.setAttribute('aAo', new Float32BufferAttribute(merged.aAo, 1));
+  ledgeGeo.setAttribute('aMoss', new Float32BufferAttribute(merged.aMoss, 1));
   // The ledges jut from the rebuilt stretch of wall and are the same pale stone.
-  ledgeGeo.setAttribute('aPale', new Float32BufferAttribute(new Float32Array(paint.count).fill(1), 1));
+  ledgeGeo.setAttribute('aPale', new Float32BufferAttribute(new Float32Array(merged.aAo.length).fill(1), 1));
+  for (const geo of shapes) geo.dispose();
 
   // Faceted normals make each hank a hard strip. One soft normal lets a clump shade as a mass.
   const drapeGeo = (name: string) => {
@@ -440,7 +509,7 @@ export async function loadMarshKit(
         material,
         drapes.filter((d) => d.variant === 1).map((d) => d.matrix),
       ),
-      instanced(ledgeGeo, cliffMat, ledges),
+      instanced(ledgeGeo, cliffMat, [new Matrix4()]),
     ],
   };
 }

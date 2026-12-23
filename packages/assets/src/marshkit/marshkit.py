@@ -1,10 +1,10 @@
-"""Bell Marsh cliff kit (concept board C): two hanging moss drapes and one overhanging rock ledge.
+"""Bell Marsh cliff kit (concept board C): two hanging moss drapes and three overhanging rock ledges.
 
 Low poly, vertex colour only. The game instances them on the western cliffs.
 Blender axes: +Z up, -Y toward the viewer (glTF +Z after export). Game units.
 
 drape_*  origin at the top centre; hangs 1 down, 1 wide. Colours are the paint.
-ledge    origin where it meets the wall; 2 wide, juts 1 out, about 0.8 deep.
+ledge*   origin where it meets the wall; 2 wide, juts 1 out, about 0.8 deep.
          Colours are data for the cliff shader: red = baked occlusion, green = moss cover.
 """
 
@@ -84,15 +84,19 @@ def drape(name, seed, count, sway):
     emit(name, tris)
 
 
-def ledge():
-    rng = random.Random(5)
-    # (x, how far it juts) along the front; the wall side is at y = 0.25, buried in the cliff
-    front = [(-1.0, 0.25), (-0.68, 0.74), (-0.2, 1.0), (0.3, 0.86), (0.74, 0.96), (1.0, 0.3)]
-    top = [(x, -d, rng.uniform(-0.04, 0.16)) for x, d in front]
-    lip = [(x * 0.98, -d * 0.95, rng.uniform(-0.3, -0.18)) for x, d in front]
-    root = [(x * 0.7, -d * 0.2, rng.uniform(-1.05, -0.5)) for x, d in front]
-    back_top = [(x, 0.25, rng.uniform(0.12, 0.45)) for x, _ in front]
-    back_root = [(x * 0.7, 0.25, -1.0) for x, _ in front]
+def ledge(name, seed, front):
+    """A shelf that grows out of the cliff: (x, how far it juts, how high its top is) along the front.
+
+    The wall side is at y = 0.25, buried in the rock, and a tapering root runs well down into it.
+    The game hangs moss along the same front (LEDGE_FRONTS in marshCliffs.ts).
+    """
+    rng = random.Random(seed)
+    top = [(x, -d, h + rng.uniform(-0.05, 0.1)) for x, d, h in front]
+    lip = [(x * 0.96, -d * 0.93, h - rng.uniform(0.2, 0.36)) for x, d, h in front]
+    root = [(x * 0.66, -d * 0.22, h - rng.uniform(0.7, 1.3)) for x, d, h in front]
+    # the back rises unevenly, like the broken rock the shelf came from
+    back_top = [(x * 0.9, 0.25, h + rng.uniform(0.1, 0.7)) for x, _, h in front]
+    back_root = [(x * 0.3, 0.25, -2.1 + rng.uniform(-0.3, 0.3)) for x, _, _ in front]
     tris = []
 
     def quad(a, b, c, d, ca, cb, cc, cd):
@@ -116,7 +120,7 @@ def ledge():
         for k in range(1, len(ring) - 1):
             tri = [(ring[0], side), (ring[k], side), (ring[k + 1], side)]
             tris.append(tri if i else tri[::-1])
-    emit("ledge", tris)
+    emit(name, tris)
 
 
 def main():
@@ -124,7 +128,13 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     drape("drape_a", 11, 11, 0.07)
     drape("drape_b", 23, 9, -0.11)
-    ledge()
+    # a broad shelf, a narrow prow, and a broken pair of slabs at two heights
+    ledge("ledge", 5, [(-1.0, 0.25, 0.0), (-0.68, 0.74, 0.05), (-0.2, 1.0, 0.0), (0.3, 0.86, 0.08),
+                       (0.74, 0.96, 0.0), (1.0, 0.3, 0.0)])
+    ledge("ledge_b", 9, [(-0.8, 0.2, 0.15), (-0.35, 0.55, 0.05), (0.05, 1.05, -0.05),
+                         (0.35, 0.6, 0.1), (0.9, 0.2, 0.25)])
+    ledge("ledge_c", 14, [(-1.0, 0.5, 0.25), (-0.55, 0.82, 0.2), (-0.12, 0.35, 0.15),
+                          (0.18, 0.66, -0.35), (0.7, 0.76, -0.4), (1.0, 0.25, -0.3)])
     bpy.ops.export_scene.gltf(
         filepath=out,
         export_format="GLB",

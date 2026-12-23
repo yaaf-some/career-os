@@ -110,14 +110,40 @@ export type MarshWallDressing = {
 
 const same = (a: WallVert, b: WallVert) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 1e-3;
 
+/** Repeatable 0..1 noise for the column widths, depths and chips. */
+const hash = (n: number) => {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+/** Each face is split into a few columns of uneven width: [from, to, depth, height] offsets. */
+function columns(from: number, to: number, kind: Kind, seed: number) {
+  const width = (to - from) * COVE_WALL_RADIUS;
+  const count = kind === 'fall' ? 1 : Math.max(1, Math.min(5, Math.round(width / 2.6)));
+  const weights = Array.from({ length: count }, (_, k) => 0.55 + hash(seed * 11 + k));
+  const total = weights.reduce((a, b) => a + b, 0);
+  let at = from;
+  return weights.map((weight, k) => {
+    const start = at;
+    at = k === count - 1 ? to : at + ((to - from) * weight) / total;
+    if (kind === 'fall') return { from: start, to: at, depth: 0, rise: 0 };
+    // neighbours alternate in and out, so there is a shadowed crease between them
+    const depth = (k % 2 ? 1.1 : 0) + hash(seed * 13 + k) * 0.7;
+    const rise = (hash(seed * 17 + k) - 0.62) * (count > 1 ? 6.5 : 0);
+    return { from: start, to: at, depth, rise };
+  });
+}
+
+/** How far along the stretch the new shapes have fully taken over from the ring's jagged columns. */
+const BLEND = 0.3;
+
 /**
- * Adds the stretch to `tris`, joined to the ring's own columns at both ends (`left` and `right`, ten
- * points each, from the foot to behind the crown).
+ * Adds the stretch to `tris`. `ringAt` gives the ring's own ten points (foot to behind the crown) at
+ * a bearing: both ends start from them, and the south end steps down into them over a few columns.
  */
 export function addMarshWall(
   tris: WallTri[],
-  left: readonly WallVert[],
-  right: readonly WallVert[],
+  ringAt: (bearing: number) => readonly WallVert[],
   dress?: MarshWallDressing,
 ): void {
   const join = (a: readonly WallVert[], b: readonly WallVert[]) => {
@@ -127,55 +153,83 @@ export function addMarshWall(
       if (!same(b[k + 1], a[k + 1])) tris.push([a[k], b[k + 1], a[k + 1]]);
     }
   };
+  const end = MARSH_SLABS[MARSH_SLABS.length - 1][0];
+  const blend = (profile: WallVert[], bearing: number): WallVert[] => {
+    const t = Math.min(1, (bearing - MARSH_WALL_FROM) / BLEND);
+    if (t >= 1) return profile;
+    const ring = ringAt(bearing);
+    return profile.map((v, row) => {
+      // the waterline is already exactly on the sailing limit
+      if (row < 2) return { ...v, pale: t };
+      const r = ring[row];
+      return {
+        x: r.x + (v.x - r.x) * t,
+        y: r.y + (v.y - r.y) * t,
+        z: r.z + (v.z - r.z) * t,
+        ao: r.ao + (v.ao - r.ao) * t,
+        moss: v.moss,
+        pale: t,
+      };
+    });
+  };
   let from = MARSH_WALL_FROM;
-  let before: readonly WallVert[] = left;
+  let before: readonly WallVert[] = ringAt(MARSH_WALL_FROM);
+  let n = 0;
   MARSH_SLABS.forEach(([to, kind, setback, height, tilt], i) => {
     // Neighbours take tones well apart, so each face reads on its own from across the water.
     const tone = kind === 'fall' ? 0.55 : [1.2, 0.72, 1.05, 0.82][i % 4];
-    const width = (to - from) * COVE_WALL_RADIUS;
-    // Each face is two planes meeting at a prow, so one side of it catches the light.
-    const prow = kind === 'fall' ? -0.6 : Math.min(1.6, width * 0.2) * (i % 2 ? 1 : 0.7);
-    const split = from + (to - from) * (i % 2 ? 0.62 : 0.38);
-    const cuts = [
-      [from, 0, tilt],
-      [split, prow, tilt * 0.2 + (kind === 'fall' ? -0.8 : 1)],
-      [to, 0, -tilt],
-    ] as const;
-    const columns = cuts.map(([bearing, out, rise], c) => {
-      // Shelves stay level; only the crown slants, so the skyline breaks without striping the faces.
-      const shape = profile(kind, setback, height, tone * [1.1, 1, 0.66][c]);
-      return shape.map(([s, y, ao, moss], row) =>
-        // nothing above the water reaches forward of the sailing limit, prows and overhangs included
-        at(bearing, [row > 2 && row < 9 ? Math.max(0.3, s - out) : s, row < 8 ? y : y + rise, ao, moss]),
-      );
-    });
-    // At both ends the face runs straight into the ring's own column, with no side wall.
-    const first = i === 0;
-    const last = i === MARSH_SLABS.length - 1;
-    if (!first) join(before, columns[0]);
-    join(first ? left : columns[0], columns[1]);
-    join(columns[1], last ? right : columns[2]);
-    if (dress && kind !== 'fall') {
-      const rows = kind === 'over' ? [6, 8] : kind === 'step' ? [4, 6, 8] : [8];
-      for (const row of rows) {
-        for (const c of [0, 1]) {
-          dress.lip(columns[c][row], columns[c + 1][row], columns[c][row - 1], columns[c + 1][row - 1]);
-        }
+    const parts = columns(from, to, kind, i + 1);
+    parts.forEach((part, k) => {
+      n++;
+      const width = (part.to - part.from) * COVE_WALL_RADIUS;
+      const prow = kind === 'fall' ? -0.6 : Math.min(1, width * 0.22);
+      const split = part.from + (part.to - part.from) * (0.3 + hash(n * 3) * 0.4);
+      const lean = tilt * (1 - (2 * (k + 0.5)) / parts.length);
+      const cuts = [
+        [part.from, 0, lean],
+        [split, prow, lean * 0.2 + (hash(n * 5) - 0.4) * 2],
+        [part.to, 0, -lean * 0.4],
+      ] as const;
+      const profiles = cuts.map(([bearing, out, rise], c) => {
+        const shade = tone * [1.12, 1, 0.66][c] * (0.9 + hash(n * 7) * 0.2);
+        const shape = profile(kind, setback + part.depth, height + part.rise, shade);
+        const points = shape.map(([s, y, ao, moss], row) => {
+          // edges are chipped: each point sits a little off the true line
+          const chip = row > 2 && row < 9 && kind !== 'fall' ? hash(n * 31 + c * 7 + row) - 0.5 : 0;
+          // nothing above the water reaches forward of the sailing limit, prows and overhangs included
+          const reach = row > 2 && row < 9 ? Math.max(0.3, s - out + chip * 0.8) : s;
+          return at(bearing, [reach, (row < 8 ? y : y + rise) + chip * 0.9, ao, moss]);
+        });
+        return blend(points, bearing);
+      });
+      // The first column starts on the ring's own points and the last ends on them: no side walls.
+      const first = i === 0 && k === 0;
+      const last = i === MARSH_SLABS.length - 1 && k === parts.length - 1;
+      const left = first ? ringAt(MARSH_WALL_FROM) : profiles[0];
+      const right = last ? ringAt(end) : profiles[2];
+      if (!first) join(before, left);
+      join(left, profiles[1]);
+      join(profiles[1], right);
+      before = right;
+      if (!dress || kind === 'fall') return;
+      // Moss hangs from the front edge of a shelf or the crown, never from the middle of a face.
+      const lips = kind === 'over' ? [6, 8] : kind === 'step' ? [3, 5, 8] : [5, 8];
+      for (const row of lips) {
+        if (hash(n * 41 + row) < 0.35) continue;
+        const [a, b] = hash(n + row) < 0.5 ? [left, profiles[1]] : [profiles[1], right];
+        dress.lip(a[row], b[row], a[row - 1], b[row - 1]);
       }
-      // a stand on each crown, unevenly spaced, and one clinging lower down
-      const [a, b, c] = columns.map((column) => column[8]);
-      const along = (p: WallVert, q: WallVert, t: number): WallVert => ({
-        ...p,
-        x: p.x + (q.x - p.x) * t,
-        y: p.y + (q.y - p.y) * t,
-        z: p.z + (q.z - p.z) * t,
-      });
-      [along(a, b, 0.35), along(a, b, 0.8), b, along(b, c, 0.55)].forEach((spot, k) => {
-        dress.pine(spot, i * 5 + k);
-      });
-      dress.pine(columns[(i % 2) * 2][kind === 'step' ? 4 : 8], i * 5 + 4);
-    }
-    before = columns[2];
+      // pines in uneven stands: none on some crowns, a few close together on others
+      const stand = [0, 1, 3, 0, 2][n % 5];
+      const [a, b] = [left[8], profiles[1][8]];
+      for (let p = 0; p < stand; p++) {
+        const t = hash(n * 53 + p);
+        dress.pine(
+          { ...a, x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t },
+          n * 5 + p,
+        );
+      }
+    });
     from = to;
   });
 }

@@ -237,10 +237,10 @@
     },
     "marshkit": {
       "title": "Bell Marsh cliff kit: moss drapes and overhang ledge",
-      "version": 5,
+      "version": 6,
       "source": {
         "file": "src/marshkit/marshkit.py",
-        "sha256": "971f66cfe0359ed66d551f9042e50e995c32e2dd092a3a5ddc07117387bb90cf"
+        "sha256": "024435055cdc96cc9aa92e1ce3fe87037a8d60b194fed7836462e12724311b7f"
       },
       "masters": [],
       "consumers": [
@@ -248,19 +248,19 @@
       ],
       "built": {
         "with": "Blender 5.3.1",
-        "rawSha256": "a25fff4fcf4a74e22617a5a6e58fb403a6ddca54308b84c3c735ca94b4f47b59"
+        "rawSha256": "c7f06c76fee608b43b215010cceeb39d97c764011cfc21601029a456c655cf28"
       },
       "export": {
         "store": "repo",
-        "file": "exports/marshkit/marshkit.750f907bafb8.glb",
-        "sha256": "750f907bafb8e3c28a78e8b108915c53fcd86809e35226fce6d488ebf6692ebc",
-        "bytes": 8956,
+        "file": "exports/marshkit/marshkit.85774595013c.glb",
+        "sha256": "85774595013c61c7633c304540f3a61e75350394a922f67facfbb56280beeadb",
+        "bytes": 12200,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
         ],
-        "meshes": 3,
-        "primitives": 3,
+        "meshes": 5,
+        "primitives": 5,
         "textures": 0
       }
     },
