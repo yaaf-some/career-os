@@ -25,6 +25,15 @@ and S10 carry it into rows. If you can't open the page, this is the short of it:
 - If the sea can't load, a plain list still opens every job. Until the new Wheelhouse is ready, the
   Jobs button works as today.
 
+### Later, not to build yet
+
+A demo mode (owner, 2026-12-23): the whole game with none of the Cloudflare background work, on a
+well filled, made-up set of things to fish in place of jobs: salvage from drowned towns, strange sea
+creatures and messages in bottles. Each of the three has its own rarity levels, unique objects,
+"scores" and things to see in the Wheelhouse. Same events, rumours, places and quests, and a save
+that lasts. Not settled: how players get in, since the app now asks for a Cloudflare sign-in before
+anything.
+
 ## Goal and taste
 
 The WaterLine game inside career-os: a job search you play, by boat. How the owner wants the studio
@@ -67,17 +76,18 @@ All on 2026-12-23:
 | Camera stays out of rock | #707, `claude/waterline-camera` | Draft. Checks pass. Measured by simulation, not looked at in a browser. Needs filming on the Mac and the owner's look |
 | Black frame on canvas resize | #708, `claude/frame-blink` | Draft until filmed in Safari on the Mac |
 | Job report as design B, with fit, gap and letter angle (S4-01, S9-13) | #700 | Merged and live (release run passed its health and Access checks). Not yet looked at on the owner's iPhone |
-| Notes and menu designs (S9-10, S9-11) | #709 | Merged. In the game: the job report (#700), the logbook with its letter page (#722) and the sailing buttons (#720). Chart, catch card and loading still have the old look |
+| Notes and menu designs (S9-10, S9-11) | #709 | Merged. In the game: the job report (#700), the logbook with its letter page (#722), the sailing buttons (#720) and the chart (#724). Catch card and loading still have the old look |
 | Logbook and letter page as design B (S9-14) | #722 | Merged. Checked in Mac WebKit and CI; empty logbook and a filled letter form not pictured (demo mode has no templates). Not yet looked at on the owner's iPhone |
 | Iron and brass buttons at sea (S9-15, buttons only) | #720 | Merged. Jobs top left, Chart top right, Logbook with its count bottom left, Cast here bottom right only beside a float. Pictured at 390, 1440 and 1920 with demo data, printed by CI. Not yet looked at on the owner's iPhone |
+| Chart as design B (S9-15) | #724 | A pinned paper map of today's cove: a pin for Bellwatch, Millhaven, Boat and Open water, the current one red; scraps and small tags below. Pictured at 390, 1440 and 1920 with demo data, printed by CI. Not yet looked at on the owner's iPhone. The Broken Coast map (S10-12) is still to come |
 | Wheelhouse room (S9-18, S9-19, S9-21 preview) | #721, paintings in #718 | Owner picked A, Lantern shift, and asked for it live. It is the standalone `apps/wheelhouse` page (a private Claude artifact, republished by hand, not by the release; updated with this room on 2026-12-23, and its job board still shows the 20 December report). Catch handling and the in-game hub remain to build. #718 (source paintings) is still a draft |
-| Full screen in the installed iPhone app | `claude/pwa-full-screen` | A page-level height rule for WebKit bug 301108 replaces #705's taller layers, which iOS 26 clips. **Not confirmed on an iPhone.** Check after release, with the app closed and reopened from the Home Screen: the sea reaches the bottom edge and behind the clock; Logbook and Cast here sit whole above the home bar; the chart, logbook and a job page are dark to the bottom edge; nothing scrolls or bounces |
+| Full screen in the installed iPhone app | #723 | Merged and live (release run passed). A page-level height rule for WebKit bug 301108 replaces #705's taller layers, which iOS 26 clips. **Not confirmed on an iPhone.** Check with the app closed and reopened from the Home Screen: the sea reaches the bottom edge and behind the clock; Logbook and Cast here sit whole above the home bar; the chart, logbook and a job page are dark to the bottom edge; nothing scrolls or bounces |
 | Phone speed test (S9-02) | `?measure` on the app | In place. Not yet run on a real iPhone or looked at by eye: S9-04 (Mac) and S9-05 (owner) |
 
 ## Queue, one at a time
 
-1. **The rest of design B in the game.** S9-12 (shared paper and headings), the rest of S9-15 (the chart),
-   S9-16 (loading). Reuse `apps/web/src/app/world/scraps.css`,
+1. **The rest of design B in the game.** S9-12 (shared paper and headings), S9-16 (loading) and
+   the catch card. Reuse `apps/web/src/app/world/scraps.css`,
    `logbook.css` and `world/art/`.
 
 S9-02 is done.
