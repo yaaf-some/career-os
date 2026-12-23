@@ -49,12 +49,15 @@ import {
 } from '../engine/sdf';
 import millhavenLayout from '../models/millhaven-layout.json';
 import {
+  cragLips,
   fallMist,
   type Lip,
   lipDrapes,
   loadMarshKit,
+  marshCrags,
   marshLedges,
   moundDrapes,
+  openLips,
   westFalls,
 } from './marshCliffs';
 import { MARSH_ZONE } from './marshZone';
@@ -784,7 +787,8 @@ export function createArchipelago(
   // Bell Marsh: overhanging ledges with pines, and moss drapes off them, the wall's lips and the mound.
   const ledges = marshLedges(coveRingMesh.geometry);
   rimPines.push(...ledges.pines);
-  const drapes = [...ledges.drapes, ...lipDrapes(lips)];
+  const crags = marshCrags(coveRingMesh.geometry);
+  const drapes = [...ledges.drapes, ...lipDrapes([...openLips(lips, crags), ...cragLips(crags)])];
   const moundIsle = BAY_ISLANDS.find((island) => island.id === 'stack-nw');
   const mound = islandMeshes.get('stack-nw');
   if (moundIsle && mound) drapes.push(...moundDrapes(mound.geometry, moundIsle, moundIsle.height));
@@ -1421,7 +1425,7 @@ export function createArchipelago(
         watchBeamPivot.visible = true;
       })
       .catch((err: unknown) => console.warn('Last Watch did not load', err));
-  void loadMarshKit(drapes, ledges.matrices, cliffMat, { uDay, uSunDir, uSkyHor, uTime, brushTex })
+  void loadMarshKit(drapes, ledges.matrices, cliffMat, { uDay, uSunDir, uSkyHor, uTime, brushTex }, crags)
     .then(({ meshes, material }) => {
       if (gone) return;
       material.maskNode = visible;

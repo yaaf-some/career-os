@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COVE_WALL_RADIUS } from '../app/world/stage/engine/sdf';
 import { buildCoveCliffRingGeometry } from '../app/world/stage/shaders/archipelago';
-import { FALLS, type Lip, lipDrapes, marshLedges } from '../app/world/stage/shaders/marshCliffs';
+import { FALLS, type Lip, lipDrapes, marshCrags, marshLedges } from '../app/world/stage/shaders/marshCliffs';
 
 describe('Bell Marsh cliff dressing', () => {
   const lips: Lip[] = [];
@@ -33,6 +33,24 @@ describe('Bell Marsh cliff dressing', () => {
       // The second column is the drape's own length, pointing up from its hem.
       const hem = top.y - Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
       if (Math.hypot(top.x, top.z) < COVE_WALL_RADIUS) expect(hem).toBeGreaterThan(3);
+    }
+  });
+
+  it('stands the crags beyond the sailing limit and keeps the tall ones out of the falls', () => {
+    const crags = marshCrags(wall);
+    expect(crags.length).toBeGreaterThan(30);
+    // Instanced, so one placement costs a whole crag of about 500 triangles.
+    expect(crags.length).toBeLessThan(70);
+    for (const { matrix, bearing, top } of crags) {
+      const e = matrix.elements;
+      // The third column is the crag's depth; it reaches 0.55 of that toward the bay.
+      const reach = 0.55 * Math.hypot(e[8], e[9], e[10]);
+      expect(Math.hypot(e[12], e[14]) - reach).toBeGreaterThan(COVE_WALL_RADIUS);
+      if (top < 4) continue;
+      for (const [fall, width] of FALLS) {
+        const across = Math.abs(e[12] * Math.sin(fall) - e[14] * Math.cos(fall));
+        if (Math.cos(bearing - fall) > 0) expect(across).toBeGreaterThan(width);
+      }
     }
   });
 });

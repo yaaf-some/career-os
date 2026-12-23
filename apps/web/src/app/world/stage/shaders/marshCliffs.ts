@@ -295,6 +295,99 @@ export function marshLedges(wall: BufferGeometry): Ledges {
   return result;
 }
 
+/** One column crag set against the wall: which shape, its transform, and the stretch it covers. */
+export type Crag = {
+  variant: 0 | 1 | 2;
+  matrix: Matrix4;
+  bearing: number;
+  /** Half its width, as an angle from the bay centre. */
+  span: number;
+  top: number;
+  radius: number;
+};
+
+/** The wall behind the marsh and its falls, the one stretch rebuilt as columns so far. */
+const CRAG_FROM = 2.45;
+const CRAG_TO = 4.2;
+
+/**
+ * Columns standing on the cliff's face: a low apron at the waterline and taller ribs behind it, set
+ * where a ray from the bay centre meets the wall. Where water falls they stay low. Every foot stays
+ * beyond the sailing limit, so the boat meets the same wall as before.
+ */
+export function marshCrags(wall: BufferGeometry): Crag[] {
+  const probeMat = new MeshBasicMaterial({ side: DoubleSide });
+  const probe = new Probe(wall, probeMat);
+  const ray = new Raycaster();
+  const out: Crag[] = [];
+  // [ray height, metres between crags, lowest and highest top]: an apron, ribs, and tall buttresses
+  const tiers = [
+    [1.2, 4.6, 3, 7.5],
+    [5, 6, 9, 16],
+    [8, 11, 17, 25],
+  ] as const;
+  tiers.forEach(([probeY, gap, low, high], tier) => {
+    const foot = -0.6;
+    let bearing = CRAG_FROM + tier * 0.04;
+    for (let i = 0; bearing < CRAG_TO; i++) {
+      const seed = tier * 31 + i;
+      const half = 2.3 + hash(seed + 5) * 1.3;
+      const dir = new Vector3(Math.cos(bearing), 0, Math.sin(bearing));
+      ray.set(new Vector3(0, probeY, 0), dir);
+      const hit = ray.intersectObject(probe)[0];
+      const here = bearing;
+      bearing += (gap / COVE_WALL_RADIUS) * (0.8 + hash(seed + 9) * 0.4);
+      if (!hit) continue;
+      const fall = inFall(dir.x * hit.distance, dir.z * hit.distance);
+      // the tall ribs leave the falls their gully
+      if (fall && tier > 0) continue;
+      const height = (fall ? 1.6 : low + hash(seed + 1) ** 1.5 * (high - low)) - foot;
+      // the crag reaches 0.55 of its depth in front of its origin
+      const depth = half * 0.85;
+      const radius = Math.max(hit.distance - 0.3, COVE_WALL_RADIUS + 0.4 + depth * 0.62);
+      const front = dir.clone().negate();
+      const side = new Vector3().crossVectors(new Vector3(0, 1, 0), front);
+      out.push({
+        variant: (seed % 3) as 0 | 1 | 2,
+        matrix: new Matrix4()
+          .makeBasis(side, new Vector3(0, 1, 0), front)
+          .scale(new Vector3(half, height, depth))
+          .setPosition(dir.x * radius, foot, dir.z * radius),
+        bearing: here,
+        span: half / radius,
+        top: foot + height,
+        radius,
+      });
+    }
+  });
+  probeMat.dispose();
+  return out;
+}
+
+/** Ledges on the taller columns for the moss to hang from, where it would hang off the wall behind. */
+export const cragLips = (crags: readonly Crag[]): Lip[] =>
+  crags
+    .filter((c) => c.top > 6)
+    .map((c, i) => {
+      // part way down the column, a little proud of its face
+      const r = c.radius - c.span * c.radius * 0.22;
+      const y = c.top * (0.45 + hash(i + 90) * 0.3);
+      const x = Math.cos(c.bearing) * r;
+      const z = Math.sin(c.bearing) * r;
+      return { x, y, z, footX: x, footY: y - 2, footZ: z, width: c.span * c.radius * 0.8 };
+    });
+
+/** The wall's lips that a crag does not bury. */
+export const openLips = (lips: readonly Lip[], crags: readonly Crag[]): Lip[] =>
+  lips.filter((lip) => {
+    const at = Math.atan2(lip.z, lip.x);
+    const bearing = at < 0 ? at + Math.PI * 2 : at;
+    return !crags.some(
+      (c) =>
+        Math.abs(bearing - c.bearing) < c.span && lip.y < c.top && Math.hypot(lip.x, lip.z) > c.radius - 1.5,
+    );
+  });
+
 /** A ring of short drapes round the crown of the marsh's own rock. */
 export function moundDrapes(
   mound: BufferGeometry,
@@ -338,14 +431,15 @@ type Uniforms = {
 };
 
 /**
- * Loads the kit and instances it: two drape shapes and the ledge, three draws. Ledges wear the cliff's
- * own material so they read as the same rock.
+ * Loads the kit and instances it: two drape shapes, the ledge and three crags, six draws. Ledges and
+ * crags wear the cliff's own material so they read as the same rock.
  */
 export async function loadMarshKit(
   drapes: readonly Drape[],
   ledges: readonly Matrix4[],
   cliffMat: MeshStandardNodeMaterial,
   u: Uniforms,
+  crags: readonly Crag[] = [],
 ): Promise<{ meshes: InstancedMesh[]; material: MeshStandardNodeMaterial }> {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
     import('three/addons/loaders/GLTFLoader.js'),
@@ -402,16 +496,20 @@ export async function loadMarshKit(
     return mesh;
   };
 
-  const ledgeGeo = part('ledge');
-  const paint = ledgeGeo.getAttribute('color');
-  const ao = new Float32Array(paint.count);
-  const moss = new Float32Array(paint.count);
-  for (let i = 0; i < paint.count; i++) {
-    ao[i] = paint.getX(i);
-    moss[i] = paint.getY(i);
-  }
-  ledgeGeo.setAttribute('aAo', new Float32BufferAttribute(ao, 1));
-  ledgeGeo.setAttribute('aMoss', new Float32BufferAttribute(moss, 1));
+  // The ledge and the crags carry data for the cliff's shader in their colours.
+  const rockGeo = (name: string) => {
+    const geo = part(name);
+    const paint = geo.getAttribute('color');
+    const ao = new Float32Array(paint.count);
+    const moss = new Float32Array(paint.count);
+    for (let i = 0; i < paint.count; i++) {
+      ao[i] = paint.getX(i);
+      moss[i] = paint.getY(i);
+    }
+    geo.setAttribute('aAo', new Float32BufferAttribute(ao, 1));
+    geo.setAttribute('aMoss', new Float32BufferAttribute(moss, 1));
+    return geo;
+  };
 
   // Faceted normals make each hank a hard strip. One soft normal lets a clump shade as a mass.
   const drapeGeo = (name: string) => {
@@ -436,7 +534,14 @@ export async function loadMarshKit(
         material,
         drapes.filter((d) => d.variant === 1).map((d) => d.matrix),
       ),
-      instanced(ledgeGeo, cliffMat, ledges),
+      instanced(rockGeo('ledge'), cliffMat, ledges),
+      ...(['crag_a', 'crag_b', 'crag_c'] as const).map((name, variant) =>
+        instanced(
+          rockGeo(name),
+          cliffMat,
+          crags.filter((c) => c.variant === variant).map((c) => c.matrix),
+        ),
+      ),
     ],
   };
 }
