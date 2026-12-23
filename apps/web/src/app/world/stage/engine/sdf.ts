@@ -87,8 +87,8 @@ export const BAY_ISLANDS: readonly IslandDisk[] = [
   { id: 'stack-n', kind: 'stack', x: -17, z: -32, radius: 5, height: 6.5 },
   { id: 'west-ridge', kind: 'stack', x: -24, z: -35, radius: 6.8, height: 9 },
   { id: 'west-bluff', kind: 'stack', x: -32, z: -38, radius: 7, height: 12 },
-  { id: 'mill-grove', kind: 'content', x: 11.7, z: -29.2, radius: 3.8, height: 1.65 },
-  { id: 'mill-point', kind: 'stack', x: 14.7, z: -28, radius: 2, height: 2.65 },
+  { id: 'mill-grove', kind: 'stack', x: 11.7, z: -29.2, radius: 3.8, height: 0.25 },
+  { id: 'mill-point', kind: 'stack', x: 14.7, z: -28, radius: 2, height: 0.2 },
   { id: 'stack-e', kind: 'stack', x: 28.0, z: 8.0, radius: 2.9, height: 3.6 },
   { id: 'stack-se', kind: 'stack', x: 19.0, z: 25.0, radius: 2.5, height: 3.0 },
 ] as const;

@@ -22,6 +22,7 @@ import {
   lampNight,
   lampSeed,
   litColumns,
+  withOpenings,
 } from '../engine/lampPaths';
 
 type FloatNode = Node<'float'>;
@@ -133,7 +134,7 @@ export function createLampReflections() {
     sample,
     /** Reads the lamps that are in the scene now. Call again whenever a model arrives. */
     rebuild(root: Object3D, glow: ReadonlySet<Material>) {
-      columns = buildLampColumns(collectLampEmitters(root, glow));
+      columns = buildLampColumns(withOpenings(collectLampEmitters(root, glow)));
       return columns.map((c) => c.length);
     },
     /** Once a frame: picks the columns this camera sees and moves them with the water. */

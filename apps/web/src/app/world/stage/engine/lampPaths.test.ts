@@ -5,7 +5,14 @@ import { Mesh, MeshBasicNodeMaterial, Scene } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { collectLampEmitters } from '../shaders/lampReflections';
 import { buildLandmarks } from '../shaders/landmarks';
-import { buildLampColumns, LAMP_PLACES, LAMPS_PER_PLACE, lampNight, litColumns } from './lampPaths';
+import {
+  buildLampColumns,
+  LAMP_PLACES,
+  LAMPS_PER_PLACE,
+  lampNight,
+  litColumns,
+  withOpenings,
+} from './lampPaths';
 import { BAY_ISLANDS, CONTENT_TOWN, SETTINGS_TOWN } from './sdf';
 
 const MODELS = resolve(__dirname, '../../../../../public/models');
@@ -65,5 +72,12 @@ describe('lamp light on the water', () => {
     expect(lampNight(0.4)).toBe(1);
     expect(lampNight(0.75)).toBe(0);
     expect(lampNight(1)).toBe(0);
+  });
+
+  it('adds the lit shed openings only where the place has a lamp', () => {
+    const yard = LAMP_PLACES.find((p) => p.id === 'millhaven');
+    expect(withOpenings([])).toEqual([]);
+    const lamp = { x: yard?.x ?? 0, y: 1, z: yard?.z ?? 0, area: 0.02 };
+    expect(withOpenings([lamp])).toEqual([lamp, ...(yard?.openings ?? [])]);
   });
 });

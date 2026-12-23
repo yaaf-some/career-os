@@ -61,8 +61,8 @@ describe('landmark models', () => {
     expect(box).not.toBeNull();
     if (!box) return;
     // CONTENT_TOWN-relative; the yard runs onto the mill-grove plateau behind it.
-    expect(box.min.x).toBeGreaterThan(-6);
-    expect(box.max.x).toBeLessThan(7);
+    expect(box.min.x).toBeGreaterThan(-8);
+    expect(box.max.x).toBeLessThan(9);
     expect(box.min.z).toBeGreaterThan(-7);
     expect(box.max.z).toBeLessThan(6);
     expect(box.min.y).toBeGreaterThan(-0.6);
@@ -131,5 +131,33 @@ describe('Last Watch model', () => {
       expect(shed.at[0]).toBeLessThan(wharf.at[0]);
       expect(Math.abs(shed.at[2] - wharf.at[2])).toBeLessThan(0.3);
     }
+  });
+});
+
+describe('Millhaven working shore (S8-05)', () => {
+  const at = (piece: string) => MILLHAVEN_LAYOUT.filter((p) => p.piece === piece);
+
+  it('has two arched sheds and a longer quay', () => {
+    expect(at('boatshed')).toHaveLength(1);
+    expect(at('netshed')).toHaveLength(1);
+    const quay = at('pier_edge').map((p) => p.at[0]);
+    // The old shore ran from -3.6 to 4.0 around the berth; this one is nearly twice as long.
+    const wheelBay = at('wheelhouse')[0].at[0] + 1.5;
+    expect(Math.min(...quay) - 1).toBeLessThanOrEqual(-6);
+    expect(wheelBay).toBeGreaterThan(8);
+  });
+
+  it('stands the wheel clear of the quay deck and in front of the plateau', () => {
+    const [wheel] = at('wheel');
+    const deckEnd = Math.max(...at('pier_edge').map((p) => p.at[0] + 1));
+    expect(wheel.at[0] - 1.5).toBeGreaterThanOrEqual(deckEnd - 0.3);
+    expect(wheel.at[2]).toBeGreaterThanOrEqual(2.5);
+  });
+
+  it('smokes from both shed chimneys', async () => {
+    const m = await buildLandmarks(glb('bellwatch'), glb('millhaven'));
+    const smoke = m.millhaven.anchors.filter((a) => a.key === 'stack:stack_smoke');
+    expect(smoke.length).toBeGreaterThanOrEqual(2);
+    for (const stack of smoke.slice(0, 2)) expect(stack.at[1]).toBeLessThan(4);
   });
 });

@@ -44,6 +44,30 @@ describe('kit contact', () => {
     }
   });
 
+  it('lets a hull slide the whole length of the Millhaven front while pushing in', async () => {
+    const bytes = (town: 'bellwatch' | 'millhaven') =>
+      new Uint8Array(readFileSync('public/models/' + manifest.assets[town].export.file.split('/').pop()));
+    const models = await buildLandmarks(bytes('bellwatch'), bytes('millhaven'));
+    const mesh = new Mesh(models.millhaven.paint);
+    mesh.position.set(CONTENT_TOWN.x, 0, CONTENT_TOWN.z);
+    const field = new KitCollision();
+    registerKitMesh(field, mesh);
+    // Head straight in at several places, then hold sideways: the hull must run on past either end.
+    for (const offset of [-1.5, 0, 1.5, 3, 4.5, 7, 9]) {
+      for (const way of [-1, 1]) {
+        let boat = { ...createBoatState(), x: CONTENT_TOWN.dockX + offset, z: CONTENT_TOWN.dockZ + 5 };
+        const sail = (dx: number, dy: number, ticks: number) => {
+          for (let i = 0; i < ticks; i++)
+            boat = stepBoat(boat, { active: true, dx, dy }, null, 0, 1 / 60, i / 60, 0, undefined, [field]);
+        };
+        sail(0, -1, 180);
+        sail(way, 0, 420);
+        const local = boat.x - CONTENT_TOWN.x;
+        expect(way < 0 ? local : -local, `from ${offset} heading ${way}`).toBeLessThan(way < 0 ? -7.5 : -9);
+      }
+    }
+  });
+
   it('takes the transformed near mesh of each instance and ignores raised spans', () => {
     const field = new KitCollision();
     const group = new Group();
