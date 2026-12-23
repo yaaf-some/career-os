@@ -32,8 +32,12 @@ test('job page pictures', async ({ browser }, testInfo) => {
     };
     try {
       await page.goto('/');
-      await page.getByRole('button', { name: /Open your logbook/ }).click({ timeout: 90_000 });
-      const logbook = page.getByRole('dialog', { name: 'Your logbook' });
+      // Kept and sent jobs open from the logbook; openings not yet kept open from Jobs.
+      const fromJobs = job !== 'Platform Engineer';
+      await page
+        .getByRole('button', fromJobs ? { name: 'Jobs', exact: true } : { name: /Open your logbook/ })
+        .click({ timeout: 90_000 });
+      const logbook = page.getByRole('dialog', { name: fromJobs ? 'Jobs' : 'Your logbook' });
       await logbook
         .getByRole('button', { name: new RegExp(job) })
         .first()
