@@ -75,7 +75,8 @@ Usage is the studio's real budget, so pick the cheapest model that does the job 
   call stays three.js.
 - Look: Dredge is the main inspiration. Not a real ocean. The world should feel intense, dreary,
   old and worn; the current look is too smooth and "play-dough". CC0 textures (ambientCG).
-- Field Notes and the concept art are final. Approved art: Bellwatch on stilts, Millhaven as a
+- The concept art is final. Field Notes was too until December 23, when the owner reopened the
+  notes and menus (roadmap S9); it stays the source of mood. Approved art: Bellwatch on stilts, Millhaven as a
   larger working shore, the steam trawler with a chimney.
 - Every concept-art place must be in the world: Last Watch, Sunken Sun, Bell Marsh, Bellwatch
   and Millhaven.
@@ -126,7 +127,7 @@ Usage is the studio's real budget, so pick the cheapest model that does the job 
 - Cloud setup is merged (#669): studio kits and Blender builders build in a cloud thread.
 - Wheelhouse (`apps/wheelhouse`): the foreman's hut that shows the studio's state; it should feel
   like a dock worker managing the project, fun to use, not a static page. Open note from the
-  owner: the edge lights are overdone and should be toned down. Wheelhouse work is on hold (owner,
-  December 22); its board row is S7-01.
+  owner: the edge lights are overdone and should be toned down. This status page is on hold (owner,
+  December 22, row S7-01). The Wheelhouse inside the game is roadmap S9 and is not on hold.
 - A weekly frontier scan ran in Duet on Mondays. It does not carry over; recreate it as a
   scheduled task in the Project if the owner wants it.
