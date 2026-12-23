@@ -773,7 +773,11 @@ export default function Stage() {
         // whatever arrived meanwhile; jobs usually do, and without them there is nothing to fish.
         const cur = initRef.current;
         if (cur.lamp !== snap.lamp) scene.setLamp(cur.lamp);
-        if (cur.dayMix !== snap.dayMix || cur.swell !== snap.swell || cur.starry !== snap.starry) {
+        // A look-dev preset owns its sky, so live data must not replace it.
+        if (
+          !lookdev &&
+          (cur.dayMix !== snap.dayMix || cur.swell !== snap.swell || cur.starry !== snap.starry)
+        ) {
           scene.setSolar(cur.dayMix, cur.swell, cur.starry);
         }
         if (cur.tuning !== snap.tuning) scene.setTuning(cur.tuning);
