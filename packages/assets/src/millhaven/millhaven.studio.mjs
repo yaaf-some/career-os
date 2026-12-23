@@ -193,7 +193,11 @@ export default function build() {
       p.box(PAL.timber_dark, [sx * (W / 2 - 0.12), 0.28, tie / 2 + 0.02], [0.11, 0.09, tie], { jit: 0.05 });
     }
     p.box(PAL.timber_dark, [0, 0.28, tie], [W - 0.06, 0.09, 0.08], { jit: 0.05 });
-    if (R) p.box(PAL.timber_dark, [0, 0.28, WALL + R / 2 - 0.02], [0.07, 0.07, R - 0.04], { jit: 0.05 });
+    // the king post stands on the tie beam and reaches up to the crown of the arch
+    if (R) {
+      const crown = WALL + R - 0.04;
+      p.box(PAL.timber_dark, [0, 0.28, (tie + crown) / 2], [0.07, 0.07, crown - tie], { jit: 0.02 });
+    }
     // lamps on iron arms off the back wall, so their light pools on the boards behind the work
     for (const x of lamps) {
       p.box(PAL.iron, [x, D / 2 - 0.15, WALL * 0.82], [0.03, 0.2, 0.03], { jit: 0.02 });
@@ -300,7 +304,8 @@ export default function build() {
     const yaw = 0.3;
     const [dx, dy] = [Math.cos(yaw), -Math.sin(yaw)];
     // (u along the keel toward the bow, v out to the near side, z up)
-    const at = (u, v, z) => [(dx * u + dy * v) * 1.13 - 0.02, (dy * u - dx * v) * 1.13 + 0.02, z];
+    // stopping short of the right post, so the tie beam is seen to reach it
+    const at = (u, v, z) => [(dx * u + dy * v) * 1.08 - 0.05, (dy * u - dx * v) * 1.08 + 0.02, z];
     const beam = (from, to, w, h, color = KEEL, jit = 0.04) => {
       const [a, b] = [at(...from), at(...to)];
       const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
