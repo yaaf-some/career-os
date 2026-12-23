@@ -116,8 +116,16 @@ describe('briefFor', () => {
     expect(draft.ok && draft.value.bullets.map((b) => b.factId)).toEqual(['l', 'k']);
   });
 
+  it('names the other shortfalls, and says when a fit is only not cleared for letters', () => {
+    const bank = [fact('linux', ['linux'], { allowedUses: ['scoring'] })];
+    const brief = briefFor(POSTING, REQS, bank, USES);
+    expect(brief.unquotable).toBe(true);
+    expect(brief.gap?.skill).toBe('Terraform');
+    expect(brief.also).toEqual([{ skill: 'Kubernetes', reason: 'missing' }]);
+  });
+
   it('lists a required skill it cannot weigh instead of judging it', () => {
     const brief = briefFor('US citizenship', [need('US citizenship', 'US citizenship')], [], USES);
-    expect(brief).toEqual({ checked: 0, unchecked: ['US citizenship'], point: null, gap: null });
+    expect(brief).toMatchObject({ checked: 0, unchecked: ['US citizenship'], point: null, gap: null });
   });
 });

@@ -167,7 +167,7 @@ export function demoFit(id: string): JobFit {
         createdAt: '2026-12-01T00:00:00.000Z',
       },
       strip: [],
-      brief: { checked: 0, unchecked: [], point: null, gap: null },
+      brief: { checked: 0, unchecked: [], point: null, gap: null, also: [], unquotable: false },
     };
   }
   const req = (
@@ -202,6 +202,8 @@ export function demoFit(id: string): JobFit {
         unchecked: [],
         point: null,
         gap: { ...asked, skill: 'Terraform', quote: 'write Terraform', reason: 'close', fact: null },
+        also: [{ skill: 'CI pipelines', reason: 'close' }],
+        unquotable: false,
       },
     );
   }
@@ -222,6 +224,8 @@ export function demoFit(id: string): JobFit {
           reason: 'missing',
           fact: null,
         },
+        also: [{ skill: 'Terraform', reason: 'missing' }],
+        unquotable: false,
       },
     );
   }
@@ -236,6 +240,8 @@ export function demoFit(id: string): JobFit {
     {
       checked: 5,
       unchecked: [],
+      also: [{ skill: 'On-call', reason: 'missing' }],
+      unquotable: false,
       point: {
         ...asked,
         skill: 'Kubernetes',

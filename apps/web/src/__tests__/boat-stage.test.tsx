@@ -9,6 +9,7 @@ import { angleWords } from '@/app/Brief';
 import { usePlaceCrossfade, XFADE_MS } from '@/app/world/crossfade';
 import { Logbook } from '@/app/world/Logbook';
 import Stage from '@/app/world/Stage';
+import { fitLine } from '@/app/world/scene';
 import { application, detail, job, mount, openApp } from './harness';
 
 it.each([0, 1, 7])('opens all %i eligible jobs from the fallback without casting', async (count) => {
@@ -117,6 +118,8 @@ describe('W3 Boat on /', () => {
           ],
           brief: {
             checked: 2,
+            also: [],
+            unquotable: false,
             unchecked: [],
             point: {
               skill: 'Kubernetes',
@@ -529,9 +532,23 @@ describe('Living light & search weather (#452 W7)', () => {
   });
 });
 
+describe('the words over a fit', () => {
+  const of = (...coverage: ('covered' | 'close' | 'missing')[]) =>
+    ({ strip: coverage.map((c) => ({ coverage: c })) }) as unknown as JobFit;
+
+  it('never calls it a match when the bars show nothing covered', () => {
+    expect(fitLine(80, of('covered', 'missing'))).toBe('a good match');
+    expect(fitLine(80, of('close', 'missing'))).toBe('only partly matched so far');
+    expect(fitLine(80, of('missing'))).toBe('not matched yet');
+    expect(fitLine(80, of())).toBe('a good match');
+  });
+});
+
 describe('the brief on a job page', () => {
   const brief: NonNullable<JobFit['brief']> = {
     checked: 2,
+    also: [],
+    unquotable: false,
     unchecked: ['US citizenship'],
     point: {
       skill: 'Kubernetes',
@@ -582,7 +599,9 @@ describe('the brief on a job page', () => {
   });
 
   it('is left out while the requirements are not read', async () => {
-    await openFromJobs(fitWith({ checked: 0, unchecked: [], point: null, gap: null }, false));
+    await openFromJobs(
+      fitWith({ checked: 0, unchecked: [], point: null, gap: null, also: [], unquotable: false }, false),
+    );
     await screen.findByText('Its requirements are not read yet.');
     expect(screen.queryByRole('region', { name: 'Whether to apply' })).toBeNull();
   });
@@ -597,7 +616,7 @@ describe('the brief on a job page', () => {
   });
 
   it('suggests nothing when nothing could be checked, or nothing fits', () => {
-    const none = { unchecked: [], point: null, gap: null };
+    const none = { unchecked: [], point: null, gap: null, also: [], unquotable: false };
     expect(angleWords({ checked: 0, ...none })).toMatch(/^No angle to suggest/);
     expect(angleWords({ checked: 1, ...none })).toBe('No opening to suggest from your facts.');
   });

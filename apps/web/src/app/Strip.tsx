@@ -17,7 +17,7 @@ export const RULE_WORDS: Record<FitRule, string> = {
 
 const READ: Record<'covered' | 'stretch' | 'close' | 'missing', string> = {
   covered: 'Covered by your facts.',
-  stretch: 'A stretch: only lab or in-progress work backs it.',
+  stretch: 'A stretch: only lab or unfinished work backs it.',
   close: 'Close: your facts show something like it, not this itself.',
   missing: 'Missing: nothing in your facts backs this yet.',
 };

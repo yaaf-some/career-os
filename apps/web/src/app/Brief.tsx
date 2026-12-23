@@ -3,13 +3,14 @@ import type { JobFit } from '@/api/api';
 type Brief = NonNullable<JobFit['brief']>;
 
 const NOTHING_CHECKED = 'The app could not check anything they ask against your facts.';
-const NO_FIT = 'No fact a letter may quote names what they ask.';
+const NO_FIT = 'Nothing in your facts matches what they ask for yet.';
+const NOT_CLEARED = 'Your matching facts are not cleared to be quoted in a letter.';
 
 /** What to say in the letter, from the fit and the gap only. It adds no claim of its own. */
 export function angleWords({ checked, point, gap }: Brief): string {
   if (checked === 0) return 'No angle to suggest: read the posting and judge it yourself.';
   const lead = point
-    ? `Your letter lists the fact above first, as your answer to “${point.quote}”.`
+    ? `Your letter’s facts open with your ${point.skill} work, as your answer to “${point.quote}”.`
     : 'No opening to suggest from your facts.';
   if (!gap) return lead;
   return gap.reason === 'stretch'
@@ -17,11 +18,17 @@ export function angleWords({ checked, point, gap }: Brief): string {
     : `${lead} Don’t claim ${gap.skill}.`;
 }
 
+const ALSO_WORDS = {
+  missing: 'Also missing',
+  close: 'Also only close',
+  stretch: 'Also a stretch',
+} as const;
+
 const nice = (level: 'must' | 'nice') => (level === 'nice' ? ' (nice to have)' : '');
 
 const GAP_WORDS = {
   missing: 'Nothing in your facts backs it yet.',
-  stretch: 'Only lab or unfinished work backs it.',
+  stretch: 'A stretch: only lab or unfinished work backs it.',
   close: 'Your facts show something close, not this itself.',
 } as const;
 
@@ -46,7 +53,7 @@ export function LetterAngle({ brief: { point, gap } }: { brief: Brief }) {
  * external data and your facts are yours word for word; both are rendered as text only.
  */
 export function JobBrief({ brief }: { brief: Brief }) {
-  const { checked, unchecked, point, gap } = brief;
+  const { checked, unchecked, point, gap, also, unquotable } = brief;
   return (
     <section className="w-page-sec" aria-label="Whether to apply">
       {checked === 0 ? (
@@ -65,7 +72,7 @@ export function JobBrief({ brief }: { brief: Brief }) {
               )}
             </>
           ) : (
-            <p className="w-page-sub">{NO_FIT}</p>
+            <p className="w-page-sub">{unquotable ? NOT_CLEARED : NO_FIT}</p>
           )}
 
           <h3 className="w-page-h">The gap</h3>
@@ -81,6 +88,14 @@ export function JobBrief({ brief }: { brief: Brief }) {
           ) : (
             <p className="w-page-sub">No gap among the requirements the app could check.</p>
           )}
+          {(['missing', 'close', 'stretch'] as const).map((reason) => {
+            const skills = also.filter((a) => a.reason === reason).map((a) => a.skill);
+            return skills.length > 0 ? (
+              <p key={reason} className="w-page-sub">
+                {ALSO_WORDS[reason]}: {skills.join(', ')}.
+              </p>
+            ) : null;
+          })}
         </>
       )}
       {unchecked.length > 0 && <p className="w-page-sub">Check these yourself: {unchecked.join(', ')}.</p>}

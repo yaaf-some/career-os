@@ -25,7 +25,7 @@ import { CV_TEMPLATE_LINE, cvRefusalLine, refusalLine, TEMPLATE_LINE } from '../
 import { FitBlock } from '../Strip';
 import { loadWords, type OwnWords, paragraphs, saveWords } from './letter';
 import { NOTE_DECIDE } from './Note';
-import { fitWords, LINE, logbookOf, MARK_WORD, type Mark, markOf, QUIET_DAYS, waitUntil } from './scene';
+import { fitLine, LINE, logbookOf, MARK_WORD, type Mark, markOf, QUIET_DAYS, waitUntil } from './scene';
 
 /** Which page of the logbook is open: the index, a job's page, or a job's letter. */
 export type LogbookPage = { at: 'index' } | { at: 'job' | 'letter'; jobId: string };
@@ -467,7 +467,7 @@ function JobPage({
         )
       ) : (
         <>
-          {(job.matchScore ?? 0) >= LINE && <p className="w-note-fit">{fitWords(job.matchScore)}</p>}
+          {(job.matchScore ?? 0) >= LINE && <p className="w-note-fit">{fitLine(job.matchScore, fit.data)}</p>}
           {brief && <JobBrief brief={brief} />}
 
           {fit.data && <FitBlock fit={fit.data} jobId={job.id} />}

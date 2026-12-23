@@ -130,7 +130,7 @@ describe('the strip on the job sheet', () => {
     expect(within(group).getByRole('button', { name: 'B: stretch' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
-    expect(screen.getByText(/A stretch: only lab or in-progress work backs it/)).toBeTruthy();
+    expect(screen.getByText(/A stretch: only lab or unfinished work backs it/)).toBeTruthy();
   });
 
   it('says why a posting was filtered, with no match number', async () => {

@@ -34,6 +34,8 @@ const names = (statement: string, product: string) =>
 
 type Asked = Requirement & { years: number | null };
 
+type Short = 'missing' | 'stretch' | 'close';
+
 export interface Brief {
   /** How many stated requirements could be weighed against your facts. Zero says nothing either way. */
   checked: number;
@@ -45,7 +47,11 @@ export interface Brief {
    * A requirement your facts don't have: `missing`, `stretch` (only lab or unfinished work) or
    * `close` (they show something close, but not this).
    */
-  gap: (Asked & { reason: 'missing' | 'stretch' | 'close'; fact: string | null }) | null;
+  gap: (Asked & { reason: Short; fact: string | null }) | null;
+  /** The other requirements your facts fall short of, by label. */
+  also: { skill: string; reason: Short }[];
+  /** No `point` only because no fact that fits is cleared to be quoted in a letter. */
+  unquotable: boolean;
 }
 
 /** How well your facts answer one requirement, as the job page says it everywhere. */
@@ -84,7 +90,8 @@ export function briefFor(
   bank: readonly TailorFact[],
   citableUses: readonly string[],
 ): Brief {
-  if (requirements.length === 0) return { checked: 0, unchecked: [], point: null, gap: null };
+  if (requirements.length === 0)
+    return { checked: 0, unchecked: [], point: null, gap: null, also: [], unquotable: false };
   const text = indexText(postingText ?? '');
   // Must before nice, the posting's order otherwise. A quote that has since left the posting
   // (the text was edited) no longer backs anything.
@@ -125,5 +132,13 @@ export function briefFor(
     ? { ...worst.found.asked, reason: worst.reason, fact: worst.found.fact?.statement ?? null }
     : null;
 
-  return { checked: weighed.length, unchecked, point, gap };
+  const seen = new Set([gap?.skill]);
+  const also = weighed.flatMap(({ asked, state }) => {
+    if (state === 'covered' || seen.has(asked.skill)) return [];
+    seen.add(asked.skill);
+    return [{ skill: asked.skill, reason: state }];
+  });
+  const unquotable = !point && weighed.some((w) => w.state === 'covered');
+
+  return { checked: weighed.length, unchecked, point, gap, also, unquotable };
 }

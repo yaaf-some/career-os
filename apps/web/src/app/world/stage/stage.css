@@ -512,7 +512,8 @@
 .app .wl .w-page-act.seal { background: var(--w-ink); color: var(--w-paper); }
 .app .wl .w-page-link { margin: 12px 0 0; font: 600 16px/1.3 var(--w-hand); }
 .app .wl .w-page-link a { color: var(--w-link); text-underline-offset: 3px; display: inline-block; min-height: 44px; line-height: 44px; }
-.app .wl .w-page-sub { margin: 10px 0 0; font: 500 14px/1.4 var(--w-hand); color: var(--w-textsoft); }
+/* Full ink: the face is thin, and the soft ink washed out on a phone. */
+.app .wl .w-page-sub { margin: 10px 0 0; font: 500 15px/1.4 var(--w-hand); color: var(--w-text); }
 .app .wl .w-page-h { margin: 16px 0 6px; font: 700 15px/1.2 var(--w-serif); }
 .app .wl .w-page-sec { margin-top: 14px; }
 .app .wl .w-page-remove { margin-top: 18px; padding-top: 12px; border-top: 1px solid color-mix(in oklch, var(--w-ink) 20%, transparent); }

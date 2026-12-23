@@ -131,6 +131,18 @@ export function fitWords(score: number | null | undefined): string {
   return 'worth a look';
 }
 
+/**
+ * The words over a job's fit. The score can be high with nothing covered (it credits close and lab
+ * work, and gives half for what it cannot name), so then the words say what the bars say instead.
+ */
+export function fitLine(score: number | null | undefined, fit: JobFit | null | undefined): string {
+  const strip = fit?.strip ?? [];
+  if (strip.length === 0 || strip.some((s) => s.coverage === 'covered')) return fitWords(score);
+  return strip.some((s) => s.coverage === 'stretch' || s.coverage === 'close')
+    ? 'only partly matched so far'
+    : 'not matched yet';
+}
+
 /** The two facts written on a wet note: the first two skills your facts cover. */
 export function noteFacts(fit: JobFit | null | undefined): StripItem[] {
   return fitRows(fit).covered.slice(0, 2);
