@@ -9,17 +9,16 @@ const ITEMS = [
 ] as const;
 
 /**
- * The one Menu button on the sea. It opens an aged watercolour notebook page holding the logbook,
- * the chart and the inventory. The menu closes before the chosen page opens, so focus comes back
- * to Menu after it.
+ * The one Menu button on the sea. It fans out three separate small worn tabs (Logbook, Chart,
+ * Inventory) directly above Close so the sea stays clear. The menu closes before the chosen page
+ * opens, so focus comes back to Menu after it.
  */
 export function SeaMenu({
-  kept,
   onLogbook,
   onChart,
   onInventory,
 }: {
-  kept: number;
+  kept?: number;
   onLogbook: () => void;
   onChart: () => void;
   onInventory: () => void;
@@ -46,21 +45,9 @@ export function SeaMenu({
   };
 
   const rows = [
-    {
-      ...ITEMS[0],
-      sub: kept > 0 ? `${kept} kept` : 'what you kept',
-      go: onLogbook,
-    },
-    {
-      ...ITEMS[1],
-      sub: 'where to steer',
-      go: onChart,
-    },
-    {
-      ...ITEMS[2],
-      sub: 'what’s aboard',
-      go: onInventory,
-    },
+    { ...ITEMS[0], go: onLogbook },
+    { ...ITEMS[1], go: onChart },
+    { ...ITEMS[2], go: onInventory },
   ];
 
   return (
@@ -69,7 +56,7 @@ export function SeaMenu({
         Menu
       </button>
       {open && (
-        // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it (onCancel); this click only catches a tap on the water around the page.
+        // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it (onCancel); this click only catches a tap on the water around the tabs.
         <dialog
           ref={dialog}
           className="w-seamenu"
@@ -84,27 +71,17 @@ export function SeaMenu({
           }}
         >
           <div className="w-seamenu-tags">
-            <span className="w-seamenu-pin" aria-hidden="true" />
-            {rows.map((row, idx) => (
-              <div key={row.key} className="w-seamenu-row">
-                {idx > 0 && (
-                  <svg
-                    className="w-seamenu-rule"
-                    viewBox="0 0 280 10"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                  >
-                    <path d="M6 5 Q72 2, 140 5 T274 6" />
-                  </svg>
-                )}
-                <button type="button" className="w-seatag" data-entry={row.key} onClick={pick(row.go)}>
-                  <span className="w-seatag-art" aria-hidden="true" />
-                  <span className="w-seatag-text">
-                    <b>{row.label}</b>
-                    <small>{row.sub}</small>
-                  </span>
-                </button>
-              </div>
+            {rows.map((row) => (
+              <button
+                key={row.key}
+                type="button"
+                className="w-seatag"
+                data-entry={row.key}
+                onClick={pick(row.go)}
+              >
+                <span className="w-seatag-art" aria-hidden="true" />
+                <b>{row.label}</b>
+              </button>
             ))}
           </div>
           <button type="button" className="iron w-seamenu-close" onClick={shut}>

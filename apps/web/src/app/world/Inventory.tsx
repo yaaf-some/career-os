@@ -13,9 +13,9 @@ export interface Item {
 }
 
 const SHELVES = [
-  { rank: 2, label: 'Strong', note: 'worth keeping close' },
-  { rank: 1, label: 'Good', note: 'set aside to look over' },
-  { rank: 0, label: 'Worth a look', note: 'tucked in the corner' },
+  { rank: 2, label: 'Strong' },
+  { rank: 1, label: 'Good' },
+  { rank: 0, label: 'Worth a look' },
 ] as const;
 
 export function InventoryPage({
@@ -36,7 +36,6 @@ export function InventoryPage({
           <h2 className="w-page-title" tabIndex={-1}>
             Inventory
           </h2>
-          <p className="w-locker-sub">notes &amp; finds kept aboard</p>
         </div>
         <button type="button" className="w-page-back" aria-label="Close the inventory" onClick={onClose}>
           Close
@@ -46,11 +45,10 @@ export function InventoryPage({
         <div className="w-crate w-crate-empty">
           <span className="w-empty-art" aria-hidden="true" />
           <p className="w-empty-msg">{emptyMessage}</p>
-          <p className="w-empty-sub">room here for salvage, bottles &amp; catches yet to come</p>
         </div>
       ) : (
         <div className="w-inventory-spread">
-          {SHELVES.map(({ rank, label, note }) => {
+          {SHELVES.map(({ rank, label }) => {
             const shelf = items.filter((item) => item.rank === rank);
             if (shelf.length === 0) return null;
             return (
@@ -59,7 +57,6 @@ export function InventoryPage({
                   <span className="w-shelf-art" aria-hidden="true" />
                   <div className="w-shelf-titles">
                     <h3 className="w-shelf">{label}</h3>
-                    <p className="w-shelf-note">{note}</p>
                   </div>
                 </div>
                 <svg
@@ -100,11 +97,6 @@ export function InventoryPage({
                     </li>
                   ))}
                 </ul>
-                {shelf.length < 3 && (
-                  <p className="w-shelf-room" aria-hidden="true">
-                    space left on this page
-                  </p>
-                )}
               </section>
             );
           })}
