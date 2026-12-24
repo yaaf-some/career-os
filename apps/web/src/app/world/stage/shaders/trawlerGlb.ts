@@ -56,8 +56,8 @@ function applyCozyTrawlerPalette(geo: BufferGeometry, matrixWorld: Matrix4): voi
   const col = geo.getAttribute('color');
   const pos = geo.getAttribute('position');
   if (!col || !pos) return;
-  const toSrgb = (v: number) => Math.pow(Math.max(0, Math.min(1, v)), 1 / 2.2);
-  const toLin = (v: number) => Math.pow(Math.max(0, Math.min(1, v)), 2.2);
+  const toSrgb = (v: number) => Math.max(0, Math.min(1, v)) ** (1 / 2.2);
+  const toLin = (v: number) => Math.max(0, Math.min(1, v)) ** 2.2;
   const hexLin = (h: number): [number, number, number] => [
     toLin(((h >> 16) & 255) / 255),
     toLin(((h >> 8) & 255) / 255),
@@ -160,7 +160,6 @@ export async function swapInGlbTrawler(
   scene: Object3D,
   u: Uniforms,
   keep: readonly Object3D[] = [],
-  cozy = false,
 ): Promise<GlbTrawler> {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
     import('three/addons/loaders/GLTFLoader.js'),
@@ -175,8 +174,6 @@ export async function swapInGlbTrawler(
 
   const paint = createStylizedMaterial({
     marshMoss: false,
-    boards: !cozy,
-    cozy,
     baseColor: attribute('color', 'vec3'),
     roughness: 0.9,
     metalness: 0,
@@ -186,7 +183,7 @@ export async function swapInGlbTrawler(
     uSunDir: u.uSunDir,
     uSkyHor: u.uSkyHor,
     uDay: u.uDay,
-    rimStrength: cozy ? 0.3 : 0.2,
+    rimStrength: 0.3,
   });
   mats.push(paint);
 
@@ -199,9 +196,9 @@ export async function swapInGlbTrawler(
   const glowMat = (gain: number) => {
     const m = new MeshBasicNodeMaterial();
     const glow = u.uLampColor.rgb
-      .mul(cozy ? vec3(1.0, 0.76, 0.36) : vec3(1.0, 0.66, 0.36))
+      .mul(vec3(1.0, 0.76, 0.36))
       .mul(u.uLampPower)
-      .mul(gain * (cozy ? 1.55 : 1.18))
+      .mul(gain * 1.55)
       .mul(dayLampFade);
     m.colorNode = mix(attribute('color', 'vec3').mul(0.5), glow, dayLampFade);
     m.mrtNode = mrt({ emissive: glow });
@@ -218,7 +215,7 @@ export async function swapInGlbTrawler(
     const flat = (o.geometry as BufferGeometry).toNonIndexed();
     flat.computeVertexNormals();
     const glow = (Array.isArray(o.material) ? o.material[0] : o.material)?.name === 'glow';
-    if (cozy && !glow && o.name !== 'lantern' && !o.name.startsWith('lantern')) {
+    if (!glow && o.name !== 'lantern' && !o.name.startsWith('lantern')) {
       applyCozyTrawlerPalette(flat, o.matrixWorld);
     }
     (o.geometry as BufferGeometry).dispose();

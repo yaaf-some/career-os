@@ -99,7 +99,6 @@ import {
   coralReach,
 } from './engine/coral';
 import { createSonarState } from './engine/sonar';
-import { isCozyStyle } from './engine/styleMode';
 import {
   BoatTrait,
   createBayWorld,
@@ -133,7 +132,6 @@ import { createBrushstrokeTexture, createStylizedMaterial } from './shaders/styl
 import { type GlbTrawler, swapInGlbTrawler } from './shaders/trawlerGlb';
 import { createTrawlerRig } from './shaders/trawlerMesh';
 import { createWakeSonarSystem } from './shaders/wakeSonarCompute';
-import { loadWearTexture } from './shaders/wearTexture';
 import { createTestSailBuoys, type TestSailBuoysRig } from './testSailBuoys';
 
 export type { Backend, SceneTelemetry };
@@ -457,9 +455,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   scene.add(lanternLight);
 
   // --- 2. Painterly Brushstroke Texture, Archipelago, Sky & Selective Bloom ---
-  const cozy = isCozyStyle();
-  await loadWearTexture(); // before any painted material is built
-  const brushTex = createBrushstrokeTexture(cozy);
+  const brushTex = createBrushstrokeTexture();
   const lamps = createLampReflections();
   const arch = testSail
     ? null
@@ -480,7 +476,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
           relight();
           redraw();
         },
-        cozy,
       );
   const windowMats = new Set(arch?.windowMats ?? []);
   function relight() {
@@ -502,7 +497,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uLampColor,
     uDay,
     uCoralSky,
-    cozy,
   );
   geos.push(...skyRig.geos);
   mats.push(...skyRig.mats);
@@ -533,7 +527,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uWakeSize: wakeSonar.uWorldSize,
     onBindWakeNode: wakeSonar.bindTextureNode,
     openSea: testSail,
-    cozy,
   });
   trackGeo(oceanRig.geometry);
   trackMat(oceanRig.material);
@@ -603,13 +596,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   let glbTrawler: GlbTrawler | null = null;
   let sceneDisposed = false;
   host.dataset.trawler = 'loading';
-  swapInGlbTrawler(
-    trawler,
-    scene,
-    { uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex },
-    [dryMask.mesh],
-    cozy,
-  )
+  swapInGlbTrawler(trawler, scene, { uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex }, [
+    dryMask.mesh,
+  ])
     .then((glb) => {
       geos.push(...glb.geos);
       mats.push(...glb.mats);
@@ -941,7 +930,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   renderer.domElement.setAttribute('aria-hidden', 'true');
 
   // --- 6. Single-Pass MRT RenderPipeline + Half-Res Selective Bloom ---
-  const renderPipe = createBayRenderPipeline(renderer, scene, camera, backend, drs.software, cozy);
+  const renderPipe = createBayRenderPipeline(renderer, scene, camera, backend, drs.software);
   const switches = createMeasureSwitches({ scene, sea: oceanRig.mesh, sun: sunLight, pipeline: renderPipe });
   let measuring: { off: MeasureSwitch | null; fullScale: boolean } | null = null;
 
@@ -1013,89 +1002,34 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     const twilight = phase * (1 - sw);
     const overcast = 1 - sw * 0.1;
 
-    if (cozy) {
-      // Concept-art color script (bay-clear-noon, original-bay-at-dusk, bay-night, original-last-watch)
-      uSkyTop.value.setRGB(
-        lerp(lerp(0.014, 0.05, d), 0.16, twilight) * overcast,
-        lerp(lerp(0.032, 0.26, d), 0.11, twilight) * overcast,
-        lerp(lerp(0.095, 0.72, d), 0.28, twilight) * overcast,
-      );
-      const horR = lerp(lerp(0.045, 0.36, d), 0.92, twilight) * overcast;
-      const horG = lerp(lerp(0.095, 0.66, d), 0.44, twilight) * overcast;
-      const horB = lerp(lerp(0.175, 0.88, d), 0.28, twilight) * overcast;
-      uSkyHor.value.setRGB(horR, horG, horB);
-      skyRig.bgColor.copy(uSkyHor.value);
-      uFogColor.value.setRGB(
-        lerp(0.035, 0.38, d) * (1 - twilight * 0.4) + 0.62 * (twilight * 0.4),
-        lerp(0.075, 0.6, d) * (1 - twilight * 0.4) + 0.36 * (twilight * 0.4),
-        lerp(0.14, 0.76, d) * (1 - twilight * 0.4) + 0.32 * (twilight * 0.4),
-      );
-
-      const clearStarryNight = st && sw < 0.25 && d < 0.55;
-      const baseFogDensity =
-        (clearStarryNight ? 0.0125 : lerp(0.016, 0.0105, d) + sw * 0.008) * activeTuning.ocean.fogScale;
-      uFogDensity.value = baseFogDensity;
-      uHeightFogDensity.value = baseFogDensity / 5.5;
-
-      // Pass 2: calm deep teal-blue day water (original-last-watch / original-bay-at-dusk); night unchanged.
-      uWaterShallow.value.setRGB(lerp(0.008, 0.032, d), lerp(0.062, 0.195, d), lerp(0.088, 0.195, d));
-      uWaterDeep.value.setRGB(lerp(0.004, 0.018, d), lerp(0.022, 0.092, d), lerp(0.052, 0.145, d));
-      uWaterAbyss.value.setRGB(lerp(0.002, 0.009, d), lerp(0.009, 0.046, d), lerp(0.026, 0.085, d));
-      const starBoost = clearStarryNight ? 1.0 : 0.78;
-      uStarAlpha.value = clamp01((1 - d * 1.4) * starBoost * (1 - sw * 0.85));
-
-      const celT = clamp01((d - 0.18) / 0.37);
-      const celBlend = celT * celT * (3 - 2 * celT);
-      uSunDir.value
-        .set(
-          lerp(-14, -5 + d * 16, Math.min(1, celBlend * 3)),
-          lerp(16, 8 + d * 11, celBlend),
-          lerp(-36, -32, celBlend),
-        )
-        .normalize();
-      uSunColor.value.setRGB(
-        lerp(0.55, 1.0, d) * (1 - twilight * 0.4) + 1.0 * (twilight * 0.4),
-        lerp(0.72, 0.94, d) * (1 - twilight * 0.4) + 0.62 * (twilight * 0.4),
-        lerp(0.95, 0.82, d) * (1 - twilight * 0.4) + 0.34 * (twilight * 0.4),
-      );
-
-      sunLight.position.set(-10 + d * 20, 7 + Math.sin(clamp01(d) * Math.PI) * 12, 10 - d * 3);
-      sunLight.color.setRGB(
-        lerp(0.52, 1.0, d) * (1 - twilight * 0.35) + 1.0 * (twilight * 0.35),
-        lerp(0.7, 0.95, d) * (1 - twilight * 0.35) + 0.72 * (twilight * 0.35),
-        lerp(0.96, 0.84, d) * (1 - twilight * 0.35) + 0.52 * (twilight * 0.35),
-      );
-      sunLight.intensity = lerp(0.56, 1.65, d) * overcast;
-      hemi.color.setRGB(lerp(0.28, 0.58, d), lerp(0.46, 0.8, d), lerp(0.72, 1.0, d));
-      hemi.groundColor.setRGB(lerp(0.04, 0.12, d), lerp(0.09, 0.26, d), lerp(0.16, 0.32, d));
-      hemi.intensity = lerp(0.46, 0.88, d) * (1 - sw * 0.08) + sw * 0.22;
-      scene.environmentIntensity = lerp(0.18, 0.52, d) * (1 - sw * 0.2);
-      return twilight;
-    }
-
+    // Concept-art color script (bay-clear-noon, original-bay-at-dusk, bay-night, original-last-watch)
     uSkyTop.value.setRGB(
-      lerp(lerp(0.014, 0.088, d), 0.095, twilight) * overcast,
-      lerp(lerp(0.032, 0.155, d), 0.098, twilight) * overcast,
-      lerp(lerp(0.056, 0.195, d), 0.135, twilight) * overcast,
+      lerp(lerp(0.014, 0.05, d), 0.16, twilight) * overcast,
+      lerp(lerp(0.032, 0.26, d), 0.11, twilight) * overcast,
+      lerp(lerp(0.095, 0.72, d), 0.28, twilight) * overcast,
     );
-    const horR = lerp(lerp(0.048, 0.34, d), 0.54, twilight) * overcast;
-    const horG = lerp(lerp(0.088, 0.42, d), 0.25, twilight) * overcast;
-    const horB = lerp(lerp(0.112, 0.44, d), 0.13, twilight) * overcast;
+    const horR = lerp(lerp(0.045, 0.36, d), 0.92, twilight) * overcast;
+    const horG = lerp(lerp(0.095, 0.66, d), 0.44, twilight) * overcast;
+    const horB = lerp(lerp(0.175, 0.88, d), 0.28, twilight) * overcast;
     uSkyHor.value.setRGB(horR, horG, horB);
     skyRig.bgColor.copy(uSkyHor.value);
-    uFogColor.value.setRGB(horR * 0.54, horG * 0.62, horB * 0.67);
+    uFogColor.value.setRGB(
+      lerp(0.035, 0.38, d) * (1 - twilight * 0.4) + 0.62 * (twilight * 0.4),
+      lerp(0.075, 0.6, d) * (1 - twilight * 0.4) + 0.36 * (twilight * 0.4),
+      lerp(0.14, 0.76, d) * (1 - twilight * 0.4) + 0.32 * (twilight * 0.4),
+    );
 
-    // Clear starry post-send nights thin coastal mist slightly; overdue swell thickens heavy sea fog
     const clearStarryNight = st && sw < 0.25 && d < 0.55;
     const baseFogDensity =
-      (clearStarryNight ? 0.013 : lerp(0.023, 0.016, d) + sw * 0.006) * activeTuning.ocean.fogScale;
+      (clearStarryNight ? 0.0125 : lerp(0.016, 0.0105, d) + sw * 0.008) * activeTuning.ocean.fogScale;
     uFogDensity.value = baseFogDensity;
-    uHeightFogDensity.value = baseFogDensity / 5.2;
+    uHeightFogDensity.value = baseFogDensity / 5.5;
 
-    uWaterShallow.value.setRGB(lerp(0.015, 0.04, d), lerp(0.043, 0.097, d), lerp(0.045, 0.079, d));
-    uWaterDeep.value.setRGB(lerp(0.007, 0.014, d), lerp(0.022, 0.046, d), lerp(0.034, 0.056, d));
-    uWaterAbyss.value.setRGB(lerp(0.003, 0.005, d), lerp(0.01, 0.019, d), lerp(0.019, 0.034, d));
-    const starBoost = clearStarryNight ? 1.0 : 0.72;
+    // Calm deep teal-blue day water (original-last-watch / original-bay-at-dusk); dark Prussian night.
+    uWaterShallow.value.setRGB(lerp(0.008, 0.032, d), lerp(0.062, 0.195, d), lerp(0.088, 0.195, d));
+    uWaterDeep.value.setRGB(lerp(0.004, 0.018, d), lerp(0.022, 0.092, d), lerp(0.052, 0.145, d));
+    uWaterAbyss.value.setRGB(lerp(0.002, 0.009, d), lerp(0.009, 0.046, d), lerp(0.026, 0.085, d));
+    const starBoost = clearStarryNight ? 1.0 : 0.78;
     uStarAlpha.value = clamp01((1 - d * 1.4) * starBoost * (1 - sw * 0.85));
 
     const celT = clamp01((d - 0.18) / 0.37);
@@ -1103,28 +1037,27 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uSunDir.value
       .set(
         lerp(-14, -5 + d * 16, Math.min(1, celBlend * 3)),
-        lerp(16, 7 + d * 11, celBlend),
-        lerp(-36, -38, celBlend),
+        lerp(16, 8 + d * 11, celBlend),
+        lerp(-36, -32, celBlend),
       )
       .normalize();
-    const specR = lerp(0.32, 0.42, d) * (1 - twilight * 0.45) + 0.54 * (twilight * 0.45);
-    const specG = lerp(0.38, 0.44, d) * (1 - twilight * 0.45) + 0.34 * (twilight * 0.45);
-    const specB = lerp(0.42, 0.42, d) * (1 - twilight * 0.45) + 0.2 * (twilight * 0.45);
     uSunColor.value.setRGB(
-      specR + 0.58 * twilight,
-      specG * (1 - 0.44 * twilight),
-      specB * (1 - 0.78 * twilight),
+      lerp(0.55, 1.0, d) * (1 - twilight * 0.4) + 1.0 * (twilight * 0.4),
+      lerp(0.72, 0.94, d) * (1 - twilight * 0.4) + 0.62 * (twilight * 0.4),
+      lerp(0.95, 0.82, d) * (1 - twilight * 0.4) + 0.34 * (twilight * 0.4),
     );
 
-    sunLight.position.set(-10 + d * 20, 6 + Math.sin(clamp01(d) * Math.PI) * 12, 10 - d * 3);
+    sunLight.position.set(-10 + d * 20, 7 + Math.sin(clamp01(d) * Math.PI) * 12, 10 - d * 3);
     sunLight.color.setRGB(
-      lerp(0.68, 0.94, d) * (1 - twilight * 0.35) + 0.92 * (twilight * 0.35),
-      lerp(0.78, 0.92, d) * (1 - twilight * 0.35) + 0.68 * (twilight * 0.35),
-      lerp(0.84, 0.88, d) * (1 - twilight * 0.35) + 0.48 * (twilight * 0.35),
+      lerp(0.52, 1.0, d) * (1 - twilight * 0.35) + 1.0 * (twilight * 0.35),
+      lerp(0.7, 0.95, d) * (1 - twilight * 0.35) + 0.72 * (twilight * 0.35),
+      lerp(0.96, 0.84, d) * (1 - twilight * 0.35) + 0.52 * (twilight * 0.35),
     );
-    sunLight.intensity = lerp(0.56, 1.15, d) * overcast;
-    hemi.intensity = lerp(0.46, 0.85, d) * (1 - sw * 0.08) + sw * 0.26;
-    scene.environmentIntensity = lerp(0.2, 0.46, d) * (1 - sw * 0.2);
+    sunLight.intensity = lerp(0.56, 1.65, d) * overcast;
+    hemi.color.setRGB(lerp(0.28, 0.58, d), lerp(0.46, 0.8, d), lerp(0.72, 1.0, d));
+    hemi.groundColor.setRGB(lerp(0.04, 0.12, d), lerp(0.09, 0.26, d), lerp(0.16, 0.32, d));
+    hemi.intensity = lerp(0.46, 0.88, d) * (1 - sw * 0.08) + sw * 0.22;
+    scene.environmentIntensity = lerp(0.18, 0.52, d) * (1 - sw * 0.2);
     return twilight;
   };
 
@@ -1218,10 +1151,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     lanternPivot.rotation.z = Math.sin(s * 2.4) * 0.08 + boat.bank * 0.4;
     lanternLight.position.set(boat.x, boatY + 0.9, boat.z);
     lanternLight.color.copy(uLampColor.value);
-    lanternLight.intensity =
-      (cozy ? 3.2 : 2.7 + Math.min(1.2, sentCount * 0.15)) *
-      uLampPower.value *
-      Math.max(swell * 0.65, 1 - dayMix * 0.86);
+    lanternLight.intensity = 3.2 * uLampPower.value * Math.max(swell * 0.65, 1 - dayMix * 0.86);
 
     // Keep directional shadow frustum centered near the boat so shadows stay crisp across the 52u cove
     sunLight.target.position.set(boat.x, 0, boat.z);
