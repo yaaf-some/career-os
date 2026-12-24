@@ -1,100 +1,381 @@
-/* The chart as design B draws it (docs/design/notes-menus): a torn paper map pinned to the tarred wall.
- * The wall, back link, headings and scraps come from logbook.css. */
-
+/* Keep the map registered to the 2:3 plate, including when the page scrolls. */
+.app .wl .w-note-veil.w-chart-veil {
+  background: radial-gradient(ellipse at 45% 25%, #21302e, #0a1214 85%);
+}
+.app .wl .w-page.w-chartpage {
+  padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+}
+.app .wl .w-page.w-chartpage > .w-page-back {
+  float: right;
+  font-size: 1.25rem;
+}
+.app .wl .w-page.w-chartpage > .w-page-title {
+  font-size: clamp(1.5rem, 7vw, 2.125rem);
+  line-height: 44px;
+  margin-bottom: 8px;
+}
 .app .wl .w-chartpage .w-coast {
+  clear: both;
   position: relative;
   isolation: isolate;
-  width: min(100%, 26rem);
-  aspect-ratio: 100 / 130;
+  container-type: inline-size;
+  width: min(100%, 28rem);
+  aspect-ratio: 2 / 3;
   margin: 0 auto 16px;
+  filter: drop-shadow(1px 6px 6px #0009);
 }
-.app .wl .w-chartpage .w-coast::before {
-  content: "";
+@media (min-width: 960px) {
+  .app .wl .w-page.w-chartpage {
+    width: min(96%, 70rem);
+    padding-top: max(20px, env(safe-area-inset-top));
+  }
+  .app .wl .w-chartpage .w-coast {
+    float: left;
+    width: min(50%, max(420px, 56dvh));
+  }
+  .app .wl .w-chart-log { margin-left: 53%; }
+  .app .wl .w-chartpage .w-chart-log .w-scrap { padding-block: 16px; }
+}
+.app .wl .w-chartpage .w-coast svg {
+  width: 100%;
+  height: 100%;
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: #a9a184 url("./art/paper.webp") center / 100% 100%;
-  background-blend-mode: multiply;
-  clip-path: polygon(0 1%, 12% 0, 33% 1.5%, 58% 0, 80% 1%, 100% 0, 99% 40%, 100% 71%, 98.5% 100%, 70% 99%, 44% 100%, 20% 98.5%, 0 100%, 1.5% 62%, 0 34%);
+  background: #cfb98f;
+  clip-path: polygon(0 1%, 8% .4%, 13% .8%, 18% 0, 31% .6%, 32% 2%, 32% .6%, 55% 0, 71% 1%, 88% .2%, 98% .6%, 100% 3%, 99% 16%, 100% 32%, 99% 40%, 96% 41%, 99% 41%, 100% 65%, 99% 83%, 100% 98%, 94% 99%, 81% 98.7%, 73% 100%, 61% 99%, 49% 100%, 48% 97%, 48% 99%, 30% 99.6%, 14% 99%, 3% 100%, 0 98%, .7% 81%, 0 64%, 1% 61%, 5% 60%, 0 60%, .8% 34%, 0 19%);
 }
-.app .wl .w-chartpage .w-coast svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.app .wl .w-chartpage .w-land { fill: #4b554466; stroke: #20343c; stroke-width: 0.8; stroke-linejoin: round; }
-.app .wl .w-chartpage .w-route { fill: none; stroke: #8d2418; stroke-width: 0.7; }
-.app .wl .w-chartpage .w-mouth { fill: none; stroke: #20343c; stroke-width: 0.7; stroke-linecap: round; }
-
-/* A pin head on the spot, with its name on a paper label below. */
-.app .wl .w-chartpage .w-pin {
+.app .wl .w-chartpage :is(.w-pin, .w-mark) {
   position: absolute;
-  left: var(--x);
-  top: var(--y);
-  translate: -50% -24px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 64px;
+  translate: -50% -50%;
+  min-width: 50px;
   min-height: 44px;
-  margin: 0;
-  padding: 0;
+  padding: 0 4px;
   border: 0;
   background: none;
-  color: #1c1c18;
-  font: 600 1.375rem/1 ScrapPencil, cursive;
+  color: #23170d;
   white-space: nowrap;
   cursor: pointer;
+  font: 600 clamp(14px, 4.4cqw, 22px)/1 var(--pencil);
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 2px #d8c295, 0 0 3px #d8c295;
 }
-.app .wl .w-chartpage .w-pin::before {
-  content: "";
-  width: 16px;
-  height: 16px;
-  margin: 16px 0 3px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #d8d2c0, #4d4a40 70%);
-  box-shadow: 2px 4px 4px rgb(0 0 0 / 0.55);
+/* Only the drawn hull is visible. Keep its name for assistive technology. */
+.app .wl .w-chartpage .w-pin[data-place="surface"] span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
-.app .wl .w-chartpage .w-pin span { padding: 4px 6px; background: #d6cba9; box-shadow: 0 1px 3px rgb(0 0 0 / 0.4); }
-.app .wl .w-chartpage .w-pin[aria-current] span { background: #6e1b11; color: #f6ead0; }
-.app .wl .w-chartpage .w-pin:focus-visible { outline: 3px solid #1c1c18; outline-offset: 2px; }
+.app .wl .w-chartpage .w-pin[aria-current]:not([data-place="surface"]) span {
+  border-bottom: 1.5px solid #852e18;
+  border-radius: 45%;
+}
+.app .wl .w-chartpage :is(.w-mark, .w-pin):focus-visible { outline: 3px solid #1c1c18; outline-offset: 1px; }
+.app .wl .w-chartpage .w-chart-note {
+  width: min(82vw, 20rem);
+  border: 1px solid #ad8d60;
+  font: 1rem/1.45 var(--w-hand);
+  padding: 12px;
+  color: var(--chalk);
+  background: #182021;
+  box-shadow: 1px 4px 8px #0007;
+}
 
 /* Typed notes on the wall and on the scraps. */
 .app .wl .w-chartpage .wl-guide { margin: 0 0 12px; padding: 0 6px; font: 400 1rem/1.45 var(--w-hand); }
 .app .wl .w-chartpage .w-scrap .wl-guide { padding: 0; }
 .app .wl .w-chartpage .wl-sightings { margin: 0 0 12px; font: 400 1rem/1.5 var(--w-hand); }
-.app .wl .w-chartpage > .w-chips { margin: 0 0 16px; padding: 0 4px; }
-.app .wl .w-chartpage .w-scrap .w-chips + .w-page-h { margin-top: 16px; }
 
-/* Every button is a small luggage tag with an eyelet, 44px tall; the chosen one is inked red. */
-.app .wl .w-chartpage :is(.w-chip, .w-page-act) {
-  position: relative;
+.app .wl .w-chart-margin {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 0 4px 10px;
+  font: 600 1.25rem/1.2 var(--pencil);
+}
+.app .wl .w-chartpage .w-chart-margin svg {
+  width: 32px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+.app .wl .w-chartpage :where(.w-chart-margin button, .w-course, .w-chart-action) {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 7px;
+  gap: 6px;
   min-height: 44px;
-  margin: 0;
-  padding: 4px 12px 4px 30px;
+  padding: 0 4px;
+  background: none;
   border: 0;
-  border-radius: 0;
-  clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 50%);
-  background: #c4a671;
-  color: #1c1c18;
-  font: 700 0.9375rem/1.2 var(--w-hand);
+  color: #edcf91;
   cursor: pointer;
+  font: 600 1.375rem/1 var(--pencil);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 1px;
 }
-.app .wl .w-chartpage :is(.w-chip, .w-page-act)::before {
+.app .wl .w-chartpage .w-course { color: #612313; }
+.app .wl .w-chartpage .w-chart-margin button[aria-pressed="true"] {
+  color: #fff6da;
+  text-decoration-style: double;
+}
+.app .wl .w-chartpage .w-chart-action { font-size: 1.625rem; }
+.app .wl .w-chartpage .w-chart-log button:focus-visible { outline: 2px solid currentColor; }
+
+/* Each row of the painted study is a strip of live choices. */
+.app .wl .w-chart-studies {
+  container-type: inline-size;
+  position: relative;
+  margin: 0 0 22px;
+  aspect-ratio: 3 / 2;
+  background: #e4c28f url("./art/chart-studies.webp") center / 100% 100%;
+  color: #302115;
+  rotate: -0.45deg;
+  box-shadow: 1px 4px 7px #0007;
+  border-radius: 1% 2% 1% 2%;
+}
+.app .wl .w-chart-studies h3 {
+  position: absolute;
+  top: 4%;
+  left: 6%;
+  margin: 0;
+  font: 600 7cqw/1 var(--pencil);
+  rotate: -2deg;
+}
+.app .wl .w-chart-studies h3:nth-of-type(2) { top: 50%; }
+.app .wl .w-chart-studies .w-chips {
+  position: absolute;
+  inset: 18% 3% 54%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0;
+  margin: 0;
+}
+.app .wl .w-chart-studies .w-chips:nth-of-type(2) {
+  inset: 61% 2% 6%;
+  grid-template-columns: repeat(5, 1fr);
+}
+.app .wl .w-chartpage .w-chart-log .w-chart-studies button {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: 600 clamp(17px, 5.6cqw, 26px)/1 var(--pencil);
+}
+.app .wl .w-chart-studies button[aria-pressed="true"]::after {
   content: "";
   position: absolute;
-  left: 11px;
-  top: 50%;
-  translate: 0 -50%;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #10181a;
-  box-shadow: 0 0 0 2px #7c6238;
+  bottom: -4px;
+  width: 88%;
+  height: 1.12em;
+  border: 2px solid #832913;
+  border-width: 1px 2px 2px 1px;
+  border-radius: 53% 45% 48% 55%;
+  rotate: -5deg;
 }
-.app .wl .w-chartpage .w-chip[aria-pressed="true"], .app .wl .w-chartpage .w-page-act.seal { background: #6e1b11; color: #f4e8cc; }
-.app .wl .w-chartpage :is(.w-chip, .w-page-act):focus-visible { outline: 3px solid #1c1c18; outline-offset: -5px; }
-.app .wl .w-chartpage :is(.w-chip[aria-pressed="true"], .w-page-act.seal):focus-visible { outline-color: #ffd27a; }
-.app .wl .w-chartpage > .w-page-act { display: flex; width: calc(100% - 8px); margin: 0 4px; }
-.app .wl .w-chartpage > .w-log-links { padding: 0 4px; }
-.app .wl .w-chartpage .w-log-links .w-page-act { width: 100%; min-height: 48px; }
+.app .wl .w-chart-studies:has(h3:only-of-type) {
+  aspect-ratio: 3 / 1;
+  background-size: 100% 200%;
+  background-position: top;
+}
+.app .wl .w-chart-studies:has(h3:only-of-type) .w-chips { inset-block: 36% 8%; }
+
+/* Second watercolour notebook page: sightings specimens and drawn sail courses. */
+.app .wl .w-chart-sightings {
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  margin: 0 0 18px;
+  padding: clamp(12px, 4cqw, 20px) clamp(10px, 3.6cqw, 20px) clamp(12px, 4cqw, 18px);
+  background: #e4c28f url("./art/sightings-paper.webp") center / 100% 100% no-repeat;
+  color: #2c1c10;
+  rotate: 0.35deg;
+  box-shadow: 1px 4px 7px #0007;
+  border-radius: 1.5% 1% 2% 1%;
+}
+.app .wl .w-chartpage .w-chart-sightings h3 {
+  margin: 0 0 2px;
+  font: 600 clamp(22px, 6.8cqw, 30px)/1.05 var(--pencil);
+  color: #2c1c10;
+  rotate: -1.1deg;
+}
+.app .wl .w-chartpage .w-chart-sightings .wl-guide {
+  margin: 0 0 clamp(6px, 2cqw, 10px);
+  padding: 0;
+  font: 600 clamp(16px, 4.3cqw, 20px)/1.15 var(--pencil);
+  color: #4c3621;
+  rotate: -0.4deg;
+}
+.app .wl .w-chartpage .w-chart-sightings .wl-sightings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(6px, 2cqw, 12px) clamp(8px, 3cqw, 18px);
+}
+.app .wl .w-chart-sightings .w-sighting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.app .wl .w-chart-sightings .w-sighting-frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 196px;
+  aspect-ratio: 60 / 43;
+}
+/* Blend directly on the parchment card (no isolation/opacity wrapper on parent). */
+.app .wl .w-chart-sightings .w-sighting-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-image: url("./art/sightings-sketch.webp");
+  background-size: 200% 200%;
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+  opacity: 0.62;
+}
+.app .wl .w-chart-sightings .w-sighting[data-seen="true"] .w-sighting-art {
+  background-image: url("./art/sightings-painted.webp");
+  opacity: 1;
+}
+.app .wl .w-chart-sightings .w-sighting[data-sighting="silver"] .w-sighting-art { background-position: 0% 0%; }
+.app .wl .w-chart-sightings .w-sighting[data-sighting="gold"] .w-sighting-art { background-position: 100% 0%; }
+.app .wl .w-chart-sightings .w-sighting[data-sighting="leviathan"] .w-sighting-art { background-position: 0% 100%; }
+.app .wl .w-chart-sightings .w-sighting[data-sighting="breakers"] .w-sighting-art { background-position: 100% 100%; }
+.app .wl .w-chart-sightings .w-sighting-circle {
+  position: absolute;
+  inset: -5% -4% -4%;
+  width: 108%;
+  height: 109%;
+  pointer-events: none;
+  overflow: visible;
+  fill: none;
+  stroke: #832913;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.88;
+}
+.app .wl .w-chart-sightings .w-sighting[data-sighting="gold"] .w-sighting-circle { rotate: 2deg; }
+.app .wl .w-chart-sightings .w-sighting[data-sighting="leviathan"] .w-sighting-circle { rotate: -2deg; }
+.app .wl .w-chart-sightings .w-sighting[data-sighting="breakers"] .w-sighting-circle { rotate: 1.5deg; }
+.app .wl .w-chart-sightings .w-sighting-label {
+  position: relative;
+  display: inline-block;
+  margin-top: -2px;
+  font: 600 clamp(17px, 4.9cqw, 22px)/1.05 var(--pencil);
+  color: #5b442d;
+  rotate: -1.4deg;
+}
+.app .wl .w-chart-sightings .w-sighting[data-sighting="gold"] .w-sighting-label { rotate: 1.2deg; }
+.app .wl .w-chart-sightings .w-sighting[data-sighting="leviathan"] .w-sighting-label { rotate: 0.9deg; }
+.app .wl .w-chart-sightings .w-sighting[data-sighting="breakers"] .w-sighting-label { rotate: -1deg; }
+.app .wl .w-chart-sightings .w-sighting[data-seen="true"] .w-sighting-label {
+  color: #2c1c10;
+  text-decoration: none;
+}
+.app .wl .w-chart-sightings .w-sighting[data-seen="true"] .w-sighting-label::after {
+  content: "";
+  display: block;
+  width: 92%;
+  height: 2px;
+  margin: 0 auto;
+  background: #832913;
+  opacity: 0.72;
+  border-radius: 50%;
+  rotate: -1.5deg;
+}
+.app .wl .w-chart-sightings .w-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.app .wl .w-chart-sightings .w-sightings-rule {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin: clamp(8px, 2.5cqw, 12px) 0 clamp(6px, 2cqw, 10px);
+  fill: none;
+  stroke: #5b442d;
+  stroke-width: 1.4;
+  stroke-dasharray: 5 4 2 5;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+.app .wl .w-chart-sightings .w-chart-courses {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(4px, 1.8cqw, 10px);
+  align-items: start;
+}
+.app .wl .w-chartpage .w-chart-sightings .w-course {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 2px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: #4f2012;
+  cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+}
+.app .wl .w-chartpage .w-chart-sightings .w-course:hover .w-course-label,
+.app .wl .w-chartpage .w-chart-sightings .w-course:active .w-course-label {
+  color: #832913;
+}
+.app .wl .w-chartpage .w-chart-sightings .w-course:focus-visible {
+  outline: 2.5px solid #2c1c10;
+  outline-offset: 0;
+}
+.app .wl .w-chart-sightings .w-course-art {
+  display: block;
+  width: min(100%, clamp(68px, 23cqw, 104px));
+  aspect-ratio: 30 / 26;
+  background-image: url("./art/sightings-courses.webp");
+  background-size: 300% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+}
+.app .wl .w-chart-sightings .w-course[data-course="shoal"] .w-course-art { background-position: 0% 50%; }
+.app .wl .w-chart-sightings .w-course[data-course="trench"] .w-course-art { background-position: 50% 50%; }
+.app .wl .w-chart-sightings .w-course[data-course="passage"] .w-course-art { background-position: 100% 50%; }
+.app .wl .w-chart-sightings .w-course-label {
+  display: block;
+  font: 600 clamp(16px, 4.4cqw, 20px)/1.05 var(--pencil);
+  color: #4f2012;
+  rotate: -1deg;
+}
+.app .wl .w-chart-sightings .w-course[data-course="trench"] .w-course-label { rotate: 0.8deg; }
+.app .wl .w-chart-sightings .w-course[data-course="passage"] .w-course-label { rotate: -0.6deg; }
+@media (prefers-reduced-motion: no-preference) {
+  .app .wl .w-chart-sightings .w-sighting-art { transition: opacity 220ms ease; }
+  .app .wl .w-chartpage .w-chart-sightings .w-course { transition: transform 140ms ease; }
+  .app .wl .w-chartpage .w-chart-sightings .w-course:hover { transform: translateY(-1px); }
+  .app .wl .w-chartpage .w-chart-sightings .w-course:active { transform: translateY(1px); }
+}
