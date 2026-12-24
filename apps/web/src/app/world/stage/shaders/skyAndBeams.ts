@@ -152,11 +152,7 @@ export function createSkyAndBeam(
     const facing = smoothstep(float(-0.1), float(0.95), dot(normalize(skyDir.xz), uCoralSky.xy));
     const coralGrad = mix(vec3(0.95, 0.42, 0.24), vec3(0.32, 0.14, 0.34), pow(skyH, float(1.1)));
     const coralSky = mix(coralGrad, vec3(1.0, 0.72, 0.46), puff.mul(0.6));
-    skyDomeMat.colorNode = mix(
-      mix(skyGrad, cloudCol, cleanMask),
-      coralSky,
-      facing.mul(uCoralSky.z).mul(0.8),
-    );
+    skyDomeMat.colorNode = mix(mix(skyGrad, cloudCol, cleanMask), coralSky, facing.mul(uCoralSky.z).mul(0.8));
   } else {
     const torn = cloudDensity.add(
       fbmClouds(cloudPlane.mul(3.1))

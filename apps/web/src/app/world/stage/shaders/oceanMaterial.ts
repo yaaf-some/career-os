@@ -532,9 +532,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     ).mul(0.76);
     const pId = floor(pRot);
     const pHalf = step(float(1), fract(pRot.x).add(fract(pRot.y)));
-    const pRand = fract(
-      sin(pId.x.mul(127.1).add(pId.y.mul(311.7)).add(pHalf.mul(74.7))).mul(43758.5453),
-    );
+    const pRand = fract(sin(pId.x.mul(127.1).add(pId.y.mul(311.7)).add(pHalf.mul(74.7))).mul(43758.5453));
     const pStep = smoothstep(float(0.25), float(0.32), pRand)
       .mul(0.5)
       .add(smoothstep(float(0.65), float(0.72), pRand).mul(0.5));
@@ -570,12 +568,16 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
       seaNoise,
       vec2(uAcross.mul(0.11).sub(u.uTime.mul(0.005)), uAlong.mul(0.5).sub(u.uTime.mul(0.018))),
     );
-    const streakBand = smoothstep(float(0.64), float(0.74), stretchA.r.mul(0.55).add(stretchB.g.mul(0.45))).mul(
-      smoothstep(float(-0.15), float(0.35), swellCombined),
-    );
-    const thinGlint = smoothstep(float(0.74), float(0.85), stretchB.r.mul(0.65).add(stretchA.g.mul(0.35))).mul(
-      smoothstep(float(0.05), float(0.48), swellCombined),
-    );
+    const streakBand = smoothstep(
+      float(0.64),
+      float(0.74),
+      stretchA.r.mul(0.55).add(stretchB.g.mul(0.45)),
+    ).mul(smoothstep(float(-0.15), float(0.35), swellCombined));
+    const thinGlint = smoothstep(
+      float(0.74),
+      float(0.85),
+      stretchB.r.mul(0.65).add(stretchA.g.mul(0.35)),
+    ).mul(smoothstep(float(0.05), float(0.48), swellCombined));
     const ridgeCol = mix(vec3(0.05, 0.145, 0.24), vec3(0.075, 0.24, 0.31), u.uDay);
     const glintCol = mix(vec3(0.16, 0.34, 0.48), vec3(0.32, 0.54, 0.58), u.uDay);
     const oceanTextured = mix(
@@ -597,14 +599,18 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     );
 
     // Ripple-broken warm bow-lantern reflection underneath the boat (horizontal from any angle)
-    const boatBar = smoothstep(float(-0.22), float(0.28), sin(uAlong.mul(7.6).sub(u.uTime.mul(2.4)).add(nB.x.mul(3.0))));
+    const boatBar = smoothstep(
+      float(-0.22),
+      float(0.28),
+      sin(uAlong.mul(7.6).sub(u.uTime.mul(2.4)).add(nB.x.mul(3.0))),
+    );
     const boatGlow = exp(dot(lVec, lVec).mul(-0.92))
       .mul(u.uLampPower)
       .mul(boatBar.mul(0.72).add(0.28))
       .mul(float(1).sub(u.uDay.mul(0.92)));
     const baseCozy = mix(waterTextured, crispSkyRefl, cozyFresnel)
       .add(u.uSunColor.mul(specTick))
-      .add(u.uLampColor.mul(vec3(1.0, 0.68, 0.26)).mul(boatGlow.mul(0.95)))
+      .add(u.uLampColor.rgb.mul(vec3(1.0, 0.68, 0.26)).mul(boatGlow.mul(0.95)))
       .add(sonarColor);
 
     // Crisp horizontal broken amber-gold lamp reflections slicing across dark night water

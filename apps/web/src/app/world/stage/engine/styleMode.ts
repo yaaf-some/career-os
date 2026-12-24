@@ -8,9 +8,7 @@ export type StyleMode = 'current' | 'cozy';
 export function resolveStyleMode(search?: string): StyleMode {
   const qs = search ?? globalThis.location?.search ?? '';
   if (!qs) return 'cozy';
-  return new URLSearchParams(qs).get('style')?.trim().toLowerCase() === 'current'
-    ? 'current'
-    : 'cozy';
+  return new URLSearchParams(qs).get('style')?.trim().toLowerCase() === 'current' ? 'current' : 'cozy';
 }
 
 export const isCozyStyle = (): boolean => resolveStyleMode() === 'cozy';

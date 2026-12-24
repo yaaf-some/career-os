@@ -695,7 +695,11 @@ export function createArchipelago(
         .mul(smoothstep(0.7, 1.8, wy))
         .mul(float(1).sub(coralZone.mul(0.7)));
   const lichen = cozy
-    ? mix(vec3(0.052, 0.092, 0.036), vec3(0.145, 0.215, 0.074), smoothstep(0.2, 0.85, slopeUp.add(grain.mul(0.25))))
+    ? mix(
+        vec3(0.052, 0.092, 0.036),
+        vec3(0.145, 0.215, 0.074),
+        smoothstep(0.2, 0.85, slopeUp.add(grain.mul(0.25))),
+      )
     : mix(vec3(0.036, 0.068, 0.024), vec3(0.145, 0.185, 0.072), slopeUp.add(grain));
   // The high-tide moss follows the fractures and stays put between swells.
   const fringe = cozy
@@ -721,7 +725,7 @@ export function createArchipelago(
   const verticalFace = float(1).sub(smoothstep(0.48, 0.72, slopeUp));
   // Big dark damp mineral stains running vertically down rock faces (zero fine grain).
   const stainPatch = texture(brushTex, vec2(x.sub(z).mul(0.088), wy.mul(0.013))).x;
-  const ledgeStain = smoothstep(0.50, 0.72, stainPatch).mul(verticalFace).mul(0.68);
+  const ledgeStain = smoothstep(0.5, 0.72, stainPatch).mul(verticalFace).mul(0.68);
   // Big ragged moss drips hanging below cliff rims / upper ledges (irregular tongues, no straight band).
   const dripCol = texture(brushTex, vec2(x.add(z).mul(0.22), wy.mul(0.02))).x;
   const dripTongue = sin(x.mul(0.55).add(z.mul(0.42)))
@@ -926,7 +930,12 @@ export function createArchipelago(
     rimStrength: 0.22,
   };
   const dockMat = trackMat(
-    createStylizedMaterial({ baseColor: cozy ? 0x6b4f39 : 0x443528, roughness: 0.9, boards: true, ...stylizedOpts }),
+    createStylizedMaterial({
+      baseColor: cozy ? 0x6b4f39 : 0x443528,
+      roughness: 0.9,
+      boards: true,
+      ...stylizedOpts,
+    }),
   );
   const waterfrontMat = trackMat(
     createStylizedMaterial({
@@ -1427,12 +1436,19 @@ export function createArchipelago(
         const onTower = smoothstep(float(0.76), float(0.56), towerDist)
           .mul(smoothstep(float(-0.2), float(0.05), towerY))
           .mul(smoothstep(float(2.75), float(2.5), towerY));
-        const wearShape = texture(brushTex, vec2(relXZ.x.mul(0.95).add(relXZ.y.mul(0.7)), towerY.mul(0.38))).x;
+        const wearShape = texture(
+          brushTex,
+          vec2(relXZ.x.mul(0.95).add(relXZ.y.mul(0.7)), towerY.mul(0.38)),
+        ).x;
         // Big uneven damp slate-olive base skirt rising ~0.9–1.35 units up the lighthouse shaft
-        const baseEdge = float(1.18).add(wearShape.sub(0.5).mul(0.82)).add(sin(relXZ.x.mul(4.5)).mul(0.22));
+        const baseEdge = float(1.18)
+          .add(wearShape.sub(0.5).mul(0.82))
+          .add(sin(relXZ.x.mul(4.5)).mul(0.22));
         const towerBaseWear = onTower.mul(smoothstep(baseEdge.add(0.16), baseEdge.sub(0.1), towerY));
         // One bold vertical rain/salt stain on the left-facing upper shaft under the gallery rail
-        const stainSide = smoothstep(float(0.12), float(-0.2), relXZ.x).mul(smoothstep(float(-0.12), float(0.28), relXZ.y));
+        const stainSide = smoothstep(float(0.12), float(-0.2), relXZ.x).mul(
+          smoothstep(float(-0.12), float(0.28), relXZ.y),
+        );
         const towerStreak = onTower
           .mul(stainSide)
           .mul(smoothstep(float(0.85), float(2.05), towerY))
@@ -1450,11 +1466,7 @@ export function createArchipelago(
         const wornSite = agedCol
           .mul(float(1).sub(cottageWear))
           .mul(mix(vec3(1, 1, 1), vec3(0.58, 0.62, 0.66), lowerRock.mul(0.55)));
-        const wornTower = mix(
-          wornSite,
-          agedCol.mul(vec3(0.24, 0.27, 0.26)),
-          towerBaseWear.mul(0.88),
-        );
+        const wornTower = mix(wornSite, agedCol.mul(vec3(0.24, 0.27, 0.26)), towerBaseWear.mul(0.88));
         mat.colorNode = mix(wornTower, agedCol.mul(vec3(0.46, 0.44, 0.4)), towerStreak.mul(0.72));
       }
       mat.emissiveNode = (mat.colorNode as Node<'vec3'>).mul(

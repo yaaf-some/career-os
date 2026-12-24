@@ -1062,7 +1062,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       sunLight.position.set(-10 + d * 20, 7 + Math.sin(clamp01(d) * Math.PI) * 12, 10 - d * 3);
       sunLight.color.setRGB(
         lerp(0.52, 1.0, d) * (1 - twilight * 0.35) + 1.0 * (twilight * 0.35),
-        lerp(0.70, 0.95, d) * (1 - twilight * 0.35) + 0.72 * (twilight * 0.35),
+        lerp(0.7, 0.95, d) * (1 - twilight * 0.35) + 0.72 * (twilight * 0.35),
         lerp(0.96, 0.84, d) * (1 - twilight * 0.35) + 0.52 * (twilight * 0.35),
       );
       sunLight.intensity = lerp(0.56, 1.65, d) * overcast;

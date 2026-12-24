@@ -208,8 +208,9 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions): MeshStand
     const paintedShift = float(1).add(blotchA.mul(0.24)).add(blotchB.mul(0.2));
 
     // Moderate saturation lift keeps painted areas lively without turning plastic/pastel
-    const lum0 = dot(baseNode, vec3(0.299, 0.587, 0.114));
-    const vivid = clamp(mix(vec3(lum0, lum0, lum0), baseNode, float(1.22)), vec3(0), vec3(1.25));
+    const baseVec = baseNode as Node<'vec3'>;
+    const lum0 = dot(baseVec, vec3(0.299, 0.587, 0.114));
+    const vivid = clamp(mix(vec3(lum0, lum0, lum0), baseVec, float(1.22)), vec3(0), vec3(1.25));
 
     // 3 clear tonal steps per surface (cool shadow / clean mid / warm lit key)
     const nW = normalize(normalWorld);
