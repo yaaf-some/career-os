@@ -39,7 +39,6 @@ import {
   SphereGeometry,
 } from 'three/webgpu';
 import { CORAL_SUN } from '../engine/coral';
-import { WEAR_STRENGTH } from './wornSurfaces';
 
 /**
  * Analytic gradient sky dome with procedural 4-octave FBM clouds (1 draw call, `ADR-050`),
@@ -141,25 +140,15 @@ export function createSkyAndBeam(
     .mul(horizonFade)
     .mul(zenithFade.mul(0.55).add(0.45))
     .mul(mix(float(0.36), float(0.72), clamp(uDay.add(uCloudSwell.mul(0.45)), 0, 1)));
-  // Ragged overcast (S5-03): a finer octave tears the edges, and cloud bellies hang dark.
-  const torn = cloudDensity.add(
-    fbmClouds(cloudPlane.mul(3.1))
-      .sub(0.5)
-      .mul(0.55 * WEAR_STRENGTH),
-  );
-  const belly = smoothstep(float(0.34), float(0.6), torn)
-    .mul(smoothstep(float(0.74), float(0.56), torn))
-    .mul(horizonFade);
-  const cloudShade = mix(uSkyHor, uCloudColor, smoothstep(float(0.46), float(0.86), torn));
-  // Sunken Sun's sunset fills only the sky behind the village and fades round to the bay's own.
+  // Clean 2-tone painted cloud ribbons, no muddy overcast darkening.
+  const puff = smoothstep(float(0.44), float(0.58), cloudDensity).mul(horizonFade);
+  const puffLit = smoothstep(float(0.54), float(0.72), cloudDensity);
+  const cloudCol = mix(uSkyHor, uCloudColor, float(0.45).add(puffLit.mul(0.55)));
+  const cleanMask = puff.mul(mix(float(0.55), float(0.86), uDay));
   const facing = smoothstep(float(-0.1), float(0.95), dot(normalize(skyDir.xz), uCoralSky.xy));
-  const coralGrad = mix(vec3(0.78, 0.23, 0.15), vec3(0.3, 0.09, 0.14), pow(skyH, float(1.3)));
-  const coralSky = mix(coralGrad, coralGrad.mul(1.45), cloudMask);
-  skyDomeMat.colorNode = mix(
-    mix(skyGrad, cloudShade, cloudMask),
-    coralSky,
-    facing.mul(uCoralSky.z).mul(0.85),
-  ).mul(float(1).sub(belly.mul(0.34 * WEAR_STRENGTH)));
+  const coralGrad = mix(vec3(0.95, 0.42, 0.24), vec3(0.32, 0.14, 0.34), pow(skyH, float(1.1)));
+  const coralSky = mix(coralGrad, vec3(1.0, 0.72, 0.46), puff.mul(0.6));
+  skyDomeMat.colorNode = mix(mix(skyGrad, cloudCol, cleanMask), coralSky, facing.mul(uCoralSky.z).mul(0.8));
   // The sunken sun itself: a soft low disc east of the village, banded by the cloud in front of it.
   const sunDir = vec3(
     Math.cos(CORAL_SUN.bearing) * Math.cos(CORAL_SUN.elevation),
@@ -277,11 +266,11 @@ export function createSkyAndBeam(
       uCloudPhase.value = cloudPhase;
       uCloudSwell.value = sw;
 
-      // Tint clouds: cold night slate -> brooding copper-dusk -> overcast pearl, darkening under squalls
-      const cR = (0.14 + (0.72 - 0.14) * d) * (1 - tw * 0.55) + 0.72 * (tw * 0.55);
-      const cG = (0.21 + (0.76 - 0.21) * d) * (1 - tw * 0.55) + 0.44 * (tw * 0.55);
-      const cB = (0.26 + (0.78 - 0.26) * d) * (1 - tw * 0.55) + 0.28 * (tw * 0.55);
-      const light = 0.72 - sw * 0.56;
+      // Tint clouds: cold night slate -> brooding copper-dusk -> crisp day cloud, darkening under squalls
+      const cR = (0.14 + (0.96 - 0.14) * d) * (1 - tw * 0.55) + 0.98 * (tw * 0.55);
+      const cG = (0.24 + (0.97 - 0.24) * d) * (1 - tw * 0.55) + 0.58 * (tw * 0.55);
+      const cB = (0.38 + (1.0 - 0.38) * d) * (1 - tw * 0.55) + 0.44 * (tw * 0.55);
+      const light = 1.0 - sw * 0.46;
       uCloudColor.value.setRGB(cR * light, cG * light, cB * light);
 
       sunMesh.visible = d > 0.14 && sw < 0.78;

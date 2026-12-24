@@ -93,7 +93,7 @@ export function createBayRenderPipeline(
   renderer.shadowMap.enabled = !software;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.94;
+  renderer.toneMappingExposure = 1.0;
 
   const uDread = uniform(0);
 
@@ -126,19 +126,14 @@ export function createBayRenderPipeline(
     const emissiveColor = scenePass.getTextureNode('emissive');
 
     // Half-resolution selective bloom (75% less fragment work than full-res bloom)
-    const bloomPass = features.glow ? bloom(emissiveColor, 0.72, 0.34, 0.08).setResolutionScale(0.5) : null;
+    const bloomPass = features.glow ? bloom(emissiveColor, 0.56, 0.26, 0.14).setResolutionScale(0.5) : null;
 
     // Peripheral dread vignette in linear HDR space (zero full-res RGB neighbor ink fetches)
     const baseUv = uv();
     const centered = baseUv.sub(0.5);
     const rad = length(centered);
-    const vigAmount = smoothstep(float(0.24), float(0.78), rad).mul(float(0.32).add(uDread.mul(0.34)));
-    // Cool and deepen shadows before adding selective bloom so warm lamp cores stay vivid.
-    const shade = float(1).sub(
-      smoothstep(float(0.02), float(0.46), dot(sceneColor.rgb, vec3(0.21, 0.72, 0.07))),
-    );
-    const graded = sceneColor.rgb.mul(vec3(1).sub(vec3(0.22, 0.09, 0.045).mul(shade)));
-    const lit = bloomPass ? graded.add(bloomPass.rgb) : graded;
+    const vigAmount = smoothstep(float(0.3), float(0.84), rad).mul(float(0.14).add(uDread.mul(0.38)));
+    const lit = bloomPass ? sceneColor.rgb.add(bloomPass.rgb) : sceneColor.rgb;
     const preAa = vec4(
       clamp(lit.mul(float(1).sub(pow(vigAmount, float(1.15)))), vec3(0), vec3(4)),
       sceneColor.a,
