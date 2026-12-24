@@ -664,7 +664,7 @@ export function createArchipelago(
     ? attribute('aAo', 'float').mul(0.88).add(grain.mul(0.28))
     : attribute('aAo', 'float').mul(0.86).add(grain.mul(1.4));
   const basalt = cozy
-    ? mix(vec3(0.045, 0.072, 0.12), vec3(0.22, 0.27, 0.33), smoothstep(0.2, 0.86, stone))
+    ? mix(vec3(0.024, 0.034, 0.048), vec3(0.115, 0.135, 0.162), smoothstep(0.18, 0.84, stone))
     : mix(vec3(0.01, 0.018, 0.032), vec3(0.14, 0.165, 0.19), smoothstep(0.2, 0.88, stone));
   const east = BAY_ISLANDS.find((island) => island.id === 'stack-e');
   const coral = cozy
@@ -683,20 +683,26 @@ export function createArchipelago(
   const stain = smoothstep(0.48, 0.62, seep.add(grain.mul(0.3)));
   const wallStone = mix(bedrock, mix(greenStone, vec3(0.09, 0.18, 0.06), stain.mul(0.45)), marshWall);
   const turf = attribute('aMoss', 'float')
-    .add(slopeUp.mul(cozy ? 0.82 : 0.65))
-    .add(grain.mul(cozy ? 0.48 : 2.5))
+    .add(slopeUp.mul(cozy ? 0.58 : 0.65))
+    .add(grain.mul(cozy ? 0.35 : 2.5))
     .add(marshWall.mul(0.12));
   // Sun-baked coral carries only thin scrub, so the headland keeps its colour.
-  const moss = smoothstep(cozy ? 0.36 : 0.43, cozy ? 0.56 : 0.74, turf)
-    .mul(smoothstep(0.7, 1.8, wy))
-    .mul(float(1).sub(coralZone.mul(0.7)));
+  const moss = cozy
+    ? smoothstep(0.62, 0.8, slopeUp.add(attribute('aMoss', 'float').mul(0.32)))
+        .mul(smoothstep(0.85, 1.8, wy))
+        .mul(float(1).sub(coralZone.mul(0.7)))
+    : smoothstep(0.43, 0.74, turf)
+        .mul(smoothstep(0.7, 1.8, wy))
+        .mul(float(1).sub(coralZone.mul(0.7)));
   const lichen = cozy
-    ? mix(vec3(0.075, 0.16, 0.05), vec3(0.24, 0.36, 0.10), smoothstep(0.2, 0.85, slopeUp.add(grain.mul(0.35))))
+    ? mix(vec3(0.052, 0.092, 0.036), vec3(0.145, 0.215, 0.074), smoothstep(0.2, 0.85, slopeUp.add(grain.mul(0.25))))
     : mix(vec3(0.036, 0.068, 0.024), vec3(0.145, 0.185, 0.072), slopeUp.add(grain));
   // The high-tide moss follows the fractures and stays put between swells.
-  const fringe = smoothstep(0.18, 0.45, wy)
-    .mul(float(1).sub(smoothstep(0.9, 2.1, wy.add(grain.mul(cozy ? 0.8 : 3)))))
-    .mul(cozy ? float(1) : smoothstep(-0.07, 0.06, grain));
+  const fringe = cozy
+    ? float(0)
+    : smoothstep(0.18, 0.45, wy)
+        .mul(float(1).sub(smoothstep(0.9, 2.1, wy.add(grain.mul(3)))))
+        .mul(smoothstep(-0.07, 0.06, grain));
   // Bell Marsh moss hangs in long olive strands: noise squeezed sideways and stretched down the face.
   // The cliffs behind the marsh wear it too, so this reach is wider than the water's zone.
   const strand = texture(brushTex, vec2(x.add(z).mul(0.19), wy.mul(0.018))).x;
@@ -706,16 +712,36 @@ export function createArchipelago(
   const hanging = smoothstep(0.4, 0.56, strand.add(grain.mul(0.4)))
     .mul(float(1).sub(smoothstep(4, 13, wy.add(grain.mul(cozy ? 3 : 9)))))
     .mul(nearMarsh);
-  const tide = mix(mix(wallStone, lichen, moss), cozy ? vec3(0.20, 0.36, 0.09) : vec3(0.17, 0.24, 0.03), fringe.mul(0.82));
-  const mossed = mix(tide, cozy ? vec3(0.16, 0.30, 0.07) : vec3(0.12, 0.18, 0.024), hanging.mul(0.85));
-  // Cozy pass: big-shape horizontal strata + broad vertical basalt banding (no micro-cracks/grain)
-  const strataBand = smoothstep(0.28, 0.44, sin(wy.mul(0.55).add(x.mul(0.05))));
-  const broadVert = smoothstep(0.32, 0.68, sin(x.mul(0.34).sub(z.mul(0.28)).add(grain.mul(1.1))));
-  const cozyTone = mossed
-    .mul(mix(vec3(0.82, 0.86, 0.94), vec3(1.16, 1.08, 0.96), broadVert))
-    .mul(mix(vec3(1.0, 1.0, 1.0), vec3(1.14, 1.04, 0.90), strataBand.mul(float(1).sub(moss)).mul(0.45)));
+  const tide = mix(mix(wallStone, lichen, moss), vec3(0.17, 0.24, 0.03), fringe.mul(0.9));
+  const mossed = mix(tide, cozy ? vec3(0.09, 0.14, 0.042) : vec3(0.12, 0.18, 0.024), hanging.mul(0.85));
+  // Pass 2 cozy cliffs: NO horizontal stripes or lime fringes. Dark slate blocks with big painted
+  // wear shapes: broad block tonal variation, big dark rock-ledge water stains, and bold moss drips.
+  const blockTone = texture(brushTex, vec2(x.mul(0.048).add(z.mul(0.038)), wy.mul(0.052))).x;
+  const blockShade = mix(float(0.76), float(1.18), smoothstep(0.32, 0.7, blockTone));
+  const verticalFace = float(1).sub(smoothstep(0.48, 0.72, slopeUp));
+  // Big dark damp mineral stains running vertically down rock faces (zero fine grain).
+  const stainPatch = texture(brushTex, vec2(x.sub(z).mul(0.088), wy.mul(0.013))).x;
+  const ledgeStain = smoothstep(0.50, 0.72, stainPatch).mul(verticalFace).mul(0.68);
+  // Big ragged moss drips hanging below cliff rims / upper ledges (irregular tongues, no straight band).
+  const dripCol = texture(brushTex, vec2(x.add(z).mul(0.22), wy.mul(0.02))).x;
+  const dripTongue = sin(x.mul(0.55).add(z.mul(0.42)))
+    .mul(0.5)
+    .add(sin(x.mul(1.18).sub(z.mul(0.86))).mul(0.32))
+    .add(0.5);
+  const dripReach = smoothstep(float(7.5), float(15.5), wy.add(dripTongue.mul(5.8)));
+  const bigDrip = smoothstep(0.58, 0.72, dripCol.mul(0.7).add(dripTongue.mul(0.42)))
+    .mul(verticalFace)
+    .mul(dripReach)
+    .mul(float(1).sub(coralZone.mul(0.85)));
+  const slateBlocked = mossed.mul(blockShade);
+  const stainedRock = mix(slateBlocked, slateBlocked.mul(vec3(0.36, 0.4, 0.48)), ledgeStain);
+  const drippedRock = mix(
+    stainedRock,
+    mix(vec3(0.04, 0.075, 0.028), vec3(0.105, 0.16, 0.052), dripTongue),
+    bigDrip.mul(0.84),
+  );
   const rock = cozy
-    ? mix(cozyTone, vec3(0.032, 0.085, 0.14), wetBand.mul(0.8))
+    ? mix(drippedRock, vec3(0.018, 0.042, 0.068), wetBand.mul(0.82))
     : mix(weatheredStone(mossed), vec3(0.016, 0.043, 0.065), wetBand);
 
   // Wind carries fine spray east. Both plumes and their broken ribbons live
@@ -1388,6 +1414,48 @@ export function createArchipelago(
         .mul(attribute('aSpill', 'float'))
         .mul(night)
         .mul(cozy ? 0.44 : 0.38);
+      if (cozy && model.beacon) {
+        // Pass 2: big intentional wear shapes on Last Watch (weathered lighthouse base + rain run-off
+        // stain + subtle broad chalk/wall wear — zero fine grain, zero wear.png).
+        const bx = site.x + model.beacon[0];
+        const bz = site.z + model.beacon[2];
+        const baseY = site.height + (model.beacon[1] - 2.85);
+        const relXZ = positionWorld.xz.sub(vec2(bx, bz));
+        const towerDist = length(relXZ);
+        const towerY = positionWorld.y.sub(baseY);
+        const onTower = smoothstep(float(0.76), float(0.56), towerDist)
+          .mul(smoothstep(float(-0.2), float(0.05), towerY))
+          .mul(smoothstep(float(2.75), float(2.5), towerY));
+        const wearShape = texture(brushTex, vec2(relXZ.x.mul(0.95).add(relXZ.y.mul(0.7)), towerY.mul(0.38))).x;
+        // Big uneven damp slate-olive base skirt rising ~0.9–1.35 units up the lighthouse shaft
+        const baseEdge = float(1.18).add(wearShape.sub(0.5).mul(0.82)).add(sin(relXZ.x.mul(4.5)).mul(0.22));
+        const towerBaseWear = onTower.mul(smoothstep(baseEdge.add(0.16), baseEdge.sub(0.1), towerY));
+        // One bold vertical rain/salt stain on the left-facing upper shaft under the gallery rail
+        const stainSide = smoothstep(float(0.12), float(-0.2), relXZ.x).mul(smoothstep(float(-0.12), float(0.28), relXZ.y));
+        const towerStreak = onTower
+          .mul(stainSide)
+          .mul(smoothstep(float(0.85), float(2.05), towerY))
+          .mul(smoothstep(float(0.35), float(0.58), wearShape));
+        // Subtle aged warm-ivory chalk tone + broad wall blotch on cottages & darker lower terrace slate
+        const baseCol = mat.colorNode as Node<'vec3'>;
+        const agedCol = mix(baseCol, baseCol.mul(vec3(0.86, 0.83, 0.76)), onTower.mul(0.65));
+        const lowerRock = float(1)
+          .sub(onTower)
+          .mul(smoothstep(float(5.2), float(3.4), positionWorld.y));
+        const cottageWear = float(1)
+          .sub(onTower)
+          .mul(smoothstep(float(0.52), float(0.74), texture(brushTex, positionWorld.xz.mul(0.24)).x))
+          .mul(0.28);
+        const wornSite = agedCol
+          .mul(float(1).sub(cottageWear))
+          .mul(mix(vec3(1, 1, 1), vec3(0.58, 0.62, 0.66), lowerRock.mul(0.55)));
+        const wornTower = mix(
+          wornSite,
+          agedCol.mul(vec3(0.24, 0.27, 0.26)),
+          towerBaseWear.mul(0.88),
+        );
+        mat.colorNode = mix(wornTower, agedCol.mul(vec3(0.46, 0.44, 0.4)), towerStreak.mul(0.72));
+      }
       mat.emissiveNode = (mat.colorNode as Node<'vec3'>).mul(
         warm.mul(cozy ? 4.4 : 5).add(cozy ? vec3(0.025, 0.045, 0.075) : vec3(0.1, 0.13, 0.17)),
       );

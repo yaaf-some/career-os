@@ -539,17 +539,17 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
       .mul(0.5)
       .add(smoothstep(float(0.65), float(0.72), pRand).mul(0.5));
     const shoreShallow = smoothstep(float(5.6), float(0.6), fragSdf).mul(float(1).sub(marsh));
-    const plateDay = mix(vec3(0.032, 0.27, 0.34), vec3(0.095, 0.52, 0.46), pStep);
+    const plateDay = mix(vec3(0.028, 0.165, 0.175), vec3(0.068, 0.295, 0.275), pStep);
     const plateNight = mix(vec3(0.008, 0.042, 0.068), vec3(0.022, 0.125, 0.145), pStep);
     const plateCol = mix(plateNight, plateDay, u.uDay);
-    const withShallow = mix(deepCol, plateCol, shoreShallow.mul(mix(float(0.58), float(0.84), u.uDay)));
+    const withShallow = mix(deepCol, plateCol, shoreShallow.mul(mix(float(0.58), float(0.8), u.uDay)));
 
     // Layered directional painted swells (boat-scaled, clearly readable across foreground!)
     const swellA = sin(fragXZ.y.mul(1.65).add(nA.x.mul(3.4)).sub(u.uTime.mul(1.1)));
     const swellB = sin(fragXZ.y.mul(2.85).sub(fragXZ.x.mul(0.32)).add(nB.y.mul(2.8)).sub(u.uTime.mul(0.82)));
     const swellCombined = swellA.mul(0.6).add(swellB.mul(0.4));
     const troughBand = smoothstep(float(-0.46), float(-0.16), swellCombined);
-    const troughTint = mix(vec3(0.48, 0.6, 0.8), vec3(0.7, 0.82, 0.96), u.uDay);
+    const troughTint = mix(vec3(0.48, 0.6, 0.8), vec3(0.76, 0.84, 0.9), u.uDay);
     const waterSwell = mix(withShallow.mul(troughTint), withShallow, troughBand);
 
     // Organic thin stretched horizontal wave-crest streaks (noise-driven, NO single white puddle!)
@@ -567,12 +567,12 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     const thinGlint = smoothstep(float(0.72), float(0.84), stretchB.r.mul(0.65).add(stretchA.g.mul(0.35))).mul(
       smoothstep(float(0.05), float(0.48), swellCombined),
     );
-    const ridgeCol = mix(vec3(0.05, 0.145, 0.24), vec3(0.11, 0.42, 0.62), u.uDay);
-    const glintCol = mix(vec3(0.16, 0.34, 0.48), vec3(0.58, 0.84, 0.96), u.uDay);
+    const ridgeCol = mix(vec3(0.05, 0.145, 0.24), vec3(0.075, 0.24, 0.31), u.uDay);
+    const glintCol = mix(vec3(0.16, 0.34, 0.48), vec3(0.32, 0.54, 0.58), u.uDay);
     const waterTextured = mix(
-      mix(waterSwell, ridgeCol, streakBand.mul(mix(float(0.48), float(0.46), u.uDay))),
+      mix(waterSwell, ridgeCol, streakBand.mul(mix(float(0.48), float(0.44), u.uDay))),
       glintCol,
-      thinGlint.mul(mix(float(0.24), float(0.34), u.uDay)),
+      thinGlint.mul(mix(float(0.24), float(0.32), u.uDay)),
     );
 
     // Subtle sky Fresnel + crisp directional sun/moon glints

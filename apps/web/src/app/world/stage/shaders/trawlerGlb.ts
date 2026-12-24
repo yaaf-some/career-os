@@ -70,27 +70,36 @@ function applyCozyTrawlerPalette(geo: BufferGeometry, matrixWorld: Matrix4): voi
   const mintRoof = hexLin(0x469e90);
   const redFunnel = hexLin(0xcc4329);
   const darkBand = hexLin(0x23252a);
-  const v = new Vector3();
+  const rustPatch = hexLin(0x5c2c16);
+  const va = new Vector3();
+  const vb = new Vector3();
+  const vc = new Vector3();
 
-  for (let i = 0; i < col.count; i++) {
-    v.fromBufferAttribute(pos, i).applyMatrix4(matrixWorld);
-    const r = toSrgb(col.getX(i));
-    const g = toSrgb(col.getY(i));
-    const b = toSrgb(col.getZ(i));
+  // Per-triangle palette remap keeps flat-faceted rust & paint patches clean (zero diagonal smears).
+  for (let i = 0; i + 2 < col.count; i += 3) {
+    va.fromBufferAttribute(pos, i).applyMatrix4(matrixWorld);
+    vb.fromBufferAttribute(pos, i + 1).applyMatrix4(matrixWorld);
+    vc.fromBufferAttribute(pos, i + 2).applyMatrix4(matrixWorld);
+    const cx = (va.x + vb.x + vc.x) / 3;
+    const cy = (va.y + vb.y + vc.y) / 3;
+    const cz = (va.z + vb.z + vc.z) / 3;
+    const r = toSrgb((col.getX(i) + col.getX(i + 1) + col.getX(i + 2)) / 3);
+    const g = toSrgb((col.getY(i) + col.getY(i + 1) + col.getY(i + 2)) / 3);
+    const b = toSrgb((col.getZ(i) + col.getZ(i + 1) + col.getZ(i + 2)) / 3);
     const lum = 0.299 * r + 0.587 * g + 0.114 * b;
 
     let target: [number, number, number] | null = null;
     let refLum = 0.42;
 
     // 1. Smokestack (vertical cylinder at x ~ 0.12, y ~ 0.5..0.98)
-    if (v.x > 0.02 && v.x < 0.22 && Math.abs(v.z) < 0.11 && v.y > 0.50 && v.y < 1.0 && lum > 0.14) {
-      target = v.y > 0.85 ? darkBand : redFunnel;
+    if (cx > 0.02 && cx < 0.22 && Math.abs(cz) < 0.11 && cy > 0.5 && cy < 1.0 && lum > 0.14) {
+      target = cy > 0.85 ? darkBand : redFunnel;
       refLum = 0.34;
     }
     // 2. Wheelhouse & engine roof (seafoam-mint teal)
     else if (
-      ((v.x > 0.16 && v.x < 0.76 && v.y > 0.60 && v.y < 0.76 && Math.abs(v.z) < 0.31) ||
-        (v.x > -0.08 && v.x < 0.26 && v.y > 0.46 && v.y < 0.515 && Math.abs(v.z) < 0.22)) &&
+      ((cx > 0.16 && cx < 0.76 && cy > 0.6 && cy < 0.76 && Math.abs(cz) < 0.31) ||
+        (cx > -0.08 && cx < 0.26 && cy > 0.478 && cy < 0.515 && Math.abs(cz) < 0.22)) &&
       lum > 0.18
     ) {
       target = mintRoof;
@@ -98,33 +107,43 @@ function applyCozyTrawlerPalette(geo: BufferGeometry, matrixWorld: Matrix4): voi
     }
     // 3. Wheelhouse & engine casing walls (warm weathered cream; skip dark timber window frames)
     else if (
-      ((v.x > 0.22 && v.x < 0.7 && v.y > 0.22 && v.y < 0.61 && Math.abs(v.z) < 0.24) ||
-        (v.x > -0.04 && v.x < 0.26 && v.y > 0.2 && v.y < 0.47 && Math.abs(v.z) < 0.19)) &&
+      ((cx > 0.22 && cx < 0.7 && cy > 0.22 && cy < 0.61 && Math.abs(cz) < 0.24) ||
+        (cx > -0.04 && cx < 0.26 && cy > 0.2 && cy < 0.478 && Math.abs(cz) < 0.19)) &&
       lum > 0.18
     ) {
       target = creamCabin;
       refLum = 0.32;
     }
     // 4. Lower hull below waterline (dark navy charcoal)
-    else if (v.y < 0.135 && Math.abs(v.z) > 0.08 && lum > 0.08) {
+    else if (cy < 0.135 && Math.abs(cz) > 0.08 && lum > 0.08) {
       target = darkKeel;
       refLum = 0.24;
     }
-    // 5. Hull topsides (slate blue-grey outer sides -> weathered crimson red; preserve ochre cap & tyres)
+    // 5. Hull topsides (outer sides -> weathered crimson red; preserve ochre cap, tyres & stern net)
     else if (
-      v.y >= 0.135 &&
-      v.y < 0.56 &&
-      (Math.abs(v.z) > 0.24 || v.x > 0.65 || v.x < -0.58) &&
+      cy >= 0.135 &&
+      cy < 0.54 &&
+      cx > -0.78 &&
+      (Math.abs(cz) > 0.24 || cx > 0.65) &&
       b >= r - 0.015 &&
       lum > 0.13
     ) {
-      target = redHull;
+      // One bold asymmetric rust/rub patch on the mid-forward hull side (clean shape, zero grain)
+      const dx = (cx - 0.32) / 0.3;
+      const dy = (cy - 0.24) / 0.095;
+      const isRust = dx * dx + dy * dy < 0.92;
+      target = isRust ? rustPatch : redHull;
       refLum = 0.26;
     }
 
     if (target) {
-      const shade = Math.max(0.74, Math.min(1.16, lum / refLum));
-      col.setXYZ(i, target[0] * shade, target[1] * shade, target[2] * shade);
+      const shade = Math.max(0.76, Math.min(1.16, lum / refLum));
+      const cr = target[0] * shade;
+      const cg = target[1] * shade;
+      const cb = target[2] * shade;
+      col.setXYZ(i, cr, cg, cb);
+      col.setXYZ(i + 1, cr, cg, cb);
+      col.setXYZ(i + 2, cr, cg, cb);
     }
   }
   col.needsUpdate = true;

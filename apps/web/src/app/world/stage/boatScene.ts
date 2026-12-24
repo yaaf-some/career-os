@@ -1037,9 +1037,10 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       uFogDensity.value = baseFogDensity;
       uHeightFogDensity.value = baseFogDensity / 5.5;
 
-      uWaterShallow.value.setRGB(lerp(0.008, 0.042, d), lerp(0.062, 0.34, d), lerp(0.088, 0.36, d));
-      uWaterDeep.value.setRGB(lerp(0.004, 0.014, d), lerp(0.022, 0.108, d), lerp(0.052, 0.285, d));
-      uWaterAbyss.value.setRGB(lerp(0.002, 0.006, d), lerp(0.009, 0.044, d), lerp(0.026, 0.148, d));
+      // Pass 2: calm deep teal-blue day water (original-last-watch / original-bay-at-dusk); night unchanged.
+      uWaterShallow.value.setRGB(lerp(0.008, 0.032, d), lerp(0.062, 0.195, d), lerp(0.088, 0.195, d));
+      uWaterDeep.value.setRGB(lerp(0.004, 0.018, d), lerp(0.022, 0.092, d), lerp(0.052, 0.145, d));
+      uWaterAbyss.value.setRGB(lerp(0.002, 0.009, d), lerp(0.009, 0.046, d), lerp(0.026, 0.085, d));
       const starBoost = clearStarryNight ? 1.0 : 0.78;
       uStarAlpha.value = clamp01((1 - d * 1.4) * starBoost * (1 - sw * 0.85));
 
