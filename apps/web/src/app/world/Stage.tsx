@@ -31,6 +31,7 @@ import { HarbourSheet } from './HarbourSheets';
 import { Logbook } from './Logbook';
 import { paletteAt, paletteOf, sunAt, sunFromClock, timeOf } from './light';
 import { WetNote } from './Note';
+import { SeaMenu } from './SeaMenu';
 import {
   bottleOf,
   harbourLit,
@@ -125,7 +126,7 @@ function canDraw(): boolean {
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-/** Floating targets stop this far above the bottom edge, clear of the Logbook and "Cast here" buttons. */
+/** Floating targets stop this far above the bottom edge, clear of the Menu and action buttons. */
 const HELM_CLEAR = 104;
 
 /** Describe a circle SVG arc from angle `start` spanning `span` radians on radius `r` centered at `(cx, cy)`. */
@@ -326,7 +327,7 @@ export default function Stage() {
   const buoys = useMemo(() => placeBuoys(visibleFloats), [visibleFloats]);
   const buoysRef = useRef(buoys);
   buoysRef.current = buoys;
-  // The float the boat sits beside, if any. It puts "Cast here" on the helm.
+  // The float the boat sits beside, if any. It puts the action button on the helm.
   const [besideId, setBesideId] = useState<string | null>(null);
   const beside = townZone === null ? buoys.find((b) => b.id === besideId) : undefined;
   const bayBottles = useMemo(() => placeBottles(sea.bottles, edge.edge), [sea.bottles, edge.edge]);
@@ -1263,28 +1264,6 @@ export default function Stage() {
         </div>
 
         <div className="wl-hud" data-bearings={showBearings}>
-          <div className="wl-tools">
-            {!ring && (
-              <button
-                type="button"
-                className="iron wl-jobs"
-                aria-label="Jobs"
-                title="Jobs"
-                onClick={openJobs}
-              >
-                Jobs
-              </button>
-            )}
-            <button
-              type="button"
-              className="iron w-corner"
-              onClick={() => setChart(true)}
-              aria-label="Open your chart"
-              title="Chart and sightings"
-            >
-              Chart
-            </button>
-          </div>
           <header className="vh" aria-live="polite">
             <p className="w-place">
               {townZone === 'settings'
@@ -1425,17 +1404,23 @@ export default function Stage() {
 
           {!ring && (
             <div className="wl-helm">
-              <button
-                type="button"
-                className="iron h-log"
-                aria-label={hold > 0 ? `Logbook, ${hold} kept` : 'Logbook'}
-                onClick={() => setLogbook({ open: true, at: null })}
-              >
-                {hold > 0 ? `Logbook · ${hold}` : 'Logbook'}
-              </button>
+              <SeaMenu
+                kept={hold}
+                onLogbook={() => setLogbook({ open: true, at: null })}
+                onChart={() => setChart(true)}
+                onInventory={openJobs}
+              />
               {beside && (
-                <button type="button" className="iron h-cast" onClick={() => onBuoyClick(beside)}>
-                  Cast here
+                <button
+                  type="button"
+                  className="iron h-cast"
+                  aria-label="Cast here"
+                  onClick={() => onBuoyClick(beside)}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M14 3.5a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6zM14 7.1V15a4.6 4.6 0 0 1-9.2 0v-2.4l3 2.6" />
+                  </svg>
+                  Cast
                 </button>
               )}
             </div>
@@ -1466,7 +1451,7 @@ export default function Stage() {
               {ring.state === 'hit' ? 'Caught!' : ring.state === 'miss' ? 'Try again' : 'Tap to catch'}
             </button>
             <button type="button" className="wl-ring-cancel" onClick={openJobs}>
-              Jobs
+              Inventory
             </button>
             <button type="button" className="wl-ring-cancel" onClick={cancelRing}>
               Hang back

@@ -1,0 +1,149 @@
+/* The inventory: torn notes pinned up in the ship's locker, one shelf of painted planks for each rank. */
+.app .wl .w-note-veil.w-inventory-veil { background: rgb(5 9 10 / 0.93); }
+.app .wl .w-page.w-inventory {
+  width: min(100%, 40rem);
+  height: 100%;
+  max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: max(12px, env(safe-area-inset-top)) 10px max(32px, env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #e7dfc8;
+  font: 400 1.0625rem/1.5 ScrapType, "Courier New", monospace;
+}
+/* The locker's signboard, cut from the hut's beam, with the sea's iron button to shut it. */
+.app .wl .w-locker-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 2px 0 14px; }
+.app .wl .w-inventory .w-locker-head .w-page-title {
+  margin: 0;
+  padding: 6px 30px;
+  border: 2px solid #17120c;
+  border-radius: 4px;
+  background: radial-gradient(circle at 12px 50%, #e3c583 0 2px, #7a6034 3px, #0000 4px),
+    radial-gradient(circle at calc(100% - 12px) 50%, #e3c583 0 2px, #7a6034 3px, #0000 4px),
+    #2a1c10 url("./art/ledge.webp") center / auto 100%;
+  box-shadow: inset 0 0 12px #000c, 0 6px 10px #000c;
+  color: #f0dcae;
+  font: 500 1.375rem/1.3 HelmStamp, sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 2px #000, 0 0 6px #000;
+}
+/* Painted planks and a beam to stand on, cut from the foreman's hut. */
+.app .wl .w-crate {
+  position: relative;
+  margin: 0 0 18px;
+  padding: 10px 10px 34px;
+  border: 2px solid #17120c;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #0009, #0000 38px, #0000 70%, #0008), #1a201e url("./art/planks.webp") center top / 620px 100%;
+  box-shadow: inset 0 0 26px #000b, 0 10px 18px #000b;
+}
+.app .wl .w-crate::after {
+  content: "";
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  bottom: -2px;
+  height: 22px;
+  border-radius: 3px;
+  background: url("./art/ledge.webp") left center / auto 100%;
+  box-shadow: 0 6px 10px #000c, inset 0 -5px 6px #0009;
+}
+.app .wl .w-crate-empty { padding: 22px 16px 40px; text-align: center; }
+.app .wl .w-shelf {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 2px 14px;
+  border: 2px solid #8c7040;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #2c3133, #15181a);
+  box-shadow: 0 3px 6px #000a;
+  color: #dcc592;
+  font: 500 1rem/1.4 HelmStamp, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.app .wl .w-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr));
+  gap: 12px 10px;
+  margin: 0;
+  padding: 4px 0 0;
+  list-style: none;
+}
+.app .wl .w-slots li { display: flex; min-width: 0; }
+.app .wl .w-slots li:nth-child(odd) .w-item { rotate: -1.3deg; }
+.app .wl .w-slots li:nth-child(even) .w-item { rotate: 1.1deg; }
+.app .wl .w-inventory .w-item {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 140px;
+  padding: 22px 12px 16px;
+  border: 0;
+  background: none;
+  color: #1c1c18;
+  text-align: center;
+  font: 400 1rem/1.25 ScrapType, "Courier New", monospace;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+/* The torn paper is on its own layer, so the words stay crisp. */
+.app .wl .w-inventory .w-item::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 14px solid transparent;
+  border-image: url("./art/slip.webp") 56 fill / 14px stretch;
+  filter: brightness(0.88) saturate(0.75) drop-shadow(0 4px 4px #000b);
+}
+/* The pin: iron for a find worth a look, brass for a good one. */
+.app .wl .w-inventory .w-item::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 3px;
+  translate: -50% 0;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #9aa3a6, #22282a 70%);
+  box-shadow: 0 3px 3px #000a;
+}
+.app .wl .w-inventory .w-item[data-rank="1"]::after {
+  width: 16px;
+  height: 16px;
+  background: url("./art/brass.webp") center / contain no-repeat;
+}
+/* The best finds carry a brass seal. */
+.app .wl .w-inventory .w-item[data-rank="2"] { padding-bottom: 28px; }
+.app .wl .w-inventory .w-item[data-rank="2"]::after {
+  left: auto;
+  right: -6px;
+  top: auto;
+  bottom: -8px;
+  translate: none;
+  width: 40px;
+  height: 40px;
+  background: url("./art/brass.webp") center / contain no-repeat;
+  box-shadow: none;
+  filter: drop-shadow(0 3px 4px #000a);
+}
+.app .wl .w-inventory .w-item .w-page-role {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  font-weight: 700;
+}
+.app .wl .w-inventory .w-item .w-page-org { display: block; color: #35322a; }
+.app .wl .w-inventory .w-item:active { translate: 0 2px; }
+.app .wl .w-inventory .w-item:focus-visible { outline: 3px solid #ffd27a; outline-offset: 1px; }

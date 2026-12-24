@@ -36,7 +36,7 @@ Work comes from [docs/studio/ROADMAP.md](docs/studio/ROADMAP.md) and runs as the
 
 ## Code Review Rules
 
-For any reviewer (Codex automatic review, a fresh Claude session): follow [REVIEW.md](REVIEW.md). In short: cite file and line for every finding. P0: auth or Access weakened, secrets or PII added, data loss, a test skipped or loosened to pass, or an unexplained change to `apps/web/e2e/acceptance/` or CI. P1: a broken user path on iPhone Safari portrait, Jobs no longer one tap away, a frame-time regression, or no evidence for the task's "Done when". At most five nits.
+For any reviewer (Codex automatic review, a fresh Claude session): follow [REVIEW.md](REVIEW.md). In short: cite file and line for every finding. P0: auth or Access weakened, secrets or PII added, data loss, a test skipped or loosened to pass, or an unexplained change to `apps/web/e2e/acceptance/` or CI. P1: a broken user path on iPhone Safari portrait, Jobs no longer two taps away (Menu, then Inventory), a frame-time regression, or no evidence for the task's "Done when". At most five nits.
 
 ## Skills and trackers
 
