@@ -88,6 +88,37 @@ test('?measure runs every switch on one tap and offers p50 and p95 for each to c
   await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live');
 });
 
+test('?testsail shows labelled Broken Coast marker buoys, planned crossing times, and passes axe', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?testsail&stats&renderer=webgl');
+  await settle(page);
+  await expect(page.locator('main.wl')).toHaveAttribute('data-testsail', 'true');
+
+  // Normal bay markers are hidden so only the empty-water markers show.
+  await expect(page.locator('.wl-harbour-tag:visible')).toHaveCount(0);
+  await expect(page.locator('.wl-fish-spot:visible')).toHaveCount(0);
+  for (const name of ['Wheelhouse', 'Last Watch', 'Bellwatch', 'Millhaven', 'Sunken Sun', 'Bell Marsh']) {
+    await expect(page.locator('.wl-testsail-tag', { hasText: name })).toBeVisible();
+  }
+
+  // Open the test sail panel and verify crossing times and jump controls.
+  await page.getByRole('button', { name: /Test sail/ }).click();
+  const panel = page.getByRole('region', { name: 'Broken Coast test sail' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button', { name: /Millhaven/ }).first()).toContainText(/\b39 s\b/);
+
+  // Jump to Last Watch and check the longest crossing (Bell Marsh, about 2 minutes).
+  await panel.getByRole('button', { name: 'Last Watch', exact: true }).click();
+  await expect(panel.getByRole('button', { name: /Bell Marsh/ }).first()).toContainText(/\b1:58\b/);
+  await panel.getByRole('button', { name: 'Close' }).click();
+
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
+  expect(await smallTargets(page)).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
+});
+
 test.describe('The Boat', () => {
   test('a sharp joystick turn carries momentum and release coasts to rest', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -225,6 +256,33 @@ test.describe('The Boat', () => {
     const size = page.viewportSize();
     expect(box?.width).toBe(size?.width);
     expect(box?.height).toBe(size?.height);
+  });
+
+  test('a resize never shows an emptied canvas', async ({ page }) => {
+    await page.goto('/');
+    if (!(await settle(page))) return;
+    const before = await page.locator('.wl-stage canvas').evaluate((c: HTMLCanvasElement) => c.height);
+    // Resize observers run after the frame's drawing and before it is shown. This one is added after
+    // the app's, so a canvas the app resized from its own is already empty when this one reads it.
+    await page.evaluate(() => {
+      const stage = document.querySelector('.wl-stage') as HTMLElement;
+      const canvas = stage.querySelector('canvas') as HTMLCanvasElement;
+      const first = stage.clientHeight;
+      new ResizeObserver(() => {
+        if (stage.clientHeight !== first) stage.dataset.seen ??= String(canvas.height);
+      }).observe(stage);
+    });
+    const size = page.viewportSize() as { width: number; height: number };
+    await page.setViewportSize({ width: size.width, height: size.height - 60 });
+    await expect(page.locator('.wl-stage')).toHaveAttribute('data-seen', String(before), {
+      timeout: SAIL_MS,
+    });
+    // The new size still arrives, with the next drawn frame.
+    await expect
+      .poll(() => page.locator('.wl-stage canvas').evaluate((c: HTMLCanvasElement) => c.height), {
+        timeout: SAIL_MS,
+      })
+      .toBeLessThan(before);
   });
 
   test('the browser bar takes the solar sky’s colour (night & day)', async ({ page }) => {
