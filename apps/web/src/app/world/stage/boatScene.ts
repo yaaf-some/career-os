@@ -987,13 +987,14 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   let hidden = typeof document !== 'undefined' ? document.hidden : false;
   let skipDrsFrames = 90; // shader compiles and model decode hitch the first frames; do not let them cost render scale
 
+  // Sizing the canvas empties it, and a resize arrives after the frame is drawn but before it is
+  // shown, so sizing here would put one black frame on screen. `draw` applies it and fills it at once.
+  let sizeStale = false;
   const resize = (w: number, h: number) => {
     if (w <= 0 || h <= 0) return;
     width = w;
     height = h;
-    renderer.setSize(w, h, true);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    sizeStale = true;
     redraw();
   };
 
@@ -1069,6 +1070,12 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
 
   const draw = (s: number, dt: number) => {
     if (lost) return;
+    if (sizeStale) {
+      sizeStale = false;
+      renderer.setSize(width, height, true);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    }
 
     const targetDayMix = overrideDayMix ?? baseDayMix;
     const targetSwell = overrideSwell ?? baseSwell;
@@ -1466,6 +1473,19 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     );
   });
 
+  // Demo build only: `?drsstep` steps the render scale once a second, to film what a step shows.
+  let stepAt = 0;
+  let stepDpr = 2;
+  const stepTest =
+    import.meta.env.VITE_DEMO_MODE === 'true' && new URLSearchParams(window.location.search).has('drsstep')
+      ? () => {
+          if (performance.now() - stepAt < 1000) return null;
+          stepAt = performance.now();
+          stepDpr = stepDpr === 2 ? 1.25 : 2;
+          return stepDpr;
+        }
+      : null;
+
   if (frozen) {
     draw(frozenTime, 0);
   } else {
@@ -1480,7 +1500,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       } else if (rawMs > 0) {
         lastFrameMs = lastFrameMs * 0.85 + Math.min(100, rawMs) * 0.15;
         // A speed test holds one render scale, or its rows could not be compared.
-        const nextDpr = lookdev?.scale || measuring ? null : drs.recordFrame(rawMs);
+        const nextDpr = lookdev?.scale || measuring ? null : stepTest ? stepTest() : drs.recordFrame(rawMs);
         if (nextDpr !== null) {
           renderer.setPixelRatio(nextDpr);
           renderer.setSize(width, height, true);

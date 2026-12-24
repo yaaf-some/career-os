@@ -31,6 +31,8 @@ For physical testing, start the 10-minute capture under `?debug` in a moving sce
 
 Manual steering applies thrust along the turning hull. A stick deflection within about 40° of directly astern commands weaker reverse thrust. Release coasts to rest. Wake stamps on both backends follow planar velocity and decay in world space.
 
+A canvas resize is applied inside `draw`, never from the resize observer: sizing empties the canvas, and the observer runs after drawing and before the frame is shown. The demo build's `?drsstep` steps the render scale every second for filming on a device.
+
 ## Read Scope
 - `docs/design/redesign-plan.md`, `docs/design/waterline-grill.md`, `docs/adr/ADR-044-three-js-renderer.md`, `docs/adr/ADR-050-waterline-v2-cove-and-assets.md`
 - `docs/ui-contract.md` (full-bleed phone viewport, touch & a11y rules)
