@@ -95,6 +95,8 @@ export type OceanUniforms = {
   uWakeOrigin: ReturnType<typeof uniform<'vec2'>>;
   uWakeSize: ReturnType<typeof uniform<'float'>>;
   onBindWakeNode?: (node: { value: Texture }) => void;
+  /** Open empty water without cove SDF clamping, breakers, marsh, or shore foam (`?testsail`). */
+  openSea?: boolean;
 };
 
 export type OceanRig = {
@@ -124,11 +126,14 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   material.depthWrite = true;
   material.side = FrontSide;
 
+  const openSea = u.openSea === true;
   // World XZ coordinates for each grid vertex (snapped to vertex spacing to kill swimming).
   const worldXZ = vec2(positionLocal.x.add(uOceanOrigin.x), positionLocal.z.add(uOceanOrigin.y));
   const vertSdfUv = clamp(worldXZ.add(SDF_LUT_HALF_EXTENT).mul(invSdfSpan), 0, 1);
   const vertDist = texture(sdfLut, vertSdfUv).x.mul(SDF_LUT_RANGE).add(SDF_LUT_MIN);
-  const vertShelter = float(0.12).add(smoothstep(float(0), float(8.5), vertDist).mul(0.88));
+  const vertShelter = openSea
+    ? float(1)
+    : float(0.12).add(smoothstep(float(0), float(8.5), vertDist).mul(0.88));
   const waveScale = float(1).add(u.uSwell.mul(1.45)).mul(vertShelter);
 
   let dispX: FloatNode = float(0);
@@ -175,12 +180,25 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     .add(sin(worldXZ.x.mul(0.18).add(u.uTime.mul(0.5))).mul(0.85));
   const swell = lip.mul(crossSea.mul(0.54).add(chop).add(2.65).add(u.uSwell.mul(0.72)));
   nzSum = nzSum.sub(front.mul(swell).mul(0.32));
-  const horizon = max(positionLocal.z.sub(57), float(0)).mul(22);
-  material.positionNode = vec3(
-    positionLocal.x.add(dispX),
-    wySum.add(swell),
-    positionLocal.z.add(dispZ).add(horizon).sub(lip.mul(0.72)),
-  );
+  if (openSea) {
+    // Stretch the outer rim radially in every direction so empty sea meets the fog horizon cleanly.
+    const rim = max(abs(positionLocal.x), abs(positionLocal.z)).sub(57).max(float(0)).mul(22);
+    const localLen = max(length(vec2(positionLocal.x, positionLocal.z)), float(0.001));
+    const dirX = positionLocal.x.div(localLen);
+    const dirZ = positionLocal.z.div(localLen);
+    material.positionNode = vec3(
+      positionLocal.x.add(dispX).add(dirX.mul(rim)),
+      wySum,
+      positionLocal.z.add(dispZ).add(dirZ.mul(rim)),
+    );
+  } else {
+    const horizon = max(positionLocal.z.sub(57), float(0)).mul(22);
+    material.positionNode = vec3(
+      positionLocal.x.add(dispX),
+      wySum.add(swell),
+      positionLocal.z.add(dispZ).add(horizon).sub(lip.mul(0.72)),
+    );
+  }
   const macroNormal = normalize(vec3(nxSum.negate(), max(float(0.28), float(1).sub(nyDrop)), nzSum.negate()));
   material.normalNode = macroNormal;
 
@@ -188,8 +206,8 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const fragXZ = positionWorld.xz;
   const fragSdfUv = clamp(fragXZ.add(SDF_LUT_HALF_EXTENT).mul(invSdfSpan), 0, 1);
   const sdfSample = texture(sdfLut, fragSdfUv);
-  const fragSdf = sdfSample.x.mul(SDF_LUT_RANGE).add(SDF_LUT_MIN);
-  const range = sdfSample.y.mul(BATHY_RANGE_MAX);
+  const fragSdf = openSea ? float(10.5) : sdfSample.x.mul(SDF_LUT_RANGE).add(SDF_LUT_MIN);
+  const range = openSea ? float(WATER_BANDS.deep + 4) : sdfSample.y.mul(BATHY_RANGE_MAX);
   const dBoat = length(fragXZ.sub(u.uBoatPos));
 
   // Sample 128x128 boat-centered wake & sonar grid (Channel R = wake, Channel G = sonar pulse)
@@ -258,7 +276,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const deepMix = mix(u.uWaterShallow, u.uWaterDeep, shallowToDeep);
   const rockBed = mix(deepMix, vec3(0.008, 0.032, 0.036), stones.mul(0.76));
   // Bell Marsh: silted bottle-green water with drifting rafts of duckweed.
-  const marsh = marshMask(fragXZ);
+  const marsh = openSea ? float(0) : marshMask(fragXZ);
   const weed = smoothstep(0.6, 0.68, nB.x.mul(0.3).add(rippleNoise.r.mul(0.7)))
     .mul(float(1).sub(smoothstep(2, 9, fragSdf)))
     .mul(marsh);
@@ -303,15 +321,17 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const breaking = smoothstep(2.1, 3.6, positionWorld.y.add(vorCellVec.y.mul(1.7))).mul(
     smoothstep(float(0.08), float(0.015), vorEdge),
   );
-  const wash = smoothstep(44, 52, fragXZ.y)
-    .mul(smoothstep(58, 54, fragXZ.y))
-    .mul(smoothstep(MOUTH_WIDTH + 2, MOUTH_WIDTH, abs(fragXZ.x)))
-    .mul(smoothstep(0.13, 0.02, vorEdge))
-    .mul(
-      sin(fragXZ.y.mul(3).add(u.uTime.mul(3)))
-        .mul(0.14)
-        .add(0.21),
-    );
+  const wash = openSea
+    ? float(0)
+    : smoothstep(44, 52, fragXZ.y)
+        .mul(smoothstep(58, 54, fragXZ.y))
+        .mul(smoothstep(MOUTH_WIDTH + 2, MOUTH_WIDTH, abs(fragXZ.x)))
+        .mul(smoothstep(0.13, 0.02, vorEdge))
+        .mul(
+          sin(fragXZ.y.mul(3).add(u.uTime.mul(3)))
+            .mul(0.14)
+            .add(0.21),
+        );
   // A feeding fish breaks the surface twice, somewhere new each time. The water noise breaks the
   // rings up, and they die away before the next cycle starts.
   const clock = u.uTime.mul(0.19).add(0.12);
@@ -508,11 +528,13 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
 
   // Keep the opposite shore covered even when looking across the full diameter.
   const margin = Math.floor((OCEAN_SIZE / 2 - COVE_WALL_RADIUS - 1) / OCEAN_GRID_STEP);
-  const snap = (x: number) =>
-    Math.max(-margin, Math.min(margin, Math.round(x / OCEAN_GRID_STEP))) * OCEAN_GRID_STEP;
+  const snap = (x: number) => {
+    const step = Math.round(x / OCEAN_GRID_STEP);
+    return (openSea ? step : Math.max(-margin, Math.min(margin, step))) * OCEAN_GRID_STEP;
+  };
   const snapToBoat = (boatX: number, boatZ: number) => {
     const sx = snap(boatX);
-    const sz = Math.max(-1, snap(boatZ));
+    const sz = openSea ? snap(boatZ) : Math.max(-1, snap(boatZ));
     mesh.position.set(sx, 0, sz);
     uOceanOrigin.value.set(sx, sz);
   };

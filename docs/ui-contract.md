@@ -1,6 +1,6 @@
 # UI Design Contract
 
-On the Boat, Jobs must remain reachable by keyboard, touch and screen reader, including during a cast, on the poster and under Reduce Motion. Show the complete eligible list in fishing order. Opening a job requires no sailing or timing. Auto-cast starts off.
+On the Boat, Jobs (the Inventory, behind the Menu button) must remain reachable by keyboard, touch and screen reader, including during a cast, on the poster and under Reduce Motion. Show the complete eligible list in fishing order. Opening a job requires no sailing or timing. Auto-cast starts off.
 Every change under `apps/web/` is held to this contract. Product & visual intent live in [`design/waterline-spec.md`](design/waterline-spec.md); when they diverge, this contract wins.
 
 1. **Scope.** Components in `apps/web/src/app/`; styles in `app.css` (with its own reset first), every component rule under `.app`. No CSS framework. The lazy `/` world route lives in `apps/web/src/app/world/` with `world.css` scoped under `.app .world`.
