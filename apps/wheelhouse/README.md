@@ -2,11 +2,19 @@
 
 Published as a Claude artifact.
 
-- **Lantern shift (default).** Tap the board for project chits, the window for the harbour report,
-  the notes for shipment blockers and the desk for the day book. The catch table explains that
-  catches are unavailable here. The lamp changes light and the music note toggles sound.
-  Escape or the brass seal returns to the room. Reduced Motion stops the lamp and zoom.
-  `H/lantern-shift.webp` is the 852 × 1846 WebP of option A from PR #718 (38a8d9d1).
+- **The normal view (default): three levels in one tall picture.** Drag or scroll to climb, use the
+  ladder buttons or the arrow keys, tap a thing to lean in, Back (or Escape) to lean out.
+  - Main room: the lantern-shift painting. Board for project chits, window for the harbour report,
+    notes for shipment blockers, desk for the day book. The catch table only leans in for now.
+    The lamp changes light and the music note toggles sound.
+  - Loft (top) and boat shed (bottom): plain dashed placeholders until their paintings are picked.
+    Each thing has a one-word name. Chart, bench and boat only lean in; the boat cannot set sail
+    from here.
+  - No explaining lines in this view (the owner's rule, 2026-12-24): no hints, captions or
+    descriptions of what a thing does unless the owner asks for one.
+  - `hut-tower.js` builds the levels. `apps/web/e2e/wheelhouse.spec.ts` is the check.
+  - Reduce Motion stops the lamp and zoom.
+  - `H/lantern-shift.webp` is the 852 × 1846 WebP of option A from PR #718 (38a8d9d1).
 - **The foreman's hut (`?classic=1`).** One painted first-person interior where a dock worker plans the day, with no walking:
   a chalk task board with pinned chits (merged chits move to the done side), a log book you flip page by page (one day
   per page), a clipboard with today's shipment (current stage and what is blocking it), and a window onto the living

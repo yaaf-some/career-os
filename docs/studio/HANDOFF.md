@@ -52,6 +52,9 @@ run is in [project-coordinator.md](project-coordinator.md).
 - Art taste and direction stay draft until the owner says yes. The job is done when the check in
   the roadmap row passes and what a player sees has been looked at, not only measured.
 - Show the owner pictures when new visual work is ready.
+- Game text is labels and data only (owner, 2026-12-24): no hints, captions, "not built yet" notes or
+  other lines that explain or state the obvious, unless the owner asks for one. Put this in every
+  brief that touches in-game text.
 - One task at a time and cheap models where they do the job: usage is the budget.
 
 ## What the owner has picked
@@ -86,6 +89,7 @@ All on 2026-12-23:
 | Iron and brass buttons at sea (S9-15, buttons only) | #720 | Merged. Jobs top left, Chart top right, Logbook with its count bottom left, Cast here bottom right only beside a float. Pictured at 390, 1440 and 1920 with demo data, printed by CI. Not yet looked at on the owner's iPhone |
 | Sea chart (S9-15) | #724, then #726 (with #728 sightings) | Merged and live (`ae7427c3`). Inked Broken Coast with place names printed directly beside each landmark (no brass tack, no stickers, no boat label, no explanatory captions on the map or sightings page), lamp/time watercolour page, sightings 2×2 page and three painted course actions. Bellwatch, Millhaven, Open water and the unlabelled trawler steer; four other names open notes. Not yet tried on a physical iPhone or the installed app |
 | Wheelhouse room (S9-18, S9-19, S9-21 preview) | #721, paintings in #718 ([sheet](../design/wheelhouse-room/s9-18/), [prompts](../../apps/wheelhouse/source/gen/prompts/s9-18-main-room.txt)) | Merged (`#718` `0e98f3f6`). Owner picked [A, Lantern shift](../design/wheelhouse-room/s9-18/a-lantern-shift.png), and asked for it live. It is the standalone `apps/wheelhouse` page (a private Claude artifact, republished by hand, not by the release; updated with this room on 2026-12-23, and its job board still shows the 20 December report). Catch handling and the in-game hub remain to build. |
+| Three-level Wheelhouse (S9-21, first cut) | #732 | Loft, Lantern shift main room and boat shed in one tall view in `apps/wheelhouse` (`hut-tower.js`); loft and shed are grey boxes with a one-word name each. Chart, bench, boat and catch table only lean in. Check: `apps/web/e2e/wheelhouse.spec.ts`, which also prints CI WebKit pictures on `wheelhouse` branches. The owner's published page is updated by hand and was not republished. Still to do for S9-21: a separate plain list and the in-game hub; S9-20 paintings are a later batch the owner picks from. `?classic=1` is left alone: the owner uses only the normal view (2026-12-23) |
 | Full screen in the installed iPhone app | #723 | Merged and live. **Confirmed full screen on the owner's iPhone** (2026-12-23). A page-level height rule for WebKit bug 301108 replaced #705's taller layers, which iOS 26 clips; keep it that way |
 | Phone speed test (S9-02) | `?measure` on the app | In place. Not yet run on a real iPhone or looked at by eye: S9-04 (Mac) and S9-05 (owner) |
 | Action button, sea menu and inventory (S9-15) | #725 (`9d7a5d7d`), #729 (`7a89265a`), #730 (`feat/sea-chest-inventory`) | Merged `#725` and `#729` (three separate small worn parchment tabs above `Close` with transparent backdrop and zero subtitles). `#730` replaces `#729`'s pinned-notes Inventory with the owner-approved open ship's sea chest (`sea-chest.webp`, five finds per view, zero digits, `Back up` / `Dig deeper`). |
