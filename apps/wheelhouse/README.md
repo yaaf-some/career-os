@@ -5,11 +5,13 @@ Published as a Claude artifact.
 - **The normal view (default): three levels in one tall picture.** Drag or scroll to climb, use the
   ladder buttons or the arrow keys, tap a thing to lean in, Back (or Escape) to lean out.
   - Main room: the lantern-shift painting. Board for project chits, window for the harbour report,
-    notes for shipment blockers, desk for the day book. The catch table says catches are unavailable.
+    notes for shipment blockers, desk for the day book. The catch table only leans in for now.
     The lamp changes light and the music note toggles sound.
   - Loft (top) and boat shed (bottom): plain dashed placeholders until their paintings are picked.
-    Chair and shelf are marked later. Chart, bench and your boat say they are not built yet; the
-    boat cannot set sail from here.
+    Each thing has a one-word name. Chart, bench and boat only lean in; the boat cannot set sail
+    from here.
+  - No explaining lines in this view (the owner's rule, 2026-12-24): no hints, captions or
+    descriptions of what a thing does unless the owner asks for one.
   - `hut-tower.js` builds the levels. `apps/web/e2e/wheelhouse.spec.ts` is the check.
   - Reduce Motion stops the lamp and zoom.
   - `H/lantern-shift.webp` is the 852 × 1846 WebP of option A from PR #718 (38a8d9d1).

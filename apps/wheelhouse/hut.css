@@ -480,9 +480,6 @@ button {
 }
 .loft { border-bottom: 14px solid #5a4430; }
 .shed { border-top: 14px solid #5a4430; }
-.level-title { position: absolute; inset: 11% 0 auto; text-align: center; }
-.level-title h2 { margin: 0; font: bold max(24px, 8cqw)/1.1 var(--hand); }
-.level-title p { margin: 4px 0 0; font: max(13px, 3.6cqw)/1.4 var(--type); color: #e4d3b2; }
 .level .ph {
   position: absolute;
   display: flex;
@@ -585,12 +582,13 @@ button {
   cursor: pointer;
 }
 .assignments button:hover { color: var(--amber); }
-.catch-note {
-  background: url("H/paper-notice.webp") center / 100% 100%;
-  padding: 12% 10%;
-  font: 20px/1.25 var(--body);
+/* A lean-in with no card: Back alone at the top, and the thing left in full view. */
+.shift .sheet.bare {
+  inset: max(12px, env(safe-area-inset-top)) 0 auto;
+  height: 44px;
+  aspect-ratio: auto;
 }
-.catch-note h2 { margin: 0; }
+.sheet.bare .back { bottom: 0; }
 @media (prefers-reduced-motion: reduce) {
   .level, .level .station { transition: none; }
   .level.leaning { transform: none; }
@@ -604,6 +602,7 @@ button {
   z-index: 19;
   background: rgba(5, 8, 10, 0.58);
 }
+.scrim.clear { background: none; }
 
 .sheet {
   --cap: 540px;

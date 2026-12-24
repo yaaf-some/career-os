@@ -210,7 +210,7 @@ function syncSound() {
     /* Storage may be disabled. */
   }
   soundBtn.setAttribute('aria-description', help);
-  if (rig.classList.contains('flat-text')) soundBtn.title = help;
+  if (classic && rig.classList.contains('flat-text')) soundBtn.title = help;
   else soundBtn.removeAttribute('title');
 }
 soundBtn.addEventListener('click', async () => {
@@ -269,7 +269,7 @@ else {
   soundBtn.className = 'bell';
   walkLink.className = 'walk';
   room.append(slate, win, clip, book, table, themeBtn, soundBtn, walkLink);
-  tower = buildTower({ root, main: room, reducedMQ, lean: openNote });
+  tower = buildTower({ root, main: room, reducedMQ, lean: leanIn });
   root.append(tower.tower);
 }
 root.append(scrim, sheet, sr);
@@ -543,6 +543,7 @@ function showSheet(kind, label, from) {
   if (classic) paper(seal, 'seal');
   seal.addEventListener('click', closeSheet);
   sheet.replaceChildren(seal);
+  scrim.classList.toggle('clear', kind === 'bare');
   scrim.hidden = sheet.hidden = false;
   for (const el of surfaces) el.inert = true;
   root.classList.add('reading');
@@ -707,7 +708,8 @@ function openHarbour() {
   const wx = WEATHER[live.ci],
     n = boatsIn();
   const count = COPY.boats + n,
-    notes = [...wx.notes, BOATS[n]];
+    /* The normal view states the report and leaves out what the weather stands for. */
+    notes = [...(classic ? wx.notes : wx.notes.slice(0, 1)), BOATS[n]];
   showSheet('notice', COPY.notice, win);
   page(
     [COPY.notice, wx.title, count].join(' · '),
@@ -818,7 +820,7 @@ slate.addEventListener('click', () => {
   const list = h('div', 'assignments');
   list.append(h('h2', '', 'Job board'), h('small', '', live.stamp));
   const entries = jobs().sort((a, b) => Number(a.done) - Number(b.done));
-  if (!entries.length) list.append(h('p', '', 'No jobs posted.'));
+  if (!entries.length) list.append(h('p', '', 'No jobs'));
   for (const job of entries) {
     const row = h('button', '', job.title);
     row.append(h('small', '', job.done ? 'Done' : job.tag));
@@ -827,15 +829,11 @@ slate.addEventListener('click', () => {
   }
   sheet.append(list);
 });
-function openNote(title, text, from) {
-  showSheet('notice', title, from);
-  const note = h('div', 'catch-note');
-  note.append(h('h2', '', title), h('p', '', text));
-  sheet.append(note);
+/* A thing with nothing behind it yet: the view leans in, with only Back over it. */
+function leanIn(name, from) {
+  showSheet('bare', name, from);
 }
-table.addEventListener('click', () =>
-  openNote('Catch table', 'This Wheelhouse can’t receive or open catches yet.', table),
-);
+table.addEventListener('click', () => leanIn('Catch table', table));
 win.addEventListener('click', openHarbour);
 book.addEventListener('click', openBook);
 

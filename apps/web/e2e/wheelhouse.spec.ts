@@ -81,6 +81,15 @@ test('every station is reached by touch or click, leans in, and Back leans out',
   await shot('1-room');
   for (const name of [/^Job board/, /^Window/, /^Wall of notes/, /^Desk/, /^Catch table/])
     await leanAndBack(name);
+  // The owner's rule: no explaining lines. A thing with nothing behind it shows only Back.
+  const onlyBack = async (name: RegExp, file?: string) => {
+    await press(stations.getByRole('button', { name }));
+    await expect(dialog).toHaveText('‹ Back');
+    if (file) await shot(file);
+    await press(dialog.getByRole('button', { name: 'Back' }));
+    await expect(dialog).toBeHidden();
+  };
+  await onlyBack(/^Catch table/);
 
   const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
   const lit = await theme();
@@ -98,7 +107,9 @@ test('every station is reached by touch or click, leans in, and Back leans out',
   await press(stations.getByRole('button', { name: '▼ Boat shed' }));
   await expect.poll(() => levelInView(page)).toBe('shed');
   await shot('3-shed');
-  for (const name of [/^Chart/, /^Bench/, /^Your boat/]) await leanAndBack(name);
+  await expect(page.locator('.loft, .shed').locator('p, small, h2')).toHaveCount(0);
+  for (const name of [/^Chart/, /^Bench/, /^Boat/]) await leanAndBack(name);
+  await onlyBack(/^Boat/, '3b-boat');
 
   // Half way between two levels: one continuous picture, not separate pages.
   await page.locator('#hut').evaluate((hut) => {

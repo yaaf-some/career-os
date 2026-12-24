@@ -10,31 +10,9 @@ const el = (tag, cls, text, attrs) => {
   return e;
 };
 
-/* Placeholder things. `say` is what a lean-in shows; things without it are not built yet ("later"). */
-const SHED = [
-  {
-    cls: 'chart',
-    name: 'Chart',
-    hint: 'where to sail',
-    say: 'Picking a course from the chart isn’t built yet.',
-  },
-  {
-    cls: 'bench',
-    name: 'Bench',
-    hint: 'fit out the boat',
-    say: 'Nothing on the bench yet. Parts you earn will wait here.',
-  },
-  {
-    cls: 'boat',
-    name: 'Your boat',
-    hint: 'tap to set sail',
-    say: 'This Wheelhouse can’t set sail yet. It isn’t joined to the sea.',
-  },
-];
-const LOFT = [
-  { cls: 'chair', name: 'Chair', hint: 'Later: rest and look back' },
-  { cls: 'shelf', name: 'Shelf', hint: 'Later: finds you keep' },
-];
+/* Grey-box things: a one-word name each and nothing else. The owner wants no explaining lines in the game. */
+const SHED = ['Chart', 'Bench', 'Boat'];
+const LOFT = ['Chair', 'Shelf'];
 
 export function buildTower({ root, main, reducedMQ, lean }) {
   const tower = el('nav', 'tower', '', { 'aria-label': 'Wheelhouse stations' });
@@ -76,27 +54,20 @@ export function buildTower({ root, main, reducedMQ, lean }) {
     return b;
   }
 
-  function title(name) {
-    const t = el('header', 'level-title');
-    t.append(el('h2', '', name), el('p', '', 'Placeholder · painting to come'));
-    return t;
-  }
-
-  loft.append(title('The loft'));
-  for (const thing of LOFT) {
-    const spot = el('div', `ph ${thing.cls}`);
-    spot.append(el('strong', '', thing.name), el('small', '', thing.hint));
+  for (const name of LOFT) {
+    const spot = el('div', `ph ${name.toLowerCase()}`);
+    spot.append(el('strong', '', name));
     loft.append(spot);
   }
   loft.append(ladder(1, '▼ Main room', 'down'));
 
   main.append(ladder(0, '▲ Loft', 'up'), ladder(2, '▼ Boat shed', 'down'));
 
-  shed.append(ladder(1, '▲ Main room', 'up'), title('The boat shed'));
-  for (const thing of SHED) {
-    const spot = el('button', `station ph ${thing.cls}`, '', { type: 'button' });
-    spot.append(el('strong', '', thing.name), el('small', '', thing.hint));
-    spot.addEventListener('click', () => lean(thing.name, thing.say, spot));
+  shed.append(ladder(1, '▲ Main room', 'up'));
+  for (const name of SHED) {
+    const spot = el('button', `station ph ${name.toLowerCase()}`, '', { type: 'button' });
+    spot.append(el('strong', '', name));
+    spot.addEventListener('click', () => lean(name, spot));
     shed.append(spot);
   }
 
