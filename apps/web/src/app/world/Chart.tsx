@@ -8,19 +8,19 @@ import './scraps.css';
 import './logbook.css';
 import './chart.css';
 
-// Percentages on broken-coast.webp, placed in open parchment water beside each drawn landmark.
+// Percentages on broken-coast.webp, placed directly beside each drawn landmark.
 const PINS: { name: string; x: number; y: number; place: Place }[] = [
-  { name: 'Bellwatch', x: 27, y: 31, place: 'port' },
-  { name: 'Millhaven', x: 35, y: 63, place: 'shore' },
-  { name: 'Boat', x: 55, y: 69, place: 'surface' },
-  { name: 'Open water', x: 53, y: 92, place: 'sea' },
+  { name: 'Bellwatch', x: 32, y: 26.5, place: 'port' },
+  { name: 'Millhaven', x: 28, y: 58.5, place: 'shore' },
+  { name: 'Boat', x: 55, y: 67.5, place: 'surface' },
+  { name: 'Open water', x: 54, y: 92.5, place: 'sea' },
 ];
 
 const LANDMARKS = [
-  { name: 'Last Watch', x: 69, y: 31, note: 'Look for the light high above the eastern cliffs.' },
-  { name: 'Wheelhouse', x: 50, y: 47, note: 'Home rock. The boat shed sits just below the loft.' },
-  { name: 'Sunken Sun', x: 71, y: 59, note: 'Stone arches mark the old quay. Mind the reefs.' },
-  { name: 'Bell Marsh', x: 36, y: 74, note: 'In fog, listen for the bell beyond the reeds.' },
+  { name: 'Last Watch', x: 62, y: 7, note: 'Look for the light high above the eastern cliffs.' },
+  { name: 'Wheelhouse', x: 51, y: 42.5, note: 'Home rock. The boat shed sits just below the loft.' },
+  { name: 'Sunken Sun', x: 74, y: 57, note: 'Stone arches mark the old quay. Mind the reefs.' },
+  { name: 'Bell Marsh', x: 29, y: 86.5, note: 'In fog, listen for the bell beyond the reeds.' },
 ];
 
 function position({ x, y }: { x: number; y: number }): CSSProperties {

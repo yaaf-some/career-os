@@ -56,8 +56,8 @@
   color: #23170d;
   white-space: nowrap;
   cursor: pointer;
-  font: 600 clamp(16px, 5cqw, 25px)/1 var(--pencil);
-  letter-spacing: 0.015em;
+  font: 600 clamp(14px, 4.4cqw, 22px)/1 var(--pencil);
+  letter-spacing: 0.02em;
   text-shadow: 0 0 2px #d8c295, 0 0 3px #d8c295;
 }
 /* Only the drawn hull is visible. Keep its name for assistive technology. */
