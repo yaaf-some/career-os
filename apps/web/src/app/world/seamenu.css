@@ -1,5 +1,6 @@
-/* The Menu button's three luggage tags, standing over the button (design B). */
+/* The Menu button splits into three separate small worn Design B tabs above Close so the sea stays clear. */
 .app .wl .w-seamenu {
+  --pencil: ScrapPencil, cursive;
   position: fixed;
   inset: 0;
   width: 100%;
@@ -7,70 +8,130 @@
   max-width: none;
   max-height: none;
   margin: 0;
-  /* Close sits exactly where Menu is; the tags stand above it. */
+  /* Close sits exactly where Menu is; the three small tabs rise lightly above it. */
   --close-bottom: max(20px, env(safe-area-inset-bottom, 0px));
   padding: 0 max(12px, env(safe-area-inset-right, 0px)) calc(var(--close-bottom) + 58px) max(12px, env(safe-area-inset-left, 0px));
   border: 0;
   display: flex;
   align-items: flex-end;
   overflow: auto;
-  background: rgb(5 9 10 / 0.55);
+  overscroll-behavior: contain;
+  background: transparent;
   pointer-events: auto;
   outline: none;
 }
 .app .wl .w-seamenu:not([open]) { display: none; }
-.app .wl .w-seamenu::backdrop { background: transparent; }
-.app .wl .w-seamenu-tags { display: grid; gap: 12px; width: min(100%, 17rem); margin-top: auto; }
+.app .wl .w-seamenu::backdrop { background: transparent; overflow: hidden; overscroll-behavior: contain; }
 .app .wl[data-harbour="true"] .w-seamenu { --close-bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); }
+
+/* Three independent compact scrap tabs stacked upward with breathing room so water shows between them. */
+.app .wl .w-seamenu-tags {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: auto;
+}
 
 .app .wl .wl-hud .w-seatag {
   position: relative;
-  display: grid;
-  grid-template-columns: 30px 1fr;
-  column-gap: 12px;
+  isolation: isolate;
+  display: inline-flex;
   align-items: center;
-  min-height: 62px;
-  padding: 8px 16px 8px 40px;
+  gap: 8px;
+  width: fit-content;
+  min-width: 128px;
+  min-height: 46px;
+  padding: 4px 15px 4px 9px;
   border: 0;
-  clip-path: polygon(20px 0, 100% 0, 100% 100%, 20px 100%, 0 50%);
-  background: #c8bfa4 url("./art/paper.webp") center / 100% 100%;
-  background-blend-mode: multiply;
-  color: #1c1c18;
+  background: #cbb58c url("./art/sightings-paper.webp") 30% 40% / 220% 240% no-repeat;
+  color: #21150c;
   text-align: left;
-  font-family: ScrapType, "Courier New", monospace;
+  font-family: var(--pencil);
   cursor: pointer;
-  animation: w-seatag-up 0.22s ease-out backwards;
+  filter: drop-shadow(0 4px 9px rgb(0 0 0 / 0.62)) brightness(0.92) saturate(0.82);
+  clip-path: polygon(1% 9%, 24% 1%, 56% 5%, 86% 0%, 99% 11%, 98% 88%, 82% 99%, 47% 94%, 14% 99%, 0% 85%);
+  animation: w-seatag-rise 0.16s ease-out backwards;
 }
-.app .wl .wl-hud .w-seatag:nth-child(1) { rotate: -1.2deg; animation-delay: 0.08s; }
-.app .wl .wl-hud .w-seatag:nth-child(2) { rotate: 0.8deg; animation-delay: 0.04s; }
-.app .wl .wl-hud .w-seatag:nth-child(3) { rotate: -0.5deg; }
-/* The eyelet. */
-.app .wl .wl-hud .w-seatag::before {
+.app .wl .wl-hud .w-seatag[data-entry="logbook"] {
+  rotate: -1.1deg;
+  background-position: 14% 22%;
+  animation-delay: 0ms;
+}
+.app .wl .wl-hud .w-seatag[data-entry="chart"] {
+  rotate: 0.9deg;
+  background-position: 78% 58%;
+  clip-path: polygon(0% 13%, 22% 0%, 52% 6%, 80% 1%, 100% 10%, 97% 92%, 75% 98%, 42% 93%, 17% 98%, 2% 84%);
+  animation-delay: 30ms;
+}
+.app .wl .wl-hud .w-seatag[data-entry="inventory"] {
+  rotate: -0.7deg;
+  background-position: 44% 82%;
+  clip-path: polygon(2% 6%, 30% 2%, 58% 7%, 88% 2%, 99% 14%, 97% 90%, 73% 97%, 39% 100%, 10% 94%, 1% 81%);
+  animation-delay: 60ms;
+}
+
+/* Hand-painted watercolour spot illustration blended directly onto each worn paper tab. */
+.app .wl .w-seatag-art {
+  flex: none;
+  display: block;
+  width: 34px;
+  height: 30px;
+  background-image: url("./art/seamenu-icons.webp");
+  background-size: 300% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+}
+.app .wl .w-seatag[data-entry="logbook"] .w-seatag-art { background-position: 0% 50%; }
+.app .wl .w-seatag[data-entry="chart"] .w-seatag-art { background-position: 50% 50%; }
+.app .wl .w-seatag[data-entry="inventory"] .w-seatag-art { background-position: 100% 50%; }
+
+.app .wl .w-seatag b {
+  position: relative;
+  display: inline-block;
+  font: 600 1.45rem/1.02 var(--pencil);
+  color: #21150c;
+  white-space: nowrap;
+}
+.app .wl .w-seatag b::after {
   content: "";
-  position: absolute;
-  left: 16px;
-  top: 50%;
-  translate: 0 -50%;
-  width: 10px;
-  height: 10px;
+  display: block;
+  width: 100%;
+  height: 2px;
+  margin-top: -1px;
   border-radius: 50%;
-  background: #10181a;
-  box-shadow: 0 0 0 3px #7c6238;
+  background: #832913;
+  opacity: 0;
+  transform: scaleX(0.85);
+  transform-origin: left center;
+  transition: opacity 140ms ease, transform 140ms ease;
 }
-.app .wl .w-seatag svg { grid-row: span 2; width: 30px; height: 30px; fill: none; stroke: #3f2a0c; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-.app .wl .w-seatag b { font-size: 1.25rem; line-height: 1.2; }
-.app .wl .w-seatag small { font-size: 1rem; line-height: 1.2; color: #35322a; }
-.app .wl .wl-hud .w-seatag:active { translate: 0 2px; filter: brightness(0.86); }
-.app .wl .wl-hud .w-seatag:focus-visible { outline: 3px solid #1c1c18; outline-offset: -6px; }
+
+.app .wl .wl-hud .w-seatag:hover b::after,
+.app .wl .wl-hud .w-seatag:focus-visible b::after,
+.app .wl .wl-hud .w-seatag:active b::after {
+  opacity: 0.85;
+  transform: scaleX(1);
+}
+.app .wl .wl-hud .w-seatag:active {
+  translate: 0 1px;
+}
+.app .wl .wl-hud .w-seatag:focus-visible {
+  outline: 2.5px solid #edcf91;
+  outline-offset: 2px;
+}
+
 .app .wl .wl-hud .w-seamenu .w-seamenu-close {
   position: absolute;
   left: max(12px, env(safe-area-inset-left, 0px));
   bottom: var(--close-bottom);
   min-width: 96px;
 }
-@keyframes w-seatag-up {
-  from { opacity: 0; transform: translateY(14px); }
+
+@keyframes w-seatag-rise {
+  from { opacity: 0; transform: translateY(8px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .app .wl .wl-hud .w-seatag { animation: none; }
+  .app .wl .w-seatag b::after { transition: none; }
 }
