@@ -88,6 +88,37 @@ test('?measure runs every switch on one tap and offers p50 and p95 for each to c
   await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live');
 });
 
+test('?testsail shows labelled Broken Coast marker buoys, planned crossing times, and passes axe', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?testsail&stats&renderer=webgl');
+  await settle(page);
+  await expect(page.locator('main.wl')).toHaveAttribute('data-testsail', 'true');
+
+  // Normal bay markers are hidden so only the empty-water markers show.
+  await expect(page.locator('.wl-harbour-tag:visible')).toHaveCount(0);
+  await expect(page.locator('.wl-fish-spot:visible')).toHaveCount(0);
+  for (const name of ['Wheelhouse', 'Last Watch', 'Bellwatch', 'Millhaven', 'Sunken Sun', 'Bell Marsh']) {
+    await expect(page.locator('.wl-testsail-tag', { hasText: name })).toBeVisible();
+  }
+
+  // Open the test sail panel and verify crossing times and jump controls.
+  await page.getByRole('button', { name: /Test sail/ }).click();
+  const panel = page.getByRole('region', { name: 'Broken Coast test sail' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button', { name: /Millhaven/ }).first()).toContainText(/\b39 s\b/);
+
+  // Jump to Last Watch and check the longest crossing (Bell Marsh, about 2 minutes).
+  await panel.getByRole('button', { name: 'Last Watch', exact: true }).click();
+  await expect(panel.getByRole('button', { name: /Bell Marsh/ }).first()).toContainText(/\b1:58\b/);
+  await panel.getByRole('button', { name: 'Close' }).click();
+
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
+  expect(await smallTargets(page)).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
+});
+
 test.describe('The Boat', () => {
   test('a sharp joystick turn carries momentum and release coasts to rest', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
