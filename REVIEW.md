@@ -22,7 +22,7 @@ For whoever reviews a PR before it merges: Codex automatic review, a fresh Claud
 ## P1
 
 - WaterLine on iPhone Safari, portrait: anything that can stop the stage drawing (a black or blank frame), break the WebGL 2 fallback, or push the first load over the budget in `apps/web/scripts/budget.mjs`.
-- Jobs no longer one tap away, including when graphics fail or during a cast (#553).
+- Jobs (the Inventory) no longer two taps away (Menu, then Inventory), including when graphics fail; during a cast it stays one tap (#553). The owner moved it behind the Menu button on December 23, 2026.
 - Frame-time cost added to the render loop without a measurement: new per-frame allocations, extra render passes, unbounded instancing.
 - Timing that depends on wall-clock time in game logic or tests (the source of past flaky e2e runs and the fishing timer bug fixed in #578); use the frame clock and a controlled clock in tests.
 - The task's "Done when" from `docs/studio/ROADMAP.md` not shown by a test or by the PR's evidence.

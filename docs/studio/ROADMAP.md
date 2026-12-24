@@ -175,8 +175,9 @@ current speed is fine. The look and feel of the boat can be changed. 3. Yes"
 
 What those words change:
 
-- **Playing comes first.** In the finished game you sail home to open a catch. "Jobs one
-  tap away" stays the rule until S9-34 merges; after it, a plain jobs list remains as
+- **Playing comes first.** In the finished game you sail home to open a catch. Since
+  December 23, 2026 the rule is "Jobs two taps away": the owner asked for one Menu button
+  holding the logbook, chart and inventory. After S9-34, a plain jobs list remains as
   the safety net when 3D can't load and for VoiceOver.
 - **The notes and menus are open again.** Field Notes stays the source of mood, not the
   final design. The new design is the owner's pick in S9-11.
@@ -196,7 +197,7 @@ usual shots at 390 portrait, 1440 and 1920.
 |----|------|------|-------|--------|-----------|
 | S9-01 | Place names fade in, small and calm, as you arrive | cloud | - | todo | A test sails into each of the five places and the Wheelhouse and sees its name once per arrival, gone within 5 seconds, announced to VoiceOver; Reduce Motion shows it without movement |
 | S9-02 | A measuring mode for the phone: switches for the sea's detail, sky and mist, far places, cliffs and edge smoothing, each timed for 20 seconds | cloud | - | done | One tap runs every switch in turn and shows frame p50 and p95 for each, with a Copy button; off by default and absent from normal play |
-| S9-03 | The test sail: marker buoys in empty water at the Broken Coast distances, at the boat's current speed | cloud | - | todo | A test drives the boat between each pair of buoys and gets the planned time within 10%; opened only by its own address |
+| S9-03 | The test sail: marker buoys in empty water at the Broken Coast distances, at the boat's current speed | cloud | - | done | A test drives the boat between each pair of buoys and gets the planned time within 10%; opened only by its own address |
 | S9-04 | Time each switch on the Mac's Safari with the real GPU | mac | S9-02 | todo | A dated table in `docs/research` names the three costliest layers |
 | S9-05 | ⚑ One iPhone sitting of about ten minutes: run the measuring mode, then the test sail | owner | S9-02, S9-03 | todo | The copied numbers and the owner's word on the distances are recorded here |
 | S9-06 | Draw only the places near the boat; far ones become a simple outline in the mist | cloud | S9-04 | todo | Triangles in open water fall by at least a third from today's 267,000 to 325,000; no visible pop in a recorded sail |

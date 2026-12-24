@@ -12,22 +12,81 @@ import Stage from '@/app/world/Stage';
 import { fitLine } from '@/app/world/scene';
 import { application, detail, job, mount, openApp } from './harness';
 
-it.each([0, 1, 7])('opens all %i eligible jobs from the fallback without casting', async (count) => {
+/** The logbook, chart and inventory sit behind the Menu button on the sea. */
+async function fromMenu(name: RegExp | string) {
+  fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+  fireEvent.click(screen.getByRole('button', { name }));
+}
+
+it('keeps one Menu button on the sea, holding the logbook, chart and inventory', async () => {
+  await openApp('/', { jobs: { jobs: [], total: 0 } });
+  const menu = await screen.findByRole('button', { name: 'Menu' });
+  expect(screen.queryByRole('button', { name: 'Jobs' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Chart/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Logbook/ })).toBeNull();
+  fireEvent.click(menu);
+  const dialog = screen.getByRole('dialog', { name: 'Menu' });
+  const tags = within(dialog).getAllByRole('button');
+  expect(tags.map((t) => t.querySelector('b')?.textContent ?? t.textContent)).toEqual([
+    'Logbook',
+    'Chart',
+    'Inventory',
+    'Close',
+  ]);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
+});
+
+it('lays the inventory out as finds in the sea chest, five per view, strongest first, without numbers', async () => {
+  const jobs = [
+    job({ id: 'a', title: 'Role Strong', matchScore: 92 }),
+    job({ id: 'b', title: 'Role Good', matchScore: 80 }),
+    job({ id: 'c', title: 'Role Look', matchScore: 68 }),
+  ];
+  await openApp('/', { jobs: { jobs, total: 3 } });
+  await fromMenu(/^Inventory/);
+  const inventory = screen.getByRole('dialog', { name: 'Inventory' });
+  await within(inventory).findByText('Role Strong');
+  const finds = within(inventory).getAllByRole('button', { name: /^Role / });
+  expect(finds.map((el) => el.querySelector('.w-page-role')?.textContent)).toEqual([
+    'Role Strong',
+    'Role Good',
+    'Role Look',
+  ]);
+  expect(finds.map((el) => el.getAttribute('data-rank'))).toEqual(['2', '1', '0']);
+  expect(inventory.textContent).not.toMatch(/\d/);
+  fireEvent.click(within(inventory).getByRole('button', { name: /Role Good/ }));
+  fireEvent.click(await within(inventory).findByRole('button', { name: 'Back to the inventory' }));
+  expect(within(inventory).getByText('Role Good')).toBeTruthy();
+});
+
+it.each([0, 1, 7])('opens all %i eligible jobs from the sea chest, paging five per view', async (count) => {
   const openings = Array.from({ length: count }, (_, i) =>
-    job({ id: 'role-' + i, title: 'Role ' + i, matchScore: 70 + i }),
+    job({ id: `role-${i}`, title: `Role ${i}`, matchScore: 70 + i }),
   );
   const jobs = [...openings, job({ id: 'hidden', title: 'Excluded', matchScore: 58 })];
   await openApp('/', { jobs: { jobs, total: jobs.length } });
-  fireEvent.click(await screen.findByRole('button', { name: 'Jobs' }));
-  if (!count) await screen.findByText('No openings right now.');
-  else await screen.findByText('Role 0');
-  expect(screen.queryByText('Excluded')).toBeNull();
-  const rows = screen.queryAllByRole('button', { name: /^Role / });
-  expect(rows.map((row) => row.querySelector('.w-page-role')?.textContent)).toEqual(
-    openings.reverse().map((opening) => opening.title),
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Close Jobs' }));
-  expect(screen.queryByRole('dialog', { name: 'Jobs' })).toBeNull();
+  await fromMenu(/^Inventory/);
+  if (!count) {
+    await screen.findByText('No openings right now.');
+  } else {
+    const ordered = openings
+      .slice()
+      .reverse()
+      .map((opening) => opening.title);
+    const firstTitle = ordered[0];
+    if (firstTitle) await screen.findByText(firstTitle);
+    expect(screen.queryByText('Excluded')).toBeNull();
+    const first = screen.queryAllByRole('button', { name: /^Role / });
+    expect(first.map((row) => row.querySelector('.w-page-role')?.textContent)).toEqual(ordered.slice(0, 5));
+    if (count > 5) {
+      fireEvent.click(screen.getByRole('button', { name: 'Next finds in the chest' }));
+      const second = screen.queryAllByRole('button', { name: /^Role / });
+      expect(second.map((row) => row.querySelector('.w-page-role')?.textContent)).toEqual(ordered.slice(5));
+    }
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Close the inventory' }));
+  expect(screen.queryByRole('dialog', { name: 'Inventory' })).toBeNull();
 });
 
 beforeEach(() => {
@@ -188,7 +247,7 @@ describe('W3 Boat on /', () => {
       { jobs: { jobs: [], total: 0 }, tracker: { entries: [] } },
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Open your chart' }));
+    await fromMenu(/^Chart/);
     expect(await screen.findByRole('heading', { name: 'Your chart' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Amber' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Tallow' })).toBeTruthy();
@@ -295,8 +354,7 @@ describe('Open water navigation, bottles, and 28-day edge drawer (#449 W4)', () 
         </QueryClientProvider>,
       );
 
-      const chartBtn = await screen.findByRole('button', { name: 'Open your chart' });
-      fireEvent.click(chartBtn);
+      await fromMenu(/^Chart/);
 
       const chartDialog = await screen.findByRole('dialog', { name: 'Your chart' });
       const openWaterBtn = within(chartDialog).getByRole('button', { name: /Open water/i });
@@ -386,7 +444,7 @@ describe('Bellwatch & Millhaven buildings, daily key priority, and modal sheets 
         </QueryClientProvider>,
       );
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Open your chart' }));
+      await fromMenu(/^Chart/);
       const chart = await screen.findByRole('dialog', { name: 'Your chart' });
       fireEvent.click(within(chart).getByRole('button', { name: /^Bellwatch$/i }));
 
@@ -415,7 +473,7 @@ describe('Bellwatch & Millhaven buildings, daily key priority, and modal sheets 
       expect(within(sigDialog).getByRole('group', { name: 'Light' })).toBeTruthy();
       fireEvent.click(within(sigDialog).getByRole('button', { name: 'Back to Bellwatch' }));
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Open your chart' }));
+      await fromMenu(/^Chart/);
       const chart2 = await screen.findByRole('dialog', { name: 'Your chart' });
       fireEvent.click(within(chart2).getByRole('button', { name: /^Millhaven$/i }));
 
@@ -493,7 +551,7 @@ describe('Living light & search weather (#452 W7)', () => {
       await screen.findByText('3 on your line');
       expect(container.querySelector('main.wl')?.getAttribute('data-weather')).toBe('starry');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Open your chart' }));
+      await fromMenu(/^Chart/);
       const chart = await screen.findByRole('dialog', { name: 'Your chart' });
       for (const [label, expected] of [
         ['Dawn', 'dawn'],
@@ -574,11 +632,11 @@ describe('the brief on a job page', () => {
   const openFromJobs = async (fit: JobFit) => {
     const role = job({ id: 'r-1', title: 'Role One', matchScore: 80 });
     await openApp('/', { jobs: { jobs: [role], total: 1 }, fit: () => fit });
-    fireEvent.click(await screen.findByRole('button', { name: 'Jobs' }));
+    await fromMenu(/^Inventory/);
     fireEvent.click(await screen.findByRole('button', { name: /Role One/ }));
   };
 
-  it('shows the fact and posting line as text, the gap and an angle, from the Jobs list', async () => {
+  it('shows the fact and posting line as text, the gap and an angle, from the inventory', async () => {
     await openFromJobs(fitWith(brief));
     const region = await screen.findByRole('region', { name: 'Whether to apply' });
     expect(region.textContent).toContain('Ran a <b>sample</b> cluster.');
@@ -635,7 +693,7 @@ describe('the brief on a job page', () => {
       { jobs: { jobs: [], total: 0 }, tracker: { entries: [] } },
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Open your chart' }));
+    await fromMenu(/^Chart/);
     const chart = await screen.findByRole('dialog', { name: 'Your chart' });
     const places = within(chart).getByRole('group', { name: 'Places' });
     expect(places.querySelector('svg[aria-hidden="true"] .w-land')).toBeTruthy();

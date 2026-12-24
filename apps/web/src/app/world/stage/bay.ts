@@ -322,12 +322,17 @@ export function computeCameraPose(
   orbitPitch: number,
   aspect: number,
   camDistScale = DEFAULT_CAM_DIST_SCALE,
+  openSea = false,
 ): CameraPose {
   const safeAspect = Number.isFinite(aspect) && aspect > 0.1 ? aspect : 0.46;
   const portrait = smoothstep(1, 0.45, safeAspect);
   const yaw = orbitYaw;
-  const settings = smoothstep(8, 2, Math.hypot(boatX - SETTINGS_TOWN.dockX, boatZ - SETTINGS_TOWN.dockZ));
-  const content = smoothstep(8, 2, Math.hypot(boatX - CONTENT_TOWN.dockX, boatZ - CONTENT_TOWN.dockZ));
+  const settings = openSea
+    ? 0
+    : smoothstep(8, 2, Math.hypot(boatX - SETTINGS_TOWN.dockX, boatZ - SETTINGS_TOWN.dockZ));
+  const content = openSea
+    ? 0
+    : smoothstep(8, 2, Math.hypot(boatX - CONTENT_TOWN.dockX, boatZ - CONTENT_TOWN.dockZ));
   const town = Math.max(settings, content);
   const distScale = clampCamDistScale(camDistScale);
   const zoom = clamp01((1 - distScale) / (1 - CAM_ZOOM_MIN_SCALE));

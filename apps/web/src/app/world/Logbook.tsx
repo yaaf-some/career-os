@@ -23,11 +23,22 @@ import { actionsFor, OUTCOME_WORDS, outcomesFor, paragraphsOf } from '../jobActi
 import { followUpFrom, nudgeText } from '../queue';
 import { CV_TEMPLATE_LINE, cvRefusalLine, refusalLine, TEMPLATE_LINE } from '../refusals';
 import { FitBlock } from '../Strip';
+import { InventoryPage } from './Inventory';
 import { loadWords, type OwnWords, paragraphs, saveWords } from './letter';
 import { NOTE_DECIDE } from './Note';
 import './scraps.css';
 import './logbook.css';
-import { fitLine, LINE, logbookOf, MARK_WORD, type Mark, markOf, QUIET_DAYS, waitUntil } from './scene';
+import {
+  fitLine,
+  fitWords,
+  LINE,
+  logbookOf,
+  MARK_WORD,
+  type Mark,
+  markOf,
+  QUIET_DAYS,
+  waitUntil,
+} from './scene';
 
 /** Which page of the logbook is open: the index, a job's page, or a job's letter. */
 export type LogbookPage = { at: 'index' } | { at: 'job' | 'letter'; jobId: string };
@@ -132,6 +143,8 @@ function jobFromApp(app: Application): Job {
   };
 }
 
+const RANK: Record<string, 0 | 1 | 2> = { 'a strong match': 2, 'a good match': 1, 'worth a look': 0 };
+
 function LogbookDialog({
   at,
   entries,
@@ -201,24 +214,28 @@ function LogbookDialog({
   const veilClass =
     view.at === 'job' && job
       ? 'w-note-veil w-report-veil'
-      : view.at === 'index' || (view.at === 'letter' && job)
-        ? 'w-note-veil w-logbook-veil'
-        : 'w-note-veil';
+      : view.at === 'index' && openings
+        ? 'w-note-veil w-inventory-veil'
+        : view.at === 'index' || (view.at === 'letter' && job)
+          ? 'w-note-veil w-logbook-veil'
+          : 'w-note-veil';
   const pageClass =
     view.at === 'job' && job
       ? 'w-page w-report'
-      : view.at === 'index'
-        ? 'w-page w-logbook'
-        : view.at === 'letter' && job
-          ? 'w-page w-letter-page'
-          : 'w-page';
+      : view.at === 'index' && openings
+        ? 'w-page w-inventory'
+        : view.at === 'index'
+          ? 'w-page w-logbook'
+          : view.at === 'letter' && job
+            ? 'w-page w-letter-page'
+            : 'w-page';
 
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it (onCancel); this click only catches a tap on the water around the page.
     <dialog
       ref={dialog}
       className={veilClass}
-      aria-label={openings ? 'Jobs' : 'Your logbook'}
+      aria-label={openings ? 'Inventory' : 'Your logbook'}
       onCancel={(e) => {
         e.preventDefault();
         if (view.at === 'letter') setView({ at: 'job', jobId: view.jobId });
@@ -242,34 +259,17 @@ function LogbookDialog({
         }}
       >
         {view.at === 'index' && openings && (
-          <>
-            <button type="button" className="w-page-back" onClick={onClose}>
-              Close Jobs
-            </button>
-            <h2 className="w-page-title" tabIndex={-1}>
-              Jobs
-            </h2>
-            {openings.length === 0 && (
-              <div className="w-scrap tape w-log-empty">
-                <p className="w-page-empty">{emptyMessage}</p>
-              </div>
-            )}
-            <ul className="w-page-lines">
-              {openings.map((opening) => (
-                <li key={opening.id}>
-                  <button
-                    type="button"
-                    className="w-page-line"
-                    onClick={() => setView({ at: 'job', jobId: opening.id })}
-                  >
-                    <span className="w-page-markbox" />
-                    <span className="w-page-role">{opening.title}</span>
-                    <span className="w-page-org">{opening.company}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
+          <InventoryPage
+            items={openings.map((o) => ({
+              id: o.id,
+              name: o.title,
+              from: o.company,
+              rank: RANK[fitWords(o.matchScore)],
+            }))}
+            emptyMessage={emptyMessage}
+            onOpen={(jobId) => setView({ at: 'job', jobId })}
+            onClose={onClose}
+          />
         )}
         {view.at === 'index' && !openings && (
           <IndexPage
@@ -285,7 +285,7 @@ function LogbookDialog({
             job={job}
             app={app}
             onBack={at ? onClose : () => setView({ at: 'index' })}
-            backWord={at ? 'Close the logbook' : openings ? 'Back to Jobs' : 'Back to the index'}
+            backWord={at ? 'Close the logbook' : openings ? 'Back to the inventory' : 'Back to the index'}
             onLetter={() => setView({ at: 'letter', jobId: view.jobId })}
           />
         )}
