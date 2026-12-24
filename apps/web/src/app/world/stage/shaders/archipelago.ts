@@ -668,7 +668,7 @@ export function createArchipelago(
     : mix(vec3(0.01, 0.018, 0.032), vec3(0.14, 0.165, 0.19), smoothstep(0.2, 0.88, stone));
   const east = BAY_ISLANDS.find((island) => island.id === 'stack-e');
   const coral = cozy
-    ? mix(vec3(0.28, 0.12, 0.10), vec3(0.72, 0.36, 0.24), smoothstep(0.2, 0.88, stone))
+    ? mix(vec3(0.2, 0.095, 0.082), vec3(0.48, 0.25, 0.19), smoothstep(0.2, 0.88, stone))
     : mix(vec3(0.14, 0.038, 0.024), vec3(0.48, 0.22, 0.12), smoothstep(0.2, 0.88, stone));
   const coralZone = east
     ? smoothstep(east.radius * 2, east.radius, length(positionWorld.xz.sub(vec2(east.x, east.z))))
@@ -677,7 +677,7 @@ export function createArchipelago(
   // The wall behind the marsh is green-grey wet stone with turf on every shelf, not bare slate.
   const marshWall = float(1).sub(smoothstep(24, 44, length(positionWorld.xz.sub(vec2(-50, -10)))));
   const greenStone = cozy
-    ? mix(vec3(0.10, 0.17, 0.15), vec3(0.34, 0.45, 0.36), smoothstep(0.2, 0.86, stone))
+    ? mix(vec3(0.024, 0.042, 0.034), vec3(0.11, 0.155, 0.118), smoothstep(0.18, 0.84, stone))
     : mix(vec3(0.038, 0.062, 0.044), vec3(0.25, 0.32, 0.22), smoothstep(0.2, 0.88, stone));
   const seep = texture(brushTex, vec2(x.sub(z).mul(0.07), wy.mul(0.012))).x;
   const stain = smoothstep(0.48, 0.62, seep.add(grain.mul(0.3)));
@@ -1129,6 +1129,7 @@ export function createArchipelago(
     .mul(0.3)
     .mul(smoothstep(0.3, 0.68, tear).mul(1.2).add(0.2))
     .mul(mix(float(1), bankStrength, lowBank))
+    .mul(cozy ? smoothstep(float(4.5), float(10.5), length(cameraPosition.sub(positionWorld))) : float(1))
     .mul(seeThroughFade(uBoatPos));
   puffMat.colorNode = mix(
     uSkyHor.rgb.mul(vec3(0.58, 0.64, 0.68)),
@@ -1471,6 +1472,13 @@ export function createArchipelago(
         roughness: 0.84,
         useVertexAo: true,
       });
+      if (cozy) {
+        // Tone down cozy saturation boost on Sunken Sun so terracotta/limestone stays warm & natural
+        // instead of neon orange/mustard/bubblegum pink (original-sunken-sun-full.webp).
+        const sCol = mat.colorNode as Node<'vec3'>;
+        const sLum = sCol.x.mul(0.299).add(sCol.y.mul(0.587)).add(sCol.z.mul(0.114));
+        mat.colorNode = mix(sCol, vec3(sLum, sLum, sLum), float(0.22)).mul(vec3(0.92, 0.88, 0.84));
+      }
       // Warm reflected light on the limewash and coral, multiplied by the weathered color so grime
       // and salt crust stay readable while dark openings remain dark.
       mat.emissiveNode = paint

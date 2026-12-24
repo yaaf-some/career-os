@@ -544,36 +544,50 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     const plateCol = mix(plateNight, plateDay, u.uDay);
     const withShallow = mix(deepCol, plateCol, shoreShallow.mul(mix(float(0.58), float(0.8), u.uDay)));
 
+    // Constant per-frame camera-aligned wave axes (using boat-to-camera, NOT per-pixel viewDir!)
+    // keep swells, streaks, and lamp bars straight & horizontal from ALL 360° angles.
+    const camDirXZ = normalize(
+      vec2(cameraPosition.x.sub(u.uBoatPos.x), cameraPosition.z.sub(u.uBoatPos.y)).add(vec2(0, 1e-6)),
+    );
+    const camRightXZ = vec2(camDirXZ.y.negate(), camDirXZ.x);
+    const uAlong = dot(fragXZ, camDirXZ);
+    const uAcross = dot(fragXZ, camRightXZ);
+
     // Layered directional painted swells (boat-scaled, clearly readable across foreground!)
-    const swellA = sin(fragXZ.y.mul(1.65).add(nA.x.mul(3.4)).sub(u.uTime.mul(1.1)));
-    const swellB = sin(fragXZ.y.mul(2.85).sub(fragXZ.x.mul(0.32)).add(nB.y.mul(2.8)).sub(u.uTime.mul(0.82)));
+    const swellA = sin(uAlong.mul(1.55).add(nA.x.mul(3.4)).sub(u.uTime.mul(1.05)));
+    const swellB = sin(uAlong.mul(2.7).sub(uAcross.mul(0.28)).add(nB.y.mul(2.8)).sub(u.uTime.mul(0.8)));
     const swellCombined = swellA.mul(0.6).add(swellB.mul(0.4));
     const troughBand = smoothstep(float(-0.46), float(-0.16), swellCombined);
     const troughTint = mix(vec3(0.48, 0.6, 0.8), vec3(0.76, 0.84, 0.9), u.uDay);
     const waterSwell = mix(withShallow.mul(troughTint), withShallow, troughBand);
 
-    // Organic thin stretched horizontal wave-crest streaks (noise-driven, NO single white puddle!)
+    // Organic thin stretched horizontal wave-crest streaks in camera-aligned space
     const stretchA = texture(
       seaNoise,
-      vec2(fragXZ.x.mul(0.055).add(u.uTime.mul(0.004)), fragXZ.y.mul(0.32).sub(u.uTime.mul(0.012))),
+      vec2(uAcross.mul(0.055).add(u.uTime.mul(0.004)), uAlong.mul(0.28).sub(u.uTime.mul(0.012))),
     );
     const stretchB = texture(
       seaNoise,
-      vec2(fragXZ.x.mul(0.11).sub(u.uTime.mul(0.005)), fragXZ.y.mul(0.58).sub(u.uTime.mul(0.018))),
+      vec2(uAcross.mul(0.11).sub(u.uTime.mul(0.005)), uAlong.mul(0.5).sub(u.uTime.mul(0.018))),
     );
-    const streakBand = smoothstep(float(0.62), float(0.72), stretchA.r.mul(0.55).add(stretchB.g.mul(0.45))).mul(
+    const streakBand = smoothstep(float(0.64), float(0.74), stretchA.r.mul(0.55).add(stretchB.g.mul(0.45))).mul(
       smoothstep(float(-0.15), float(0.35), swellCombined),
     );
-    const thinGlint = smoothstep(float(0.72), float(0.84), stretchB.r.mul(0.65).add(stretchA.g.mul(0.35))).mul(
+    const thinGlint = smoothstep(float(0.74), float(0.85), stretchB.r.mul(0.65).add(stretchA.g.mul(0.35))).mul(
       smoothstep(float(0.05), float(0.48), swellCombined),
     );
     const ridgeCol = mix(vec3(0.05, 0.145, 0.24), vec3(0.075, 0.24, 0.31), u.uDay);
     const glintCol = mix(vec3(0.16, 0.34, 0.48), vec3(0.32, 0.54, 0.58), u.uDay);
-    const waterTextured = mix(
-      mix(waterSwell, ridgeCol, streakBand.mul(mix(float(0.48), float(0.44), u.uDay))),
+    const oceanTextured = mix(
+      mix(waterSwell, ridgeCol, streakBand.mul(mix(float(0.46), float(0.42), u.uDay))),
       glintCol,
-      thinGlint.mul(mix(float(0.24), float(0.32), u.uDay)),
+      thinGlint.mul(mix(float(0.2), float(0.28), u.uDay)),
     );
+    // Preserve Bell Marsh's signature murky bottle-green/jade water (original-bell-marsh-full.webp).
+    const cozyMarshDay = mix(vec3(0.025, 0.095, 0.072), vec3(0.085, 0.185, 0.082), weed);
+    const cozyMarshNight = mix(vec3(0.008, 0.036, 0.03), vec3(0.03, 0.082, 0.042), weed);
+    const cozyMarshCol = mix(cozyMarshNight, cozyMarshDay, u.uDay);
+    const waterTextured = mix(oceanTextured, cozyMarshCol, marsh.mul(0.82));
 
     // Subtle sky Fresnel + crisp directional sun/moon glints
     const crispSkyRefl = mix(u.uSkyHor, u.uSkyTop, float(0.32));
@@ -582,8 +596,8 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
       mix(float(0.3), float(0.72), u.uDay),
     );
 
-    // Ripple-broken warm bow-lantern reflection underneath the boat (not a smooth circle)
-    const boatBar = smoothstep(float(-0.22), float(0.28), sin(fragXZ.y.mul(8.2).sub(u.uTime.mul(2.5)).add(nB.x.mul(3.2))));
+    // Ripple-broken warm bow-lantern reflection underneath the boat (horizontal from any angle)
+    const boatBar = smoothstep(float(-0.22), float(0.28), sin(uAlong.mul(7.6).sub(u.uTime.mul(2.4)).add(nB.x.mul(3.0))));
     const boatGlow = exp(dot(lVec, lVec).mul(-0.92))
       .mul(u.uLampPower)
       .mul(boatBar.mul(0.72).add(0.28))
@@ -594,7 +608,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
       .add(sonarColor);
 
     // Crisp horizontal broken amber-gold lamp reflections slicing across dark night water
-    const barWave = sin(fragXZ.y.mul(7.4).sub(u.uTime.mul(2.2)).add(nB.x.mul(3.8)));
+    const barWave = sin(uAlong.mul(7.2).sub(u.uTime.mul(2.2)).add(nB.x.mul(3.6)));
     const barBreak = smoothstep(float(-0.2), float(0.2), barWave);
     const rawLamp = u.lamps.sample(fragXZ, normalize(viewDir.xz), lampRipple.mul(0.45));
     const lampQuant = smoothstep(float(0.1), float(0.28), rawLamp)
