@@ -98,6 +98,7 @@ export function stepBoat(
   swell: number,
   tuning: BoatTuning = DEFAULT_WORLD_TUNING.boat,
   fields: readonly import('./collision').KitCollision[] = [],
+  openSea = false,
 ): BoatState {
   const clampDt = Math.min(0.05, Math.max(0, dt));
   let wantVx = 0;
@@ -136,7 +137,7 @@ export function stepBoat(
 
   // A shoreward surge takes the helm as the crest arrives. Preserve lateral
   // steering and let a returning vessel ride the current back into the bay.
-  const returning = Math.abs(x) < MOUTH_WIDTH + 1 && z >= BREAKER_Z - (state.returning ? 12 : 5);
+  const returning = !openSea && Math.abs(x) < MOUTH_WIDTH + 1 && z >= BREAKER_Z - (state.returning ? 12 : 5);
   if (returning) {
     wantVz = -Math.max(3.6, tuning.topSpeed);
     wantMove = true;
@@ -173,16 +174,18 @@ export function stepBoat(
   z += vz * clampDt;
 
   // Analytical 2D Island SDF collision sliding: push out along gradient & cancel inward velocity only.
-  const d = islandSdf(x, z);
-  if (d < HULL_RADIUS) {
-    const { nx, nz } = islandGradient(x, z);
-    const push = HULL_RADIUS - d;
-    x += nx * push;
-    z += nz * push;
-    const vn = vx * nx + vz * nz;
-    if (vn < 0) {
-      vx -= vn * nx;
-      vz -= vn * nz;
+  if (!openSea) {
+    const d = islandSdf(x, z);
+    if (d < HULL_RADIUS) {
+      const { nx, nz } = islandGradient(x, z);
+      const push = HULL_RADIUS - d;
+      x += nx * push;
+      z += nz * push;
+      const vn = vx * nx + vz * nz;
+      if (vn < 0) {
+        vx -= vn * nx;
+        vz -= vn * nz;
+      }
     }
   }
 

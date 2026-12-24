@@ -1,0 +1,403 @@
+/* The inventory: an aged watercolour field ledger of finds & pinned notes kept aboard,
+ * matching the painted sea chart (#726, #728). Clearly distinct from the logbook's rope-strung tags. */
+.app .wl .w-note-veil.w-inventory-veil {
+  place-items: start center;
+  background: radial-gradient(ellipse at 45% 25%, #21302e, #0a1214 85%);
+  overscroll-behavior: contain;
+}
+.app .wl .w-note-veil.w-inventory-veil::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.app .wl .w-page.w-inventory {
+  --pencil: ScrapPencil, cursive;
+  --chalk: #efe5cf;
+  width: min(100%, 46rem);
+  height: 100%;
+  max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: max(14px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(36px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--chalk);
+  font: 600 1.25rem/1.3 var(--pencil);
+}
+
+/* Open two-page ledger spread on wide desktop screens so parchment pages feel balanced. */
+.app .wl .w-inventory-spread {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: start;
+}
+@media (min-width: 960px) {
+  .app .wl .w-page.w-inventory {
+    width: min(94%, 64rem);
+    padding-top: max(24px, env(safe-area-inset-top));
+  }
+  .app .wl .w-inventory-spread {
+    grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+    gap: 24px 28px;
+  }
+}
+
+/* Handwritten chalk header matching the painted sea chart's title and close link. */
+.app .wl .w-locker-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 0 4px;
+}
+.app .wl .w-locker-titles {
+  min-width: 0;
+}
+.app .wl .w-inventory .w-locker-head .w-page-title {
+  margin: 0;
+  font: 600 clamp(2rem, 8vw, 2.5rem)/1.05 var(--pencil);
+  color: var(--chalk);
+  rotate: -0.6deg;
+  outline: none;
+}
+.app .wl .w-inventory .w-locker-sub {
+  margin: 2px 0 0;
+  font: 600 clamp(1.125rem, 4.2vw, 1.3rem)/1.15 var(--pencil);
+  color: #d6c8a8;
+  opacity: 0.9;
+}
+.app .wl .w-inventory .w-locker-head .w-page-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--chalk);
+  font: 600 1.375rem/1 var(--pencil);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.app .wl .w-inventory .w-locker-head .w-page-back::before {
+  content: "‹\00a0" / "";
+}
+.app .wl .w-inventory .w-locker-head .w-page-back:hover {
+  color: #fff6da;
+}
+.app .wl .w-inventory .w-locker-head .w-page-back:focus-visible {
+  outline: 2.5px solid #edcf91;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Each tier sits on its own aged watercolour notebook page, matching PR #726/#728. */
+.app .wl .w-inventory .w-crate {
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  margin: 0;
+  padding: clamp(14px, 4cqw, 22px) clamp(12px, 3.8cqw, 22px) clamp(18px, 4.4cqw, 26px);
+  border: 0;
+  border-radius: 1.5% 1% 2% 1.2%;
+  background: #e4c28f url("./art/sightings-paper.webp") center / 100% 100% no-repeat;
+  box-shadow: 1px 6px 12px rgb(0 0 0 / 0.52);
+  color: #2c1c10;
+  rotate: -0.45deg;
+}
+.app .wl .w-inventory .w-crate[data-rank="1"] { rotate: 0.35deg; }
+.app .wl .w-inventory .w-crate[data-rank="0"] { rotate: -0.25deg; }
+
+/* Empty ledger state: hand-painted empty corked specimen jar, rope & mussel shell. */
+.app .wl .w-inventory .w-crate-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 30rem;
+  margin: 12px auto 0;
+  padding: 28px 22px 30px;
+  text-align: center;
+}
+.app .wl .w-inventory .w-empty-art {
+  display: block;
+  width: 140px;
+  height: 140px;
+  background-image: url("./art/inventory-marks.webp");
+  background-size: 200% 200%;
+  background-position: 100% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+}
+.app .wl .w-inventory .w-empty-msg {
+  margin: 0;
+  font: 600 1.55rem/1.15 var(--pencil);
+  color: #2c1c10;
+}
+.app .wl .w-inventory .w-empty-sub {
+  margin: 2px 0 0;
+  font: 600 1.15rem/1.2 var(--pencil);
+  color: #634930;
+  opacity: 0.85;
+  text-wrap: balance;
+}
+
+/* Tier header: hand-painted specimen emblem blended straight onto the parchment + ink heading. */
+.app .wl .w-inventory .w-shelf-head {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2.5cqw, 14px);
+}
+.app .wl .w-inventory .w-shelf-art {
+  flex: none;
+  display: block;
+  width: clamp(50px, 13cqw, 64px);
+  height: clamp(50px, 13cqw, 64px);
+  background-image: url("./art/inventory-marks.webp");
+  background-size: 200% 200%;
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+}
+.app .wl .w-inventory .w-crate[data-rank="2"] .w-shelf-art { background-position: 0% 0%; }
+.app .wl .w-inventory .w-crate[data-rank="1"] .w-shelf-art { background-position: 100% 0%; }
+.app .wl .w-inventory .w-crate[data-rank="0"] .w-shelf-art {
+  background-position: 0% 100%;
+  opacity: 0.78;
+}
+
+.app .wl .w-inventory .w-shelf-titles {
+  min-width: 0;
+}
+.app .wl .w-inventory .w-shelf {
+  display: inline-block;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #2c1c10;
+  font: 600 clamp(1.65rem, 6cqw, 2.1rem)/1 var(--pencil);
+  letter-spacing: 0;
+  text-transform: none;
+  rotate: -0.9deg;
+}
+.app .wl .w-inventory .w-crate[data-rank="1"] .w-shelf { rotate: 0.7deg; }
+.app .wl .w-inventory .w-shelf::after {
+  content: "";
+  display: block;
+  width: 96%;
+  height: 2.5px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: #832913;
+  opacity: 0.78;
+  rotate: -1deg;
+}
+.app .wl .w-inventory .w-crate[data-rank="1"] .w-shelf::after {
+  height: 2px;
+  background: #6c4d24;
+  opacity: 0.65;
+  rotate: 0.6deg;
+}
+.app .wl .w-inventory .w-crate[data-rank="0"] .w-shelf::after {
+  height: 1.5px;
+  background: #5b442d;
+  opacity: 0.45;
+}
+.app .wl .w-inventory .w-shelf-note {
+  margin: 3px 0 0;
+  font: 600 clamp(1.0625rem, 3.8cqw, 1.2rem)/1.1 var(--pencil);
+  color: #543b24;
+}
+
+.app .wl .w-inventory .w-shelf-rule {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin: 8px 0 12px;
+  fill: none;
+  stroke: #5b442d;
+  stroke-width: 1.4;
+  stroke-dasharray: 5 4 2 5;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+/* Specimen grid: 1 col at 320px, 2 cols at 390px and on desktop notebook pages. */
+.app .wl .w-inventory .w-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 146px), 1fr));
+  gap: 14px 12px;
+  margin: 0;
+  padding: 4px 0 2px;
+  list-style: none;
+}
+.app .wl .w-inventory .w-slots li {
+  display: flex;
+  min-width: 0;
+}
+
+/* Each item feels like a real torn field note pinned directly onto the ledger sheet. */
+.app .wl .w-inventory .w-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 132px;
+  padding: 28px 16px 18px;
+  border: 0;
+  background: none;
+  color: #24170d;
+  text-align: center;
+  font: 600 1.25rem/1.15 var(--pencil);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+/* Torn parchment slip sits behind the handwritten ink text. */
+.app .wl .w-inventory .w-item::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border: 14px solid transparent;
+  border-image: url("./art/slip.webp") 56 fill / 14px stretch;
+  filter: brightness(0.95) saturate(0.76) drop-shadow(1px 3px 4px rgb(42 26 10 / 0.34));
+  pointer-events: none;
+}
+.app .wl .w-inventory .w-item[data-rank="2"]::before {
+  filter: brightness(0.97) saturate(0.84) drop-shadow(1px 4px 5px rgb(42 26 10 / 0.4));
+}
+.app .wl .w-inventory .w-item[data-rank="0"]::before {
+  filter: brightness(0.93) saturate(0.58) drop-shadow(1px 2px 3px rgb(42 26 10 / 0.25));
+  opacity: 0.9;
+}
+
+/* Hand-painted pin (transparent-alpha WebP) anchored dead-center over slip.webp's top pinhole (50%, 9.6px).
+ * Fixes the Strong note's misplaced corner brass circle: every rank pins cleanly at the top! */
+.app .wl .w-inventory .w-item::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  translate: -50% -50%;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  background-image: url("./art/inventory-pins.webp");
+  background-size: 300% 100%;
+  background-repeat: no-repeat;
+  background-position: 100% 50%; /* rank 0: weathered iron tack */
+  filter: drop-shadow(1px 2px 2px rgb(28 16 4 / 0.45));
+  pointer-events: none;
+}
+.app .wl .w-inventory .w-item[data-rank="1"]::after {
+  background-position: 50% 50%; /* rank 1: oxidized bronze thumbtack */
+}
+.app .wl .w-inventory .w-item[data-rank="2"]::after {
+  background-position: 0% 50%; /* rank 2: antique brass dome pin */
+  width: 24px;
+  height: 24px;
+}
+
+.app .wl .w-inventory .w-item .w-page-role,
+.app .wl .w-inventory .w-item .w-page-org {
+  position: relative;
+  z-index: 1;
+}
+.app .wl .w-inventory .w-item .w-page-role {
+  display: inline-block;
+  position: relative;
+  max-width: 100%;
+  padding: 4px 14px;
+  font: 600 clamp(1.25rem, 4.4cqw, 1.45rem)/1.08 var(--pencil);
+  color: #22150c;
+}
+.app .wl .w-inventory .w-item .w-role-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+}
+
+/* Strong items earn a delicate loose rust-sepia fountain-pen circle right around the role title,
+ * matching the painted sea chart's circled choices (#726) without stretching stroke thickness. */
+.app .wl .w-inventory .w-item-ring {
+  position: absolute;
+  inset: -2px -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  z-index: 0;
+  fill: none;
+  stroke: #832913;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.78;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.app .wl .w-inventory .w-item[data-rank="1"] .w-role-text::after {
+  content: "";
+  display: block;
+  width: 78%;
+  height: 1.5px;
+  margin: 2px auto 0;
+  border-radius: 50%;
+  background: #6c4d24;
+  opacity: 0.56;
+  rotate: -0.8deg;
+}
+.app .wl .w-inventory .w-item .w-page-org {
+  display: block;
+  font: 600 clamp(1.0625rem, 3.6cqw, 1.1875rem)/1.12 var(--pencil);
+  color: #543b24;
+}
+.app .wl .w-inventory .w-item[data-rank="0"] .w-page-role {
+  color: #3d2c1b;
+}
+.app .wl .w-inventory .w-item[data-rank="0"] .w-page-org {
+  color: #634d37;
+}
+
+.app .wl .w-inventory .w-item:hover .w-page-role {
+  color: #6e1b11;
+}
+.app .wl .w-inventory .w-item:active {
+  translate: 0 1px;
+}
+.app .wl .w-inventory .w-item:focus-visible {
+  outline: 2.5px solid #832913;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.app .wl .w-inventory .w-slots li:nth-child(3n+1) .w-item { rotate: -1.1deg; }
+.app .wl .w-inventory .w-slots li:nth-child(3n+2) .w-item { rotate: 0.9deg; }
+.app .wl .w-inventory .w-slots li:nth-child(3n) .w-item { rotate: -0.5deg; }
+
+/* Faint handwritten note along the lower margin — natural room for future catches, no SaaS "+ box". */
+.app .wl .w-inventory .w-shelf-room {
+  margin: 14px 4px 0;
+  padding-top: 8px;
+  border-top: 1px dashed rgb(91 68 45 / 0.28);
+  font: 600 1.0625rem/1.1 var(--pencil);
+  color: rgb(84 59 36 / 0.58);
+  text-align: right;
+  rotate: -0.5deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app .wl .w-inventory .w-item { transition: transform 140ms ease; }
+  .app .wl .w-inventory .w-item:hover { transform: translateY(-1px); }
+}

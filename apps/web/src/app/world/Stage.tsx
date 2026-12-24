@@ -31,6 +31,7 @@ import { HarbourSheet } from './HarbourSheets';
 import { Logbook } from './Logbook';
 import { paletteAt, paletteOf, sunAt, sunFromClock, timeOf } from './light';
 import { WetNote } from './Note';
+import { SeaMenu } from './SeaMenu';
 import {
   bottleOf,
   harbourLit,
@@ -87,11 +88,13 @@ import {
   waveHeight,
 } from './stage/bay';
 import type { Backend, BoatScene, HudScreenSpots, SceneTelemetry } from './stage/boatScene';
+import type { TestSailController } from './TestSailPanel';
 import './stage/stage.css';
 import './iron.css';
 
 const TechInspector = lazy(() => import('./TechInspector'));
 const MeasurePanel = lazy(() => import('./MeasurePanel'));
+const TestSailPanel = lazy(() => import('./TestSailPanel'));
 
 function townLabelPositions(settings: number, content: number, width: number) {
   const clamp = (x: number) => Math.max(64, Math.min(width - 64, x));
@@ -125,7 +128,7 @@ function canDraw(): boolean {
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-/** Floating targets stop this far above the bottom edge, clear of the Logbook and "Cast here" buttons. */
+/** Floating targets stop this far above the bottom edge, clear of the Menu and action buttons. */
 const HELM_CLEAR = 104;
 
 /** Describe a circle SVG arc from angle `start` spanning `span` radians on radius `r` centered at `(cx, cy)`. */
@@ -163,6 +166,8 @@ export default function Stage() {
   const stats = params.has('stats');
   const debug = params.has('debug');
   const measure = params.has('measure');
+  const testSail = params.has('testsail');
+  const testSailCtrlRef = useRef<TestSailController | null>(null);
   const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
   const [still] = useState(reduceMotion);
   // While the models load there is no live frame to fade. Commit chart actions before
@@ -326,7 +331,7 @@ export default function Stage() {
   const buoys = useMemo(() => placeBuoys(visibleFloats), [visibleFloats]);
   const buoysRef = useRef(buoys);
   buoysRef.current = buoys;
-  // The float the boat sits beside, if any. It puts "Cast here" on the helm.
+  // The float the boat sits beside, if any. It puts the action button on the helm.
   const [besideId, setBesideId] = useState<string | null>(null);
   const beside = townZone === null ? buoys.find((b) => b.id === besideId) : undefined;
   const bayBottles = useMemo(() => placeBottles(sea.bottles, edge.edge), [sea.bottles, edge.edge]);
@@ -466,6 +471,8 @@ export default function Stage() {
 
   const applyHudSpots = useCallback(
     (spots: HudScreenSpots) => {
+      if (spots.testSail) testSailCtrlRef.current?.onSpots(spots.testSail);
+      if (testSail) return;
       const w = size.w;
       const h = size.h;
       const inTown = townZoneRef.current;
@@ -533,7 +540,7 @@ export default function Stage() {
         }
       }
     },
-    [size.w, size.h, openWater],
+    [size.w, size.h, openWater, testSail],
   );
   const applyHudRef = useRef(applyHudSpots);
   applyHudRef.current = applyHudSpots;
@@ -676,6 +683,7 @@ export default function Stage() {
         const scene = await startBoatScene(el, {
           still: lookdev ? false : still,
           forceWebGL,
+          testSail,
           lookdev,
           tuning: snap.tuning,
           lamp: snap.lamp,
@@ -700,6 +708,10 @@ export default function Stage() {
               stageRef.current.dataset.speed = String(bState.speed);
               stageRef.current.dataset.boatX = bState.x.toFixed(4);
               stageRef.current.dataset.boatZ = bState.z.toFixed(4);
+            }
+            if (testSail) {
+              testSailCtrlRef.current?.onBoat(bState.x, bState.z);
+              return;
             }
             const inSea = bState.x >= OPEN_WATER_THRESHOLD_X && bState.z >= 3.0;
             const nextTown: 'settings' | 'content' | null = isInSettingsTown(bState.x, bState.z)
@@ -828,7 +840,7 @@ export default function Stage() {
       sceneRef.current = null;
       live?.dispose();
     };
-  }, [forceWebGL, still, lookdev, startCatchRingFor, stats]);
+  }, [forceWebGL, still, lookdev, testSail, startCatchRingFor, stats]);
 
   // Animate active Dredge catch timing ring smoothly via RAF.
   const ringJobId = ring?.job.id ?? null;
@@ -1192,6 +1204,7 @@ export default function Stage() {
       data-lamp={shell.accent}
       data-lookdev={lookdev ? lookdev.preset.id : undefined}
       data-lookdev-clean={lookdev?.hideHud ? 'true' : undefined}
+      data-testsail={testSail ? 'true' : undefined}
       style={mainStyle}
     >
       {/* Hidden place list for keyboard and VoiceOver: first on screen. */}
@@ -1263,28 +1276,6 @@ export default function Stage() {
         </div>
 
         <div className="wl-hud" data-bearings={showBearings}>
-          <div className="wl-tools">
-            {!ring && (
-              <button
-                type="button"
-                className="iron wl-jobs"
-                aria-label="Jobs"
-                title="Jobs"
-                onClick={openJobs}
-              >
-                Jobs
-              </button>
-            )}
-            <button
-              type="button"
-              className="iron w-corner"
-              onClick={() => setChart(true)}
-              aria-label="Open your chart"
-              title="Chart and sightings"
-            >
-              Chart
-            </button>
-          </div>
           <header className="vh" aria-live="polite">
             <p className="w-place">
               {townZone === 'settings'
@@ -1425,17 +1416,23 @@ export default function Stage() {
 
           {!ring && (
             <div className="wl-helm">
-              <button
-                type="button"
-                className="iron h-log"
-                aria-label={hold > 0 ? `Logbook, ${hold} kept` : 'Logbook'}
-                onClick={() => setLogbook({ open: true, at: null })}
-              >
-                {hold > 0 ? `Logbook · ${hold}` : 'Logbook'}
-              </button>
+              <SeaMenu
+                kept={hold}
+                onLogbook={() => setLogbook({ open: true, at: null })}
+                onChart={() => setChart(true)}
+                onInventory={openJobs}
+              />
               {beside && (
-                <button type="button" className="iron h-cast" onClick={() => onBuoyClick(beside)}>
-                  Cast here
+                <button
+                  type="button"
+                  className="iron h-cast"
+                  aria-label="Cast here"
+                  onClick={() => onBuoyClick(beside)}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M14 3.5a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6zM14 7.1V15a4.6 4.6 0 0 1-9.2 0v-2.4l3 2.6" />
+                  </svg>
+                  Cast
                 </button>
               )}
             </div>
@@ -1466,7 +1463,7 @@ export default function Stage() {
               {ring.state === 'hit' ? 'Caught!' : ring.state === 'miss' ? 'Try again' : 'Tap to catch'}
             </button>
             <button type="button" className="wl-ring-cancel" onClick={openJobs}>
-              Jobs
+              Inventory
             </button>
             <button type="button" className="wl-ring-cancel" onClick={cancelRing}>
               Hang back
@@ -1486,6 +1483,18 @@ export default function Stage() {
       {measure && (
         <Suspense fallback={null}>
           <MeasurePanel getScene={() => sceneRef.current} live={shown === 'live'} still={still} />
+        </Suspense>
+      )}
+
+      {testSail && (
+        <Suspense fallback={null}>
+          <TestSailPanel
+            getScene={() => sceneRef.current}
+            live={shown === 'live'}
+            width={size.w}
+            height={size.h}
+            controllerRef={testSailCtrlRef}
+          />
         </Suspense>
       )}
 

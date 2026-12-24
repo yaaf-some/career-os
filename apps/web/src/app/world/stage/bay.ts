@@ -323,12 +323,17 @@ export function computeCameraPose(
   orbitPitch: number,
   aspect: number,
   camDistScale = DEFAULT_CAM_DIST_SCALE,
+  openSea = false,
 ): CameraPose {
   const safeAspect = Number.isFinite(aspect) && aspect > 0.1 ? aspect : 0.46;
   const portrait = smoothstep(1, 0.45, safeAspect);
   const yaw = orbitYaw;
-  const settings = smoothstep(8, 2, Math.hypot(boatX - SETTINGS_TOWN.dockX, boatZ - SETTINGS_TOWN.dockZ));
-  const content = smoothstep(8, 2, Math.hypot(boatX - CONTENT_TOWN.dockX, boatZ - CONTENT_TOWN.dockZ));
+  const settings = openSea
+    ? 0
+    : smoothstep(8, 2, Math.hypot(boatX - SETTINGS_TOWN.dockX, boatZ - SETTINGS_TOWN.dockZ));
+  const content = openSea
+    ? 0
+    : smoothstep(8, 2, Math.hypot(boatX - CONTENT_TOWN.dockX, boatZ - CONTENT_TOWN.dockZ));
   const town = Math.max(settings, content);
   const distScale = clampCamDistScale(camDistScale);
   const zoom = clamp01((1 - distScale) / (1 - CAM_ZOOM_MIN_SCALE));
@@ -339,11 +344,14 @@ export function computeCameraPose(
 
   // Retract only to stay inside the cove wall. Island rock never moves the camera:
   // `shaders/seeThrough.ts` opens a window through it instead.
-  const along = boatX * sx + boatZ * sz;
-  const across = boatX * sz - boatZ * sx;
-  let reach = Math.sqrt(Math.max(0, COVE_WALL_RADIUS ** 2 - across ** 2)) - along - 0.5;
-  if (boatZ + sz * reach > 0 && Math.abs(boatX + sx * reach) < MOUTH_WIDTH) reach = boom;
-  const distance = Math.min(boom, Math.max(2.65, reach / Math.cos(pitch)));
+  let reach = boom;
+  if (!openSea) {
+    const along = boatX * sx + boatZ * sz;
+    const across = boatX * sz - boatZ * sx;
+    reach = Math.sqrt(Math.max(0, COVE_WALL_RADIUS ** 2 - across ** 2)) - along - 0.5;
+    if (boatZ + sz * reach > 0 && Math.abs(boatX + sx * reach) < MOUTH_WIDTH) reach = boom;
+  }
+  const distance = openSea ? boom : Math.min(boom, Math.max(2.65, reach / Math.cos(pitch)));
   const closeEdge = Math.min(boom, 6.2);
   const close = closeEdge > 2.65 ? 1 - smoothstep(2.65, closeEdge, distance) : 0;
   const fov = 51 + portrait * 18 - zoom * 4 + close * 8;

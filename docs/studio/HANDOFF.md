@@ -84,12 +84,13 @@ All on 2026-12-23:
 | Notes and menu designs (S9-10, S9-11) | #709 | Merged. In the game: the job report (#700), the logbook with its letter page (#722), the sailing buttons (#720) and the chart (#724). Catch card and loading still have the old look |
 | Logbook and letter page as design B (S9-14) | #722 | Merged. Checked in Mac WebKit and CI; empty logbook and a filled letter form not pictured (demo mode has no templates). Not yet looked at on the owner's iPhone |
 | Iron and brass buttons at sea (S9-15, buttons only) | #720 | Merged. Jobs top left, Chart top right, Logbook with its count bottom left, Cast here bottom right only beside a float. Pictured at 390, 1440 and 1920 with demo data, printed by CI. Not yet looked at on the owner's iPhone |
-| Chart as design B (S9-15) | #724 | A pinned paper map of today's cove: a pin for Bellwatch, Millhaven, Boat and Open water, the current one red; scraps and small tags below. Pictured at 390, 1440 and 1920 with demo data, printed by CI. Not yet looked at on the owner's iPhone. The Broken Coast map (S10-12) is still to come |
-| Wheelhouse room (S9-18, S9-19, S9-21 preview) | #721, paintings in #718 | Owner picked A, Lantern shift, and asked for it live. It is the standalone `apps/wheelhouse` page (a private Claude artifact, republished by hand, not by the release; updated with this room on 2026-12-23, and its job board still shows the 20 December report). Catch handling and the in-game hub remain to build. #718 (source paintings) is still a draft |
+| Sea chart (S9-15) | #724, then #726 (with #728 sightings) | Merged and live (`ae7427c3`). Inked Broken Coast with place names printed directly beside each landmark (no brass tack, no stickers, no boat label, no explanatory captions on the map or sightings page), lamp/time watercolour page, sightings 2×2 page and three painted course actions. Bellwatch, Millhaven, Open water and the unlabelled trawler steer; four other names open notes. Not yet tried on a physical iPhone or the installed app |
+| Wheelhouse room (S9-18, S9-19, S9-21 preview) | #721, paintings in #718 ([sheet](../design/wheelhouse-room/s9-18/), [prompts](../../apps/wheelhouse/source/gen/prompts/s9-18-main-room.txt)) | Merged (`#718` `0e98f3f6`). Owner picked [A, Lantern shift](../design/wheelhouse-room/s9-18/a-lantern-shift.png), and asked for it live. It is the standalone `apps/wheelhouse` page (a private Claude artifact, republished by hand, not by the release; updated with this room on 2026-12-23, and its job board still shows the 20 December report). Catch handling and the in-game hub remain to build. |
 | Three-level Wheelhouse (S9-21, first cut) | `claude/wheelhouse-three-levels-8zy05k` | Loft, Lantern shift main room and boat shed in one tall view in `apps/wheelhouse` (`hut-tower.js`); loft and shed are grey boxes. Check: `apps/web/e2e/wheelhouse.spec.ts`, which also prints CI WebKit pictures on `wheelhouse` branches. The owner's published page is not republished. Still to do for S9-21: a separate plain list and the in-game hub; S9-20 paintings are a later batch the owner picks from. `?classic=1` is left alone: the owner uses only the normal view (2026-12-23) |
 | Full screen in the installed iPhone app | #723 | Merged and live. **Confirmed full screen on the owner's iPhone** (2026-12-23). A page-level height rule for WebKit bug 301108 replaced #705's taller layers, which iOS 26 clips; keep it that way |
 | Phone speed test (S9-02) | `?measure` on the app | In place. Not yet run on a real iPhone or looked at by eye: S9-04 (Mac) and S9-05 (owner) |
-| Action button, sea menu and inventory (S9-15) | #725, `claude/waterline-action-menu` | Draft, waiting for the owner's look. Pictured at 390, 1440 and 1920 (CI WebKit stand-ins). Jobs becomes two taps, so it changes `REVIEW.md` and the Stage 1 acceptance test and needs the owner's CODEOWNERS approval. Leaves `Chart.tsx` and `chart.css` to #726 |
+| Action button, sea menu and inventory (S9-15) | #725 (`9d7a5d7d`), #729 (`7a89265a`); #730 (`feat/sea-chest-inventory`) held | Merged `#725` and `#729`: three separate small worn parchment tabs (`Logbook`, `Chart`, `Inventory`) above `Close` with transparent backdrop and zero subtitles (`6.7%` of phone screen, `1.7%` of 1440 desktop), and caption-free pinned-notes Inventory (`~/Code/career-os-native-tools/shots/inventory/729-inventory-iphone.png`). `#730` sea chest held draft. |
+| Broken Coast test sail (S9-03) | `?testsail` on #716, `feat/s9-03-test-sail` | Six labelled marker buoys in empty water (`BROKEN_COAST_SCALE = 4`, ordinary 37–73 s, longest `Last Watch` ↔ `Bell Marsh` 1:58 at `3.6 u/s`). Checked in macOS WebKit (iPhone 17 Pro, `390×844` DPR 2) and Desktop Chrome Metal (`1440×900`, `1920×1080`) with zero errors; real iPhone run is S9-05 |
 
 ## Queue, one at a time
 
@@ -99,7 +100,7 @@ All on 2026-12-23:
    the catch card. Reuse `apps/web/src/app/world/scraps.css`,
    `logbook.css` and `world/art/`.
 
-S9-02 is done.
+S9-02 and S9-03 (in PR) are done.
 
 ## GitHub cleanup (done 2026-12-23)
 
