@@ -708,8 +708,8 @@ function openHarbour() {
   const wx = WEATHER[live.ci],
     n = boatsIn();
   const count = COPY.boats + n,
-    /* The normal view states the report and leaves out what the weather stands for. */
-    notes = [...(classic ? wx.notes : wx.notes.slice(0, 1)), BOATS[n]];
+    /* The normal view states the report and leaves out what the weather and boats stand for. */
+    notes = classic ? [...wx.notes, BOATS[n]] : [wx.notes[0]];
   showSheet('notice', COPY.notice, win);
   page(
     [COPY.notice, wx.title, count].join(' · '),

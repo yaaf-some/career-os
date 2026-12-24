@@ -90,6 +90,12 @@ test('every station is reached by touch or click, leans in, and Back leans out',
     await expect(dialog).toBeHidden();
   };
   await onlyBack(/^Catch table/);
+  await press(stations.getByRole('button', { name: /^Window/ }));
+  await expect(dialog).not.toContainText(/pull request|checks/i);
+  await page.waitForTimeout(900); // the card finishes fading in
+  await shot('1b-window');
+  await press(dialog.getByRole('button', { name: 'Back' }));
+  await expect(dialog).toBeHidden();
 
   const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
   const lit = await theme();
