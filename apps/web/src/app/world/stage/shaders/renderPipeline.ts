@@ -89,11 +89,12 @@ export function createBayRenderPipeline(
   camera: Camera,
   backend: Backend,
   software = false,
+  cozy = false,
 ): BayRenderPipeline {
   renderer.shadowMap.enabled = !software;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.94;
+  renderer.toneMappingExposure = cozy ? 1.0 : 0.94;
 
   const uDread = uniform(0);
 
@@ -126,18 +127,26 @@ export function createBayRenderPipeline(
     const emissiveColor = scenePass.getTextureNode('emissive');
 
     // Half-resolution selective bloom (75% less fragment work than full-res bloom)
-    const bloomPass = features.glow ? bloom(emissiveColor, 0.72, 0.34, 0.08).setResolutionScale(0.5) : null;
+    const bloomPass = features.glow
+      ? cozy
+        ? bloom(emissiveColor, 0.56, 0.26, 0.14).setResolutionScale(0.5)
+        : bloom(emissiveColor, 0.72, 0.34, 0.08).setResolutionScale(0.5)
+      : null;
 
     // Peripheral dread vignette in linear HDR space (zero full-res RGB neighbor ink fetches)
     const baseUv = uv();
     const centered = baseUv.sub(0.5);
     const rad = length(centered);
-    const vigAmount = smoothstep(float(0.24), float(0.78), rad).mul(float(0.32).add(uDread.mul(0.34)));
+    const vigAmount = cozy
+      ? smoothstep(float(0.3), float(0.84), rad).mul(float(0.14).add(uDread.mul(0.38)))
+      : smoothstep(float(0.24), float(0.78), rad).mul(float(0.32).add(uDread.mul(0.34)));
     // Cool and deepen shadows before adding selective bloom so warm lamp cores stay vivid.
     const shade = float(1).sub(
       smoothstep(float(0.02), float(0.46), dot(sceneColor.rgb, vec3(0.21, 0.72, 0.07))),
     );
-    const graded = sceneColor.rgb.mul(vec3(1).sub(vec3(0.22, 0.09, 0.045).mul(shade)));
+    const graded = cozy
+      ? sceneColor.rgb
+      : sceneColor.rgb.mul(vec3(1).sub(vec3(0.22, 0.09, 0.045).mul(shade)));
     const lit = bloomPass ? graded.add(bloomPass.rgb) : graded;
     const preAa = vec4(
       clamp(lit.mul(float(1).sub(pow(vigAmount, float(1.15)))), vec3(0), vec3(4)),

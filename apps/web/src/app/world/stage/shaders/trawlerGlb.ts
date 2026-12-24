@@ -48,6 +48,89 @@ export type GlbTrawler = {
 };
 
 /**
+ * Remaps the trawler's muted studio vertex colors in-place (under `?style=cozy`) to match the
+ * concept-art palette: crimson-red hull, dark navy keel, warm cream cabin, mint-teal roof,
+ * bright vermilion funnel, and warm ochre gunwale — keeping big flat painted tone variation.
+ */
+function applyCozyTrawlerPalette(geo: BufferGeometry, matrixWorld: Matrix4): void {
+  const col = geo.getAttribute('color');
+  const pos = geo.getAttribute('position');
+  if (!col || !pos) return;
+  const toSrgb = (v: number) => Math.pow(Math.max(0, Math.min(1, v)), 1 / 2.2);
+  const toLin = (v: number) => Math.pow(Math.max(0, Math.min(1, v)), 2.2);
+  const hexLin = (h: number): [number, number, number] => [
+    toLin(((h >> 16) & 255) / 255),
+    toLin(((h >> 8) & 255) / 255),
+    toLin((h & 255) / 255),
+  ];
+
+  const redHull = hexLin(0xa3322a);
+  const darkKeel = hexLin(0x1f2834);
+  const creamCabin = hexLin(0xe8dcc0);
+  const mintRoof = hexLin(0x469e90);
+  const redFunnel = hexLin(0xcc4329);
+  const darkBand = hexLin(0x23252a);
+  const v = new Vector3();
+
+  for (let i = 0; i < col.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(matrixWorld);
+    const r = toSrgb(col.getX(i));
+    const g = toSrgb(col.getY(i));
+    const b = toSrgb(col.getZ(i));
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+    let target: [number, number, number] | null = null;
+    let refLum = 0.42;
+
+    // 1. Smokestack (vertical cylinder at x ~ 0.12, y ~ 0.5..0.98)
+    if (v.x > 0.02 && v.x < 0.22 && Math.abs(v.z) < 0.11 && v.y > 0.50 && v.y < 1.0 && lum > 0.14) {
+      target = v.y > 0.85 ? darkBand : redFunnel;
+      refLum = 0.34;
+    }
+    // 2. Wheelhouse & engine roof (seafoam-mint teal)
+    else if (
+      ((v.x > 0.16 && v.x < 0.76 && v.y > 0.60 && v.y < 0.76 && Math.abs(v.z) < 0.31) ||
+        (v.x > -0.08 && v.x < 0.26 && v.y > 0.46 && v.y < 0.515 && Math.abs(v.z) < 0.22)) &&
+      lum > 0.18
+    ) {
+      target = mintRoof;
+      refLum = 0.38;
+    }
+    // 3. Wheelhouse & engine casing walls (warm weathered cream; skip dark timber window frames)
+    else if (
+      ((v.x > 0.22 && v.x < 0.7 && v.y > 0.22 && v.y < 0.61 && Math.abs(v.z) < 0.24) ||
+        (v.x > -0.04 && v.x < 0.26 && v.y > 0.2 && v.y < 0.47 && Math.abs(v.z) < 0.19)) &&
+      lum > 0.18
+    ) {
+      target = creamCabin;
+      refLum = 0.32;
+    }
+    // 4. Lower hull below waterline (dark navy charcoal)
+    else if (v.y < 0.135 && Math.abs(v.z) > 0.08 && lum > 0.08) {
+      target = darkKeel;
+      refLum = 0.24;
+    }
+    // 5. Hull topsides (slate blue-grey outer sides -> weathered crimson red; preserve ochre cap & tyres)
+    else if (
+      v.y >= 0.135 &&
+      v.y < 0.56 &&
+      (Math.abs(v.z) > 0.24 || v.x > 0.65 || v.x < -0.58) &&
+      b >= r - 0.015 &&
+      lum > 0.13
+    ) {
+      target = redHull;
+      refLum = 0.26;
+    }
+
+    if (target) {
+      const shade = Math.max(0.74, Math.min(1.16, lum / refLum));
+      col.setXYZ(i, target[0] * shade, target[1] * shade, target[2] * shade);
+    }
+  }
+  col.needsUpdate = true;
+}
+
+/**
  * Loads the GLB and swaps it into an existing procedural rig in place: the procedural parts are
  * hidden, the lantern pivot, rod tip and pennant move to the GLB's points, and the chimney gets a
  * smoke plume. Rejects (leaving the procedural boat untouched) if the file can't be loaded.
@@ -58,6 +141,7 @@ export async function swapInGlbTrawler(
   scene: Object3D,
   u: Uniforms,
   keep: readonly Object3D[] = [],
+  cozy = false,
 ): Promise<GlbTrawler> {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
     import('three/addons/loaders/GLTFLoader.js'),
@@ -72,7 +156,8 @@ export async function swapInGlbTrawler(
 
   const paint = createStylizedMaterial({
     marshMoss: false,
-    boards: true,
+    boards: !cozy,
+    cozy,
     baseColor: attribute('color', 'vec3'),
     roughness: 0.9,
     metalness: 0,
@@ -82,7 +167,7 @@ export async function swapInGlbTrawler(
     uSunDir: u.uSunDir,
     uSkyHor: u.uSkyHor,
     uDay: u.uDay,
-    rimStrength: 0.2,
+    rimStrength: cozy ? 0.3 : 0.2,
   });
   mats.push(paint);
 
@@ -95,9 +180,9 @@ export async function swapInGlbTrawler(
   const glowMat = (gain: number) => {
     const m = new MeshBasicNodeMaterial();
     const glow = u.uLampColor.rgb
-      .mul(vec3(1.0, 0.66, 0.36))
+      .mul(cozy ? vec3(1.0, 0.76, 0.36) : vec3(1.0, 0.66, 0.36))
       .mul(u.uLampPower)
-      .mul(gain * 1.18)
+      .mul(gain * (cozy ? 1.55 : 1.18))
       .mul(dayLampFade);
     m.colorNode = mix(attribute('color', 'vec3').mul(0.5), glow, dayLampFade);
     m.mrtNode = mrt({ emissive: glow });
@@ -107,15 +192,19 @@ export async function swapInGlbTrawler(
   const windowGlow = glowMat(1);
   const lampGlow = glowMat(1.35);
 
+  root.updateMatrixWorld(true);
   root.traverse((o) => {
     if (!(o instanceof Mesh)) return;
     // Flat facets from the face colours: un-index and take face normals (no normals shipped).
     const flat = (o.geometry as BufferGeometry).toNonIndexed();
     flat.computeVertexNormals();
+    const glow = (Array.isArray(o.material) ? o.material[0] : o.material)?.name === 'glow';
+    if (cozy && !glow && o.name !== 'lantern' && !o.name.startsWith('lantern')) {
+      applyCozyTrawlerPalette(flat, o.matrixWorld);
+    }
     (o.geometry as BufferGeometry).dispose();
     o.geometry = flat;
     geos.push(flat);
-    const glow = (Array.isArray(o.material) ? o.material[0] : o.material)?.name === 'glow';
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose();
     o.material = glow ? (o.name.startsWith('lantern') ? lampGlow : windowGlow) : paint;
     o.castShadow = !glow;

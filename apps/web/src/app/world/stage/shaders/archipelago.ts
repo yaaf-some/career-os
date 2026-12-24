@@ -626,6 +626,7 @@ export function createArchipelago(
   repliedCount = 0,
   /** Called once the painted models are in, so a frozen frame can draw again with them. */
   onLandmarksReady?: () => void,
+  cozy = false,
 ): ArchipelagoRig {
   const collision = new KitCollision();
   const geos: BufferGeometry[] = [];
@@ -659,33 +660,43 @@ export function createArchipelago(
   const radius = length(positionWorld.xz);
   const rockUv = positionWorld.xz.mul(0.126).add(vec2(wy.mul(0.013), wy.mul(-0.026)));
   const grain = texture(brushTex, rockUv).x.sub(0.5);
-  const stone = attribute('aAo', 'float').mul(0.86).add(grain.mul(1.4));
-  const basalt = mix(vec3(0.01, 0.018, 0.032), vec3(0.14, 0.165, 0.19), smoothstep(0.2, 0.88, stone));
+  const stone = cozy
+    ? attribute('aAo', 'float').mul(0.88).add(grain.mul(0.28))
+    : attribute('aAo', 'float').mul(0.86).add(grain.mul(1.4));
+  const basalt = cozy
+    ? mix(vec3(0.045, 0.072, 0.12), vec3(0.22, 0.27, 0.33), smoothstep(0.2, 0.86, stone))
+    : mix(vec3(0.01, 0.018, 0.032), vec3(0.14, 0.165, 0.19), smoothstep(0.2, 0.88, stone));
   const east = BAY_ISLANDS.find((island) => island.id === 'stack-e');
-  const coral = mix(vec3(0.14, 0.038, 0.024), vec3(0.48, 0.22, 0.12), smoothstep(0.2, 0.88, stone));
+  const coral = cozy
+    ? mix(vec3(0.28, 0.12, 0.10), vec3(0.72, 0.36, 0.24), smoothstep(0.2, 0.88, stone))
+    : mix(vec3(0.14, 0.038, 0.024), vec3(0.48, 0.22, 0.12), smoothstep(0.2, 0.88, stone));
   const coralZone = east
     ? smoothstep(east.radius * 2, east.radius, length(positionWorld.xz.sub(vec2(east.x, east.z))))
     : float(0);
   const bedrock = mix(basalt, coral, coralZone);
   // The wall behind the marsh is green-grey wet stone with turf on every shelf, not bare slate.
   const marshWall = float(1).sub(smoothstep(24, 44, length(positionWorld.xz.sub(vec2(-50, -10)))));
-  const greenStone = mix(vec3(0.038, 0.062, 0.044), vec3(0.25, 0.32, 0.22), smoothstep(0.2, 0.88, stone));
+  const greenStone = cozy
+    ? mix(vec3(0.10, 0.17, 0.15), vec3(0.34, 0.45, 0.36), smoothstep(0.2, 0.86, stone))
+    : mix(vec3(0.038, 0.062, 0.044), vec3(0.25, 0.32, 0.22), smoothstep(0.2, 0.88, stone));
   const seep = texture(brushTex, vec2(x.sub(z).mul(0.07), wy.mul(0.012))).x;
   const stain = smoothstep(0.48, 0.62, seep.add(grain.mul(0.3)));
-  const wallStone = mix(bedrock, mix(greenStone, vec3(0.07, 0.12, 0.028), stain.mul(0.7)), marshWall);
+  const wallStone = mix(bedrock, mix(greenStone, vec3(0.09, 0.18, 0.06), stain.mul(0.45)), marshWall);
   const turf = attribute('aMoss', 'float')
-    .add(slopeUp.mul(0.65))
-    .add(grain.mul(2.5))
+    .add(slopeUp.mul(cozy ? 0.82 : 0.65))
+    .add(grain.mul(cozy ? 0.48 : 2.5))
     .add(marshWall.mul(0.12));
   // Sun-baked coral carries only thin scrub, so the headland keeps its colour.
-  const moss = smoothstep(0.43, 0.74, turf)
+  const moss = smoothstep(cozy ? 0.36 : 0.43, cozy ? 0.56 : 0.74, turf)
     .mul(smoothstep(0.7, 1.8, wy))
     .mul(float(1).sub(coralZone.mul(0.7)));
-  const lichen = mix(vec3(0.036, 0.068, 0.024), vec3(0.145, 0.185, 0.072), slopeUp.add(grain));
+  const lichen = cozy
+    ? mix(vec3(0.075, 0.16, 0.05), vec3(0.24, 0.36, 0.10), smoothstep(0.2, 0.85, slopeUp.add(grain.mul(0.35))))
+    : mix(vec3(0.036, 0.068, 0.024), vec3(0.145, 0.185, 0.072), slopeUp.add(grain));
   // The high-tide moss follows the fractures and stays put between swells.
   const fringe = smoothstep(0.18, 0.45, wy)
-    .mul(float(1).sub(smoothstep(0.9, 2.1, wy.add(grain.mul(3)))))
-    .mul(smoothstep(-0.07, 0.06, grain));
+    .mul(float(1).sub(smoothstep(0.9, 2.1, wy.add(grain.mul(cozy ? 0.8 : 3)))))
+    .mul(cozy ? float(1) : smoothstep(-0.07, 0.06, grain));
   // Bell Marsh moss hangs in long olive strands: noise squeezed sideways and stretched down the face.
   // The cliffs behind the marsh wear it too, so this reach is wider than the water's zone.
   const strand = texture(brushTex, vec2(x.add(z).mul(0.19), wy.mul(0.018))).x;
@@ -693,11 +704,19 @@ export function createArchipelago(
     smoothstep(22, 40, length(positionWorld.xz.sub(vec2(MARSH_ZONE.x, MARSH_ZONE.z)))),
   );
   const hanging = smoothstep(0.4, 0.56, strand.add(grain.mul(0.4)))
-    .mul(float(1).sub(smoothstep(4, 13, wy.add(grain.mul(9)))))
+    .mul(float(1).sub(smoothstep(4, 13, wy.add(grain.mul(cozy ? 3 : 9)))))
     .mul(nearMarsh);
-  const tide = mix(mix(wallStone, lichen, moss), vec3(0.17, 0.24, 0.03), fringe.mul(0.9));
-  const mossed = mix(tide, vec3(0.12, 0.18, 0.024), hanging.mul(0.9));
-  const rock = mix(weatheredStone(mossed), vec3(0.016, 0.043, 0.065), wetBand);
+  const tide = mix(mix(wallStone, lichen, moss), cozy ? vec3(0.20, 0.36, 0.09) : vec3(0.17, 0.24, 0.03), fringe.mul(0.82));
+  const mossed = mix(tide, cozy ? vec3(0.16, 0.30, 0.07) : vec3(0.12, 0.18, 0.024), hanging.mul(0.85));
+  // Cozy pass: big-shape horizontal strata + broad vertical basalt banding (no micro-cracks/grain)
+  const strataBand = smoothstep(0.28, 0.44, sin(wy.mul(0.55).add(x.mul(0.05))));
+  const broadVert = smoothstep(0.32, 0.68, sin(x.mul(0.34).sub(z.mul(0.28)).add(grain.mul(1.1))));
+  const cozyTone = mossed
+    .mul(mix(vec3(0.82, 0.86, 0.94), vec3(1.16, 1.08, 0.96), broadVert))
+    .mul(mix(vec3(1.0, 1.0, 1.0), vec3(1.14, 1.04, 0.90), strataBand.mul(float(1).sub(moss)).mul(0.45)));
+  const rock = cozy
+    ? mix(cozyTone, vec3(0.032, 0.085, 0.14), wetBand.mul(0.8))
+    : mix(weatheredStone(mossed), vec3(0.016, 0.043, 0.065), wetBand);
 
   // Wind carries fine spray east. Both plumes and their broken ribbons live
   // in the opaque rock pass, bounded to the near side of the north ridge.
@@ -730,8 +749,10 @@ export function createArchipelago(
     .mul(0.62)
     .add(smoothstep(2.4, 0, abs(bank.sub(7.2))).mul(0.2))
     .add(smoothstep(56, 86, radius).mul(0.78));
-  const mist = clamp(veil.mul(smoothstep(4, 34, range)), 0, 0.92);
-  const cliffColorNode = mix(falls, uSkyHor.rgb.mul(vec3(0.44, 0.52, 0.58)), mist);
+  const mist = clamp(veil.mul(smoothstep(4, 34, range)), 0, cozy ? 0.62 : 0.92);
+  const cliffColorNode = cozy
+    ? mix(falls, uSkyHor.rgb.mul(vec3(0.76, 0.84, 0.94)), mist)
+    : mix(falls, uSkyHor.rgb.mul(vec3(0.44, 0.52, 0.58)), mist);
   const cliffRoughnessNode = mix(float(0.88), float(0.2), wetBand);
 
   const cliffMat = trackMat(
@@ -796,7 +817,7 @@ export function createArchipelago(
   const pineGeo = trackGeo(buildPineGeometry());
   const pineMat = trackMat(
     createStylizedMaterial({
-      baseColor: 0x102220,
+      baseColor: cozy ? 0x1b4c3c : 0x102220,
       roughness: 0.9,
       brushTex,
       brushScale: 0.75,
@@ -804,7 +825,7 @@ export function createArchipelago(
       uSunDir,
       uSkyHor,
       uDay,
-      rimStrength: 0.18,
+      rimStrength: cozy ? 0.22 : 0.18,
       useVertexAo: true,
     }),
   );
@@ -879,7 +900,7 @@ export function createArchipelago(
     rimStrength: 0.22,
   };
   const dockMat = trackMat(
-    createStylizedMaterial({ baseColor: 0x443528, roughness: 0.9, boards: true, ...stylizedOpts }),
+    createStylizedMaterial({ baseColor: cozy ? 0x6b4f39 : 0x443528, roughness: 0.9, boards: true, ...stylizedOpts }),
   );
   const waterfrontMat = trackMat(
     createStylizedMaterial({
@@ -910,10 +931,10 @@ export function createArchipelago(
     // emission down, which tames the one huge lit fan that bloomed to a white disc.
     const level = clamp(attribute('aPaint', 'vec3').y.div(0.655), float(0), float(1));
     const warmGlow = uLampColor.rgb
-      .mul(vec3(1.0, 0.64, 0.34))
+      .mul(cozy ? vec3(1.0, 0.74, 0.34) : vec3(1.0, 0.64, 0.34))
       .mul(uStrength)
       .mul(level)
-      .mul(dayFade.mul(1.38));
+      .mul(dayFade.mul(cozy ? 1.85 : 1.38));
     m.colorNode = mix(glassDay, warmGlow, dayFade);
     m.mrtNode = mrt({ emissive: warmGlow });
     return m;
@@ -1363,8 +1384,13 @@ export function createArchipelago(
         boards: true,
       });
       const night = float(1).sub(smoothstep(float(0.35), float(0.9), uDay).mul(0.85));
-      const warm = vec3(1.0, 0.56, 0.24).mul(attribute('aSpill', 'float')).mul(night).mul(0.38);
-      mat.emissiveNode = (mat.colorNode as Node<'vec3'>).mul(warm.mul(5).add(vec3(0.1, 0.13, 0.17)));
+      const warm = vec3(1.0, cozy ? 0.64 : 0.56, cozy ? 0.26 : 0.24)
+        .mul(attribute('aSpill', 'float'))
+        .mul(night)
+        .mul(cozy ? 0.44 : 0.38);
+      mat.emissiveNode = (mat.colorNode as Node<'vec3'>).mul(
+        warm.mul(cozy ? 4.4 : 5).add(cozy ? vec3(0.025, 0.045, 0.075) : vec3(0.1, 0.13, 0.17)),
+      );
       mat.maskNode = visible;
       mat.maskShadowNode = clearOfEye;
       late.mats.push(mat);

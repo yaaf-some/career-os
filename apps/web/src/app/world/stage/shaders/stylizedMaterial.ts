@@ -42,7 +42,7 @@ import {
  */
 
 /** Generates a seamless `256×256` painterly brushstroke + canvas-tooth `Texture` at boot. */
-export function createBrushstrokeTexture(): Texture {
+export function createBrushstrokeTexture(cozy = false): Texture {
   const size = 256;
   if (typeof document !== 'undefined') {
     const canvas = document.createElement('canvas');
@@ -60,34 +60,57 @@ export function createBrushstrokeTexture(): Texture {
         return seed / 4294967296;
       };
 
-      // Broad tilted painterly lasso-style strokes wrapped seamlessly across 3x3 periodic offsets
-      for (let i = 0; i < 220; i++) {
-        const cx = nextRand() * size;
-        const cy = nextRand() * size;
-        const len = 18 + nextRand() * 34;
-        const wid = 3.5 + nextRand() * 7.5;
-        const angle = -0.35 + (nextRand() - 0.5) * 0.55;
-        const val = Math.round(92 + nextRand() * 72);
-        const alpha = 0.14 + nextRand() * 0.18;
-        ctx.fillStyle = `rgba(${val},${val},${val},${alpha.toFixed(3)})`;
-        for (const ox of [-size, 0, size]) {
-          for (const oy of [-size, 0, size]) {
-            ctx.save();
-            ctx.translate(cx + ox, cy + oy);
-            ctx.rotate(angle);
-            ctx.fillRect(-len * 0.5, -wid * 0.5, len, wid);
-            ctx.restore();
+      if (cozy) {
+        // Cozy look-test: broad painted wear shapes only, zero fine grain dots.
+        for (let i = 0; i < 42; i++) {
+          const cx = nextRand() * size;
+          const cy = nextRand() * size;
+          const len = 56 + nextRand() * 72;
+          const wid = 24 + nextRand() * 34;
+          const angle = -0.22 + (nextRand() - 0.5) * 0.44;
+          const val = Math.round(108 + nextRand() * 44);
+          const alpha = 0.14 + nextRand() * 0.12;
+          ctx.fillStyle = `rgba(${val},${val},${val},${alpha.toFixed(3)})`;
+          for (const ox of [-size, 0, size]) {
+            for (const oy of [-size, 0, size]) {
+              ctx.save();
+              ctx.translate(cx + ox, cy + oy);
+              ctx.rotate(angle);
+              ctx.fillRect(-len * 0.5, -wid * 0.5, len, wid);
+              ctx.restore();
+            }
           }
         }
-      }
+      } else {
+        // Broad tilted painterly lasso-style strokes wrapped seamlessly across 3x3 periodic offsets
+        for (let i = 0; i < 220; i++) {
+          const cx = nextRand() * size;
+          const cy = nextRand() * size;
+          const len = 18 + nextRand() * 34;
+          const wid = 3.5 + nextRand() * 7.5;
+          const angle = -0.35 + (nextRand() - 0.5) * 0.55;
+          const val = Math.round(92 + nextRand() * 72);
+          const alpha = 0.14 + nextRand() * 0.18;
+          ctx.fillStyle = `rgba(${val},${val},${val},${alpha.toFixed(3)})`;
+          for (const ox of [-size, 0, size]) {
+            for (const oy of [-size, 0, size]) {
+              ctx.save();
+              ctx.translate(cx + ox, cy + oy);
+              ctx.rotate(angle);
+              ctx.fillRect(-len * 0.5, -wid * 0.5, len, wid);
+              ctx.restore();
+            }
+          }
+        }
 
-      // Fine cross-grain canvas tooth
-      for (let i = 0; i < 900; i++) {
-        const x = nextRand() * size;
-        const y = nextRand() * size;
-        const v = nextRand() > 0.5 ? 168 : 88;
-        ctx.fillStyle = `rgba(${v},${v},${v},0.08)`;
-        ctx.fillRect(x, y, 2, 2);
+        // Fine cross-grain canvas tooth
+        for (let i = 0; i < 900; i++) {
+          const x = nextRand() * size;
+          const y = nextRand() * size;
+          const v = nextRand() > 0.5 ? 168 : 88;
+          ctx.fillStyle = `rgba(${v},${v},${v},0.08)`;
+          ctx.fillRect(x, y, 2, 2);
+        }
       }
 
       const tex = new CanvasTexture(canvas);
@@ -121,6 +144,7 @@ export function createBrushstrokeTexture(): Texture {
   return tex;
 }
 
+import { isCozyStyle } from '../engine/styleMode';
 import { marshMask } from './marshZone';
 import { getWearTexture } from './wearTexture';
 import { weatheredBoards } from './wornSurfaces';
@@ -147,6 +171,8 @@ export type StylizedMaterialOptions = {
   stone?: Node<'float'>;
   /** False for things that travel (the boats): they don't grow moss on entering Bell Marsh. */
   marshMoss?: boolean;
+  /** Override for `?style=cozy` look-test mode. */
+  cozy?: boolean;
 };
 
 /**
@@ -154,13 +180,14 @@ export type StylizedMaterialOptions = {
  * warm-key / cool-shadow value splitting, Fresnel rim tint, and optional baked `aAo` crevices.
  */
 export function createStylizedMaterial(opts: StylizedMaterialOptions): MeshStandardNodeMaterial {
+  const cozy = opts.cozy ?? isCozyStyle();
   const mat = new MeshStandardNodeMaterial({
-    roughness: opts.roughness ?? 0.9,
-    metalness: opts.metalness ?? 0.04,
+    roughness: cozy ? Math.max(0.84, opts.roughness ?? 0.9) : (opts.roughness ?? 0.9),
+    metalness: cozy ? 0.0 : (opts.metalness ?? 0.04),
     side: opts.side ?? FrontSide,
   });
 
-  if (opts.roughnessNode) {
+  if (opts.roughnessNode && !cozy) {
     mat.roughnessNode = opts.roughnessNode;
   }
 
@@ -168,6 +195,54 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions): MeshStand
     typeof opts.baseColor === 'number' || opts.baseColor instanceof Color
       ? uniform(opts.baseColor instanceof Color ? opts.baseColor.clone() : new Color(opts.baseColor))
       : opts.baseColor;
+
+  if (cozy) {
+    // Cozy Dredge-style pass: big painted wear shapes (no fine grain, no play-dough flatness),
+    // crisp 3-tone warm-key / cool-shadow steps, rich weathered saturation, clean silhouette rim.
+    const cozyScale = uniform((opts.brushScale ?? 0.38) * 0.52);
+    const cozyBrushUV = positionWorld.xz
+      .add(vec2(positionWorld.y.mul(0.62), positionWorld.y.mul(-0.48)))
+      .mul(cozyScale);
+    const blotchA = texture(opts.brushTex, cozyBrushUV).x.sub(0.5);
+    const blotchB = texture(opts.brushTex, cozyBrushUV.mul(0.41).add(vec2(3.7, 1.9))).x.sub(0.5);
+    const paintedShift = float(1).add(blotchA.mul(0.24)).add(blotchB.mul(0.2));
+
+    // Moderate saturation lift keeps painted areas lively without turning plastic/pastel
+    const lum0 = dot(baseNode, vec3(0.299, 0.587, 0.114));
+    const vivid = clamp(mix(vec3(lum0, lum0, lum0), baseNode, float(1.22)), vec3(0), vec3(1.25));
+
+    // 3 clear tonal steps per surface (cool shadow / clean mid / warm lit key)
+    const nW = normalize(normalWorld);
+    const ndotl = dot(nW, normalize(opts.uSunDir));
+    const midBand = smoothstep(float(-0.16), float(0.05), ndotl);
+    const litBand = smoothstep(float(0.3), float(0.46), ndotl);
+    const shadowTone = mix(vec3(0.28, 0.38, 0.58), vec3(0.56, 0.68, 0.88), opts.uDay);
+    const keyTone = mix(vec3(0.76, 0.86, 1.04), vec3(1.18, 1.1, 0.94), opts.uDay);
+    const celTint = mix(shadowTone, mix(vec3(1.0, 1.0, 1.0), keyTone, litBand), midBand);
+
+    let shaded = vivid.mul(paintedShift).mul(celTint);
+
+    // Big-shape tide / grounded base wear band + subtle broad weathered darkening
+    if (opts.worn !== false) {
+      const tideEdge = positionWorld.y.add(blotchA.mul(0.35)).add(blotchB.mul(0.25));
+      const wetBase = float(1).sub(smoothstep(float(0.05), float(0.62), tideEdge));
+      shaded = mix(shaded, shaded.mul(vec3(0.46, 0.54, 0.62)), wetBase.mul(0.68));
+    }
+
+    if (opts.useVertexAo) {
+      const ao = clamp(attribute('aAo', 'float'), float(0.28), float(1.0));
+      const coolCrevice = shaded.mul(vec3(0.32, 0.42, 0.58));
+      shaded = mix(coolCrevice, shaded, ao);
+    }
+
+    // Restrained sky-colored Fresnel rim keeps silhouettes sharp against moody cliffs & night water
+    const viewDir = normalize(cameraPosition.sub(positionWorld));
+    const fresnel = pow(float(1).sub(clamp(abs(dot(nW, viewDir)), float(0), float(1))), float(3.1));
+    const rimAmt = opts.rimStrength ?? 0.22;
+    const rimTint = opts.uSkyHor.mul(fresnel.mul(rimAmt).mul(mix(float(0.42), float(0.32), opts.uDay)));
+    mat.colorNode = clamp(shaded.add(rimTint), vec3(0), vec3(1.9));
+    return mat;
+  }
 
   // World-space triplanar-like brushstroke sampling to break up flat surfaces
   const uBrushScale = uniform(opts.brushScale ?? 0.38);

@@ -97,6 +97,8 @@ export type OceanUniforms = {
   onBindWakeNode?: (node: { value: Texture }) => void;
   /** Open empty water without cove SDF clamping, breakers, marsh, or shore foam (`?testsail`). */
   openSea?: boolean;
+  /** `?style=cozy` stylized Dredge water pass. */
+  cozy?: boolean;
 };
 
 export type OceanRig = {
@@ -127,6 +129,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   material.side = FrontSide;
 
   const openSea = u.openSea === true;
+  const cozy = u.cozy === true;
   // World XZ coordinates for each grid vertex (snapped to vertex spacing to kill swimming).
   const worldXZ = vec2(positionLocal.x.add(uOceanOrigin.x), positionLocal.z.add(uOceanOrigin.y));
   const vertSdfUv = clamp(worldXZ.add(SDF_LUT_HALF_EXTENT).mul(invSdfSpan), 0, 1);
@@ -134,7 +137,8 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const vertShelter = openSea
     ? float(1)
     : float(0.12).add(smoothstep(float(0), float(8.5), vertDist).mul(0.88));
-  const waveScale = float(1).add(u.uSwell.mul(1.45)).mul(vertShelter);
+  const cozyWaveBoost = cozy ? mix(float(1.55), float(1.0), u.uDay) : float(1);
+  const waveScale = float(1).add(u.uSwell.mul(1.45)).mul(vertShelter).mul(cozyWaveBoost);
 
   let dispX: FloatNode = float(0);
   let dispZ: FloatNode = float(0);
@@ -510,7 +514,120 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     .add(vec3(0.012, 0.068, 0.072).mul(wallLight))
     .add(lampLight.mul(1.25));
   const open = mix(lamplit, foamColor, foamAmt);
-  material.colorNode = mix(open.mul(float(1).sub(shade.mul(0.45))), lipTint, wetLip.mul(0.7));
+  if (cozy) {
+    // Cozy Dredge-style water (Round 3):
+    // - Use shore distance (`fragSdf`) for shallow-to-deep ramp so turquoise faceted shallows hug
+    //   the piers & rocks while the foreground opens into rich cobalt-cerulean (day) or deep
+    //   dangerous Prussian indigo (night).
+    // - Replace giant smooth crest blobs & oval pills with layered crisp stylized swell ribbons.
+    const shoreBlend = smoothstep(float(1.8), float(9.5), fragSdf);
+    const farBlend = smoothstep(float(7.5), float(19.0), fragSdf);
+    const midDeep = mix(u.uWaterShallow, u.uWaterDeep, shoreBlend);
+    const deepCol = mix(midDeep, u.uWaterAbyss, farBlend);
+
+    // Unwarped rotated faceted rock plates strictly in shallow shelf (< 5.6u from shore/piers)
+    const pRot = vec2(
+      fragXZ.x.mul(0.86).sub(fragXZ.y.mul(0.5)),
+      fragXZ.x.mul(0.5).add(fragXZ.y.mul(0.86)),
+    ).mul(0.76);
+    const pId = floor(pRot);
+    const pHalf = step(float(1), fract(pRot.x).add(fract(pRot.y)));
+    const pRand = fract(
+      sin(pId.x.mul(127.1).add(pId.y.mul(311.7)).add(pHalf.mul(74.7))).mul(43758.5453),
+    );
+    const pStep = smoothstep(float(0.25), float(0.32), pRand)
+      .mul(0.5)
+      .add(smoothstep(float(0.65), float(0.72), pRand).mul(0.5));
+    const shoreShallow = smoothstep(float(5.6), float(0.6), fragSdf).mul(float(1).sub(marsh));
+    const plateDay = mix(vec3(0.032, 0.27, 0.34), vec3(0.095, 0.52, 0.46), pStep);
+    const plateNight = mix(vec3(0.008, 0.042, 0.068), vec3(0.022, 0.125, 0.145), pStep);
+    const plateCol = mix(plateNight, plateDay, u.uDay);
+    const withShallow = mix(deepCol, plateCol, shoreShallow.mul(mix(float(0.58), float(0.84), u.uDay)));
+
+    // Layered directional painted swells (boat-scaled, clearly readable across foreground!)
+    const swellA = sin(fragXZ.y.mul(1.65).add(nA.x.mul(3.4)).sub(u.uTime.mul(1.1)));
+    const swellB = sin(fragXZ.y.mul(2.85).sub(fragXZ.x.mul(0.32)).add(nB.y.mul(2.8)).sub(u.uTime.mul(0.82)));
+    const swellCombined = swellA.mul(0.6).add(swellB.mul(0.4));
+    const troughBand = smoothstep(float(-0.46), float(-0.16), swellCombined);
+    const troughTint = mix(vec3(0.48, 0.6, 0.8), vec3(0.7, 0.82, 0.96), u.uDay);
+    const waterSwell = mix(withShallow.mul(troughTint), withShallow, troughBand);
+
+    // Organic thin stretched horizontal wave-crest streaks (noise-driven, NO single white puddle!)
+    const stretchA = texture(
+      seaNoise,
+      vec2(fragXZ.x.mul(0.055).add(u.uTime.mul(0.004)), fragXZ.y.mul(0.32).sub(u.uTime.mul(0.012))),
+    );
+    const stretchB = texture(
+      seaNoise,
+      vec2(fragXZ.x.mul(0.11).sub(u.uTime.mul(0.005)), fragXZ.y.mul(0.58).sub(u.uTime.mul(0.018))),
+    );
+    const streakBand = smoothstep(float(0.62), float(0.72), stretchA.r.mul(0.55).add(stretchB.g.mul(0.45))).mul(
+      smoothstep(float(-0.15), float(0.35), swellCombined),
+    );
+    const thinGlint = smoothstep(float(0.72), float(0.84), stretchB.r.mul(0.65).add(stretchA.g.mul(0.35))).mul(
+      smoothstep(float(0.05), float(0.48), swellCombined),
+    );
+    const ridgeCol = mix(vec3(0.05, 0.145, 0.24), vec3(0.11, 0.42, 0.62), u.uDay);
+    const glintCol = mix(vec3(0.16, 0.34, 0.48), vec3(0.58, 0.84, 0.96), u.uDay);
+    const waterTextured = mix(
+      mix(waterSwell, ridgeCol, streakBand.mul(mix(float(0.48), float(0.46), u.uDay))),
+      glintCol,
+      thinGlint.mul(mix(float(0.24), float(0.34), u.uDay)),
+    );
+
+    // Subtle sky Fresnel + crisp directional sun/moon glints
+    const crispSkyRefl = mix(u.uSkyHor, u.uSkyTop, float(0.32));
+    const cozyFresnel = pow(float(1).sub(ndotv), float(4.2)).mul(mix(float(0.14), float(0.18), u.uDay));
+    const specTick = smoothstep(float(0.26), float(0.32), specCore.add(specSheen.mul(0.55))).mul(
+      mix(float(0.3), float(0.72), u.uDay),
+    );
+
+    // Ripple-broken warm bow-lantern reflection underneath the boat (not a smooth circle)
+    const boatBar = smoothstep(float(-0.22), float(0.28), sin(fragXZ.y.mul(8.2).sub(u.uTime.mul(2.5)).add(nB.x.mul(3.2))));
+    const boatGlow = exp(dot(lVec, lVec).mul(-0.92))
+      .mul(u.uLampPower)
+      .mul(boatBar.mul(0.72).add(0.28))
+      .mul(float(1).sub(u.uDay.mul(0.92)));
+    const baseCozy = mix(waterTextured, crispSkyRefl, cozyFresnel)
+      .add(u.uSunColor.mul(specTick))
+      .add(u.uLampColor.mul(vec3(1.0, 0.68, 0.26)).mul(boatGlow.mul(0.95)))
+      .add(sonarColor);
+
+    // Crisp horizontal broken amber-gold lamp reflections slicing across dark night water
+    const barWave = sin(fragXZ.y.mul(7.4).sub(u.uTime.mul(2.2)).add(nB.x.mul(3.8)));
+    const barBreak = smoothstep(float(-0.2), float(0.2), barWave);
+    const rawLamp = u.lamps.sample(fragXZ, normalize(viewDir.xz), lampRipple.mul(0.45));
+    const lampQuant = smoothstep(float(0.1), float(0.28), rawLamp)
+      .mul(0.55)
+      .add(smoothstep(float(0.34), float(0.56), rawLamp).mul(0.45));
+    const crispLamp = u.uLampColor.rgb
+      .mul(vec3(1.0, 0.68, 0.24))
+      .mul(lampQuant.mul(barBreak.mul(0.84).add(0.16)))
+      .mul(2.35);
+
+    // Broken stylized shore foam hugging pilings/rocks + crisp boat wake
+    const foamBreak = smoothstep(float(0.36), float(0.66), nB.x.mul(0.55).add(rippleNoise.g.mul(0.6)));
+    const cleanShore = smoothstep(
+      float(0.36),
+      float(0.5),
+      shoreMask
+        .mul(float(0.6).add(foamBreak.mul(0.6)))
+        .mul(float(0.72).add(sin(fragSdf.mul(5.2).sub(u.uTime.mul(1.8))).mul(0.28))),
+    );
+    const cleanWake = smoothstep(float(0.18), float(0.32), wakeRaw);
+    const cleanFoam = clamp(
+      max(cleanShore.mul(0.76), cleanWake.mul(0.88)).add(stormCrest.mul(0.72)).add(hullRing.mul(0.5)),
+      float(0),
+      float(0.92),
+    );
+    const cozyFoamCol = mix(vec3(0.34, 0.5, 0.64), vec3(0.88, 0.96, 1.0), u.uDay);
+    const cozyOpen = mix(baseCozy.add(crispLamp), cozyFoamCol, cleanFoam);
+    const cozyLip = mix(vec3(0.48, 0.66, 0.78), vec3(0.9, 0.96, 1.0), u.uDay);
+    const cozyWetLip = smoothstep(float(0.11), float(0.035), hullDist).mul(float(0.68));
+    material.colorNode = mix(cozyOpen.mul(float(1).sub(shade.mul(0.36))), cozyLip, cozyWetLip);
+  } else {
+    material.colorNode = mix(open.mul(float(1).sub(shade.mul(0.45))), lipTint, wetLip.mul(0.7));
+  }
   // Dense murky shallows darkening smoothly into opaque ink navy abyss
   const depthOpacity = mix(float(0.88), float(0.99), shallowToDeep);
   material.opacityNode = clamp(
