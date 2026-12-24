@@ -48,6 +48,108 @@ export type GlbTrawler = {
 };
 
 /**
+ * Remaps the trawler's muted studio vertex colors in-place (under `?style=cozy`) to match the
+ * concept-art palette: crimson-red hull, dark navy keel, warm cream cabin, mint-teal roof,
+ * bright vermilion funnel, and warm ochre gunwale — keeping big flat painted tone variation.
+ */
+function applyCozyTrawlerPalette(geo: BufferGeometry, matrixWorld: Matrix4): void {
+  const col = geo.getAttribute('color');
+  const pos = geo.getAttribute('position');
+  if (!col || !pos) return;
+  const toSrgb = (v: number) => Math.max(0, Math.min(1, v)) ** (1 / 2.2);
+  const toLin = (v: number) => Math.max(0, Math.min(1, v)) ** 2.2;
+  const hexLin = (h: number): [number, number, number] => [
+    toLin(((h >> 16) & 255) / 255),
+    toLin(((h >> 8) & 255) / 255),
+    toLin((h & 255) / 255),
+  ];
+
+  const redHull = hexLin(0xa3322a);
+  const darkKeel = hexLin(0x1f2834);
+  const creamCabin = hexLin(0xe8dcc0);
+  const mintRoof = hexLin(0x469e90);
+  const redFunnel = hexLin(0xcc4329);
+  const darkBand = hexLin(0x23252a);
+  const rustPatch = hexLin(0x5c2c16);
+  const va = new Vector3();
+  const vb = new Vector3();
+  const vc = new Vector3();
+
+  // Per-triangle palette remap keeps flat-faceted rust & paint patches clean (zero diagonal smears).
+  for (let i = 0; i + 2 < col.count; i += 3) {
+    va.fromBufferAttribute(pos, i).applyMatrix4(matrixWorld);
+    vb.fromBufferAttribute(pos, i + 1).applyMatrix4(matrixWorld);
+    vc.fromBufferAttribute(pos, i + 2).applyMatrix4(matrixWorld);
+    const cx = (va.x + vb.x + vc.x) / 3;
+    const cy = (va.y + vb.y + vc.y) / 3;
+    const cz = (va.z + vb.z + vc.z) / 3;
+    const r = toSrgb((col.getX(i) + col.getX(i + 1) + col.getX(i + 2)) / 3);
+    const g = toSrgb((col.getY(i) + col.getY(i + 1) + col.getY(i + 2)) / 3);
+    const b = toSrgb((col.getZ(i) + col.getZ(i + 1) + col.getZ(i + 2)) / 3);
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+    let target: [number, number, number] | null = null;
+    let refLum = 0.42;
+
+    // 1. Smokestack (vertical cylinder at x ~ 0.12, y ~ 0.5..0.98)
+    if (cx > 0.02 && cx < 0.22 && Math.abs(cz) < 0.11 && cy > 0.5 && cy < 1.0 && lum > 0.14) {
+      target = cy > 0.85 ? darkBand : redFunnel;
+      refLum = 0.34;
+    }
+    // 2. Wheelhouse & engine roof (seafoam-mint teal)
+    else if (
+      ((cx > 0.16 && cx < 0.76 && cy > 0.6 && cy < 0.76 && Math.abs(cz) < 0.31) ||
+        (cx > -0.08 && cx < 0.26 && cy > 0.478 && cy < 0.515 && Math.abs(cz) < 0.22)) &&
+      lum > 0.18
+    ) {
+      target = mintRoof;
+      refLum = 0.38;
+    }
+    // 3. Wheelhouse & engine casing walls (warm weathered cream; skip dark timber window frames)
+    else if (
+      ((cx > 0.22 && cx < 0.7 && cy > 0.22 && cy < 0.61 && Math.abs(cz) < 0.24) ||
+        (cx > -0.04 && cx < 0.26 && cy > 0.2 && cy < 0.478 && Math.abs(cz) < 0.19)) &&
+      lum > 0.18
+    ) {
+      target = creamCabin;
+      refLum = 0.32;
+    }
+    // 4. Lower hull below waterline (dark navy charcoal)
+    else if (cy < 0.135 && Math.abs(cz) > 0.08 && lum > 0.08) {
+      target = darkKeel;
+      refLum = 0.24;
+    }
+    // 5. Hull topsides (outer sides -> weathered crimson red; preserve ochre cap, tyres & stern net)
+    else if (
+      cy >= 0.135 &&
+      cy < 0.54 &&
+      cx > -0.78 &&
+      (Math.abs(cz) > 0.24 || cx > 0.65) &&
+      b >= r - 0.015 &&
+      lum > 0.13
+    ) {
+      // One bold asymmetric rust/rub patch on the mid-forward hull side (clean shape, zero grain)
+      const dx = (cx - 0.32) / 0.3;
+      const dy = (cy - 0.24) / 0.095;
+      const isRust = dx * dx + dy * dy < 0.92;
+      target = isRust ? rustPatch : redHull;
+      refLum = 0.26;
+    }
+
+    if (target) {
+      const shade = Math.max(0.76, Math.min(1.16, lum / refLum));
+      const cr = target[0] * shade;
+      const cg = target[1] * shade;
+      const cb = target[2] * shade;
+      col.setXYZ(i, cr, cg, cb);
+      col.setXYZ(i + 1, cr, cg, cb);
+      col.setXYZ(i + 2, cr, cg, cb);
+    }
+  }
+  col.needsUpdate = true;
+}
+
+/**
  * Loads the GLB and swaps it into an existing procedural rig in place: the procedural parts are
  * hidden, the lantern pivot, rod tip and pennant move to the GLB's points, and the chimney gets a
  * smoke plume. Rejects (leaving the procedural boat untouched) if the file can't be loaded.
@@ -72,7 +174,6 @@ export async function swapInGlbTrawler(
 
   const paint = createStylizedMaterial({
     marshMoss: false,
-    boards: true,
     baseColor: attribute('color', 'vec3'),
     roughness: 0.9,
     metalness: 0,
@@ -82,7 +183,7 @@ export async function swapInGlbTrawler(
     uSunDir: u.uSunDir,
     uSkyHor: u.uSkyHor,
     uDay: u.uDay,
-    rimStrength: 0.2,
+    rimStrength: 0.3,
   });
   mats.push(paint);
 
@@ -95,9 +196,9 @@ export async function swapInGlbTrawler(
   const glowMat = (gain: number) => {
     const m = new MeshBasicNodeMaterial();
     const glow = u.uLampColor.rgb
-      .mul(vec3(1.0, 0.66, 0.36))
+      .mul(vec3(1.0, 0.76, 0.36))
       .mul(u.uLampPower)
-      .mul(gain * 1.18)
+      .mul(gain * 1.55)
       .mul(dayLampFade);
     m.colorNode = mix(attribute('color', 'vec3').mul(0.5), glow, dayLampFade);
     m.mrtNode = mrt({ emissive: glow });
@@ -107,15 +208,19 @@ export async function swapInGlbTrawler(
   const windowGlow = glowMat(1);
   const lampGlow = glowMat(1.35);
 
+  root.updateMatrixWorld(true);
   root.traverse((o) => {
     if (!(o instanceof Mesh)) return;
     // Flat facets from the face colours: un-index and take face normals (no normals shipped).
     const flat = (o.geometry as BufferGeometry).toNonIndexed();
     flat.computeVertexNormals();
+    const glow = (Array.isArray(o.material) ? o.material[0] : o.material)?.name === 'glow';
+    if (!glow && o.name !== 'lantern' && !o.name.startsWith('lantern')) {
+      applyCozyTrawlerPalette(flat, o.matrixWorld);
+    }
     (o.geometry as BufferGeometry).dispose();
     o.geometry = flat;
     geos.push(flat);
-    const glow = (Array.isArray(o.material) ? o.material[0] : o.material)?.name === 'glow';
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose();
     o.material = glow ? (o.name.startsWith('lantern') ? lampGlow : windowGlow) : paint;
     o.castShadow = !glow;
