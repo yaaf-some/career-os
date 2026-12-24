@@ -121,6 +121,13 @@ test('every station is reached by touch or click, leans in, and Back leans out',
         .map((el) => el.className),
     );
   expect(small, 'targets under 44px').toEqual([]);
+
+  if (!phone) {
+    await press(dialog.getByRole('button', { name: 'Back' }));
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await expect.poll(() => levelInView(page)).toBe('room');
+    await shot('6-wide');
+  }
   expect(errors, 'page errors').toEqual([]);
 });
 
