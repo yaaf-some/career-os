@@ -52,7 +52,10 @@ export function buildTower({ root, main, reducedMQ, lean }) {
   }
   function go(index, instant = false) {
     current = Math.max(0, Math.min(levels.length - 1, index));
-    root.scrollTo({ top: place(levels[current]), behavior: instant || reducedMQ.matches ? 'auto' : 'smooth' });
+    root.scrollTo({
+      top: place(levels[current]),
+      behavior: instant || reducedMQ.matches ? 'auto' : 'smooth',
+    });
   }
   /* Where the view is now: the level whose centre is nearest the screen's centre. */
   function nearest() {
@@ -150,5 +153,12 @@ export function buildTower({ root, main, reducedMQ, lean }) {
     true,
   );
 
-  return { tower, go: (name, instant) => go(levels.findIndex((l) => l.dataset.level === name), instant) };
+  return {
+    tower,
+    go: (name, instant) =>
+      go(
+        levels.findIndex((l) => l.dataset.level === name),
+        instant,
+      ),
+  };
 }
