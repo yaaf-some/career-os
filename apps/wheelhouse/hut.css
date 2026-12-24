@@ -412,130 +412,256 @@ button {
   color: var(--chalk);
 }
 
-/* The three-level Wheelhouse (hut-tower.js): loft, main room, boat shed, stacked and scrolled.
-   The main room is the lantern-shift painting; its positions are fractions of the 852 × 1846 plate. */
+/* The three-level Wheelhouse cutaway (hut-tower.js): one continuous painted cross-section
+   (H/wheelhouse.webp, 941 × 1671) holding Loft, Main room and Boat shed. */
 #hut.shift {
-  overflow: hidden auto;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
   overscroll-behavior: none;
-  touch-action: pan-y;
-  scrollbar-width: none;
-  background: linear-gradient(#0711179c, #060e10bf), url("p/bellwatch-inbound.webp") center / cover;
+  touch-action: none;
+  background: url("H/bay-backdrop.webp") 50% 54% / cover no-repeat #1a2630;
 }
-#hut.shift::-webkit-scrollbar { display: none; }
 #hut.shift.reading { overflow: hidden; }
 .tower {
   position: relative;
-  width: min(100vw, 50dvh);
-  margin: 0 auto;
-  box-shadow: 0 0 54px #030608;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
 }
-.level {
+.cutaway {
   position: relative;
-  height: min(100dvh, 222vw);
+  width: min(100vw, 56.314dvh);
+  aspect-ratio: 941 / 1671;
   container-type: inline-size;
-  transition: transform .32s ease-out, filter .5s;
+  background: url("H/wheelhouse.webp") center / 100% 100% no-repeat;
+  transition: transform .42s cubic-bezier(.22, .85, .32, 1), filter .5s;
+  will-change: transform;
 }
-.lantern { background: url("H/lantern-shift.webp") center / 100% 100%; }
-[data-theme="light"] .level { filter: brightness(1.18) saturate(.83); }
-.level.leaning { z-index: 1; transform: scale(1.18); }
+[data-theme="light"] .cutaway { filter: brightness(1.16) saturate(.92); }
+.cutaway.leaning { z-index: 2; }
+
+/* Ambient light pools anchored strictly inside the 941 × 1671 cutaway. */
+.glows {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.glows i {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  mix-blend-mode: screen;
+}
+.glows .candle {
+  background: radial-gradient(circle, #ffd58866 0%, #ff9d3b26 42%, transparent 72%);
+  animation: candle 2.9s ease-in-out infinite alternate;
+}
+.glows .c-shelf { animation-delay: -1.1s; animation-duration: 3.3s; }
+.glows .c-desk { animation-delay: -.6s; animation-duration: 2.6s; }
+.glows .gas {
+  background: radial-gradient(circle, #ffe4ab55 0%, #f0aa501f 45%, transparent 74%);
+  animation: gas 4.8s ease-in-out infinite alternate;
+}
+.glows .g-shed { animation-delay: -2.1s; }
+.glows .ember {
+  background: radial-gradient(circle, #ff7a334d 0%, #c93d151f 45%, transparent 72%);
+  animation: ember 4.1s ease-in-out infinite alternate;
+}
+.glows .water-glint {
+  aspect-ratio: 2.6 / 1;
+  background: radial-gradient(ellipse, #ffcf7a2e 0%, #f0a84a12 45%, transparent 74%);
+  animation: ripple 3.8s ease-in-out infinite alternate;
+}
+.glows .chimney-smoke {
+  left: 79%;
+  top: 4%;
+  width: 9%;
+  aspect-ratio: 1;
+  mix-blend-mode: normal;
+  background: radial-gradient(circle, #a8b7c430 0%, transparent 70%);
+  animation: drift 6.5s ease-out infinite;
+}
+@keyframes candle {
+  0% { opacity: .68; transform: translate(-50%, -50%) scale(.96); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+  100% { opacity: .76; transform: translate(-50%, -50%) scale(.98); }
+}
+@keyframes gas {
+  0% { opacity: .82; }
+  100% { opacity: 1; }
+}
+@keyframes ember {
+  0% { opacity: .55; transform: translate(-50%, -50%) scale(.92); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+}
+@keyframes ripple {
+  0% { opacity: .55; transform: translate(-50%, -50%) scaleX(.93); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scaleX(1.07); }
+}
+@keyframes drift {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(.7); }
+  30% { opacity: .55; }
+  100% { opacity: 0; transform: translate(10%, -145%) scale(1.65); }
+}
+
+/* Transparent logical level wrappers spanning the full cutaway so coordinates stay exact. */
+.level {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
 .level :is(button, a) {
   position: absolute;
+  pointer-events: auto;
   min-width: 44px;
   min-height: 44px;
   border: 0;
   padding: 0;
   cursor: pointer;
-  color: #fff3d7;
+  color: #f6ead0;
   background: none;
-  font: bold max(17px, 5.6cqw)/1.1 var(--hand);
-  text-shadow: 0 1px 4px #100900, 0 0 8px #100900;
+  font: 700 max(13px, 3.8cqw)/1.1 var(--hand);
+  text-shadow: 0 1px 4px #090604, 0 0 8px #090604cc;
 }
 .level .station {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  transition: transform .16s;
-}
-.level small { font: normal max(13px, 3.6cqw)/1.4 var(--type); }
-.level .ladder {
-  left: 50%;
-  translate: -50% 0;
-  padding: 0 14px;
-  white-space: nowrap;
-  border: 1px solid #edded466;
-  border-radius: 22px;
-  background: #100d0ab3;
-  font-size: max(17px, 4.6cqw);
-}
-.level .ladder.up { top: max(1%, env(safe-area-inset-top)); }
-.level .ladder.down { bottom: max(2%, env(safe-area-inset-bottom)); }
-
-/* Loft and boat shed: plain grey-box stand-ins, deliberately unpainted. */
-.loft, .shed {
-  color: #fff3d7;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 11.8%, #0000004d 11.8% 12.5%),
-    linear-gradient(#2c2620, #1d1915);
-}
-.loft { border-bottom: 14px solid #5a4430; }
-.shed { border-top: 14px solid #5a4430; }
-.level .ph {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 0 6px 10px;
-  text-align: center;
-  border: 2px dashed #c9a86a99;
   border-radius: 6px;
-  background: #0000002e;
+  transition: background .2s, box-shadow .2s;
 }
-.ph strong { font: bold max(19px, 6cqw)/1.2 var(--hand); }
-.loft .chair { inset: 45% 56% 22% 6%; border-radius: 40% 40% 6px 6px; }
-.loft .shelf { inset: 35% 6% 40% 52%; }
-.level.shed .chart { inset: 23% 52% 51% 5%; }
-.level.shed .bench { inset: 58% 52% 18% 5%; }
-.level.shed .boat { inset: 26% 4% 9% 52%; border-radius: 45% 45% 6px 6px; background: #1d3a4666; }
-
-.lantern .slate { inset: 9% 48% 69% 4%; overflow: hidden; }
-.slate strong { font-size: 7cqw; }
-.slate small { margin: 2% 0 5%; border-bottom: 1px solid #edded499; }
-.slate span {
-  width: 95%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+@media (hover: hover) {
+  .level .station:hover {
+    background: #ffd99214;
+    box-shadow: inset 0 0 0 1px #ffd9924d;
+  }
+  .level .station:hover .lbl {
+    opacity: 1;
+    transform: none;
+  }
+}
+.level .station:focus-visible {
+  background: #ffd99214;
+  box-shadow: inset 0 0 0 1px #ffd9924d;
+}
+.level .lbl {
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity .2s, transform .2s;
+  pointer-events: none;
   white-space: nowrap;
-  font: 4.7cqw/1.28 var(--hand);
 }
-.lantern .panes { inset: 7% 2% 59% 62%; justify-content: end; padding-bottom: 4%; }
-.lantern :is(.notes, .desk, .catch) { color: #301e14; text-shadow: none; }
-.lantern .notes { inset: 36% 44% 53% 2%; flex-direction: row; }
-.notes span { flex: 1; transform: rotate(-6deg); font-size: 4.6cqw; }
-.lantern .desk { inset: 50% 34% 41% 43%; transform: rotate(-5deg); }
-.lantern .catch { inset: 72% 4% 11% 4%; }
-.catch span { transform: skew(-20deg) rotate(4deg); font-size: 4.7cqw; }
-.lantern .wick {
-  inset: 46% 77% 39% 7%;
+.level .station:focus-visible .lbl {
+  opacity: 1;
+  transform: none;
+}
+
+/* Subtle painted-world floor tabs tucked quietly along the timber edges (no chunky pills). */
+.level .ladder {
+  right: 1.5%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid #d4b48340;
+  border-radius: 4px;
+  background: #14100da8;
+  color: #ebd9b7d9;
+  font: 400 max(11px, 2.7cqw)/1 var(--type);
+  letter-spacing: .04em;
+  opacity: .72;
+  transition: opacity .2s, background .2s;
+}
+.level .ladder:is(:hover, :focus-visible) {
+  opacity: 1;
+  background: #1e1712e0;
+}
+.loft .ladder.down { top: 27%; }
+.room .ladder.up { top: 31.8%; }
+.room .ladder.down { top: 57.6%; }
+.shed .ladder.up { top: 63.2%; }
+#hut.reading .ladder { opacity: 0; pointer-events: none; }
+.cutaway:not([data-focus="all"]) .level:not(.active) .ladder { opacity: 0; pointer-events: none; }
+.cutaway[data-focus="all"] .level.loft .ladder.down,
+.cutaway[data-focus="all"] .level.shed .ladder.up { opacity: 0; pointer-events: none; }
+
+/* Exact hit areas mapped onto H/wheelhouse.webp (941 × 1671). */
+.loft .chair { left: 9%; top: 14.5%; width: 32%; height: 15.5%; }
+.loft .shelf { left: 50%; top: 9.5%; width: 39%; height: 8.5%; }
+
+.cutaway .slate { left: 7.5%; top: 34.8%; width: 30.5%; height: 10.4%; }
+.cutaway .lbl-chalk {
+  color: #efe7d4cc;
+  font: 700 max(18px, 6.2cqw)/1 var(--hand);
+  text-shadow: none;
+  pointer-events: none;
+}
+.cutaway .panes { left: 60.5%; top: 34.2%; width: 29%; height: 12.6%; }
+.cutaway .notes {
+  left: 8%;
+  top: 45.6%;
+  width: 32%;
+  height: 6.4%;
+  flex-direction: row;
+  gap: 8%;
+  color: #362519;
+  text-shadow: none;
+}
+.cutaway .scrap-txt {
+  flex: 1;
+  text-align: center;
+  font: 700 max(11px, 3.1cqw)/1 var(--hand);
+  opacity: .72;
+  pointer-events: none;
+}
+.cutaway .desk { left: 59.5%; top: 46.8%; width: 35%; height: 12.2%; color: #362519; text-shadow: none; }
+.cutaway .lbl-ink {
+  align-self: flex-start;
+  margin: -34% 0 0 22%;
+  font: 700 max(11px, 3cqw)/1 var(--hand);
+  opacity: .78;
+  pointer-events: none;
+}
+.cutaway .catch { left: 4.5%; top: 52.8%; width: 52%; height: 7.2%; }
+.cutaway .wick {
+  left: 39%;
+  top: 32.8%;
+  width: 13%;
+  height: 9.5%;
   color: transparent;
   text-shadow: none;
-  background: radial-gradient(ellipse, #ffba475c, transparent 70%);
-  animation: breathe 3s ease-in-out infinite alternate;
 }
-@keyframes breathe { to { opacity: .25; } }
-.lantern .bell { right: 4%; bottom: max(3%, env(safe-area-inset-bottom)); }
-.bell[aria-pressed="true"] { color: var(--amber); }
-.lantern .walk {
-  left: 6%;
-  bottom: max(3%, env(safe-area-inset-bottom));
+
+.shed .chart { left: 17.5%; top: 64.5%; width: 28.5%; height: 8.4%; }
+.shed .bench { left: 5%; top: 73.8%; width: 40%; height: 12.8%; }
+.shed .boat { left: 59.5%; top: 64%; width: 36%; height: 24.5%; }
+
+.cutaway .bell {
+  right: 2.5%;
+  bottom: 1.2%;
   display: grid;
   place-items: center;
-  font-size: 18px;
-  text-underline-offset: 4px;
+  font-size: max(18px, 4.8cqw);
+  opacity: .78;
 }
-.station:is(:hover, :focus-visible) { background: #ffe1a00c; }
-.level .station:active { scale: .96; }
+.cutaway .bell[aria-pressed="true"] { color: var(--amber); opacity: 1; }
+.cutaway .walk {
+  left: 3%;
+  bottom: 1.2%;
+  display: grid;
+  place-items: center;
+  font: 400 max(12px, 2.8cqw)/1 var(--type);
+  opacity: .7;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cutaway :is(.bell, .walk):is(:hover, :focus-visible) { opacity: 1; }
 
 /* Leave room above a card for its Back. */
 .shift .sheet { --available: calc(100dvh - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
@@ -590,10 +716,9 @@ button {
 }
 .sheet.bare .back { bottom: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .level, .level .station { transition: none; }
-  .level.leaning { transform: none; }
-  .level .station:active { scale: 1; }
-  .lantern .wick { animation: none; }
+  .cutaway, .level .station, .level .lbl, .level .ladder { transition: none; }
+  .cutaway.leaning { transform: none; }
+  .glows i { animation: none !important; }
 }
 /* ---- sheets ---- */
 .scrim {

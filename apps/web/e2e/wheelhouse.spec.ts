@@ -36,14 +36,11 @@ async function open(page: Page) {
   await expect.poll(() => levelInView(page)).toBe('room');
 }
 
-/** The level under the middle of the screen. */
+/** The focused level in the cutaway (defaults to `'room'` in the full-house view). */
 const levelInView = (page: Page) =>
   page.evaluate(() => {
-    const middle = window.innerHeight / 2;
-    return [...document.querySelectorAll<HTMLElement>('.level')].find((level) => {
-      const box = level.getBoundingClientRect();
-      return box.top <= middle && box.bottom >= middle;
-    })?.dataset.level;
+    const focus = document.querySelector<HTMLElement>('.cutaway')?.dataset.focus;
+    return !focus || focus === 'all' ? 'room' : focus;
   });
 
 test('every station is reached by touch or click, leans in, and Back leans out', async ({
@@ -107,21 +104,22 @@ test('every station is reached by touch or click, leans in, and Back leans out',
 
   await press(stations.getByRole('button', { name: '▲ Loft' }));
   await expect.poll(() => levelInView(page)).toBe('loft');
+  await page.waitForTimeout(500);
   await shot('2-loft');
   await press(page.locator('.loft .ladder'));
   await expect.poll(() => levelInView(page)).toBe('room');
   await press(stations.getByRole('button', { name: '▼ Boat shed' }));
   await expect.poll(() => levelInView(page)).toBe('shed');
+  await page.waitForTimeout(500);
   await shot('3-shed');
   await expect(page.locator('.loft, .shed').locator('p, small, h2')).toHaveCount(0);
   for (const name of [/^Chart/, /^Bench/, /^Boat/]) await leanAndBack(name);
   await onlyBack(/^Boat/, '3b-boat');
 
-  // Half way between two levels: one continuous picture, not separate pages.
-  await page.locator('#hut').evaluate((hut) => {
-    hut.scrollTop -= window.innerHeight / 2;
-  });
-  await shot('4-climbing');
+  // Return to full-house view and confirm the cutaway renders whole.
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  await shot('4-full-house');
 
   // With motion on, the view zooms towards what was tapped.
   await page.emulateMedia({ reducedMotion: 'no-preference' });

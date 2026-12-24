@@ -250,8 +250,8 @@ const classic = new URLSearchParams(location.search).get('classic') === '1';
 const room = h('section', 'lantern');
 let tower = null;
 const slate = h('button', 'station slate', '', { 'aria-label': 'Job board' });
-const table = h('button', 'station catch');
-table.append(h('span', '', 'Catch table'));
+const table = h('button', 'station catch', '', { 'aria-label': 'Catch table' });
+table.append(h('span', 'lbl', 'Catch table'));
 if (classic) root.append(canvas, rig, hud, zones);
 else {
   root.classList.add('shift');
@@ -525,13 +525,7 @@ function paper(el, kind) {
 }
 function showSheet(kind, label, from) {
   /* Lean in towards the thing that was tapped, on whichever level it is. */
-  if (!classic && sheet.hidden) {
-    const level = from.closest('.level');
-    const rect = from.getBoundingClientRect();
-    const bounds = level.getBoundingClientRect();
-    level.style.transformOrigin = `${rect.left - bounds.left + rect.width / 2}px ${rect.top - bounds.top + rect.height / 2}px`;
-    level.classList.add('leaning');
-  }
+  if (!classic && sheet.hidden) tower.leanInto(from);
   if (kind !== 'ledger') audio.tap();
   openFrom = from;
   sheet.className = `sheet ${kind}`;
@@ -561,7 +555,8 @@ function closeSheet() {
     sheet.hidden = scrim.hidden = true;
     sheet.replaceChildren();
     root.classList.remove('reading');
-    for (const level of root.querySelectorAll('.leaning')) level.classList.remove('leaning');
+    if (!classic) tower.leanOut();
+    else for (const level of root.querySelectorAll('.leaning')) level.classList.remove('leaning');
     for (const el of surfaces) el.inert = false;
     openFrom?.focus({ preventScroll: true });
   }
@@ -873,15 +868,11 @@ function render() {
   if (!classic) {
     const work = jobs();
     const pending = work.filter((job) => !job.done);
-    slate.replaceChildren(h('strong', '', 'Job board'), h('small', '', `${pending.length} open`));
-    for (const job of pending.slice(0, 3)) slate.append(h('span', '', job.title));
+    slate.replaceChildren(h('span', 'lbl-chalk', `${pending.length}`));
     const holds = blockers().length;
-    const scraps = ['Notes', `Stage ${stageNow().n}`, `${holds} ${holds === 1 ? 'hold' : 'holds'}`];
-    clip.replaceChildren(...scraps.map((word) => h('span', '', word)));
-    book.textContent = 'Desk';
-    book.append(h('small', '', dayOf()));
-    win.textContent = 'Window';
-    win.append(h('small', '', WEATHER[live.ci].title));
+    clip.replaceChildren(h('span', 'scrap-txt', `S${stageNow().n}`), h('span', 'scrap-txt', `${holds}`));
+    book.replaceChildren(h('span', 'lbl-ink', dayOf()));
+    win.replaceChildren(h('span', 'lbl', WEATHER[live.ci].title));
     audio.setWeather(live.ci);
     audio.setBoats(boatsIn());
     return;

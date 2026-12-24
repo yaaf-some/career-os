@@ -2,19 +2,18 @@
 
 Published as a Claude artifact.
 
-- **The normal view (default): three levels in one tall picture.** Drag or scroll to climb, use the
-  ladder buttons or the arrow keys, tap a thing to lean in, Back (or Escape) to lean out.
-  - Main room: the lantern-shift painting. Board for project chits, window for the harbour report,
-    notes for shipment blockers, desk for the day book. The catch table only leans in for now.
-    The lamp changes light and the music note toggles sound.
-  - Loft (top) and boat shed (bottom): plain dashed placeholders until their paintings are picked.
-    Each thing has a one-word name. Chart, bench and boat only lean in; the boat cannot set sail
-    from here.
-  - No explaining lines in this view (the owner's rule, 2026-12-24): no hints, captions or
-    descriptions of what a thing does unless the owner asks for one.
-  - `hut-tower.js` builds the levels. `apps/web/e2e/wheelhouse.spec.ts` is the check.
-  - Reduce Motion stops the lamp and zoom.
-  - `H/lantern-shift.webp` is the 852 × 1846 WebP of option A from PR #718 (38a8d9d1).
+- **The normal view (default): three-level painted cutaway (`H/wheelhouse.webp`, 941 × 1671).**
+  Loft (candles, chair, shelf, low stove embers), Main room (gas-lamp, chalkboard, 3 pinned scraps,
+  bay window, open ledger desk, dry catch table) and Boat shed (wall gas-lamp, blank wall chart,
+  workbench with paint tins on solid dry dock planks, moored trawler). All three windows overlook
+  the same gloomy slate-blue twilight bay and lighthouse beacon.
+  - Drag vertically, use the subtle floor tabs or arrow keys to focus a level; tap any station to
+    lean in, Back (or Escape) to lean out.
+  - Main room: board for project chits, window for harbour report, notes for blockers, desk for day
+    book. Chair, shelf, catch table, chart, bench and boat lean in with Back only for now.
+  - No explaining lines in this view (the owner's rule, 2026-12-24).
+  - `hut-tower.js` builds the cutaway, hit zones and ambient candle/gas/ember/water glows.
+  - `apps/web/e2e/wheelhouse.spec.ts` is the check. Reduce Motion stops glows and zoom.
 - **The foreman's hut (`?classic=1`).** One painted first-person interior where a dock worker plans the day, with no walking:
   a chalk task board with pinned chits (merged chits move to the done side), a log book you flip page by page (one day
   per page), a clipboard with today's shipment (current stage and what is blocking it), and a window onto the living

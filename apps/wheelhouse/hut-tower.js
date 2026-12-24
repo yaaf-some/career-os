@@ -1,6 +1,7 @@
-/* The three-level Wheelhouse (the normal view): loft, main room and boat shed stacked in one tall
-   picture. Touch scrolls it natively, a mouse drags it, the ladder buttons and arrow keys climb a
-   level. The loft and shed are plain placeholders until their paintings are picked. */
+/* The three-level Wheelhouse cutaway (normal view): Loft, Main room and Boat shed in one
+   continuous hand-painted cross-section (H/wheelhouse.webp, 941 × 1671).
+   Dragging vertically, clicking the subtle timber floor tabs, or pressing the arrow keys moves
+   focus between levels; tapping any station zooms smoothly onto it and Back (or Escape) returns. */
 
 const el = (tag, cls, text, attrs) => {
   const e = document.createElement(tag);
@@ -10,12 +11,24 @@ const el = (tag, cls, text, attrs) => {
   return e;
 };
 
-/* Grey-box things: a one-word name each and nothing else. The owner wants no explaining lines in the game. */
-const SHED = ['Chart', 'Bench', 'Boat'];
+/* One-word labels only — no hints, captions or explaining lines. */
 const LOFT = ['Chair', 'Shelf'];
+const SHED = ['Chart', 'Bench', 'Boat'];
+
+/* Ambient light pools placed in % of the 941 × 1671 cutaway painting (non-interactive). */
+const LIGHTS = [
+  ['candle c-chair', 11.8, 24.8, 12],
+  ['candle c-shelf', 84.5, 13.8, 10],
+  ['ember e-stove', 79.8, 25.0, 12],
+  ['gas g-room', 45.8, 38.2, 24],
+  ['candle c-desk', 86.2, 45.6, 12],
+  ['gas g-shed', 11.4, 68.8, 22],
+  ['water-glint', 77.0, 91.5, 28],
+];
 
 export function buildTower({ root, main, reducedMQ, lean }) {
   const tower = el('nav', 'tower', '', { 'aria-label': 'Wheelhouse stations' });
+  const canvas = el('div', 'cutaway');
   const level = (cls, name) => el('section', `level ${cls}`, '', { 'aria-label': name, 'data-level': cls });
   const loft = level('loft', 'Loft');
   const shed = level('shed', 'Boat shed');
@@ -24,39 +37,55 @@ export function buildTower({ root, main, reducedMQ, lean }) {
   main.setAttribute('aria-label', 'Main room');
   const levels = [loft, main, shed];
   let current = 1;
+  let focused = false;
 
-  function place(level) {
-    return tower.offsetTop + level.offsetTop - (root.clientHeight - level.offsetHeight) / 2;
+  /* Subtle ambient glow layers matching candles, gas-lamps, stove embers and slipway water. */
+  const glows = el('div', 'glows', '', { 'aria-hidden': 'true' });
+  for (const [cls, x, y, size] of LIGHTS) {
+    const g = el('i', cls);
+    g.style.left = `${x}%`;
+    g.style.top = `${y}%`;
+    g.style.width = `${size}%`;
+    glows.append(g);
   }
-  function go(index, instant = false) {
+  const smoke = el('i', 'chimney-smoke', '', { 'aria-hidden': 'true' });
+  glows.append(smoke);
+
+  function setLevel(index, zoom = false) {
     current = Math.max(0, Math.min(levels.length - 1, index));
-    root.scrollTo({
-      top: place(levels[current]),
-      behavior: instant || reducedMQ.matches ? 'auto' : 'smooth',
-    });
-  }
-  /* Where the view is now: the level whose centre is nearest the screen's centre. */
-  function nearest() {
-    let best = 0;
-    for (let i = 1; i < levels.length; i++)
-      if (Math.abs(place(levels[i]) - root.scrollTop) < Math.abs(place(levels[best]) - root.scrollTop))
-        best = i;
-    return best;
+    focused = zoom;
+    canvas.dataset.focus = zoom ? levels[current].dataset.level : 'all';
+    for (let i = 0; i < levels.length; i++) {
+      levels[i].classList.toggle('active', i === current);
+    }
+    if (!zoom) {
+      canvas.style.transform = '';
+      canvas.style.transformOrigin = '';
+    } else if (!reducedMQ.matches) {
+      const originY = [16, 46, 78][current];
+      canvas.style.transformOrigin = `50% ${originY}%`;
+      canvas.style.transform = 'scale(1.3)';
+    } else {
+      canvas.style.transform = '';
+    }
   }
 
   function ladder(to, label, edge) {
     const b = el('button', `ladder ${edge}`, label, { type: 'button' });
     b.addEventListener('click', () => {
-      go(to);
-      /* Keep keyboard and VoiceOver focus on the level just reached. */
-      levels[to].querySelector('.ladder')?.focus({ preventScroll: true });
+      setLevel(to, true);
+      levels[to].querySelector('.station, .ladder')?.focus({ preventScroll: true });
     });
     return b;
   }
 
   for (const name of LOFT) {
-    const spot = el('div', `ph ${name.toLowerCase()}`);
-    spot.append(el('strong', '', name));
+    const spot = el('button', `station spot ${name.toLowerCase()}`, '', {
+      type: 'button',
+      'aria-label': name,
+    });
+    spot.append(el('span', 'lbl', name));
+    spot.addEventListener('click', () => lean(name, spot));
     loft.append(spot);
   }
   loft.append(ladder(1, '▼ Main room', 'down'));
@@ -65,54 +94,91 @@ export function buildTower({ root, main, reducedMQ, lean }) {
 
   shed.append(ladder(1, '▲ Main room', 'up'));
   for (const name of SHED) {
-    const spot = el('button', `station ph ${name.toLowerCase()}`, '', { type: 'button' });
-    spot.append(el('strong', '', name));
+    const spot = el('button', `station spot ${name.toLowerCase()}`, '', {
+      type: 'button',
+      'aria-label': name,
+    });
+    spot.append(el('span', 'lbl', name));
     spot.addEventListener('click', () => lean(name, spot));
     shed.append(spot);
   }
 
-  tower.append(...levels);
+  canvas.append(glows, ...levels);
+  tower.append(canvas);
 
-  /* Open in the main room, and stay on the same level when the screen changes size. */
-  let height = 0;
-  new ResizeObserver(() => {
-    const h = main.offsetHeight;
-    if (!h) return;
-    if (!height) go(current, true);
-    else if (h !== height) go(current, true);
-    height = h;
-  }).observe(main);
-  root.addEventListener(
-    'scroll',
-    () => {
-      if (height && main.offsetHeight === height && !root.classList.contains('reading')) current = nearest();
-    },
-    { passive: true },
-  );
+  function leanInto(from) {
+    const lvl = from.closest('.level');
+    if (!lvl) return;
+    current = Math.max(0, levels.indexOf(lvl));
+    lvl.classList.add('leaning');
+    canvas.classList.add('leaning');
+    if (reducedMQ.matches) {
+      canvas.style.transform = '';
+      return;
+    }
+    const rect = from.getBoundingClientRect();
+    const bounds = canvas.getBoundingClientRect();
+    const ox = ((rect.left + rect.width / 2 - bounds.left) / bounds.width) * 100;
+    const oy = ((rect.top + rect.height / 2 - bounds.top) / bounds.height) * 100;
+    canvas.style.transformOrigin = `${ox}% ${oy}%`;
+    canvas.style.transform = 'scale(1.95)';
+  }
+
+  function leanOut() {
+    for (const lvl of levels) lvl.classList.remove('leaning');
+    canvas.classList.remove('leaning');
+    if (focused && !reducedMQ.matches) setLevel(current, true);
+    else {
+      canvas.style.transform = '';
+      canvas.style.transformOrigin = '';
+    }
+  }
+
+  /* Open showing the full glowing cutaway anchored on the main room. */
+  setLevel(1, false);
 
   window.addEventListener('keydown', (e) => {
     if (root.classList.contains('reading') || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Escape' && focused) {
+      setLevel(1, false);
+      return;
+    }
     const step = { ArrowUp: -1, PageUp: -1, ArrowDown: 1, PageDown: 1 }[e.key];
     if (!step) return;
     e.preventDefault();
-    go(nearest() + step);
+    setLevel(current + step, true);
   });
 
-  /* A mouse drags the picture the way a finger does. Touch already scrolls it. */
-  let drag = null,
-    moved = false;
+  /* Vertical drag (touch or mouse) climbs up/down between Loft, Main room and Boat shed. */
+  let startY = null;
+  let pointerId = null;
+  let moved = false;
   root.addEventListener('pointerdown', (e) => {
     moved = false;
-    if (e.pointerType !== 'mouse' || e.button || root.classList.contains('reading')) return;
-    drag = { y: e.clientY, top: root.scrollTop };
+    if (e.button || root.classList.contains('reading')) return;
+    startY = e.clientY;
+    pointerId = e.pointerId;
   });
-  window.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    const dy = e.clientY - drag.y;
-    if (Math.abs(dy) > 8) moved = true;
-    if (moved) root.scrollTop = drag.top - dy;
+  root.addEventListener('pointermove', (e) => {
+    if (startY == null || e.pointerId !== pointerId) return;
+    if (Math.abs(e.clientY - startY) > 12) moved = true;
   });
-  for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => (drag = null));
+  const finishDrag = (e) => {
+    if (startY == null || (e.pointerId != null && e.pointerId !== pointerId)) return;
+    const dy = e.clientY - startY;
+    startY = null;
+    pointerId = null;
+    if (Math.abs(dy) >= 48) {
+      /* Swipe down moves up to Loft; swipe up moves down to Boat shed. */
+      const next = current + (dy < 0 ? 1 : -1);
+      setLevel(next, true);
+    }
+  };
+  root.addEventListener('pointerup', finishDrag);
+  root.addEventListener('pointercancel', () => {
+    startY = null;
+    pointerId = null;
+  });
   root.addEventListener(
     'click',
     (e) => {
@@ -124,12 +190,29 @@ export function buildTower({ root, main, reducedMQ, lean }) {
     true,
   );
 
+  /* Clicking empty twilight sky/sea outside the tower zooms back out to the full house. */
+  root.addEventListener('click', (e) => {
+    if (root.classList.contains('reading') || !focused) return;
+    if (e.target === root || e.target === tower) setLevel(1, false);
+  });
+
+  /* Focusing any station via keyboard brings its floor clearly into view. */
+  root.addEventListener('focusin', (e) => {
+    if (root.classList.contains('reading')) return;
+    const lvl = e.target.closest?.('.level');
+    if (!lvl) return;
+    const idx = levels.indexOf(lvl);
+    if (idx !== -1 && idx !== current) setLevel(idx, focused);
+  });
+
   return {
     tower,
-    go: (name, instant) =>
-      go(
+    leanInto,
+    leanOut,
+    go: (name, zoom = false) =>
+      setLevel(
         levels.findIndex((l) => l.dataset.level === name),
-        instant,
+        zoom,
       ),
   };
 }
