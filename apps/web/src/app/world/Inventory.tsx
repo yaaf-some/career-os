@@ -75,7 +75,9 @@ export function InventoryPage({
         </div>
 
         {items.length === 0 ? (
-          <p className="w-chest-empty">{emptyMessage ?? 'Nothing stowed yet.'}</p>
+          emptyMessage ? (
+            <p className="w-chest-empty">{emptyMessage}</p>
+          ) : null
         ) : (
           <ul className="w-chest-items" aria-label="Finds in the sea chest">
             {visible.map((item, slotIdx) => {
