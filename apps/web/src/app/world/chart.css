@@ -45,17 +45,6 @@
   background: #cfb98f;
   clip-path: polygon(0 1%, 8% .4%, 13% .8%, 18% 0, 31% .6%, 32% 2%, 32% .6%, 55% 0, 71% 1%, 88% .2%, 98% .6%, 100% 3%, 99% 16%, 100% 32%, 99% 40%, 96% 41%, 99% 41%, 100% 65%, 99% 83%, 100% 98%, 94% 99%, 81% 98.7%, 73% 100%, 61% 99%, 49% 100%, 48% 97%, 48% 99%, 30% 99.6%, 14% 99%, 3% 100%, 0 98%, .7% 81%, 0 64%, 1% 61%, 5% 60%, 0 60%, .8% 34%, 0 19%);
 }
-.app .wl .w-chartpage .w-coast::after {
-  content: "";
-  position: absolute;
-  top: 2%;
-  left: 48%;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 33% 25%, #ffe3a8, #976338 35%, #2c170f 74%);
-  box-shadow: 2px 4px 4px #291602bf;
-}
 .app .wl .w-chartpage :is(.w-pin, .w-mark) {
   position: absolute;
   translate: -50% -50%;
@@ -64,12 +53,12 @@
   padding: 0 4px;
   border: 0;
   background: none;
-  color: #261c11;
+  color: #23170d;
   white-space: nowrap;
   cursor: pointer;
-  font: 600 clamp(17px, 5.5cqw, 27px)/1 var(--pencil);
-  text-shadow: 0 0 3px #ffe5b8, 0 0 4px #ffe5b8, 0 0 5px #ffe5b8;
-  rotate: -3deg;
+  font: 600 clamp(16px, 5cqw, 25px)/1 var(--pencil);
+  letter-spacing: 0.015em;
+  text-shadow: 0 0 2px #d8c295, 0 0 3px #d8c295;
 }
 /* Only the drawn hull is visible. Keep its name for assistive technology. */
 .app .wl .w-chartpage .w-pin[data-place="surface"] span {
@@ -80,7 +69,7 @@
   clip-path: inset(50%);
 }
 .app .wl .w-chartpage .w-pin[aria-current]:not([data-place="surface"]) span {
-  border-bottom: 2px solid #852e18;
+  border-bottom: 1.5px solid #852e18;
   border-radius: 45%;
 }
 .app .wl .w-chartpage :is(.w-mark, .w-pin):focus-visible { outline: 3px solid #1c1c18; outline-offset: 1px; }
@@ -102,7 +91,7 @@
 .app .wl .w-chart-margin {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 0 8px;
   margin: 0 4px 10px;

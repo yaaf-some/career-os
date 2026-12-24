@@ -8,19 +8,19 @@ import './scraps.css';
 import './logbook.css';
 import './chart.css';
 
-// Percentages on broken-coast.webp. Only the four existing courses can steer the boat.
+// Percentages on broken-coast.webp, placed in open parchment water beside each drawn landmark.
 const PINS: { name: string; x: number; y: number; place: Place }[] = [
-  { name: 'Bellwatch', x: 25, y: 27, place: 'port' },
-  { name: 'Millhaven', x: 25, y: 60, place: 'shore' },
-  { name: 'Boat', x: 55, y: 68, place: 'surface' },
-  { name: 'Open water', x: 52, y: 93, place: 'sea' },
+  { name: 'Bellwatch', x: 27, y: 31, place: 'port' },
+  { name: 'Millhaven', x: 35, y: 63, place: 'shore' },
+  { name: 'Boat', x: 55, y: 69, place: 'surface' },
+  { name: 'Open water', x: 53, y: 92, place: 'sea' },
 ];
 
 const LANDMARKS = [
-  { name: 'Last Watch', x: 77, y: 23, note: 'Look for the light high above the eastern cliffs.' },
-  { name: 'Wheelhouse', x: 50, y: 44, note: 'Home rock. The boat shed sits just below the loft.' },
-  { name: 'Sunken Sun', x: 78, y: 58, note: 'Stone arches mark the old quay. Mind the reefs.' },
-  { name: 'Bell Marsh', x: 18, y: 87, note: 'In fog, listen for the bell beyond the reeds.' },
+  { name: 'Last Watch', x: 69, y: 31, note: 'Look for the light high above the eastern cliffs.' },
+  { name: 'Wheelhouse', x: 50, y: 47, note: 'Home rock. The boat shed sits just below the loft.' },
+  { name: 'Sunken Sun', x: 71, y: 59, note: 'Stone arches mark the old quay. Mind the reefs.' },
+  { name: 'Bell Marsh', x: 36, y: 74, note: 'In fog, listen for the bell beyond the reeds.' },
 ];
 
 function position({ x, y }: { x: number; y: number }): CSSProperties {
@@ -161,7 +161,6 @@ function ChartDialog({
 
         <div className="w-chart-log">
           <div className="w-chart-margin">
-            <span>Tap a name to sail or read a note.</span>
             <button type="button" aria-pressed={bearings} onClick={onPulse}>
               <svg viewBox="0 0 40 28" aria-hidden="true">
                 <path d="M3 19q5 3 10-1 6 4 12-1 7 4 12 0M8 24q4 2 8-1 6 3 12-1M15 14q5-9 10-1M10 12q8-16 20-1M6 9q11-17 28-1" />
@@ -208,9 +207,6 @@ function ChartDialog({
             <h3 id={`${titleId}-sightings`}>
               Sightings this voyage · {sightings.length}/{SIGHTING_IDS.length}
             </h3>
-            <p className="wl-guide">
-              A gilded fish joins the shoal at twilight. Watch the deep trench for the leviathan.
-            </p>
             <ul className="wl-sightings">
               {SIGHTING_IDS.map((id) => {
                 const seen = sightings.includes(id);
