@@ -124,8 +124,10 @@ test('every station is reached by touch or click, leans in, and Back leans out',
 
   if (!phone) {
     await press(dialog.getByRole('button', { name: 'Back' }));
+    await expect(dialog).toBeHidden();
     await page.setViewportSize({ width: 1920, height: 1080 });
     await expect.poll(() => levelInView(page)).toBe('room');
+    await page.waitForTimeout(900); // the card and the lean-out finish
     await shot('6-wide');
   }
   expect(errors, 'page errors').toEqual([]);
