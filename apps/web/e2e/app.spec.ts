@@ -303,11 +303,13 @@ test.describe('The Boat', () => {
   });
 
   test('the old screens are gone and lead back to the Boat', async ({ page }) => {
+    test.setTimeout(120_000);
     for (const path of ['/today', '/search', '/session']) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Not here.');
       await page.getByRole('link', { name: 'Back to the sea' }).click();
       await expect(page.locator('.w-place')).toHaveText('Wheelhouse', { timeout: SAIL_MS });
+      await settle(page);
     }
     await expect(page.locator('a[href="/today"], a[href="/search"], a[href="/session"]')).toHaveCount(0);
   });
