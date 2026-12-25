@@ -52,6 +52,7 @@ interface ChartProps {
   onExplore: (destination: 'shoal' | 'trench' | 'passage') => void;
   here: Place;
   onGo: (p: Place) => void;
+  onWheelhouse?: () => void;
   accent?: AccentId;
   onAccent?: (id: AccentId) => void;
   light?: Light;
@@ -77,6 +78,7 @@ function ChartDialog({
   onExplore,
   here,
   onGo,
+  onWheelhouse,
   accent,
   onAccent,
   light,
@@ -139,9 +141,20 @@ function ChartDialog({
                 <span>{pin.name}</span>
               </button>
             ))}
+            {onWheelhouse && (
+              <button
+                type="button"
+                className="w-pin"
+                data-place="wheelhouse"
+                style={{ left: '51%', top: '42.5%' }}
+                onClick={onWheelhouse}
+              >
+                <span>Wheelhouse</span>
+              </button>
+            )}
           </div>
           <div role="group" aria-label="Landmark notes">
-            {LANDMARKS.map((mark) => (
+            {LANDMARKS.filter((mark) => !onWheelhouse || mark.name !== 'Wheelhouse').map((mark) => (
               <div key={mark.name}>
                 <button
                   type="button"

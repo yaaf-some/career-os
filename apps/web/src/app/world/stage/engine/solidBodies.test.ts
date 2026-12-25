@@ -34,6 +34,7 @@ const ASSETS: Record<string, 'solid' | `passable: ${string}`> = {
   pines: 'passable: stand on rock that is already solid',
   reeds: 'passable: reeds bend under a hull',
   trawler: 'passable: the player',
+  'wheelhouse-dock': 'passable: only loaded in docked ?wheelhouse=dock mode where the trawler is moored',
 };
 
 const bytes = (id: keyof typeof manifest.assets) => {

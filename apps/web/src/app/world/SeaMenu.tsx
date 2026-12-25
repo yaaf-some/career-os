@@ -17,11 +17,13 @@ export function SeaMenu({
   onLogbook,
   onChart,
   onInventory,
+  onWheelhouse,
 }: {
   kept?: number;
   onLogbook: () => void;
   onChart: () => void;
   onInventory: () => void;
+  onWheelhouse?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -44,7 +46,8 @@ export function SeaMenu({
     go();
   };
 
-  const rows = [
+  const rows: { key: string; label: string; go: () => void }[] = [
+    ...(onWheelhouse ? [{ key: 'wheelhouse', label: 'Wheelhouse', go: onWheelhouse }] : []),
     { ...ITEMS[0], go: onLogbook },
     { ...ITEMS[1], go: onChart },
     { ...ITEMS[2], go: onInventory },

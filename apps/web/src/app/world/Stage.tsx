@@ -88,6 +88,7 @@ import {
   waveHeight,
 } from './stage/bay';
 import type { Backend, BoatScene, HudScreenSpots, SceneTelemetry } from './stage/boatScene';
+import { DOCK_STATIONS, type DockStationId } from './stage/dockPose';
 import type { TestSailController } from './TestSailPanel';
 import './stage/stage.css';
 import './iron.css';
@@ -167,8 +168,11 @@ export default function Stage() {
   const debug = params.has('debug');
   const measure = params.has('measure');
   const testSail = params.has('testsail');
-  const testSailCtrlRef = useRef<TestSailController | null>(null);
   const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
+  const [dockMode, setDockMode] = useState(() => params.get('wheelhouse') !== 'sea' && !lookdev && !testSail);
+  const [dockLean, setDockLean] = useState<DockStationId | null>(null);
+  const dockBtnRefs = useRef<Partial<Record<DockStationId, HTMLButtonElement | null>>>({});
+  const testSailCtrlRef = useRef<TestSailController | null>(null);
   const [still] = useState(reduceMotion);
   // While the models load there is no live frame to fade. Commit chart actions before
   // shader compilation can block the midpoint timer, then replay the destination on boot.
@@ -473,6 +477,24 @@ export default function Stage() {
     (spots: HudScreenSpots) => {
       if (spots.testSail) testSailCtrlRef.current?.onSpots(spots.testSail);
       if (testSail) return;
+      if (dockMode) {
+        if (spots.dockStations) {
+          for (const st of DOCK_STATIONS) {
+            const btn = dockBtnRefs.current[st.id];
+            const p = spots.dockStations[st.id];
+            if (!btn) continue;
+            if (p?.visible) {
+              btn.hidden = false;
+              const x = Math.max(44, Math.min(size.w - 44, p.x));
+              const y = Math.max(60, Math.min(size.h - 72, p.y));
+              btn.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+            } else {
+              btn.hidden = true;
+            }
+          }
+        }
+        return;
+      }
       const w = size.w;
       const h = size.h;
       const inTown = townZoneRef.current;
@@ -540,7 +562,7 @@ export default function Stage() {
         }
       }
     },
-    [size.w, size.h, openWater, testSail],
+    [size.w, size.h, openWater, testSail, dockMode],
   );
   const applyHudRef = useRef(applyHudSpots);
   applyHudRef.current = applyHudSpots;
@@ -642,6 +664,7 @@ export default function Stage() {
     buoys,
     bottles: bayBottles,
     tuning,
+    dockCounts: { fish: line.floats.length, kept: hold, open: line.eligible.length },
   });
   initRef.current = {
     lamp: lamp.glow,
@@ -655,6 +678,7 @@ export default function Stage() {
     buoys,
     bottles: bayBottles,
     tuning,
+    dockCounts: { fish: line.floats.length, kept: hold, open: line.eligible.length },
   };
 
   const startCatchRingFor = useCallback((b: BayBuoy) => {
@@ -684,6 +708,7 @@ export default function Stage() {
           still: lookdev ? false : still,
           forceWebGL,
           testSail,
+          dockMode,
           lookdev,
           tuning: snap.tuning,
           lamp: snap.lamp,
@@ -821,6 +846,9 @@ export default function Stage() {
         if (cur.harbourLit !== snap.harbourLit) scene.setHarbourState(cur.harbourLit);
         if (cur.buoys !== snap.buoys) scene.setBuoys(cur.buoys);
         if (cur.bottles !== snap.bottles) scene.setBottles(cur.bottles);
+        if (dockMode) {
+          scene.setDockCounts(cur.dockCounts);
+        }
         if (pendingDestination.current) {
           const destination = pendingDestination.current;
           pendingDestination.current = null;
@@ -840,7 +868,31 @@ export default function Stage() {
       sceneRef.current = null;
       live?.dispose();
     };
-  }, [forceWebGL, still, lookdev, testSail, startCatchRingFor, stats]);
+  }, [forceWebGL, still, lookdev, testSail, dockMode, startCatchRingFor, stats]);
+
+  // Sync dock lean-in camera target, live data counts & keyboard navigation in ?wheelhouse=dock mode.
+  useEffect(() => {
+    if (!dockMode) return;
+    sceneRef.current?.setDockLean(dockLean);
+  }, [dockMode, dockLean]);
+  useEffect(() => {
+    if (!dockMode) return;
+    sceneRef.current?.setDockCounts({
+      fish: line.floats.length,
+      kept: hold,
+      open: line.eligible.length,
+    });
+  }, [dockMode, line.floats.length, hold, line.eligible.length]);
+  useEffect(() => {
+    if (!dockMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') sceneRef.current?.setDockPan(-0.14);
+      else if (e.key === 'ArrowRight') sceneRef.current?.setDockPan(0.14);
+      else if (e.key === 'Escape') setDockLean(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [dockMode]);
 
   // Animate active Dredge catch timing ring smoothly via RAF.
   const ringJobId = ring?.job.id ?? null;
@@ -999,6 +1051,10 @@ export default function Stage() {
     } catch {
       // Ignore synthetic or already-released pointers (e.g. rapid multi-touch on WebKit).
     }
+    if (dockMode) {
+      gestureRef.current = { kind: 'orbit', id: e.pointerId, lx: e.clientX, ly: e.clientY };
+      return;
+    }
     if (pointers.size >= 2) {
       if (gestureRef.current?.kind === 'joy') {
         sceneRef.current?.setJoystick({ active: false, dx: 0, dy: 0 });
@@ -1065,7 +1121,12 @@ export default function Stage() {
       const dy = e.clientY - g.ly;
       g.lx = e.clientX;
       g.ly = e.clientY;
-      sceneRef.current?.setOrbit(-dx * 0.0055, dy * 0.0045);
+      if (dockMode) {
+        if (dockLean) setDockLean(null);
+        sceneRef.current?.setDockPan(-dx * 0.0042);
+      } else {
+        sceneRef.current?.setOrbit(-dx * 0.0055, dy * 0.0045);
+      }
     }
   };
 
@@ -1093,6 +1154,24 @@ export default function Stage() {
     gestureRef.current = null;
   };
 
+  const enterSea = useCallback(() => {
+    setDockLean(null);
+    setDockMode(false);
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.set('wheelhouse', 'sea');
+    window.history.replaceState(null, '', nextUrl.toString());
+  }, []);
+
+  const enterDock = useCallback(() => {
+    setChart(false);
+    setActiveBuilding(null);
+    setDockLean(null);
+    setDockMode(true);
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.delete('wheelhouse');
+    window.history.replaceState(null, '', nextUrl.toString());
+  }, []);
+
   const goTown = useCallback(
     (town: 'settings' | 'content') => {
       pendingCastRef.current = null;
@@ -1103,7 +1182,11 @@ export default function Stage() {
         setOpenWater(false);
         setTownZone(town);
       });
-      if (sceneRef.current) {
+      if (dockMode) {
+        pendingDestination.current = anchor;
+        boatPosRef.current = { ...boatPosRef.current, x: anchor.x, z: anchor.z };
+        enterSea();
+      } else if (sceneRef.current) {
         sceneRef.current.faceDirection(false);
         sceneRef.current.setAutoTarget({ x: anchor.x, z: anchor.z });
         sceneRef.current.triggerPulse(true);
@@ -1112,7 +1195,7 @@ export default function Stage() {
         boatPosRef.current = { ...boatPosRef.current, x: anchor.x, z: anchor.z };
       }
     },
-    [xfade],
+    [xfade, dockMode, enterSea],
   );
 
   const goOpenWater = useCallback(() => {
@@ -1123,14 +1206,18 @@ export default function Stage() {
       setTownZone(null);
       setOpenWater(true);
     });
-    if (sceneRef.current) {
+    if (dockMode) {
+      pendingDestination.current = OPEN_WATER_ANCHOR;
+      boatPosRef.current = { ...boatPosRef.current, x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z };
+      enterSea();
+    } else if (sceneRef.current) {
       sceneRef.current.setAutoTarget({ x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z });
       sceneRef.current.triggerPulse(true);
     } else {
       pendingDestination.current = OPEN_WATER_ANCHOR;
       boatPosRef.current = { ...boatPosRef.current, x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z };
     }
-  }, [xfade]);
+  }, [xfade, dockMode, enterSea]);
 
   const goSurfaceSpot = useCallback(
     (target: { x: number; z: number }, seaZone: boolean) => {
@@ -1141,14 +1228,18 @@ export default function Stage() {
         setTownZone(null);
         setOpenWater(seaZone);
       });
-      if (sceneRef.current) {
+      if (dockMode) {
+        pendingDestination.current = target;
+        boatPosRef.current = { ...boatPosRef.current, x: target.x, z: target.z };
+        enterSea();
+      } else if (sceneRef.current) {
         sceneRef.current.setAutoTarget(target);
       } else {
         pendingDestination.current = target;
         boatPosRef.current = { ...boatPosRef.current, x: target.x, z: target.z };
       }
     },
-    [xfade],
+    [xfade, dockMode, enterSea],
   );
 
   const onBuildingClick = useCallback(
@@ -1172,6 +1263,26 @@ export default function Stage() {
       }
     },
     [still],
+  );
+
+  const onDockStationClick = useCallback(
+    (id: DockStationId) => {
+      if (id === 'boat') {
+        enterSea();
+        return;
+      }
+      setDockLean(id);
+      if (id === 'desk') {
+        setLogbook({ open: true, at: null });
+      } else if (id === 'board') {
+        setLogbook({ open: true, at: null, jobs: true });
+      } else if (id === 'haul') {
+        const topCatch = line.floats[0];
+        if (topCatch) setCaught(topCatch);
+        else setLogbook({ open: true, at: null, jobs: true });
+      }
+    },
+    [line.floats, enterSea],
   );
 
   const uptime = useUptime(stats);
@@ -1205,6 +1316,7 @@ export default function Stage() {
       data-lookdev={lookdev ? lookdev.preset.id : undefined}
       data-lookdev-clean={lookdev?.hideHud ? 'true' : undefined}
       data-testsail={testSail ? 'true' : undefined}
+      data-dock={dockMode ? 'true' : undefined}
       style={mainStyle}
     >
       {/* Hidden place list for keyboard and VoiceOver: first on screen. */}
@@ -1278,20 +1390,77 @@ export default function Stage() {
         <div className="wl-hud" data-bearings={showBearings}>
           <header className="vh" aria-live="polite">
             <p className="w-place">
-              {townZone === 'settings'
-                ? 'Bellwatch'
-                : townZone === 'content'
-                  ? 'Millhaven'
-                  : openWater
-                    ? 'Open water'
-                    : 'Boat'}
+              {dockMode
+                ? 'Wheelhouse'
+                : townZone === 'settings'
+                  ? 'Bellwatch'
+                  : townZone === 'content'
+                    ? 'Millhaven'
+                    : openWater
+                      ? 'Open water'
+                      : 'Boat'}
             </p>
             <h1 className="w-title">{head.title}</h1>
             <p className="w-sub">{head.sub}</p>
           </header>
 
+          {dockMode && (
+            <>
+              {DOCK_STATIONS.map((st) => {
+                const count =
+                  st.id === 'desk'
+                    ? hold
+                    : st.id === 'haul'
+                      ? line.floats.length
+                      : st.id === 'board'
+                        ? line.eligible.length
+                        : 0;
+                const aria =
+                  st.id === 'desk'
+                    ? count > 0
+                      ? `Logbook, ${count} kept`
+                      : 'Logbook'
+                    : st.id === 'haul'
+                      ? count > 0
+                        ? `Haul, ${count} catches`
+                        : 'Haul'
+                      : st.id === 'board'
+                        ? count > 0
+                          ? `Board, ${count} openings`
+                          : 'Board'
+                        : 'Cast off';
+                return (
+                  <button
+                    key={st.id}
+                    ref={(el) => {
+                      dockBtnRefs.current[st.id] = el;
+                    }}
+                    type="button"
+                    className="wl-dock-hit"
+                    data-station={st.id}
+                    data-active={dockLean === st.id ? 'true' : undefined}
+                    aria-label={aria}
+                    onPointerEnter={() => sceneRef.current?.setDockHover(st.id)}
+                    onPointerLeave={() => sceneRef.current?.setDockHover(null)}
+                    onFocus={() => sceneRef.current?.setDockHover(st.id)}
+                    onBlur={() => sceneRef.current?.setDockHover(null)}
+                    onClick={() => {
+                      sceneRef.current?.setDockHover(st.id);
+                      onDockStationClick(st.id);
+                    }}
+                  />
+                );
+              })}
+              {dockLean && (
+                <button type="button" className="wl-dock-back" onClick={() => setDockLean(null)}>
+                  Back
+                </button>
+              )}
+            </>
+          )}
+
           {/* Projected diegetic Cove Town landmarks (shown outside towns to sail dockside). */}
-          {townZone === null && (
+          {!dockMode && townZone === null && (
             <>
               <button
                 ref={settingsBtnRef}
@@ -1318,7 +1487,7 @@ export default function Stage() {
             </>
           )}
 
-          {townZone && (
+          {!dockMode && townZone && (
             <nav className="wl-landing" aria-label={townZone === 'settings' ? 'Bellwatch' : 'Millhaven'}>
               {TOWN_BUILDINGS.filter((bld) => bld.town === townZone).map((bld) => (
                 <button
@@ -1338,81 +1507,85 @@ export default function Stage() {
           )}
 
           {/* Projected diegetic Boat Cabin target -> Logbook */}
-          <button
-            ref={cabinBtnRef}
-            type="button"
-            className="wl-cabin"
-            style={{
-              transform: `translate3d(${fallbackSpots.cabin.x.toFixed(1)}px, ${fallbackSpots.cabin.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
-            }}
-            aria-label={hold > 0 ? `Open your logbook, ${hold} kept` : 'Open your logbook'}
-            onClick={() => setLogbook({ open: true, at: null })}
-          >
-            {hold > 0 && <span className="wl-cabin-warm" aria-hidden="true" />}
-          </button>
+          {!dockMode && (
+            <button
+              ref={cabinBtnRef}
+              type="button"
+              className="wl-cabin"
+              style={{
+                transform: `translate3d(${fallbackSpots.cabin.x.toFixed(1)}px, ${fallbackSpots.cabin.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
+              }}
+              aria-label={hold > 0 ? `Open your logbook, ${hold} kept` : 'Open your logbook'}
+              onClick={() => setLogbook({ open: true, at: null })}
+            >
+              {hold > 0 && <span className="wl-cabin-warm" aria-hidden="true" />}
+            </button>
+          )}
 
           {/* Card-free tactile 3D fishing spots on the water (zero job cards at rest, ADR-050 #538). */}
-          {buoys.map((b, index) => {
-            const fb = fallbackSpots.buoys[b.id] ?? {
-              x: size.w / 2,
-              y: size.h * 0.62,
-              visible: true,
-            };
-            return (
-              <button
-                key={b.id}
-                ref={(el) => {
-                  buoyBtnRefs.current[b.id] = el;
-                }}
-                type="button"
-                className="wl-fish-spot"
-                data-hot={b.highFit ? 'true' : undefined}
-                aria-label={b.highFit ? 'Cast at ripples with fish' : 'Cast at fishing float'}
-                hidden={!fb.visible}
-                style={{
-                  animationDelay: `${-index * 1.7}s`,
-                  transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
-                }}
-                onClick={() => onBuoyClick(b)}
-              >
-                <span className="wl-spot-cue" aria-hidden="true" />
-              </button>
-            );
-          })}
+          {!dockMode &&
+            buoys.map((b, index) => {
+              const fb = fallbackSpots.buoys[b.id] ?? {
+                x: size.w / 2,
+                y: size.h * 0.62,
+                visible: true,
+              };
+              return (
+                <button
+                  key={b.id}
+                  ref={(el) => {
+                    buoyBtnRefs.current[b.id] = el;
+                  }}
+                  type="button"
+                  className="wl-fish-spot"
+                  data-hot={b.highFit ? 'true' : undefined}
+                  aria-label={b.highFit ? 'Cast at ripples with fish' : 'Cast at fishing float'}
+                  hidden={!fb.visible}
+                  style={{
+                    animationDelay: `${-index * 1.7}s`,
+                    transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
+                  }}
+                  onClick={() => onBuoyClick(b)}
+                >
+                  <span className="wl-spot-cue" aria-hidden="true" />
+                </button>
+              );
+            })}
 
           {/* Projected diegetic 3D drifting bottle tags in Open water (visual urgency without numbers) */}
-          {bayBottles.map((b) => {
-            const fb = fallbackSpots.bottles[b.id] ?? {
-              x: size.w * 0.72,
-              y: size.h * 0.56,
-              visible: false,
-            };
-            const isEdge = b.kind === 'edge';
-            const urgency = isEdge ? 'Keep or let go?' : b.due ? 'Nudge ready' : 'Waiting';
-            return (
-              <button
-                key={b.id}
-                ref={(el) => {
-                  bottleBtnRefs.current[b.id] = el;
-                }}
-                type="button"
-                className="wl-bottle-tag"
-                data-due={b.due ? 'true' : undefined}
-                data-edge={isEdge ? 'true' : undefined}
-                hidden={!fb.visible}
-                style={{
-                  transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
-                }}
-                onClick={() => onBottleClick(b)}
-              >
-                <span className="wl-bottle-dot" aria-hidden="true" />
-                <span className="w-tag-body">
-                  <span className="w-tag-co">{b.drift.app.company}</span>
-                  <span className="w-tag-role">{urgency}</span>
-                </span>
-              </button>
-            );
-          })}
+          {!dockMode &&
+            bayBottles.map((b) => {
+              const fb = fallbackSpots.bottles[b.id] ?? {
+                x: size.w * 0.72,
+                y: size.h * 0.56,
+                visible: false,
+              };
+              const isEdge = b.kind === 'edge';
+              const urgency = isEdge ? 'Keep or let go?' : b.due ? 'Nudge ready' : 'Waiting';
+              return (
+                <button
+                  key={b.id}
+                  ref={(el) => {
+                    bottleBtnRefs.current[b.id] = el;
+                  }}
+                  type="button"
+                  className="wl-bottle-tag"
+                  data-due={b.due ? 'true' : undefined}
+                  data-edge={isEdge ? 'true' : undefined}
+                  hidden={!fb.visible}
+                  style={{
+                    transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
+                  }}
+                  onClick={() => onBottleClick(b)}
+                >
+                  <span className="wl-bottle-dot" aria-hidden="true" />
+                  <span className="w-tag-body">
+                    <span className="w-tag-co">{b.drift.app.company}</span>
+                    <span className="w-tag-role">{urgency}</span>
+                  </span>
+                </button>
+              );
+            })}
 
           {!ring && (
             <div className="wl-helm">
@@ -1421,8 +1594,9 @@ export default function Stage() {
                 onLogbook={() => setLogbook({ open: true, at: null })}
                 onChart={() => setChart(true)}
                 onInventory={openJobs}
+                onWheelhouse={dockMode ? undefined : enterDock}
               />
-              {beside && (
+              {!dockMode && beside && (
                 <button
                   type="button"
                   className="iron h-cast"
@@ -1553,6 +1727,7 @@ export default function Stage() {
             goSurfaceSpot({ x: 0.3, z: 1.5 }, false);
           }
         }}
+        onWheelhouse={dockMode ? undefined : enterDock}
         onAdd={() => {
           setChart(false);
           setAdding(true);
