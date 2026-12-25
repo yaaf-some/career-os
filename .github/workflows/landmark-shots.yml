@@ -8,8 +8,6 @@ name: Landmark shots
 # look and the draw calls, not frame rates.
 
 on:
-  push:
-    branches: ["feat/waterline-landmarks*"]
   workflow_dispatch:
 
 permissions:

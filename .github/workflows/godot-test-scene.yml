@@ -10,9 +10,6 @@ name: Godot test scene
 # fix under godot/ shouldn't spend a 40-minute export.
 
 on:
-  push:
-    branches: ["waterline/godot-*"]
-    paths: ["godot/**", ".github/workflows/godot-test-scene.yml"]
   workflow_dispatch:
 
 permissions:
