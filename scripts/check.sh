@@ -76,6 +76,24 @@ no_new_skips() {
   fi
 }
 
+# A change must not pass by silencing lint or type errors instead of fixing them.
+no_new_suppressions() {
+  local base added
+  base="${CHECK_BASE:-$(git merge-base HEAD origin/main 2> /dev/null || true)}"
+  if [ -z "$base" ]; then
+    echo "check: origin/main not fetched; suppression scan needs it" >&2
+    return 0
+  fi
+  added="$(git diff "$base" -U0 -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.mjs' '*.cjs' ':!**/test/fixtures/**' \
+    | grep -E '^\+[^+]' \
+    | grep -E 'biome-ignore|@ts-ignore|@ts-expect-error|eslint-disable|\bas any\b' || true)"
+  if [ -n "$added" ]; then
+    echo "check: this change adds lint or type suppressions (fix the root cause instead of silencing it):" >&2
+    echo "$added" >&2
+    return 1
+  fi
+}
+
 if [ "$rules" = 1 ] && [ "$full" = 1 ]; then
   echo "check: --rules and --full don't go together" >&2
   exit 2
@@ -93,6 +111,7 @@ step "agent rails tests" rails
 step "shellcheck" shell_lint
 step "studio scripts tests" node --test 'scripts/*.test.mjs'
 step "roadmap" node scripts/roadmap.mjs check
+step "no new suppressions" no_new_suppressions
 step "no new skipped tests" no_new_skips
 
 if [ "$full" = 1 ]; then

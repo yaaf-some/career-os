@@ -6,9 +6,6 @@ name: Godot web engine
 # from that workflow so a new push there never cancels this long build.
 
 on:
-  push:
-    branches: ["waterline/godot-*"]
-    paths: ["godot/waterline-test/tools/web_size.py", "godot/waterline-test/tools/waterline.gdbuild", ".github/workflows/godot-web-engine.yml"]
   workflow_dispatch:
 
 permissions:
