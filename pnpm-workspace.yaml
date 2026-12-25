@@ -5,6 +5,11 @@ packages:
 allowBuilds:
   esbuild: true
   workerd: true
+  '@tanstack/react-router': false
+  skills: false
+
+# Fail closed on any dependency with unreviewed lifecycle/build scripts (pnpm 11/12).
+strictDepBuilds: true
 
 catalog:
   '@types/node': '^26.6.11'
