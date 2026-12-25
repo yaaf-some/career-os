@@ -33,14 +33,22 @@ const STEP = 0.25;
 const GHOST_MIN_HIDDEN = 0.65;
 /** Share at which the muted silhouette reaches full strength. */
 const GHOST_FULL_HIDDEN = 0.9;
+/** Max sideways swing (radians) to clear a narrow tower or stack before falling back to silhouette. */
+const MAX_YAW_SWING = 0.84;
+/** Step size (radians) when searching left/right around an obstacle. */
+const YAW_STEP = 0.12;
+/** Extra margin (radians) favouring the current swing side so the camera never flips side-to-side. */
+const SIDE_HYSTERESIS = 0.24;
+/** Maximum occluded hull share considered "clear" when swinging sideways. */
+const SIDE_CLEAR_HIDDEN = 0.45;
 /** Sample offsets along the hull length and heights above the waterline for occlusion checks. */
 const HULL_SAMPLES_ALONG = [-0.8, -0.4, 0, 0.4, 0.8] as const;
 const HULL_SAMPLES_Y = [0.35, 0.85, 1.35] as const;
 const HULL_OCCLUDE_FROM = 0.6;
 const HULL_OCCLUDE_STEP = 0.35;
 
-/** How far the camera is from the player's own view: extra tilt, and how much closer. */
-export type CameraClear = { pitch: number; distance: number };
+/** How far the camera is from the player's own view: extra tilt, how much closer, and sideways swing. */
+export type CameraClear = { pitch: number; distance: number; yaw: number };
 type Point = { x: number; z: number };
 type Point3 = { x: number; y: number; z: number };
 
@@ -57,12 +65,14 @@ export function boatHiddenShare(
   eye: Point3,
   boat: { x: number; z: number; yaw?: number },
   skyline: Skyline,
+  stopAbove?: number,
 ): number {
   const yaw = boat.yaw ?? 0;
   const fx = Math.sin(yaw);
   const fz = Math.cos(yaw);
   let blocked = 0;
-  let total = 0;
+  const total = HULL_SAMPLES_ALONG.length * HULL_SAMPLES_Y.length;
+  const limit = stopAbove !== undefined ? stopAbove * total : Infinity;
   for (const along of HULL_SAMPLES_ALONG) {
     const px = boat.x + fx * along;
     const pz = boat.z + fz * along;
@@ -70,18 +80,16 @@ export function boatHiddenShare(
     const dz = eye.z - pz;
     const len = Math.hypot(dx, dz);
     for (const py of HULL_SAMPLES_Y) {
-      total++;
       if (len <= HULL_OCCLUDE_FROM) continue;
       const dy = eye.y - py;
-      let hit = false;
       for (let s = HULL_OCCLUDE_FROM; s < len - 0.15; s += HULL_OCCLUDE_STEP) {
         const t = s / len;
         if (skyline.heightAt(px + dx * t, pz + dz * t) > py + dy * t) {
-          hit = true;
+          blocked++;
+          if (blocked > limit) return blocked / total;
           break;
         }
       }
-      if (hit) blocked++;
     }
   }
   return total === 0 ? 0 : blocked / total;
@@ -119,63 +127,107 @@ function sightHeight(slopes: number[], boat: Point, x: number, z: number): numbe
   return k < 0 ? 0 : HULL_Y + slopes[k]! * length;
 }
 
-/** The smallest correction that keeps the eye out of rock and, if it can, keeps the boat in sight. */
-export function clearTarget(pose: CameraPose, boat: Point, skyline: Skyline): CameraClear {
-  const sx = Math.sin(pose.yaw);
-  const sz = Math.cos(pose.yaw);
+/** The smallest pitch/distance correction on one fixed bearing `yaw`. */
+function clearOnBearing(
+  pose: CameraPose,
+  yaw: number,
+  boat: Point,
+  skyline: Skyline,
+  seeBoat: boolean,
+): { pitch: number; distance: number; eye: Point3 } | null {
+  const sx = Math.sin(yaw);
+  const sz = Math.cos(yaw);
   const tan = Math.tan(pose.pitch);
   const cap = Math.max(pose.pitch, horizonPitch(pose.fov));
   const farthest = Math.cos(pose.pitch) * pose.distance;
   const slopes = sightSlopes(skyline, boat, pose.targetX + sx * farthest, pose.targetZ + sz * farthest);
-  // Both searches below walk the same bearing, so each floor is read off the scenery once.
-  const floors = new Map<number, number>();
-  const floorFor = (h: number, x: number, z: number) => {
-    let floor = floors.get(h);
-    if (floor === undefined) {
-      const own = pose.targetY + tan * h;
-      floor = skyline.floorAt(x, z, EYE_CLEARANCE, FLOOR_SLOPE, own);
-      floors.set(h, floor);
-    }
-    return floor;
-  };
-  const search = (seeBoat: boolean): CameraClear | null => {
-    const nearest = Math.min(
-      pose.distance,
-      seeBoat ? Math.max(NEAREST, pose.distance * SIGHT_NEAREST) : NEAREST,
-    );
-    let best: CameraClear | null = null;
-    let bestCost = Infinity;
-    for (let h = farthest; h > 0; h -= STEP) {
-      // Anything closer in costs at least this much for coming closer alone.
-      if (((pose.distance - h / Math.cos(cap)) / pose.distance) * 2 >= bestCost) break;
-      if (h / Math.cos(cap) < nearest - 1e-6) break;
-      const x = pose.targetX + sx * h;
-      const z = pose.targetZ + sz * h;
-      const own = pose.targetY + tan * h;
-      const seen = seeBoat ? Math.max(own, sightHeight(slopes, boat, x, z)) : own;
-      // Already too high to be the answer: no need to look for the floor.
-      if (Math.atan2(seen - pose.targetY, h) > cap + 1e-6) continue;
-      // Rock standing higher than the tilt allows, right where the eye would be: cheap to rule out.
-      if (skyline.heightAt(x, z) + EYE_CLEARANCE > pose.targetY + Math.tan(cap) * h + 1e-6) continue;
-      const y = Math.max(seen, floorFor(h, x, z));
-      const pitch = y > own ? Math.atan2(y - pose.targetY, h) : pose.pitch;
-      const distance = h / Math.cos(pitch);
-      if (pitch > cap + 1e-6 || distance > pose.distance + 1e-6 || distance < nearest - 1e-6) continue;
-      const lift = pitch - pose.pitch;
-      const pull = pose.distance - distance;
-      const cost = lift * 4 + (pull / pose.distance) * 2;
-      if (cost < bestCost) {
-        bestCost = cost;
-        best = { pitch: lift, distance: pull };
-      }
-      if (cost < 1e-6) break;
-    }
-    return best;
-  };
-  return (
-    search(true) ??
-    search(false) ?? { pitch: cap - pose.pitch, distance: Math.max(0, pose.distance - NEAREST) }
+  const nearest = Math.min(
+    pose.distance,
+    seeBoat ? Math.max(NEAREST, pose.distance * SIGHT_NEAREST) : NEAREST,
   );
+  let best: { pitch: number; distance: number; eye: Point3 } | null = null;
+  let bestCost = Infinity;
+  for (let h = farthest; h > 0; h -= STEP) {
+    // Anything closer in costs at least this much for coming closer alone.
+    if (((pose.distance - h / Math.cos(cap)) / pose.distance) * 2 >= bestCost) break;
+    if (h / Math.cos(cap) < nearest - 1e-6) break;
+    const x = pose.targetX + sx * h;
+    const z = pose.targetZ + sz * h;
+    const own = pose.targetY + tan * h;
+    const seen = seeBoat ? Math.max(own, sightHeight(slopes, boat, x, z)) : own;
+    // Already too high to be the answer: no need to look for the floor.
+    if (Math.atan2(seen - pose.targetY, h) > cap + 1e-6) continue;
+    // Rock standing higher than the tilt allows, right where the eye would be: cheap to rule out.
+    if (skyline.heightAt(x, z) + EYE_CLEARANCE > pose.targetY + Math.tan(cap) * h + 1e-6) continue;
+    const floor = skyline.floorAt(x, z, EYE_CLEARANCE, FLOOR_SLOPE, own);
+    const y = Math.max(seen, floor);
+    const pitch = y > own ? Math.atan2(y - pose.targetY, h) : pose.pitch;
+    const distance = h / Math.cos(pitch);
+    if (pitch > cap + 1e-6 || distance > pose.distance + 1e-6 || distance < nearest - 1e-6) continue;
+    const lift = pitch - pose.pitch;
+    const pull = pose.distance - distance;
+    const cost = lift * 4 + (pull / pose.distance) * 2;
+    if (cost < bestCost) {
+      bestCost = cost;
+      best = { pitch: lift, distance: pull, eye: { x, y, z } };
+    }
+    if (cost < 1e-6) break;
+  }
+  return best;
+}
+
+/**
+ * The smallest correction that keeps the eye out of rock and, if it can, keeps the boat in sight.
+ * Tries the player's own bearing first; when a narrow tower or stack blocks the line of sight,
+ * swings sideways up to `MAX_YAW_SWING` (favouring `preferredYaw`'s side to avoid flipping).
+ */
+export function clearTarget(
+  pose: CameraPose,
+  boat: Point & { yaw?: number },
+  skyline: Skyline,
+  preferredYaw = 0,
+): CameraClear {
+  const cap = Math.max(pose.pitch, horizonPitch(pose.fov));
+  const straight = clearOnBearing(pose, pose.yaw, boat, skyline, true);
+  if (straight && boatHiddenShare(straight.eye, boat, skyline, SIDE_CLEAR_HIDDEN) <= SIDE_CLEAR_HIDDEN) {
+    return { pitch: straight.pitch, distance: straight.distance, yaw: 0 };
+  }
+
+  // Try swinging sideways around narrow towers/stacks while keeping pitch/horizon bounded.
+  // Stop extending a side if the eye would have to swing through solid rock taller than `cap`.
+  const searchSide = (sign: 1 | -1): CameraClear | null => {
+    for (let mag = YAW_STEP; mag <= MAX_YAW_SWING + 1e-6; mag += YAW_STEP) {
+      const offset = sign * mag;
+      const cand = clearOnBearing(pose, pose.yaw + offset, boat, skyline, true);
+      if (!cand) {
+        // Blocked eye/arc on this side — don't try to jump past a solid wall.
+        const h = Math.cos(pose.pitch) * pose.distance;
+        const ex = pose.targetX + Math.sin(pose.yaw + offset) * h;
+        const ez = pose.targetZ + Math.cos(pose.yaw + offset) * h;
+        if (skyline.heightAt(ex, ez) + EYE_CLEARANCE > pose.targetY + Math.tan(cap) * h) return null;
+        continue;
+      }
+      if (boatHiddenShare(cand.eye, boat, skyline, SIDE_CLEAR_HIDDEN) <= SIDE_CLEAR_HIDDEN) {
+        return { pitch: cand.pitch, distance: cand.distance, yaw: offset };
+      }
+    }
+    return null;
+  };
+  const pos = searchSide(1);
+  const neg = searchSide(-1);
+  if (pos && neg) {
+    const pref = Math.abs(preferredYaw) > 0.05 ? Math.sign(preferredYaw) : 0;
+    if (pref > 0 && pos.yaw <= Math.abs(neg.yaw) + SIDE_HYSTERESIS) return pos;
+    if (pref < 0 && Math.abs(neg.yaw) <= pos.yaw + SIDE_HYSTERESIS) return neg;
+    return pos.yaw <= Math.abs(neg.yaw) ? pos : neg;
+  }
+  if (pos) return pos;
+  if (neg) return neg;
+
+  const fallback = clearOnBearing(pose, pose.yaw, boat, skyline, false);
+  return fallback
+    ? { pitch: fallback.pitch, distance: fallback.distance, yaw: 0 }
+    : { pitch: cap - pose.pitch, distance: Math.max(0, pose.distance - NEAREST), yaw: 0 };
 }
 
 /** One step from `now` toward `to`: eased, and never faster than `speed` a second. */
@@ -190,12 +242,12 @@ function ease(now: number, to: number, dt: number, rate: number, speed: number):
  */
 export function clearCamera(
   pose: CameraPose,
-  boat: Point,
+  boat: Point & { yaw?: number },
   skyline: Skyline,
   state: CameraClear | null,
   dt: number,
 ): { pose: CameraPose; state: CameraClear } {
-  const target = clearTarget(pose, boat, skyline);
+  const target = clearTarget(pose, boat, skyline, state?.yaw ?? 0);
   const next = state
     ? {
         pitch:
@@ -206,13 +258,18 @@ export function clearCamera(
           target.distance > state.distance
             ? ease(state.distance, target.distance, dt, 6, 9)
             : ease(state.distance, target.distance, dt, 2, 4),
+        yaw:
+          Math.abs(target.yaw) > Math.abs(state.yaw)
+            ? ease(state.yaw, target.yaw, dt, 4, 0.65)
+            : ease(state.yaw, target.yaw, dt, 2, 0.4),
       }
     : target;
+  const yaw = pose.yaw + next.yaw;
   const pitch = pose.pitch + next.pitch;
   const distance = Math.max(Math.min(NEAREST, pose.distance), pose.distance - next.distance);
   const horiz = Math.cos(pitch) * distance;
-  const eyeX = pose.targetX + Math.sin(pose.yaw) * horiz;
-  const eyeZ = pose.targetZ + Math.cos(pose.yaw) * horiz;
+  const eyeX = pose.targetX + Math.sin(yaw) * horiz;
+  const eyeZ = pose.targetZ + Math.cos(yaw) * horiz;
   // While it is still on its way, the floor alone keeps the eye out of rock.
   const boomY = pose.targetY + Math.sin(pitch) * distance;
   const eyeY = skyline.floorAt(eyeX, eyeZ, EYE_CLEARANCE, FLOOR_SLOPE, boomY);
@@ -222,7 +279,7 @@ export function clearCamera(
   const targetY = eyeY > boomY + 1e-6 ? Math.max(pose.targetY, eyeY - Math.tan(cap) * horiz) : pose.targetY;
   const close = Math.max(0, Math.min(1, (6.2 - distance) / (6.2 - NEAREST)));
   return {
-    pose: { ...pose, targetY, pitch, distance, fov: pose.fov + close * 8, eyeX, eyeY, eyeZ },
+    pose: { ...pose, yaw, targetY, pitch, distance, fov: pose.fov + close * 8, eyeX, eyeY, eyeZ },
     state: next,
   };
 }

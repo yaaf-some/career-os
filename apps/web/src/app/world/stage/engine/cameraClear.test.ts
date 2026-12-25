@@ -110,11 +110,46 @@ describe('camera clear of solid scenery', () => {
     const low = computeCameraPose(200, 200, 0, 0.16, PORTRAIT);
     block(skyline, low.eyeX, low.eyeZ, 2, 10);
     // Mid-transition (not yet pulled in front of the roof): floorAt lifts eyeY above the roof.
-    const { pose } = clearCamera(low, BOAT, skyline, { pitch: 0, distance: 0 }, 1 / 60);
+    const { pose } = clearCamera(low, BOAT, skyline, { pitch: 0, distance: 0, yaw: 0 }, 1 / 60);
     expect(pose.eyeY).toBeGreaterThan(10.3);
     const horiz = Math.hypot(pose.eyeX - pose.targetX, pose.eyeZ - pose.targetZ);
     const viewPitch = Math.atan2(pose.eyeY - pose.targetY, horiz);
     expect(viewPitch).toBeLessThanOrEqual(horizonPitch(low.fov) + 1e-6);
+  });
+
+  it('swings sideways smoothly around a narrow tower without flipping sides', () => {
+    const skyline = new Skyline();
+    block(skyline, 200, 203.5, 1.0, 10); // tall narrow tower blocking the boat
+    const low = computeCameraPose(200, 200, 0, 0.16, PORTRAIT);
+    const snapped = clearCamera(low, BOAT, skyline, null, 0);
+    expect(Math.abs(snapped.state.yaw)).toBeGreaterThan(0.1);
+    expect(
+      boatHiddenShare({ x: snapped.pose.eyeX, y: snapped.pose.eyeY, z: snapped.pose.eyeZ }, BOAT, skyline),
+    ).toBeLessThanOrEqual(0.45);
+    expect(snapped.pose.pitch).toBeLessThanOrEqual(horizonPitch(low.fov) + 1e-6);
+
+    // Hysteresis: while already swung to the negative side, slightly shorter positive clearance stays on negative.
+    const held = clearCamera(low, BOAT, skyline, { pitch: 0, distance: 0, yaw: -0.3 }, 1 / 60);
+    expect(held.state.yaw).toBeLessThan(0);
+
+    // Easing from zero produces a small single-frame step (never a sudden snap).
+    let state: CameraClear = { pitch: 0, distance: 0, yaw: 0 };
+    for (let i = 0; i < 60; i++) {
+      const next = clearCamera(low, BOAT, skyline, state, 1 / 60);
+      expect(Math.abs(next.state.yaw - state.yaw)).toBeLessThan(0.03);
+      state = next.state;
+    }
+    expect(Math.abs(state.yaw)).toBeGreaterThan(0.1);
+  });
+
+  it('falls back without swinging past wide cliffs so the muted silhouette can take over', () => {
+    const skyline = new Skyline();
+    // Wide solid cliff spanning past the sideways swing budget.
+    for (let dx = -12; dx <= 12; dx += 4) block(skyline, 200 + dx, 206, 2.5, 14);
+    const low = computeCameraPose(200, 200, 0, 0.16, PORTRAIT);
+    const res = clearCamera(low, BOAT, skyline, null, 0);
+    expect(res.state.yaw).toBe(0);
+    expect(res.pose.pitch).toBeLessThanOrEqual(horizonPitch(low.fov) + 1e-6);
   });
 
   it('shows the hidden silhouette only when most of the boat is behind solid scenery', () => {

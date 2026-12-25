@@ -65,8 +65,8 @@ export class Skyline {
     let tallest = 0;
     const bi = Math.floor(i / BLOCK);
     const bj = Math.floor(j / BLOCK);
-    for (let di = -2; di <= 2; di++)
-      for (let dj = -2; dj <= 2; dj++)
+    for (let di = -3; di <= 3; di++)
+      for (let dj = -3; dj <= 3; dj++)
         tallest = Math.max(tallest, this.blocks.get(key(bi + di, bj + dj)) ?? 0);
     const reach = (tallest + clearance - least) / slope;
     if (tallest === 0 || reach <= 0) return least;
