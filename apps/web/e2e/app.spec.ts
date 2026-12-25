@@ -307,7 +307,7 @@ test.describe('The Boat', () => {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Not here.');
       await page.getByRole('link', { name: 'Back to the sea' }).click();
-      await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: SAIL_MS });
+      await expect(page.locator('.w-place')).toHaveText('Wheelhouse', { timeout: SAIL_MS });
     }
     await expect(page.locator('a[href="/today"], a[href="/search"], a[href="/session"]')).toHaveCount(0);
   });
@@ -315,7 +315,7 @@ test.describe('The Boat', () => {
   test('the old preview address opens the Boat', async ({ page }) => {
     await page.goto('/next');
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: SAIL_MS });
+    await expect(page.locator('.w-place')).toHaveText('Wheelhouse', { timeout: SAIL_MS });
   });
 
   test('the inventory opens by keyboard without a cast', async ({ page }) => {
