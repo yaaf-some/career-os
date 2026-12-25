@@ -19,8 +19,8 @@ has_match() {
   [ -n "$code" ] && printf '%s\n' "$code" | grep -Eq "$1"
 }
 
-# Changing CI itself, or what every lane installs, runs everything.
-shared='package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/'
+# Changing CI itself, configs, or what every lane installs, runs everything.
+shared='package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.npmrc$|biome\.json$|apps/web/tsconfig\.json$|apps/worker/tsconfig(\.rpc)?\.json$|scripts/check\.sh$|\.github/scripts/ci-lanes\.sh$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/'
 
 lint=false web=false worker=false e2e=false assets=false
 
@@ -42,7 +42,7 @@ if has_match "^(apps/worker/|apps/web/|packages/|$shared)"; then
   worker=true
 fi
 # The asset manifest checks the exports and every copy apps use (packages/assets/README.md).
-if has_match "^(packages/assets/|apps/web/public/models/|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)"; then
+if has_match "^(packages/assets/|apps/web/public/models/|pnpm-lock\.yaml$|\.npmrc$|scripts/check\.sh$|\.github/scripts/ci-lanes\.sh$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)"; then
   assets=true
 fi
 

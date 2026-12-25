@@ -103,29 +103,21 @@ jobs:
           fi
           echo "Approved by a required reviewer of production-approval." >> "$GITHUB_STEP_SUMMARY"
 
-  deploy:
-    name: Deploy to Cloudflare
+  resolve:
+    name: Resolve Cloudflare identifiers
     needs: [provenance, approval]
-    # Stays skipped until bootstrap is done: set repository variable CF_BOOTSTRAPPED=true.
-    # A push release runs once its provenance passed; any other run once the owner approved.
     if: ${{ vars.CF_BOOTSTRAPPED == 'true' && !cancelled() && ((github.event_name == 'push' && needs.provenance.result == 'success') || (github.event_name != 'push' && needs.approval.result == 'success')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     environment: production
-    # The API token is set only on the steps that call Cloudflare, so install, test and build
-    # code is not handed it. That code still runs earlier in this job, so this narrows exposure only.
+    outputs:
+      d1_id: ${{ steps.d1.outputs.id }}
+      hostname: ${{ steps.host.outputs.hostname }}
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-workspace
-      - name: Test before shipping
-        run: |
-          pnpm --filter @career-os/web typecheck && pnpm --filter @career-os/web test
-          pnpm --filter @career-os/worker typecheck && pnpm --filter @career-os/worker test
-      - name: Resolve D1 id (found by name in Cloudflare)
+      - id: d1
+        name: Resolve D1 id (found by name in Cloudflare)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
@@ -134,8 +126,9 @@ jobs:
           id="$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "$api/d1/database?name=career-os" \
             | jq -r '[.result[] | select(.name == "career-os")] | first | .uuid // empty')"
           [ -n "$id" ] || { echo "D1 database career-os not found in Cloudflare"; exit 1; }
-          echo "CAREER_OS_D1_ID=$id" >> "$GITHUB_ENV"
-      - name: Resolve the public hostname (read from Cloudflare; never written in the repo)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+      - id: host
+        name: Resolve the public hostname (read from Cloudflare; never written in the repo)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
@@ -145,13 +138,33 @@ jobs:
             | jq -r '.result[] | select(.name == "career-os") | .domain | split("/")[0]')"
           [ -n "$host" ] && [ "$host" != "null" ] || { echo "Access app career-os not found in Cloudflare"; exit 1; }
           echo "::add-mask::$host"
-          echo "SITE_HOST=$host" >> "$GITHUB_ENV"
-          echo "CAREER_OS_HOSTNAME=$host" >> "$GITHUB_ENV"
+          echo "hostname=$host" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build and test (no secrets)
+    needs: [provenance, approval, resolve]
+    if: ${{ vars.CF_BOOTSTRAPPED == 'true' && !cancelled() && needs.resolve.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - name: Test before shipping
+        run: |
+          pnpm --filter @career-os/web typecheck && pnpm --filter @career-os/web test
+          pnpm --filter @career-os/worker typecheck && pnpm --filter @career-os/worker test
       - name: Build the Worker and the SPA (the config is read now, not at upload)
         # `cf build` evaluates cloudflare.config.ts, so the hostname, the D1 id and the commit
         # must be in this step's environment; `--prebuilt` uploads what was recorded here.
         working-directory: apps/web
         env:
+          CAREER_OS_D1_ID: ${{ needs.resolve.outputs.d1_id }}
+          CAREER_OS_HOSTNAME: ${{ needs.resolve.outputs.hostname }}
+          SITE_HOST: ${{ needs.resolve.outputs.hostname }}
           GIT_SHA: ${{ github.sha }}
           CF_SEND_TELEMETRY: "false"
         run: |
@@ -163,6 +176,47 @@ jobs:
           grep -q "\"$CAREER_OS_HOSTNAME\"" "$cfg" || { echo "::error::The built config does not carry the resolved hostname."; exit 1; }
           grep -q "\"id\":\"$CAREER_OS_D1_ID\"" "$cfg" || { echo "::error::The built config does not carry the resolved D1 id."; exit 1; }
           grep -q "\"GIT_SHA\":{\"type\":\"text\",\"value\":\"$GIT_SHA\"}" "$cfg" || { echo "::error::The built config does not carry this commit."; exit 1; }
+      - name: Upload built Worker bundle and migrations
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: deploy-bundle
+          retention-days: 1
+          path: |
+            apps/web/.cloudflare/output
+            apps/web/cloudflare.config.ts
+            apps/worker/migrations
+
+  deploy:
+    name: Deploy to Cloudflare
+    needs: [provenance, approval, resolve, build]
+    # Stays skipped until bootstrap is done: set repository variable CF_BOOTSTRAPPED=true.
+    # Runs only after the secretless build/test job succeeded; zero workspace install or tests run here.
+    if: ${{ vars.CF_BOOTSTRAPPED == 'true' && !cancelled() && needs.build.result == 'success' && ((github.event_name == 'push' && needs.provenance.result == 'success') || (github.event_name != 'push' && needs.approval.result == 'success')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    # The API token is set only on the steps that call Cloudflare.
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CAREER_OS_D1_ID: ${{ needs.resolve.outputs.d1_id }}
+      CAREER_OS_HOSTNAME: ${{ needs.resolve.outputs.hostname }}
+      SITE_HOST: ${{ needs.resolve.outputs.hostname }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts/service-clients.sh
+          sparse-checkout-cone-mode: false
+      - name: Download built Worker bundle and migrations
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: deploy-bundle
+          path: .
+      - name: Install standalone cf CLI (isolated, ignore-scripts)
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/cf-cli" --ignore-scripts --no-save cf@1.2.0
+          echo "$RUNNER_TEMP/cf-cli/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Record a D1 restore point (Time Travel bookmark) before migrating
         shell: bash
         env:
@@ -187,10 +241,10 @@ jobs:
           CF_SEND_TELEMETRY: "false"
         run: |
           set -euo pipefail
-          pnpm exec cf d1 migrations apply "$CAREER_OS_D1_ID" --dir ../worker/migrations
+          cf d1 migrations apply "$CAREER_OS_D1_ID" --dir ../worker/migrations
           # A `cf` command can print "Aborted." and exit 0 without acting: read the result back.
           # Anything still unapplied means the new code would meet the old schema, so stop here.
-          pending="$(pnpm exec cf d1 migrations list "$CAREER_OS_D1_ID" --dir ../worker/migrations)"
+          pending="$(cf d1 migrations list "$CAREER_OS_D1_ID" --dir ../worker/migrations)"
           jq -e 'length == 0' <<<"$pending" >/dev/null \
             || { echo "::error::Migrations are still unapplied after apply. Nothing was uploaded."; exit 1; }
       - name: Upload the Worker as a version (with its auth config; not yet serving, unless the dashboard changed it)
@@ -247,7 +301,7 @@ jobs:
           # Secret names (never values) of a version, to prove the upload kept the ones set
           # in Cloudflare.
           secret_names() { jq -r '[(.result // .) | (.resources.bindings // .bindings // [])[] | select(.type == "secret_text") | .name] | sort | .[]'; }
-          before="$(pnpm exec cf workers versions get latest --worker career-os | secret_names || true)"
+          before="$(cf workers versions get latest --worker career-os | secret_names || true)"
           # A key added or changed in the dashboard (ADR-046) leaves the Worker marked as last
           # changed there. `cf workers versions create` then refuses to upload in CI, and cf 1.1.0
           # has no override for it; `cf deploy --force` is cf's documented override ("allow
@@ -258,23 +312,23 @@ jobs:
           if [ "$last_from" = dash ] || [ "$last_from" = api ]; then
             echo "::warning::The Worker was last changed outside cf ($last_from), so this release goes live without the check at its release address."
             echo "Release path: the Worker was last changed outside cf ($last_from); uploaded with \`cf deploy --force\`, live at once, release-address check skipped." >> "$GITHUB_STEP_SUMMARY"
-            current="$(pnpm exec cf workers deployments list --worker career-os)"
+            current="$(cf workers deployments list --worker career-os)"
             prev="$(jq -c '(if type == "object" then (.result // .) else . end | if type == "object" then .deployments else . end) | first | .versions // [] | map({version_id, percentage})' <<<"$current")"
             [ "$prev" != "[]" ] && [ -n "$prev" ] || { echo "::error::Could not read the versions serving now. Nothing was uploaded."; rm -f "$secrets_file"; exit 1; }
             echo "PREVIOUS_VERSIONS=$prev" >> "$GITHUB_ENV"
             echo "Serving before this release: $prev"
-            pnpm exec cf deploy --prebuilt --force --secrets-file "$secrets_file" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}"
+            cf deploy --prebuilt --force --secrets-file "$secrets_file" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}"
             echo "FORCED_LIVE=yes" >> "$GITHUB_ENV"
           else
             # Upload what `cf build` recorded (the commit, hostname and D1 id are already in it).
             # `versions create` never deploys: the version serves nobody until it is promoted.
-            pnpm exec cf workers versions create --prebuilt --secrets-file "$secrets_file" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}" --preview-alias release
+            cf workers versions create --prebuilt --secrets-file "$secrets_file" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}" --preview-alias release
             echo "FORCED_LIVE=no" >> "$GITHUB_ENV"
           fi
           rm -f "$secrets_file"
           # The upload prints no machine-readable id, so read the newest version back and
           # insist it carries this commit's tag: a concurrent upload would carry another.
-          latest="$(pnpm exec cf workers versions get latest --worker career-os)"
+          latest="$(cf workers versions get latest --worker career-os)"
           version_id="$(jq -r '(.result // .) | .id // empty' <<<"$latest")"
           version_tag="$(jq -r '(.result // .) | .annotations["workers/tag"] // empty' <<<"$latest")"
           [ -n "$version_id" ] || { echo "Could not read the uploaded version id"; exit 1; }
@@ -376,7 +430,7 @@ jobs:
           set -euo pipefail
           if [ "${FORCED_LIVE:-no}" = yes ]; then
             # `cf deploy --force` already put it live; the upload step kept what served before.
-            after="$(pnpm exec cf workers deployments list --worker career-os)"
+            after="$(cf workers deployments list --worker career-os)"
             jq -e --arg v "$NEW_VERSION" '(if type == "object" then (.result // .) else . end | if type == "object" then .deployments else . end) | first | .versions | length == 1 and .[0].version_id == $v and .[0].percentage == 100' <<<"$after" >/dev/null \
               || { echo "::error::The deployment list does not show ${NEW_VERSION} at 100% after cf deploy."; exit 1; }
             echo "Live at 100% through cf deploy: ${NEW_VERSION}." >> "$GITHUB_STEP_SUMMARY"
@@ -384,17 +438,17 @@ jobs:
           fi
           # Remember what serves now, so a failed smoke test can put it back (`cf` has no
           # rollback command: rolling back is a new deployment of the old versions).
-          current="$(pnpm exec cf workers deployments list --worker career-os)"
+          current="$(cf workers deployments list --worker career-os)"
           prev="$(jq -c '(if type == "object" then (.result // .) else . end | if type == "object" then .deployments else . end) | first | .versions // [] | map({version_id, percentage})' <<<"$current")"
           # A live Worker always serves something, so an empty list means the output was not
           # understood: refuse, because a rollback would have nothing to go back to.
           [ "$prev" != "[]" ] && [ -n "$prev" ] || { echo "::error::Could not read the versions serving now. Nothing was promoted."; exit 1; }
           echo "PREVIOUS_VERSIONS=$prev" >> "$GITHUB_ENV"
           echo "Serving before this release: $prev"
-          pnpm exec cf workers deployments create --worker career-os --strategy percentage \
+          cf workers deployments create --worker career-os --strategy percentage \
             --versions "[{\"version_id\":\"${NEW_VERSION}\",\"percentage\":100}]"
           # A command can exit 0 without having done the thing: read the deployment back.
-          after="$(pnpm exec cf workers deployments list --worker career-os)"
+          after="$(cf workers deployments list --worker career-os)"
           jq -e --arg v "$NEW_VERSION" '(if type == "object" then (.result // .) else . end | if type == "object" then .deployments else . end) | first | .versions | length == 1 and .[0].version_id == $v and .[0].percentage == 100' <<<"$after" >/dev/null \
             || { echo "::error::The deployment list does not show ${NEW_VERSION} at 100% after promotion."; exit 1; }
           echo "Promoted ${NEW_VERSION} to 100%." >> "$GITHUB_STEP_SUMMARY"
@@ -422,7 +476,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_SEND_TELEMETRY: "false"
-        run: pnpm exec cf workers triggers deploy --prebuilt
+        run: cf workers triggers deploy --prebuilt
       - name: Roll back the Worker if the smoke test failed
         # Only after the new version was promoted and its smoke test failed; a failure
         # before promotion changed nothing, and rolling back then would go one version too far.
@@ -438,10 +492,10 @@ jobs:
           if [ -z "${PREVIOUS_VERSIONS:-}" ] || [ "$PREVIOUS_VERSIONS" = "[]" ]; then
             echo "::error::There was no earlier deployment to go back to; roll back by hand (docs/runbooks/deploy.md)."
           else
-            pnpm exec cf workers deployments create --worker career-os --strategy percentage --versions "$PREVIOUS_VERSIONS" \
+            cf workers deployments create --worker career-os --strategy percentage --versions "$PREVIOUS_VERSIONS" \
               || echo "::error::Rollback failed; roll back by hand (docs/runbooks/deploy.md)."
             # A command can exit 0 without having done the thing: read the deployment back.
-            after="$(pnpm exec cf workers deployments list --worker career-os || true)"
+            after="$(cf workers deployments list --worker career-os || true)"
             # Compare with what served before, not with NEW_VERSION, which the forced path may
             # not have read yet when it failed.
             if jq -e --argjson p "$PREVIOUS_VERSIONS" '(if type == "object" then (.result // .) else . end | if type == "object" then .deployments else . end) | first | .versions | map(.version_id) | sort == ($p | map(.version_id) | sort)' <<<"$after" >/dev/null 2>&1; then

@@ -214,21 +214,42 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require all active jobs to succeed
+      - name: Require all expected lanes to succeed (fail closed on unexpected skips)
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
           CHECK_RESULT: ${{ needs.check.result }}
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          EXP_LINT: ${{ needs.changes.outputs.lint }}
+          EXP_WEB: ${{ needs.changes.outputs.web }}
+          EXP_WORKER: ${{ needs.changes.outputs.worker }}
+          EXP_E2E: ${{ needs.changes.outputs.e2e }}
+          EXP_ASSETS: ${{ needs.changes.outputs.assets }}
+          R_LINT: ${{ needs.lint.result }}
+          R_WEB: ${{ needs.web.result }}
+          R_WORKER: ${{ needs.worker.result }}
+          R_E2E: ${{ needs.e2e.result }}
+          R_ASSETS: ${{ needs.assets.result }}
         run: |
           set -euo pipefail
-          echo "changes=$CHANGES_RESULT security=$SECURITY_RESULT check=$CHECK_RESULT results=$RESULTS"
+          echo "changes=$CHANGES_RESULT security=$SECURITY_RESULT check=$CHECK_RESULT"
           [ "$CHANGES_RESULT" = "success" ] || { echo "changes job did not succeed"; exit 1; }
           [ "$SECURITY_RESULT" = "success" ] || { echo "security job did not succeed"; exit 1; }
           [ "$CHECK_RESULT" = "success" ] || { echo "the rules lane (scripts/check.sh --rules) did not succeed"; exit 1; }
-          for r in $RESULTS; do
-            case "$r" in
-              success|skipped) ;;
-              *) echo "a required job did not succeed ($r)"; exit 1 ;;
-            esac
-          done
+          check_lane() {
+            local name="$1" exp="$2" res="$3"
+            if [ "$exp" = "true" ] && [ "$res" = "success" ]; then
+              echo "ok   lane=$name expected=$exp result=$res"
+              return 0
+            fi
+            if [ "$exp" = "false" ] && [ "$res" = "skipped" ]; then
+              echo "ok   lane=$name expected=$exp result=$res"
+              return 0
+            fi
+            echo "FAIL lane=$name expected=$exp result=$res"
+            exit 1
+          }
+          check_lane lint "$EXP_LINT" "$R_LINT"
+          check_lane web "$EXP_WEB" "$R_WEB"
+          check_lane worker "$EXP_WORKER" "$R_WORKER"
+          check_lane e2e "$EXP_E2E" "$R_E2E"
+          check_lane assets "$EXP_ASSETS" "$R_ASSETS"

@@ -25,7 +25,7 @@ expect "Markdown inside apps"     none  $'apps/web/CONTEXT.md\napps/worker/CONTE
 expect "other workflows"          none  $'.github/workflows/studio-status.yml\n.github/CODEOWNERS\n.github/scripts/ruleset.sh'
 
 # Code lanes, each only for its own code.
-expect "studio scripts lint"      lint  $'scripts/roadmap.mjs\nscripts/check.sh'
+expect "studio scripts lint"      lint  $'scripts/roadmap.mjs'
 expect "engine experiments lint"  lint  $'godot/waterline-test/tools/shoot.mjs\nexperiments/native-engines/godot/icon.svg'
 expect "wheelhouse lint"          lint  'apps/wheelhouse/app.js'
 expect "game code"                "lint web worker e2e" 'apps/web/src/app/world/Stage.tsx'
@@ -37,6 +37,11 @@ expect "asset package"            "lint web worker e2e assets" 'packages/assets/
 
 # Shared inputs run everything.
 expect "CI itself"                "lint web worker e2e assets" '.github/workflows/ci.yml'
+expect "ci-lanes itself"          "lint web worker e2e assets" '.github/scripts/ci-lanes.sh'
+expect "check.sh"                 "lint web worker e2e assets" 'scripts/check.sh'
+expect "biome.json"               "lint web worker e2e" 'biome.json'
+expect ".npmrc"                   "lint web worker e2e assets" '.npmrc'
+expect "web tsconfig"             "lint web worker e2e" 'apps/web/tsconfig.json'
 expect "the lockfile"             "lint web worker e2e assets" 'pnpm-lock.yaml'
 expect "root package.json"        "lint web worker e2e" 'package.json'
 expect "no paths at all"          "lint web worker e2e assets" ''
