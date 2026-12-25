@@ -7,11 +7,19 @@ import {
   RGBAFormat,
   UnsignedByteType,
 } from 'three/webgpu';
-import { CONTENT_TOWN, COVE_WALL_RADIUS, islandSdf, SETTINGS_TOWN, WATER_BANDS } from '../engine/sdf';
+import {
+  CONTENT_TOWN,
+  COVE_WALL_RADIUS,
+  islandSdf,
+  SETTINGS_TOWN,
+  shoreSdf,
+  WATER_BANDS,
+} from '../engine/sdf';
 
 /**
  * Boot-Time Procedural LUT Generators for `oceanMaterial.ts` (`exp/ocean-lut-gpu-opt`):
- * - `createCoveSdfLut`: bakes static `islandSdf(x, z)` (R), dock range (G) and submerged rock (B) into a
+ * - `createCoveSdfLut`: bakes static `islandSdf(x, z)` (R), dock range (G) and visible-shoreline
+ *   `shoreSdf(x, z)` (B, excluding hidden placeholder disks under Bellwatch & Millhaven pilings) into a
  *   `512x512` `RGBA8` `DataTexture` (`0.234u` texel spacing, `0.047u` quantization steps across the
  *   `[-1.5, 10.5]` shoreline/shelter window). Replaces the per-fragment `BAY_ISLANDS` SDF loop with
  *   1 hardware bilinear fetch.
@@ -52,6 +60,8 @@ export function buildCoveSdfLutData(size = SDF_LUT_SIZE): Uint8Array {
 
       const sdf = islandSdf(wx, wz);
       const sdfNorm = clamp01((sdf - SDF_LUT_MIN) / SDF_LUT_RANGE);
+      const visibleShore = shoreSdf(wx, wz);
+      const shoreNorm = clamp01((visibleShore - SDF_LUT_MIN) / SDF_LUT_RANGE);
 
       const dSettings = Math.hypot(wx - SETTINGS_TOWN.dockX, wz - SETTINGS_TOWN.dockZ);
       const dContent = Math.hypot(wx - CONTENT_TOWN.dockX, wz - CONTENT_TOWN.dockZ);
@@ -60,7 +70,7 @@ export function buildCoveSdfLutData(size = SDF_LUT_SIZE): Uint8Array {
       const idx = (iy * size + ix) * 4;
       data[idx] = Math.round(sdfNorm * 255);
       data[idx + 1] = Math.round(rangeNorm * 255);
-      data[idx + 2] = 0;
+      data[idx + 2] = Math.round(shoreNorm * 255);
       data[idx + 3] = 255;
     }
   }
@@ -73,7 +83,7 @@ export function sampleCoveSdfLutCpu(
   wx: number,
   wz: number,
   size = SDF_LUT_SIZE,
-): { sdf: number; range: number } {
+): { sdf: number; range: number; shore: number } {
   const u = clamp01((wx + SDF_LUT_HALF_EXTENT) / SDF_LUT_SPAN_WORLD);
   const v = clamp01((wz + SDF_LUT_HALF_EXTENT) / SDF_LUT_SPAN_WORLD);
   const fx = Math.max(0, Math.min(size - 1, u * size - 0.5));
@@ -98,6 +108,7 @@ export function sampleCoveSdfLutCpu(
   return {
     sdf: sampleChan(0) * SDF_LUT_RANGE + SDF_LUT_MIN,
     range: sampleChan(1) * BATHY_RANGE_MAX,
+    shore: sampleChan(2) * SDF_LUT_RANGE + SDF_LUT_MIN,
   };
 }
 

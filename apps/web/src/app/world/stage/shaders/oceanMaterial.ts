@@ -6,8 +6,6 @@ import {
   dot,
   exp,
   float,
-  floor,
-  fract,
   length,
   max,
   mix,
@@ -20,7 +18,6 @@ import {
   sin,
   smoothstep,
   sqrt,
-  step,
   texture,
   uniform,
   vec2,
@@ -207,6 +204,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const fragSdfUv = clamp(fragXZ.add(SDF_LUT_HALF_EXTENT).mul(invSdfSpan), 0, 1);
   const sdfSample = texture(sdfLut, fragSdfUv);
   const fragSdf = openSea ? float(10.5) : sdfSample.x.mul(SDF_LUT_RANGE).add(SDF_LUT_MIN);
+  const fragShoreSdf = openSea ? float(10.5) : sdfSample.z.mul(SDF_LUT_RANGE).add(SDF_LUT_MIN);
   const range = openSea ? float(WATER_BANDS.deep + 4) : sdfSample.y.mul(BATHY_RANGE_MAX);
   const dBoat = length(fragXZ.sub(u.uBoatPos));
 
@@ -268,9 +266,10 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     .mul(float(1).sub(smoothstep(2, 9, fragSdf)))
     .mul(marsh);
 
-  // Shore waterline band, hull ring & storm whitecaps
-  const shoreMask = smoothstep(float(1.1), float(0.0), fragSdf).mul(
-    smoothstep(float(-0.2), float(0.08), fragSdf),
+  // Shore waterline band (visible rocks/cliffs only — excludes hidden placeholder town disks),
+  // hull ring & storm whitecaps
+  const shoreMask = smoothstep(float(1.1), float(0.0), fragShoreSdf).mul(
+    smoothstep(float(-0.2), float(0.08), fragShoreSdf),
   );
   const hullRing = smoothstep(float(0.68), float(0.35), dBoat).mul(wakeRaw);
   const stormCrest = smoothstep(float(0.42), float(0.95), u.uSwell)
@@ -341,21 +340,13 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const midDeep = mix(u.uWaterShallow, u.uWaterDeep, shoreBlend);
   const deepCol = mix(midDeep, u.uWaterAbyss, farBlend);
 
-  // Unwarped rotated faceted rock plates strictly in shallow shelf (< 5.6u from shore/piers)
-  const pRot = vec2(fragXZ.x.mul(0.86).sub(fragXZ.y.mul(0.5)), fragXZ.x.mul(0.5).add(fragXZ.y.mul(0.86))).mul(
-    0.76,
-  );
-  const pId = floor(pRot);
-  const pHalf = step(float(1), fract(pRot.x).add(fract(pRot.y)));
-  const pRand = fract(sin(pId.x.mul(127.1).add(pId.y.mul(311.7)).add(pHalf.mul(74.7))).mul(43758.5453));
-  const pStep = smoothstep(float(0.25), float(0.32), pRand)
-    .mul(0.5)
-    .add(smoothstep(float(0.65), float(0.72), pRand).mul(0.5));
+  // Soft organic shallow-water variation using domain-warped sea noise (no hard triangle facets).
+  const shallowVar = smoothstep(float(0.28), float(0.76), nA.y.mul(0.6).add(nB.x.mul(0.4)));
   const shoreShallow = smoothstep(float(5.6), float(0.6), fragSdf).mul(float(1).sub(marsh));
-  const plateDay = mix(vec3(0.028, 0.165, 0.175), vec3(0.068, 0.295, 0.275), pStep);
-  const plateNight = mix(vec3(0.008, 0.042, 0.068), vec3(0.022, 0.125, 0.145), pStep);
-  const plateCol = mix(plateNight, plateDay, u.uDay);
-  const withShallow = mix(deepCol, plateCol, shoreShallow.mul(mix(float(0.58), float(0.8), u.uDay)));
+  const shallowDay = mix(vec3(0.026, 0.135, 0.155), vec3(0.056, 0.235, 0.23), shallowVar);
+  const shallowNight = mix(vec3(0.008, 0.036, 0.062), vec3(0.019, 0.098, 0.12), shallowVar);
+  const shallowCol = mix(shallowNight, shallowDay, u.uDay);
+  const withShallow = mix(deepCol, shallowCol, shoreShallow.mul(mix(float(0.55), float(0.76), u.uDay)));
 
   // Constant per-frame camera-aligned wave axes (using boat-to-camera, NOT per-pixel viewDir!)
   // keep swells, streaks, and lamp bars straight & horizontal from ALL 360° angles.
@@ -443,7 +434,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     float(0.5),
     shoreMask
       .mul(float(0.6).add(foamBreak.mul(0.6)))
-      .mul(float(0.72).add(sin(fragSdf.mul(5.2).sub(u.uTime.mul(1.8))).mul(0.28))),
+      .mul(float(0.72).add(sin(fragShoreSdf.mul(5.2).sub(u.uTime.mul(1.8))).mul(0.28))),
   );
   const cleanWake = smoothstep(float(0.18), float(0.32), wakeRaw);
   const cleanFoam = clamp(
