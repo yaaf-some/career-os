@@ -36,6 +36,7 @@ jobs:
       worker: ${{ steps.filter.outputs.worker }}
       e2e: ${{ steps.filter.outputs.e2e }}
       assets: ${{ steps.filter.outputs.assets }}
+      e2e_mode: ${{ steps.filter.outputs.e2e_mode }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -45,15 +46,16 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_DRAFT: ${{ github.event.pull_request.draft == true }}
         # The lane rules live in .github/scripts/ci-lanes.sh, tested by ci-lanes.test.sh in the
-        # rules lane. No paths (not a PR, or the diff failed) runs every lane.
+        # rules lane. No paths (not a PR, or the diff failed) runs every lane with e2e_mode=full.
         run: |
           set -euo pipefail
           changed=""
           if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_SHA" ]; then
             changed="$(git diff --name-only "$BASE_SHA" HEAD 2>/dev/null || true)"
           fi
-          lanes="$(printf '%s' "$changed" | bash .github/scripts/ci-lanes.sh)"
+          lanes="$(printf '%s' "$changed" | PR_DRAFT="$PR_DRAFT" bash .github/scripts/ci-lanes.sh)"
           printf '%s\n' "$lanes" >> "$GITHUB_OUTPUT"
           echo "Lanes: rules=always $(printf '%s' "$lanes" | tr '\n' ' ')" >> "$GITHUB_STEP_SUMMARY"
 
@@ -105,10 +107,30 @@ jobs:
       - name: Build, then bundle dry run (cf, no credentials)
         run: pnpm --filter @career-os/web build && pnpm --filter @career-os/web build:check
 
+  e2e_smoke:
+    name: Web (draft smoke, iPhone 17 Pro)
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true' && needs.changes.outputs.e2e_mode == 'smoke'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-resolute@sha256:b12142793c89073ba625e38174cb5b5b3229b67ab03748cba8e304acf352029b
+      options: --ipc=host
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm --filter @career-os/web exec playwright install webkit
+      - name: Run iPhone 17 Pro smoke checks (draft only)
+        run: pnpm --filter @career-os/web exec playwright test --trace off --project="iPhone 17 Pro" --grep "opens on the Boat|stage covers|fills the stage|iOS PWA viewport|Open water|Harbour|Living solar light"
+
   e2e:
     name: Web (WebKit on iPhone sizes, ${{ matrix.shard }}/3)
     needs: changes
-    if: needs.changes.outputs.e2e == 'true'
+    if: needs.changes.outputs.e2e == 'true' && needs.changes.outputs.e2e_mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Three machines each run a third of the tests (free on a public repository).
@@ -209,7 +231,7 @@ jobs:
 
   ci-gate:
     name: CI Gate
-    needs: [changes, lint, worker, web, e2e, assets, security, check]
+    needs: [changes, lint, worker, web, e2e, e2e_smoke, assets, security, check]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -223,15 +245,17 @@ jobs:
           EXP_WEB: ${{ needs.changes.outputs.web }}
           EXP_WORKER: ${{ needs.changes.outputs.worker }}
           EXP_E2E: ${{ needs.changes.outputs.e2e }}
+          E2E_MODE: ${{ needs.changes.outputs.e2e_mode }}
           EXP_ASSETS: ${{ needs.changes.outputs.assets }}
           R_LINT: ${{ needs.lint.result }}
           R_WEB: ${{ needs.web.result }}
           R_WORKER: ${{ needs.worker.result }}
           R_E2E: ${{ needs.e2e.result }}
+          R_E2E_SMOKE: ${{ needs.e2e_smoke.result }}
           R_ASSETS: ${{ needs.assets.result }}
         run: |
           set -euo pipefail
-          echo "changes=$CHANGES_RESULT security=$SECURITY_RESULT check=$CHECK_RESULT"
+          echo "changes=$CHANGES_RESULT security=$SECURITY_RESULT check=$CHECK_RESULT e2e_mode=$E2E_MODE"
           [ "$CHANGES_RESULT" = "success" ] || { echo "changes job did not succeed"; exit 1; }
           [ "$SECURITY_RESULT" = "success" ] || { echo "security job did not succeed"; exit 1; }
           [ "$CHECK_RESULT" = "success" ] || { echo "the rules lane (scripts/check.sh --rules) did not succeed"; exit 1; }
@@ -251,5 +275,26 @@ jobs:
           check_lane lint "$EXP_LINT" "$R_LINT"
           check_lane web "$EXP_WEB" "$R_WEB"
           check_lane worker "$EXP_WORKER" "$R_WORKER"
-          check_lane e2e "$EXP_E2E" "$R_E2E"
           check_lane assets "$EXP_ASSETS" "$R_ASSETS"
+          case "$EXP_E2E:$E2E_MODE" in
+            false:skip)
+              [ "$R_E2E" = "skipped" ] && [ "$R_E2E_SMOKE" = "skipped" ] || { echo "FAIL e2e expected skip (full=$R_E2E smoke=$R_E2E_SMOKE)"; exit 1; }
+              echo "ok   lane=e2e mode=skip (full=skipped smoke=skipped)"
+              ;;
+            true:full)
+              [ "$R_E2E" = "success" ] && [ "$R_E2E_SMOKE" = "skipped" ] || { echo "FAIL e2e expected full (full=$R_E2E smoke=$R_E2E_SMOKE)"; exit 1; }
+              echo "ok   lane=e2e mode=full (full=success smoke=skipped)"
+              ;;
+            true:smoke)
+              if [ "$R_E2E" != "skipped" ] || [ "$R_E2E_SMOKE" != "success" ]; then
+                echo "FAIL draft smoke failed (full=$R_E2E smoke=$R_E2E_SMOKE)"
+                exit 1
+              fi
+              echo "::error::Draft smoke passed, but CI Gate stays non-green until this PR is marked ready and full 3x WebKit passes."
+              exit 1
+              ;;
+            *)
+              echo "FAIL invalid e2e/e2e_mode combination: e2e=$EXP_E2E mode=$E2E_MODE"
+              exit 1
+              ;;
+          esac
