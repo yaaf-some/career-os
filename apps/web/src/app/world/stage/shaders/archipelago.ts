@@ -292,9 +292,9 @@ function addButtress(
   const turf = Math.max(hash2(seed, 22), overhang * 0.24);
   const cap = { x: ca * toe - sa * lean, z: sa * toe + ca * lean, y: height, ao: 1, moss: turf };
   const rings = [
-    { h: 0.001, depth: 0, scale: 1.08, light: 0.28 },
-    { h: joint, depth: 0.6 + overhang, scale: 0.84, light: 0.34 },
-    { h: joint + 0.07, depth: 0.12, scale: 0.96, light: 0.65 },
+    { h: 0.001, depth: 0, scale: 1.08, light: overhang > 0 ? 0.42 : 0.28 },
+    { h: joint, depth: 0.6 + overhang, scale: 0.84, light: overhang > 0 ? 0.54 : 0.34 },
+    { h: joint + 0.07, depth: 0.12, scale: 0.96, light: overhang > 0 ? 0.72 : 0.65 },
     { h: 1, depth: 0, scale: 1, light: 0.88 },
   ].map(({ h, depth, scale, light }) =>
     Array.from({ length: 6 }, (_, i) => {

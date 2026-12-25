@@ -238,8 +238,10 @@ export function lipDrapes(lips: readonly Lip[], wall?: BufferGeometry, limit = 4
       .clone()
       .multiplyScalar(Math.max(0, out0) / drop)
       .setY(-1);
-    const length = Math.min(lip.y - 0.8, 1.6 + hash(out.length + 40) ** 2 * 7);
-    const width = Math.min(3.6, Math.max(1.7, lip.width * (0.8 + key)));
+    // Skip wispy thin tufts high on distant ridges so only bold, readable clumps remain.
+    const length = Math.min(lip.y - 0.8, 2.2 + hash(out.length + 40) ** 2 * 6.4);
+    if (lip.y > 16.5 && length < 3.6) continue;
+    const width = Math.min(3.8, Math.max(2.1, lip.width * (0.9 + key)));
     out.push({ top, matrix: hang(top, down, inward, width, length), variant: out.length % 2 ? 1 : 0 });
   }
   probeMat?.dispose();
@@ -313,11 +315,19 @@ export function marshLedges(wall: BufferGeometry): Ledges {
         maxDist = Math.max(maxDist, hit.distance);
       }
     }
-    if (misses > 0 || !Number.isFinite(minDist) || maxDist - minDist > 2.5) return;
+    // Hero shelves (wide/deep silhouettes) carry a thick angled basalt wedge root so they can span
+    // natural cliff contours without gaps; smaller accent shelves must sit flush across all 9 rays.
+    const isHero = sx >= 3.0 || sz >= 3.5;
+    if (!Number.isFinite(minDist)) return;
+    if (isHero) {
+      if (misses > 2 || maxDist - minDist > 12) return;
+    } else if (misses > 0 || maxDist - minDist > 2.5) {
+      return;
+    }
     // The ledge back face sits at local -Z = -0.25 * sz (along +dir). Stretch depth only if needed
     // so the back wall is always buried solidly behind the deepest hit across the rock face.
-    const buryDepth = maxDist + 1.2;
-    const minTipDist = minDist - sz * 0.45;
+    const buryDepth = maxDist + (isHero ? 1.8 : 1.2);
+    const minTipDist = minDist - sz * (isHero ? 0.62 : 0.45);
     const rootSz = Math.max(sz, (buryDepth - minTipDist) / 1.25);
     const originDist = buryDepth - 0.25 * rootSz;
     const origin = dir.clone().multiplyScalar(originDist).setY(height);
@@ -400,6 +410,104 @@ type Uniforms = {
 };
 
 /**
+ * Extends `marshkit.py`'s ledge underside into a thick angled basalt wedge/corbel buried deep into
+ * the cliff wall (local -Z), so large hero overhangs read as solidly carried from every angle with
+ * zero gap or sky behind them. Same draw call and cliff material (aAo in R, aMoss = 0 in G).
+ */
+function appendCorbelWedge(base: BufferGeometry): BufferGeometry {
+  type V = [number, number, number];
+  const posList: number[] = Array.from(base.getAttribute('position').array as Float32Array);
+  const colList: number[] = Array.from(base.getAttribute('color').array as Float32Array);
+  const pushTri = (a: V, b: V, c: V, aoVal: number) => {
+    posList.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    colList.push(aoVal, 0, 0, aoVal, 0, 0, aoVal, 0, 0);
+  };
+  const pushQuad = (a: V, b: V, c: V, d: V, aoVal: number) => {
+    pushTri(a, b, c, aoVal);
+    pushTri(a, c, d, aoVal);
+  };
+
+  // Three horizontal cross-sections tapering down & back into the cliff wall (local -Z).
+  const rings: { y: number; front: readonly [number, number][]; backZ: number; ao: number }[] = [
+    {
+      y: -0.62,
+      front: [
+        [-0.9, 0.24],
+        [-0.58, 0.72],
+        [-0.14, 0.88],
+        [0.32, 0.78],
+        [0.68, 0.82],
+        [0.9, 0.28],
+      ],
+      backZ: -0.55,
+      ao: 0.7,
+    },
+    {
+      y: -1.45,
+      front: [
+        [-0.78, 0.08],
+        [-0.5, 0.44],
+        [-0.1, 0.56],
+        [0.26, 0.48],
+        [0.56, 0.48],
+        [0.78, 0.1],
+      ],
+      backZ: -0.7,
+      ao: 0.58,
+    },
+    {
+      y: -2.35,
+      front: [
+        [-0.62, -0.18],
+        [-0.4, 0.02],
+        [-0.08, 0.08],
+        [0.2, 0.04],
+        [0.44, 0.02],
+        [0.62, -0.18],
+      ],
+      backZ: -0.82,
+      ao: 0.48,
+    },
+  ];
+  for (let r = 0; r < rings.length - 1; r++) {
+    const hi = rings[r];
+    const lo = rings[r + 1];
+    for (let i = 0; i < hi.front.length - 1; i++) {
+      const a: V = [hi.front[i][0], hi.y, hi.front[i][1]];
+      const b: V = [hi.front[i + 1][0], hi.y, hi.front[i + 1][1]];
+      const c: V = [lo.front[i + 1][0], lo.y, lo.front[i + 1][1]];
+      const d: V = [lo.front[i][0], lo.y, lo.front[i][1]];
+      pushQuad(a, d, c, b, (hi.ao + lo.ao) * 0.5);
+    }
+    // Side flanks closing the wedge straight back into the cliff wall (-Z).
+    for (const idx of [0, hi.front.length - 1]) {
+      const a: V = [hi.front[idx][0], hi.y, hi.front[idx][1]];
+      const b: V = [hi.front[idx][0], hi.y, hi.backZ];
+      const c: V = [lo.front[idx][0], lo.y, lo.backZ];
+      const d: V = [lo.front[idx][0], lo.y, lo.front[idx][1]];
+      if (idx === 0) pushQuad(b, c, d, a, hi.ao * 0.92);
+      else pushQuad(a, d, c, b, hi.ao * 0.92);
+    }
+  }
+  // Cap the top back bridge into the wall so steep upward views see no gap behind the overhang.
+  const top = rings[0];
+  for (let i = 0; i < top.front.length - 1; i++) {
+    pushQuad(
+      [top.front[i][0], 0.12, top.backZ],
+      [top.front[i][0], top.y, top.front[i][1]],
+      [top.front[i + 1][0], top.y, top.front[i + 1][1]],
+      [top.front[i + 1][0], 0.12, top.backZ],
+      0.78,
+    );
+  }
+
+  base.setAttribute('position', new Float32BufferAttribute(posList, 3));
+  base.setAttribute('color', new Float32BufferAttribute(colList, 3));
+  base.computeVertexNormals();
+  return base;
+}
+
+/**
  * Loads the kit and instances it: two drape shapes and the ledge, three draws. Ledges wear the cliff's
  * own material so they read as the same rock.
  */
@@ -464,7 +572,7 @@ export async function loadMarshKit(
     return mesh;
   };
 
-  const ledgeGeo = part('ledge');
+  const ledgeGeo = appendCorbelWedge(part('ledge'));
   const paint = ledgeGeo.getAttribute('color');
   const ao = new Float32Array(paint.count);
   const moss = new Float32Array(paint.count);

@@ -27,7 +27,7 @@ describe('Bell Marsh cliff dressing', () => {
 
   it('keeps whatever overhangs the water well above the boat and rooted into the wall', () => {
     const { matrices, drapes, pines } = marshLedges(wall);
-    expect(matrices.length).toBeGreaterThan(0);
+    expect(matrices.length).toBeGreaterThanOrEqual(3);
     expect(pines.length).toBeGreaterThan(0);
     for (const { top, matrix } of drapes) {
       // The second column is the drape's own length, pointing up from its hem.
