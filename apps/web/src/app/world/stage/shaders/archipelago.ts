@@ -811,7 +811,7 @@ export function createArchipelago(
   // Bell Marsh: overhanging ledges with pines, and moss drapes off them, the wall's lips and the mound.
   const ledges = marshLedges(coveRingMesh.geometry);
   rimPines.push(...ledges.pines);
-  const drapes = [...ledges.drapes, ...lipDrapes(lips)];
+  const drapes = [...ledges.drapes, ...lipDrapes(lips, coveRingMesh.geometry)];
   const moundIsle = BAY_ISLANDS.find((island) => island.id === 'stack-nw');
   const mound = islandMeshes.get('stack-nw');
   if (moundIsle && mound) drapes.push(...moundDrapes(mound.geometry, moundIsle, moundIsle.height));

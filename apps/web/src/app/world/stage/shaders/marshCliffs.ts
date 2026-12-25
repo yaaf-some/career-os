@@ -202,18 +202,35 @@ function hang(top: Vector3, down: Vector3, front: Vector3, width: number, length
     .setPosition(top);
 }
 
-/** Drapes on the cliff's own ledges: the western wall only, spaced so the rock shows between them. */
-export function lipDrapes(lips: readonly Lip[], limit = 46): Drape[] {
+/** Drapes on the cliff's own ledges: the western wall only, tucked into solid rock so none hang in sky. */
+export function lipDrapes(lips: readonly Lip[], wall?: BufferGeometry, limit = 46): Drape[] {
+  const probeMat = wall ? new MeshBasicMaterial({ side: DoubleSide }) : null;
+  const probe = wall && probeMat ? new Probe(wall, probeMat) : null;
+  const ray = probe ? new Raycaster() : null;
   const out: Drape[] = [];
   const order = lips
-    .filter((l) => l.y > 3 && offBearing(l.x, l.z) < WALL_SPREAD && !inFall(l.x, l.z))
+    .filter((l) => l.y > 3.2 && offBearing(l.x, l.z) < WALL_SPREAD && !inFall(l.x, l.z))
     .map((lip, i) => ({ lip, key: hash(i) }))
     .sort((a, b) => a.key - b.key);
   for (const { lip, key } of order) {
     if (out.length >= limit) break;
     const inward = new Vector3(-lip.x, 0, -lip.z).normalize();
-    const top = new Vector3(lip.x, lip.y + 0.12, lip.z).addScaledVector(inward, 0.22);
+    const back = inward.clone().negate();
+    const top = new Vector3(lip.x, lip.y - 0.16, lip.z).addScaledVector(inward, -0.08);
     if (out.some((d) => d.top.distanceTo(top) < 2.4 + hash(out.length + 71) * 4)) continue;
+    // Verify solid cliff sits immediately behind the anchor point (never hang moss off empty sky).
+    if (probe && ray) {
+      let supported = true;
+      for (const dy of [0, -0.45]) {
+        ray.set(new Vector3(lip.x, lip.y - 0.16 + dy, lip.z).addScaledVector(inward, 0.35), back);
+        const hit = ray.intersectObject(probe)[0];
+        if (!hit || hit.distance > 1.2) {
+          supported = false;
+          break;
+        }
+      }
+      if (!supported) continue;
+    }
     // Follow a face that slopes out below the lip; hang free where it is undercut.
     const out0 = Math.hypot(lip.x, lip.z) - Math.hypot(lip.footX, lip.footZ);
     const drop = Math.max(0.6, lip.y - lip.footY);
@@ -225,6 +242,7 @@ export function lipDrapes(lips: readonly Lip[], limit = 46): Drape[] {
     const width = Math.min(3.6, Math.max(1.7, lip.width * (0.8 + key)));
     out.push({ top, matrix: hang(top, down, inward, width, length), variant: out.length % 2 ? 1 : 0 });
   }
+  probeMat?.dispose();
   return out;
 }
 
@@ -240,9 +258,35 @@ const LEDGES: readonly (readonly [number, number, number, number, number])[] = [
   [3.16, 13.5, 1.8, 1.7, 1.9],
 ];
 
+/** Front profile of `marshkit.py`'s `ledge` mesh (`across` in -1..1 -> glTF +Z jut factor). */
+const LEDGE_FRONT: readonly (readonly [number, number])[] = [
+  [-1.0, 0.25],
+  [-0.68, 0.74],
+  [-0.2, 1.0],
+  [0.3, 0.86],
+  [0.74, 0.96],
+  [1.0, 0.3],
+];
+
+function ledgeFrontAt(across: number): number {
+  const a = Math.max(-1, Math.min(1, across));
+  for (let i = 1; i < LEDGE_FRONT.length; i++) {
+    const [x0, z0] = LEDGE_FRONT[i - 1];
+    const [x1, z1] = LEDGE_FRONT[i];
+    if (a <= x1) {
+      const t = (a - x0) / (x1 - x0);
+      return z0 + (z1 - z0) * t;
+    }
+  }
+  return 0.3;
+}
+
 export type Ledges = { matrices: Matrix4[]; drapes: Drape[]; pines: [number, number, number, number][] };
 
-/** Sets each ledge into the wall where a ray from the bay centre meets it, and hangs drapes under its front. */
+/**
+ * Roots each ledge solidly into the cliff wall across its full back footprint (width and height),
+ * skipping any position without solid rock behind it, and anchors drapes/pines to its real rim.
+ */
 export function marshLedges(wall: BufferGeometry): Ledges {
   const probeMat = new MeshBasicMaterial({ side: DoubleSide });
   const probe = new Probe(wall, probeMat);
@@ -250,32 +294,50 @@ export function marshLedges(wall: BufferGeometry): Ledges {
   const result: Ledges = { matrices: [], drapes: [], pines: [] };
   LEDGES.forEach(([bearing, height, sx, sy, sz], i) => {
     const dir = new Vector3(Math.cos(bearing), 0, Math.sin(bearing));
-    // The wall leans back, so meet it at the ledge's root or the ledge floats.
-    ray.set(new Vector3(0, height - sy * 0.6, 0), dir);
-    const hit = ray.intersectObject(probe)[0];
-    if (!hit) return;
     const front = dir.clone().negate();
     const side = new Vector3().crossVectors(new Vector3(0, 1, 0), front);
-    const origin = dir
-      .clone()
-      .multiplyScalar(hit.distance - sz * 0.3)
-      .setY(height);
+    // Probe both flanks and center at top, mid, and root so no corner hangs out in open air.
+    let minDist = Infinity;
+    let maxDist = 0;
+    let misses = 0;
+    for (const across of [-0.65, 0, 0.65]) {
+      const lat = side.clone().multiplyScalar(across * sx);
+      for (const yOff of [0.1, -0.45, -0.85]) {
+        ray.set(new Vector3(lat.x, height + sy * yOff, lat.z), dir);
+        const hit = ray.intersectObject(probe)[0];
+        if (!hit) {
+          misses++;
+          continue;
+        }
+        minDist = Math.min(minDist, hit.distance);
+        maxDist = Math.max(maxDist, hit.distance);
+      }
+    }
+    if (misses > 0 || !Number.isFinite(minDist) || maxDist - minDist > 2.5) return;
+    // The ledge back face sits at local -Z = -0.25 * sz (along +dir). Stretch depth only if needed
+    // so the back wall is always buried solidly behind the deepest hit across the rock face.
+    const buryDepth = maxDist + 1.2;
+    const minTipDist = minDist - sz * 0.45;
+    const rootSz = Math.max(sz, (buryDepth - minTipDist) / 1.25);
+    const originDist = buryDepth - 0.25 * rootSz;
+    const origin = dir.clone().multiplyScalar(originDist).setY(height);
     result.matrices.push(
       new Matrix4()
         .makeBasis(side, new Vector3(0, 1, 0), front)
-        .scale(new Vector3(sx, sy, sz))
+        .scale(new Vector3(sx, sy, rootSz))
         .setPosition(origin),
     );
-    // Separate hanks with rock between them, so the underside of the overhang still shows.
+    // Hang separate hanks tucked directly under the ledge's actual curved front rim.
     const hanks = Math.max(2, Math.round(sx * 0.8));
     for (let k = 0; k < hanks; k++) {
       const seed = i * 7 + k + 7;
       const across = ((k + 0.2 + hash(seed + 2) * 0.6) / hanks) * 2 - 1;
+      const rim = Math.max(0.15, ledgeFrontAt(across) - 0.14);
       const top = origin
         .clone()
         .addScaledVector(side, across * sx * 0.82)
-        .addScaledVector(front, sz * (0.9 - Math.abs(across) * 0.3))
-        .setY(height - sy * 0.12);
+        .addScaledVector(front, rootSz * rim)
+        .setY(height - sy * 0.24);
       const length = Math.min(top.y - 1, 1 + sy * (0.25 + hash(seed) ** 2 * 0.95));
       result.drapes.push({
         top,
@@ -287,8 +349,8 @@ export function marshLedges(wall: BufferGeometry): Ledges {
       const spot = origin
         .clone()
         .addScaledVector(side, k * sx)
-        .addScaledVector(front, sz * 0.3);
-      result.pines.push([spot.x, height - 0.25, spot.z, sx * 0.14 + 0.5 + hash(i + k) * 0.9]);
+        .addScaledVector(front, rootSz * Math.min(0.42, ledgeFrontAt(k) * 0.55));
+      result.pines.push([spot.x, height - 0.18, spot.z, sx * 0.14 + 0.5 + hash(i + k) * 0.9]);
     }
   });
   probeMat.dispose();
@@ -317,7 +379,7 @@ export function moundDrapes(
     const lip = at(y);
     const foot = at(y - 1.4);
     if (!lip || !foot) continue;
-    const top = lip.clone().addScaledVector(away, 0.14);
+    const top = lip.clone().addScaledVector(away, -0.06);
     const down = foot.clone().sub(lip).setY(-1.4);
     out.push({
       top,
