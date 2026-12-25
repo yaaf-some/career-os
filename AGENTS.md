@@ -15,6 +15,7 @@ Work comes from [docs/studio/ROADMAP.md](docs/studio/ROADMAP.md) and runs as the
 | Live state | `docs/status.md`, `docs/studio/HANDOFF.md` | `docs/studio/ROADMAP.md` |
 | Frontend (`apps/web/`) | `apps/web/CONTEXT.md` | `docs/ui-contract.md`, `docs/design/waterline-spec.md` |
 | WaterLine world | `apps/web/src/app/world/CONTEXT.md` | `docs/design/waterline-spec.md` |
+| WaterLine art, 3D and assets | `.claude/skills/waterline-studio/SKILL.md` | `pipeline.md`, `paths.md`, `look.md` (same folder) |
 | API and crons (`apps/worker/`) | `apps/worker/CONTEXT.md` | `docs/architecture.md`, `docs/trust.md`, `docs/costs.md` |
 | iOS widget (`widget/`) | `widget/CONTEXT.md` | `docs/runbooks/widget.md` |
 | CI and gates (`.github/`) | `.github/CONTEXT.md` | `docs/runbooks/change-control.md`, `docs/runbooks/deploy.md` |
@@ -42,4 +43,5 @@ For any reviewer (Codex automatic review, a fresh Claude session): follow [REVIE
 
 - Work comes from `docs/studio/ROADMAP.md`; PR titles carry the row's ID. GitHub Issues hold bug reports and the "Studio status" board.
 - Shared skills live in `.agents/skills/` (linked into `.claude/skills/`): `next-task`, `verify`, `handoff`, `coordinate` (the coordinator's pass after Duet).
+- **WaterLine studio (Antigravity, Codex, Claude):** before any WaterLine art, 3D modeling, Blender, asset or rendering work, read [.claude/skills/waterline-studio/SKILL.md](.claude/skills/waterline-studio/SKILL.md) and its guides (`pipeline.md`, `paths.md`, `look.md`), and use the studio tools and build path it describes.
 - Vocabulary: `docs/glossary.md` and `docs/adr/`.
