@@ -98,5 +98,13 @@ expect "gh pr merge"                      deny  "gh pr merge 12 --squash"
 expect "auto-merge on"                    deny  "gh api -X PUT repos/o/r/pulls/12/ccr/auto_merge -f merge_method=squash"
 expect "auto-merge off"                   allow "gh api -X DELETE repos/o/r/pulls/12/ccr/auto_merge"
 
+# Malformed JSON fails closed.
+bad_out="$(printf '%s' '{not-json' | bash "$guard")"
+if [[ "$bad_out" == *'"deny"'* ]]; then
+  pass=$((pass + 1)); echo "ok   malformed JSON fails closed"
+else
+  fail=$((fail + 1)); echo "FAIL malformed JSON (wanted deny, got: $bad_out)"
+fi
+
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

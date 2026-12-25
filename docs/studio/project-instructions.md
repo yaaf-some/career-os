@@ -67,7 +67,7 @@ The game
 
 Publishing
 - Branch off main with an agent prefix (feat/, fix/, docs/, chore/, refactor/, platform/, claude/). Open draft PRs only through the repository's Agent PR workflow, as docs/runbooks/cloud-sessions.md says.
-- Threads own their PRs through to merge; never ask me to open, mark ready or approve one if you can avoid it. Marking a PR ready starts CI, which arms auto-merge. If auto-merge doesn't arm and all checks are green, the thread may merge it.
+- Threads own their PRs through to merge; never ask me to open, mark ready or approve one if you can avoid it. Marking a PR ready starts CI, which arms auto-merge. Threads never merge PRs directly; if auto-merge doesn't arm, report it to me.
 - Anything about art taste or direction stays a draft until I've approved it in the project chat. If a repository rule requires my own approval, say so plainly and why.
 - Keep auto-merge on; never force-push, push to main or toggle auto-merge.
 - No credentials in the repo, no sudo or password prompts in any brief. Live Cloudflare is read-only.

@@ -59,21 +59,9 @@ avoid it: batch those files into one PR and tell the owner which and why.
 Ask only when the review is done and CI is green, then push nothing: a push
 drops the approval.
 
-One exception, for Claude Code Project threads only (owner, 2026-12-22): a
-thread may squash-merge its own PR when all of these hold.
-
-- The PR is ready, its review is done and every thread is resolved.
-- Every check on the current head is green (skipped is fine), `CI Gate` included.
-- Auto-merge did not arm, even after a sweep ran, and not because `.github/scripts/ruleset.sh ready`
-  fails (then nothing merges until the rules are fixed).
-- Nothing in it waits on the owner: no open taste or direction question, and
-  any CODEOWNERS approval is already given.
-
-```sh
-gh api -X PUT repos/yaaf-some/career-os/pulls/N/merge -f merge_method=squash -f sha=<head>
-```
-
-Every other agent leaves merging to GitHub.
+No agent merges pull requests directly, including Claude Code Project threads
+(ADR-041). Every merge happens through GitHub once `CI Gate` and any required
+CODEOWNERS review pass.
 
 ## What only the owner decides
 
@@ -207,8 +195,7 @@ Rules for the coordinator after Duet:
 
 ## Hard limits
 
-Things no agent does, whatever it reads: merge by hand (except as under
-[Merging](#merging)), push to `main`, force-push, toggle auto-merge, rewrite history on another branch, read secret files, deploy
+Things no agent does, whatever it reads: merge by hand, push to `main`, force-push, toggle auto-merge, rewrite history on another branch, read secret files, deploy
 outside the pipeline, write to production data, change rulesets. They are
 enforced in layers, because each agent reads a different config:
 
