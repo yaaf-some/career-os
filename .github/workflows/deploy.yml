@@ -176,7 +176,9 @@ jobs:
           grep -q "\"$CAREER_OS_HOSTNAME\"" "$cfg" || { echo "::error::The built config does not carry the resolved hostname."; exit 1; }
           grep -q "\"id\":\"$CAREER_OS_D1_ID\"" "$cfg" || { echo "::error::The built config does not carry the resolved D1 id."; exit 1; }
           grep -q "\"GIT_SHA\":{\"type\":\"text\",\"value\":\"$GIT_SHA\"}" "$cfg" || { echo "::error::The built config does not carry this commit."; exit 1; }
-      - name: Upload built Worker bundle and migrations
+      - name: Pack lockfile-pinned cf CLI (without workerd)
+        run: python3 .github/scripts/pack-cf-cli.py cf-cli.tar.gz
+      - name: Upload built Worker bundle, migrations, and locked cf CLI
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: deploy-bundle
@@ -185,6 +187,7 @@ jobs:
             apps/web/.cloudflare/output
             apps/web/cloudflare.config.ts
             apps/worker/migrations
+            cf-cli.tar.gz
 
   deploy:
     name: Deploy to Cloudflare
@@ -212,11 +215,18 @@ jobs:
         with:
           name: deploy-bundle
           path: .
-      - name: Install standalone cf CLI (isolated, ignore-scripts)
+      - name: Unpack lockfile-pinned cf CLI (zero install, zero scripts)
         run: |
           set -euo pipefail
-          npm install --prefix "$RUNNER_TEMP/cf-cli" --ignore-scripts --no-save cf@1.2.0
-          echo "$RUNNER_TEMP/cf-cli/node_modules/.bin" >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/cf-cli" "$RUNNER_TEMP/cf-bin"
+          tar -xzf cf-cli.tar.gz -C "$RUNNER_TEMP/cf-cli"
+          cf_rel="$(tr -d '\r\n' < "$RUNNER_TEMP/cf-cli/cf-entry.txt")"
+          cf_abs="$RUNNER_TEMP/cf-cli/$cf_rel"
+          [ -f "$cf_abs" ] || { echo "::error::Missing unpacked cf binary at $cf_abs"; exit 1; }
+          printf '#!/usr/bin/env bash\nexec node "%s" "$@"\n' "$cf_abs" > "$RUNNER_TEMP/cf-bin/cf"
+          chmod +x "$RUNNER_TEMP/cf-bin/cf"
+          echo "$RUNNER_TEMP/cf-bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/cf-bin/cf" --version
       - name: Record a D1 restore point (Time Travel bookmark) before migrating
         shell: bash
         env:
