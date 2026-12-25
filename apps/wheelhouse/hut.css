@@ -412,25 +412,33 @@ button {
   color: var(--chalk);
 }
 
-/* Lantern shift. Positions are fractions of the 852 × 1846 plate. */
+/* The three-level Wheelhouse (hut-tower.js): loft, main room, boat shed, stacked and scrolled.
+   The main room is the lantern-shift painting; its positions are fractions of the 852 × 1846 plate. */
 #hut.shift {
-  display: grid;
-  place-items: center;
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  touch-action: pan-y;
+  scrollbar-width: none;
   background: linear-gradient(#0711179c, #060e10bf), url("p/bellwatch-inbound.webp") center / cover;
-  touch-action: manipulation;
 }
-.lantern {
+#hut.shift::-webkit-scrollbar { display: none; }
+#hut.shift.reading { overflow: hidden; }
+.tower {
   position: relative;
   width: min(100vw, 50dvh);
+  margin: 0 auto;
+  box-shadow: 0 0 54px #030608;
+}
+.level {
+  position: relative;
   height: min(100dvh, 222vw);
   container-type: inline-size;
-  background: url("H/lantern-shift.webp") center / 100% 100%;
-  box-shadow: 0 0 54px #030608;
   transition: transform .32s ease-out, filter .5s;
 }
-[data-theme="light"] .lantern { filter: brightness(1.18) saturate(.83); }
-.reading .lantern { transform: scale(1.18); }
-.lantern :is(button, a) {
+.lantern { background: url("H/lantern-shift.webp") center / 100% 100%; }
+[data-theme="light"] .level { filter: brightness(1.18) saturate(.83); }
+.level.leaning { z-index: 1; transform: scale(1.18); }
+.level :is(button, a) {
   position: absolute;
   min-width: 44px;
   min-height: 44px;
@@ -442,14 +450,55 @@ button {
   font: bold max(17px, 5.6cqw)/1.1 var(--hand);
   text-shadow: 0 1px 4px #100900, 0 0 8px #100900;
 }
-.lantern .station {
+.level .station {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   transition: transform .16s;
 }
-.lantern small { font: normal max(13px, 3.6cqw)/1.4 var(--type); }
+.level small { font: normal max(13px, 3.6cqw)/1.4 var(--type); }
+.level .ladder {
+  left: 50%;
+  translate: -50% 0;
+  padding: 0 14px;
+  white-space: nowrap;
+  border: 1px solid #edded466;
+  border-radius: 22px;
+  background: #100d0ab3;
+  font-size: max(17px, 4.6cqw);
+}
+.level .ladder.up { top: max(1%, env(safe-area-inset-top)); }
+.level .ladder.down { bottom: max(2%, env(safe-area-inset-bottom)); }
+
+/* Loft and boat shed: plain grey-box stand-ins, deliberately unpainted. */
+.loft, .shed {
+  color: #fff3d7;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 11.8%, #0000004d 11.8% 12.5%),
+    linear-gradient(#2c2620, #1d1915);
+}
+.loft { border-bottom: 14px solid #5a4430; }
+.shed { border-top: 14px solid #5a4430; }
+.level .ph {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 6px 10px;
+  text-align: center;
+  border: 2px dashed #c9a86a99;
+  border-radius: 6px;
+  background: #0000002e;
+}
+.ph strong { font: bold max(19px, 6cqw)/1.2 var(--hand); }
+.loft .chair { inset: 45% 56% 22% 6%; border-radius: 40% 40% 6px 6px; }
+.loft .shelf { inset: 35% 6% 40% 52%; }
+.level.shed .chart { inset: 23% 52% 51% 5%; }
+.level.shed .bench { inset: 58% 52% 18% 5%; }
+.level.shed .boat { inset: 26% 4% 9% 52%; border-radius: 45% 45% 6px 6px; background: #1d3a4666; }
+
 .lantern .slate { inset: 9% 48% 69% 4%; overflow: hidden; }
 .slate strong { font-size: 7cqw; }
 .slate small { margin: 2% 0 5%; border-bottom: 1px solid #edded499; }
@@ -486,7 +535,24 @@ button {
   text-underline-offset: 4px;
 }
 .station:is(:hover, :focus-visible) { background: #ffe1a00c; }
-.station:active { scale: .96; }
+.level .station:active { scale: .96; }
+
+/* Leave room above a card for its Back. */
+.shift .sheet { --available: calc(100dvh - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+.back {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  bottom: calc(100% + 6px);
+  min-height: 44px;
+  padding: 0 18px;
+  cursor: pointer;
+  font: 700 22px / 1 var(--hand);
+  color: #fff3d7;
+  border: 1px solid #edded499;
+  border-radius: 22px;
+  background: #100d0ae6;
+}
 .shift .sheet.roster {
   height: min(74dvh, 620px);
   width: min(91vw, 440px);
@@ -516,15 +582,17 @@ button {
   cursor: pointer;
 }
 .assignments button:hover { color: var(--amber); }
-.catch-note {
-  background: url("H/paper-notice.webp") center / 100% 100%;
-  padding: 12% 10%;
-  font: 20px/1.25 var(--body);
+/* A lean-in with no card: Back alone at the top, and the thing left in full view. */
+.shift .sheet.bare {
+  inset: max(12px, env(safe-area-inset-top)) 0 auto;
+  height: 44px;
+  aspect-ratio: auto;
 }
-.catch-note h2 { margin: 0; }
+.sheet.bare .back { bottom: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .lantern, .lantern .station { transition: none; }
-  .reading .lantern, .station:active { transform: none; scale: 1; }
+  .level, .level .station { transition: none; }
+  .level.leaning { transform: none; }
+  .level .station:active { scale: 1; }
   .lantern .wick { animation: none; }
 }
 /* ---- sheets ---- */
@@ -534,6 +602,7 @@ button {
   z-index: 19;
   background: rgba(5, 8, 10, 0.58);
 }
+.scrim.clear { background: none; }
 
 .sheet {
   --cap: 540px;

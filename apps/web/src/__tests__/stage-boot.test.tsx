@@ -12,6 +12,7 @@ vi.mock('@/app/world/stage/boatScene', () => ({ startBoatScene: boot.start }));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
 });
 
 it('hands the started scene the jobs that loaded while it was starting', async () => {
@@ -34,7 +35,7 @@ it('hands the started scene the jobs that loaded while it was starting', async (
     loaded = resolve;
   });
 
-  await openApp('/', { jobs });
+  await openApp('/?wheelhouse=sea', { jobs });
   await waitFor(() => expect(boot.start).toHaveBeenCalled());
   expect(boot.start.mock.calls[0][1].buoys).toEqual([]);
 

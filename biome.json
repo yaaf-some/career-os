@@ -71,5 +71,119 @@
         "noArrayIndexKey": "warn"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["apps/web/src/**", "!apps/web/src/app/world/stage/**", "!apps/web/src/api/rpc.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "three": "Keep Three.js inside apps/web/src/app/world/stage/. Import UI helpers from stage/bay.ts or world/scene.ts instead (see apps/web/src/app/world/CONTEXT.md).",
+                  "koota": "Keep Koota ECS inside apps/web/src/app/world/stage/. Pass plain state snapshots to React instead."
+                },
+                "patterns": [
+                  {
+                    "group": ["three/*"],
+                    "message": "Keep Three.js inside apps/web/src/app/world/stage/. Import UI helpers from stage/bay.ts or world/scene.ts instead (see apps/web/src/app/world/CONTEXT.md)."
+                  },
+                  {
+                    "group": ["@worker/*", "**/apps/worker/**"],
+                    "message": "Do not import Worker internals into apps/web. Call the HTTP API through apps/web/src/api/rpc.ts instead (ADR-039)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/api/rpc.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "three": "Keep Three.js inside apps/web/src/app/world/stage/.",
+                  "koota": "Keep Koota ECS inside apps/web/src/app/world/stage/."
+                },
+                "patterns": [
+                  {
+                    "group": ["three/*"],
+                    "message": "Keep Three.js inside apps/web/src/app/world/stage/."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/app/world/stage/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@worker/*", "**/apps/worker/**"],
+                    "message": "Do not import Worker internals into the 3D stage. Pass data in through apps/web/src/api/rpc.ts instead (ADR-039)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/worker/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/apps/web/**"],
+                    "message": "Keep apps/worker independent of apps/web. Share contracts via types or HTTP RPC instead (ADR-039)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/apps/web/**", "**/apps/worker/**"],
+                    "message": "Keep packages/* app-agnostic. Pass config or data in from apps/web or apps/worker instead."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

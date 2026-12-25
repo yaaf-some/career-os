@@ -438,6 +438,35 @@
         "primitives": 4,
         "textures": 0
       }
+    },
+    "wheelhouse-dock": {
+      "title": "Wheelhouse sea-level dock wharf",
+      "version": 25,
+      "source": {
+        "file": "src/wheelhouse-dock/wheelhouse-dock.studio.mjs",
+        "sha256": "5d20d8deb13a854eb6ed8aad500822526f72c087c7ebe1fb7d29ca2739b2e072"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Sculta sculta 0.4.7 + Hullyeah + studio finish",
+        "rawSha256": "13617f225ccce4ef6a998d30bdeabc6ba25456d531bbe001862cb93d3667ecf3"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/wheelhouse-dock/wheelhouse-dock.0bc898c69c7f.glb",
+        "sha256": "0bc898c69c7fae1c538dfc88379382c16c58ca3cda19eea814c3dc0a10401f14",
+        "bytes": 196268,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 23,
+        "primitives": 25,
+        "textures": 0
+      }
     }
   }
 }

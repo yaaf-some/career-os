@@ -18,8 +18,27 @@ async function fromMenu(name: RegExp | string) {
   fireEvent.click(screen.getByRole('button', { name }));
 }
 
-it('keeps one Menu button on the sea, holding the logbook, chart and inventory', async () => {
+it('opens on the calm 3D Wheelhouse dock on /, with Menu and Cast off to sea', async () => {
   await openApp('/', { jobs: { jobs: [], total: 0 } });
+  const menu = await screen.findByRole('button', { name: 'Menu' });
+  expect(document.querySelector('main.wl')?.getAttribute('data-dock')).toBe('true');
+  fireEvent.click(menu);
+  const dialog = screen.getByRole('dialog', { name: 'Menu' });
+  const tags = within(dialog).getAllByRole('button');
+  expect(tags.map((t) => t.querySelector('b')?.textContent ?? t.textContent)).toEqual([
+    'Logbook',
+    'Chart',
+    'Inventory',
+    'Close',
+  ]);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cast off' }));
+  await waitFor(() => expect(document.querySelector('main.wl')?.getAttribute('data-dock')).toBeNull());
+  expect(window.location.search).toContain('wheelhouse=sea');
+});
+
+it('keeps one Menu button on the sea, holding Wheelhouse, logbook, chart and inventory', async () => {
+  await openApp('/?wheelhouse=sea', { jobs: { jobs: [], total: 0 } });
   const menu = await screen.findByRole('button', { name: 'Menu' });
   expect(screen.queryByRole('button', { name: 'Jobs' })).toBeNull();
   expect(screen.queryByRole('button', { name: /^Chart/ })).toBeNull();
@@ -28,6 +47,7 @@ it('keeps one Menu button on the sea, holding the logbook, chart and inventory',
   const dialog = screen.getByRole('dialog', { name: 'Menu' });
   const tags = within(dialog).getAllByRole('button');
   expect(tags.map((t) => t.querySelector('b')?.textContent ?? t.textContent)).toEqual([
+    'Wheelhouse',
     'Logbook',
     'Chart',
     'Inventory',
@@ -147,7 +167,7 @@ describe('W3 Boat on /', () => {
     vi.spyOn(api, 'hintsShown').mockResolvedValue(['note']);
     const remove = vi.spyOn(api, 'removeJob').mockResolvedValue({ removed: true });
 
-    await openApp('/', {
+    await openApp('/?wheelhouse=sea', {
       jobs: { jobs: [j1, j2, shallow], total: 3 },
       tracker: { entries: [sent] },
       detail: (id) => detail({ id, title: 'Platform Engineer', company: 'Example Cloud' }),
@@ -346,6 +366,7 @@ describe('Open water navigation, bottles, and 28-day edge drawer (#449 W4)', () 
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     try {
+      window.history.replaceState(null, '', '/?wheelhouse=sea');
       render(
         <QueryClientProvider client={qc}>
           <Context.Provider value={{ accent: 'amber', setAccent: () => {} }}>
@@ -436,6 +457,7 @@ describe('Bellwatch & Millhaven buildings, daily key priority, and modal sheets 
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     try {
+      window.history.replaceState(null, '', '/?wheelhouse=sea');
       render(
         <QueryClientProvider client={qc}>
           <Context.Provider value={{ accent: 'amber', setAccent: () => {} }}>
@@ -540,6 +562,7 @@ describe('Living light & search weather (#452 W7)', () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     try {
+      window.history.replaceState(null, '', '/?wheelhouse=sea');
       const { container, unmount } = render(
         <QueryClientProvider client={qc}>
           <Context.Provider value={{ accent: 'amber', setAccent: () => {} }}>
@@ -686,6 +709,7 @@ describe('the brief on a job page', () => {
 
   it('draws the Chart as design B: a pinned coast map with a pin for each place', async () => {
     vi.spyOn(api, 'hintsShown').mockResolvedValue(['note']);
+    window.history.replaceState(null, '', '/?wheelhouse=sea');
     mount(
       <div className="app" data-accent="amber">
         <Stage />
@@ -698,7 +722,13 @@ describe('the brief on a job page', () => {
     const places = within(chart).getByRole('group', { name: 'Places' });
     expect(places.querySelector('svg[aria-hidden="true"] .w-land')).toBeTruthy();
     const pins = within(places).getAllByRole('button');
-    expect(pins.map((pin) => pin.textContent)).toEqual(['Bellwatch', 'Millhaven', 'Boat', 'Open water']);
+    expect(pins.map((pin) => pin.textContent)).toEqual([
+      'Bellwatch',
+      'Millhaven',
+      'Boat',
+      'Open water',
+      'Wheelhouse',
+    ]);
     expect(pins.every((pin) => pin.classList.contains('w-pin'))).toBe(true);
     expect(pins.filter((pin) => pin.getAttribute('aria-current') === 'location')).toHaveLength(1);
   });

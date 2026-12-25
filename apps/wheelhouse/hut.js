@@ -6,6 +6,7 @@
 
 import { createAudio } from './hut-audio.js';
 import { loadHandFonts, renderInk } from './hut-ink.js';
+import { buildTower } from './hut-tower.js';
 import {
   BLOCKERS,
   BOATS,
@@ -209,7 +210,7 @@ function syncSound() {
     /* Storage may be disabled. */
   }
   soundBtn.setAttribute('aria-description', help);
-  if (rig.classList.contains('flat-text')) soundBtn.title = help;
+  if (classic && rig.classList.contains('flat-text')) soundBtn.title = help;
   else soundBtn.removeAttribute('title');
 }
 soundBtn.addEventListener('click', async () => {
@@ -246,7 +247,8 @@ scrim.hidden = true;
 const sheet = h('section', 'sheet', '', { role: 'dialog', 'aria-modal': 'true' });
 sheet.hidden = true;
 const classic = new URLSearchParams(location.search).get('classic') === '1';
-const room = h('nav', 'lantern', '', { 'aria-label': 'Wheelhouse stations' });
+const room = h('section', 'lantern');
+let tower = null;
 const slate = h('button', 'station slate', '', { 'aria-label': 'Job board' });
 const table = h('button', 'station catch');
 table.append(h('span', '', 'Catch table'));
@@ -267,7 +269,8 @@ else {
   soundBtn.className = 'bell';
   walkLink.className = 'walk';
   room.append(slate, win, clip, book, table, themeBtn, soundBtn, walkLink);
-  root.append(room);
+  tower = buildTower({ root, main: room, reducedMQ, lean: leanIn });
+  root.append(tower.tower);
 }
 root.append(scrim, sheet, sr);
 
@@ -513,7 +516,7 @@ function renderBook() {
 
 /* Tap cards use the same fonts on separate paper art. */
 const fonts = loadHandFonts();
-const surfaces = classic ? [rig, hud, zones] : [room];
+const surfaces = classic ? [rig, hud, zones] : [tower.tower];
 let openFrom = null;
 function paper(el, kind) {
   const img = new Image();
@@ -521,19 +524,26 @@ function paper(el, kind) {
   img.src = `H/paper-${kind}.webp`;
 }
 function showSheet(kind, label, from) {
+  /* Lean in towards the thing that was tapped, on whichever level it is. */
   if (!classic && sheet.hidden) {
+    const level = from.closest('.level');
     const rect = from.getBoundingClientRect();
-    const bounds = room.getBoundingClientRect();
-    room.style.transformOrigin = `${rect.left - bounds.left + rect.width / 2}px ${rect.top - bounds.top + rect.height / 2}px`;
+    const bounds = level.getBoundingClientRect();
+    level.style.transformOrigin = `${rect.left - bounds.left + rect.width / 2}px ${rect.top - bounds.top + rect.height / 2}px`;
+    level.classList.add('leaning');
   }
   if (kind !== 'ledger') audio.tap();
   openFrom = from;
   sheet.className = `sheet ${kind}`;
   sheet.setAttribute('aria-label', label);
-  const seal = h('button', 'seal', '', { type: 'button', 'aria-label': COPY.close });
-  paper(seal, 'seal');
+  /* The normal view leans back out with a written Back; the classic hut keeps its brass seal. */
+  const seal = classic
+    ? h('button', 'seal', '', { type: 'button', 'aria-label': COPY.close })
+    : h('button', 'back', '‹ Back', { type: 'button' });
+  if (classic) paper(seal, 'seal');
   seal.addEventListener('click', closeSheet);
   sheet.replaceChildren(seal);
+  scrim.classList.toggle('clear', kind === 'bare');
   scrim.hidden = sheet.hidden = false;
   for (const el of surfaces) el.inert = true;
   root.classList.add('reading');
@@ -551,6 +561,7 @@ function closeSheet() {
     sheet.hidden = scrim.hidden = true;
     sheet.replaceChildren();
     root.classList.remove('reading');
+    for (const level of root.querySelectorAll('.leaning')) level.classList.remove('leaning');
     for (const el of surfaces) el.inert = false;
     openFrom?.focus({ preventScroll: true });
   }
@@ -697,7 +708,8 @@ function openHarbour() {
   const wx = WEATHER[live.ci],
     n = boatsIn();
   const count = COPY.boats + n,
-    notes = [...wx.notes, BOATS[n]];
+    /* The normal view states the report and leaves out what the weather and boats stand for. */
+    notes = classic ? [...wx.notes, BOATS[n]] : [wx.notes[0]];
   showSheet('notice', COPY.notice, win);
   page(
     [COPY.notice, wx.title, count].join(' · '),
@@ -808,7 +820,7 @@ slate.addEventListener('click', () => {
   const list = h('div', 'assignments');
   list.append(h('h2', '', 'Job board'), h('small', '', live.stamp));
   const entries = jobs().sort((a, b) => Number(a.done) - Number(b.done));
-  if (!entries.length) list.append(h('p', '', 'No jobs posted.'));
+  if (!entries.length) list.append(h('p', '', 'No jobs'));
   for (const job of entries) {
     const row = h('button', '', job.title);
     row.append(h('small', '', job.done ? 'Done' : job.tag));
@@ -817,12 +829,11 @@ slate.addEventListener('click', () => {
   }
   sheet.append(list);
 });
-table.addEventListener('click', () => {
-  showSheet('notice', 'Catch table', table);
-  const note = h('div', 'catch-note');
-  note.append(h('h2', '', 'Catch table'), h('p', '', 'This Wheelhouse can’t receive or open catches yet.'));
-  sheet.append(note);
-});
+/* A thing with nothing behind it yet: the view leans in, with only Back over it. */
+function leanIn(name, from) {
+  showSheet('bare', name, from);
+}
+table.addEventListener('click', () => leanIn('Catch table', table));
 win.addEventListener('click', openHarbour);
 book.addEventListener('click', openBook);
 
@@ -1194,17 +1205,19 @@ connectDb();
     });
   }
   root.classList.add('ready');
-  /* test hook: #look=board|window|desk &open=chit|clip|win|book &light=1 (lets a simulator reach every state without taps) */
+  /* test hook: #level=loft|room|shed &look=board|window|desk &open=chit|clip|win|book|board|catch &light=1
+     (lets a simulator reach every state without taps; look and chit are the classic hut's) */
   const hash = new URLSearchParams(location.hash.slice(1));
-  if (hash.get('light') === '1') $('.chip', root)?.click();
+  if (hash.get('light') === '1') themeBtn.click();
+  if (hash.get('level')) tower?.go(hash.get('level'), true);
   const spot = { board: 250, window: 880, desk: 1385 }[hash.get('look')];
   if (spot) {
     if (reducedMQ.matches) lookAt(spot);
     else setTimeout(() => lookAt(spot), 300);
   }
-  const opener = { chit: '.chit', clip: '.clip', win: '.win', book: '.book' }[hash.get('open')];
+  const opener = { chit: $('.chit', root), clip, win, book, board: slate, catch: table }[hash.get('open')];
   if (opener) {
-    const open = () => $(opener, root)?.click();
+    const open = () => opener.click();
     if (reducedMQ.matches) open();
     else setTimeout(open, 1200);
   }

@@ -87,6 +87,13 @@ import {
   zoomScaleByFactor,
   zoomScaleByWheel,
 } from './bay';
+import {
+  clampDockPan,
+  computeDockCameraPose,
+  DOCK_BOAT_POSE,
+  DOCK_STATIONS,
+  type DockStationId,
+} from './dockPose';
 import { bootRenderer } from './engine/boot';
 import { breachHeight, surfacedBody } from './engine/breaching';
 import { type Backend, createTelemetryBridge, type SceneTelemetry } from './engine/bridge';
@@ -117,6 +124,7 @@ import { createMeasureSwitches } from './measureSwitches';
 import { createArchipelago } from './shaders/archipelago';
 import { createTownBoats, type TownBoats } from './shaders/boatsGlb';
 import { createBoidsSystem } from './shaders/boidsCompute';
+import { createDockWharf, type DockWharfRig } from './shaders/dockWharf';
 import { buildDryHullMask } from './shaders/dryHullMask';
 import { loadFishGeometry } from './shaders/fishGlb';
 import { fitOut, loadFittings } from './shaders/fittingsGlb';
@@ -133,7 +141,6 @@ import { createBrushstrokeTexture, createStylizedMaterial } from './shaders/styl
 import { type GlbTrawler, swapInGlbTrawler } from './shaders/trawlerGlb';
 import { createTrawlerRig } from './shaders/trawlerMesh';
 import { createWakeSonarSystem } from './shaders/wakeSonarCompute';
-import { loadWearTexture } from './shaders/wearTexture';
 import { createTestSailBuoys, type TestSailBuoysRig } from './testSailBuoys';
 
 export type { Backend, SceneTelemetry };
@@ -163,6 +170,7 @@ export type HudScreenSpots = {
   openWater: { x: number; y: number; visible: boolean };
   buoys: Record<string, { x: number; y: number; visible: boolean }>;
   bottles: Record<string, { x: number; y: number; visible: boolean }>;
+  dockStations?: Partial<Record<DockStationId, { x: number; y: number; visible: boolean }>>;
   testSail?: Record<string, TestSailScreenSpot>;
 };
 
@@ -170,6 +178,7 @@ export type SceneOptions = {
   still: boolean;
   forceWebGL: boolean;
   testSail?: boolean;
+  dockMode?: boolean;
   lookdev?: LookdevConfig | null;
   tuning?: WorldTuning;
   lamp?: readonly [number, number, number];
@@ -211,6 +220,10 @@ export type BoatScene = {
   setTestSailTarget: (id: TestSailMarkerId | null) => void;
   faceDirection: (south: boolean) => void;
   setOrbit: (yawDelta: number, pitchDelta: number) => void;
+  setDockPan: (yawDelta: number) => void;
+  setDockLean: (station: DockStationId | null) => void;
+  setDockHover: (station: DockStationId | null) => void;
+  setDockCounts: (counts: { fish: number; kept: number; open: number }) => void;
   setZoom: (camDistScale: number) => void;
   zoomBy: (factor: number) => void;
   zoomByWheel: (deltaY: number) => void;
@@ -368,6 +381,15 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   iblMat.dispose();
 
   const testSail = opts.testSail === true;
+  const dockMode = opts.dockMode === true;
+  const forceDockLightning =
+    dockMode &&
+    typeof location !== 'undefined' &&
+    new URLSearchParams(location.search).get('lightning') === '1';
+  const dockStrangePreview =
+    dockMode &&
+    typeof location !== 'undefined' &&
+    new URLSearchParams(location.search).get('strange') === '1';
   const camera = new PerspectiveCamera(44, 1, 0.25, testSail ? 520 : 175);
 
   const geos: BufferGeometry[] = [];
@@ -457,7 +479,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   scene.add(lanternLight);
 
   // --- 2. Painterly Brushstroke Texture, Archipelago, Sky & Selective Bloom ---
-  await loadWearTexture(); // before any painted material is built
   const brushTex = createBrushstrokeTexture();
   const lamps = createLampReflections();
   const arch = testSail
@@ -549,6 +570,14 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   geos.push(...trawler.geos);
   mats.push(...trawler.mats);
   scene.add(boatGroup);
+
+  const dockWharf: DockWharfRig | null = dockMode
+    ? await createDockWharf({ uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex })
+    : null;
+  if (dockWharf) {
+    dockWharf.setStrange(dockStrangePreview);
+    scene.add(dockWharf.group);
+  }
 
   // --- 4b. Sea props kit, loaded before the first frame so captures are stable ---
   let seaProps: SeaPropsRig | null = null;
@@ -644,7 +673,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
           : leviathanParts.body;
     const m = new Mesh(part, leviathanMat);
     m.renderOrder = 0;
-    m.visible = !testSail;
+    m.visible = !testSail && !dockMode;
     scene.add(m);
     leviathanSegs.push(m);
   }
@@ -652,7 +681,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   // 320 Bioluminescent Fish / Anomaly Boids (1 draw call, zero CPU readback on WebGPU)
   const fishModel = testSail ? null : await loadFishGeometry(); // null keeps the octahedron fish
   const boids = createBoidsSystem(backend, fishModel);
-  boids.mesh.visible = !testSail;
+  boids.mesh.visible = !testSail && !dockMode;
   scene.add(boids.mesh);
 
   // Reusable Buoy + Orbiting Fish Shoal Pool (max 6)
@@ -665,7 +694,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const school = new InstancedMesh(fishGeo, silver, 16);
   school.position.set(SHOAL.x, 0, SHOAL.z);
   school.frustumCulled = false;
-  school.visible = !testSail;
+  school.visible = !testSail && !dockMode;
   scene.add(school);
   const gilded = new Mesh(fishGeo, trackMat(new MeshBasicNodeMaterial({ color: 0xffb239 })));
   gilded.scale.set(2.6, 3, 2);
@@ -777,7 +806,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   }
 
   function applyBuoys(list: readonly BayBuoy[]) {
-    if (testSail) return;
+    if (testSail || dockMode) return;
     syncBuoyEntities(bayWorld, list);
     for (let i = 0; i < buoyPool.length; i++) {
       const slot = buoyPool[i];
@@ -864,7 +893,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   }
 
   function applyBottles(list: readonly BayBottle[]) {
-    if (testSail) return;
+    if (testSail || dockMode) return;
     for (let i = 0; i < bottlePool.length; i++) {
       const slot = bottlePool[i];
       const item = list[i] ?? null;
@@ -942,8 +971,25 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   let height = 1;
   let orbitYaw: number = lookdev ? lookdev.preset.orbitYaw : DEFAULT_ORBIT.yaw;
   let orbitPitch: number = lookdev ? lookdev.preset.orbitPitch : DEFAULT_ORBIT.pitch;
+  let dockPanYaw = 0;
+  let dockLeanStation: DockStationId | null = null;
+  let dockLeanMix = 0;
+  let dockHoverStation: DockStationId | null = null;
   let activeCamDistScale: number = resolveLookdevCamDistScale(lookdev?.preset.camDistScale);
-  if (lookdev) {
+  if (dockMode) {
+    const curBoat = bayWorld.boatEntity.get(BoatTrait);
+    if (curBoat) {
+      bayWorld.boatEntity.set(BoatTrait, {
+        ...curBoat,
+        x: DOCK_BOAT_POSE.x,
+        z: DOCK_BOAT_POSE.z,
+        yaw: DOCK_BOAT_POSE.yaw,
+        vx: 0,
+        vz: 0,
+        speed: 0,
+      });
+    }
+  } else if (lookdev) {
     const curBoat = bayWorld.boatEntity.get(BoatTrait);
     if (curBoat) {
       bayWorld.boatEntity.set(BoatTrait, {
@@ -1005,29 +1051,34 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     const twilight = phase * (1 - sw);
     const overcast = 1 - sw * 0.1;
 
+    // Concept-art color script (bay-clear-noon, original-bay-at-dusk, bay-night, original-last-watch)
     uSkyTop.value.setRGB(
-      lerp(lerp(0.014, 0.088, d), 0.095, twilight) * overcast,
-      lerp(lerp(0.032, 0.155, d), 0.098, twilight) * overcast,
-      lerp(lerp(0.056, 0.195, d), 0.135, twilight) * overcast,
+      lerp(lerp(0.014, 0.05, d), 0.16, twilight) * overcast,
+      lerp(lerp(0.032, 0.26, d), 0.11, twilight) * overcast,
+      lerp(lerp(0.095, 0.72, d), 0.28, twilight) * overcast,
     );
-    const horR = lerp(lerp(0.048, 0.34, d), 0.54, twilight) * overcast;
-    const horG = lerp(lerp(0.088, 0.42, d), 0.25, twilight) * overcast;
-    const horB = lerp(lerp(0.112, 0.44, d), 0.13, twilight) * overcast;
+    const horR = lerp(lerp(0.045, 0.36, d), 0.92, twilight) * overcast;
+    const horG = lerp(lerp(0.095, 0.66, d), 0.44, twilight) * overcast;
+    const horB = lerp(lerp(0.175, 0.88, d), 0.28, twilight) * overcast;
     uSkyHor.value.setRGB(horR, horG, horB);
     skyRig.bgColor.copy(uSkyHor.value);
-    uFogColor.value.setRGB(horR * 0.54, horG * 0.62, horB * 0.67);
+    uFogColor.value.setRGB(
+      lerp(0.035, 0.38, d) * (1 - twilight * 0.4) + 0.62 * (twilight * 0.4),
+      lerp(0.075, 0.6, d) * (1 - twilight * 0.4) + 0.36 * (twilight * 0.4),
+      lerp(0.14, 0.76, d) * (1 - twilight * 0.4) + 0.32 * (twilight * 0.4),
+    );
 
-    // Clear starry post-send nights thin coastal mist slightly; overdue swell thickens heavy sea fog
     const clearStarryNight = st && sw < 0.25 && d < 0.55;
     const baseFogDensity =
-      (clearStarryNight ? 0.013 : lerp(0.023, 0.016, d) + sw * 0.006) * activeTuning.ocean.fogScale;
+      (clearStarryNight ? 0.0125 : lerp(0.016, 0.0105, d) + sw * 0.008) * activeTuning.ocean.fogScale;
     uFogDensity.value = baseFogDensity;
-    uHeightFogDensity.value = baseFogDensity / 5.2;
+    uHeightFogDensity.value = baseFogDensity / 5.5;
 
-    uWaterShallow.value.setRGB(lerp(0.015, 0.04, d), lerp(0.043, 0.097, d), lerp(0.045, 0.079, d));
-    uWaterDeep.value.setRGB(lerp(0.007, 0.014, d), lerp(0.022, 0.046, d), lerp(0.034, 0.056, d));
-    uWaterAbyss.value.setRGB(lerp(0.003, 0.005, d), lerp(0.01, 0.019, d), lerp(0.019, 0.034, d));
-    const starBoost = clearStarryNight ? 1.0 : 0.72;
+    // Calm deep teal-blue day water (original-last-watch / original-bay-at-dusk); dark Prussian night.
+    uWaterShallow.value.setRGB(lerp(0.008, 0.032, d), lerp(0.062, 0.195, d), lerp(0.088, 0.195, d));
+    uWaterDeep.value.setRGB(lerp(0.004, 0.018, d), lerp(0.022, 0.092, d), lerp(0.052, 0.145, d));
+    uWaterAbyss.value.setRGB(lerp(0.002, 0.009, d), lerp(0.009, 0.046, d), lerp(0.026, 0.085, d));
+    const starBoost = clearStarryNight ? 1.0 : 0.78;
     uStarAlpha.value = clamp01((1 - d * 1.4) * starBoost * (1 - sw * 0.85));
 
     const celT = clamp01((d - 0.18) / 0.37);
@@ -1035,28 +1086,27 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uSunDir.value
       .set(
         lerp(-14, -5 + d * 16, Math.min(1, celBlend * 3)),
-        lerp(16, 7 + d * 11, celBlend),
-        lerp(-36, -38, celBlend),
+        lerp(16, 8 + d * 11, celBlend),
+        lerp(-36, -32, celBlend),
       )
       .normalize();
-    const specR = lerp(0.32, 0.42, d) * (1 - twilight * 0.45) + 0.54 * (twilight * 0.45);
-    const specG = lerp(0.38, 0.44, d) * (1 - twilight * 0.45) + 0.34 * (twilight * 0.45);
-    const specB = lerp(0.42, 0.42, d) * (1 - twilight * 0.45) + 0.2 * (twilight * 0.45);
     uSunColor.value.setRGB(
-      specR + 0.58 * twilight,
-      specG * (1 - 0.44 * twilight),
-      specB * (1 - 0.78 * twilight),
+      lerp(0.55, 1.0, d) * (1 - twilight * 0.4) + 1.0 * (twilight * 0.4),
+      lerp(0.72, 0.94, d) * (1 - twilight * 0.4) + 0.62 * (twilight * 0.4),
+      lerp(0.95, 0.82, d) * (1 - twilight * 0.4) + 0.34 * (twilight * 0.4),
     );
 
-    sunLight.position.set(-10 + d * 20, 6 + Math.sin(clamp01(d) * Math.PI) * 12, 10 - d * 3);
+    sunLight.position.set(-10 + d * 20, 7 + Math.sin(clamp01(d) * Math.PI) * 12, 10 - d * 3);
     sunLight.color.setRGB(
-      lerp(0.68, 0.94, d) * (1 - twilight * 0.35) + 0.92 * (twilight * 0.35),
-      lerp(0.78, 0.92, d) * (1 - twilight * 0.35) + 0.68 * (twilight * 0.35),
-      lerp(0.84, 0.88, d) * (1 - twilight * 0.35) + 0.48 * (twilight * 0.35),
+      lerp(0.52, 1.0, d) * (1 - twilight * 0.35) + 1.0 * (twilight * 0.35),
+      lerp(0.7, 0.95, d) * (1 - twilight * 0.35) + 0.72 * (twilight * 0.35),
+      lerp(0.96, 0.84, d) * (1 - twilight * 0.35) + 0.52 * (twilight * 0.35),
     );
-    sunLight.intensity = lerp(0.56, 1.15, d) * overcast;
-    hemi.intensity = lerp(0.46, 0.85, d) * (1 - sw * 0.08) + sw * 0.26;
-    scene.environmentIntensity = lerp(0.2, 0.46, d) * (1 - sw * 0.2);
+    sunLight.intensity = lerp(0.56, 1.65, d) * overcast;
+    hemi.color.setRGB(lerp(0.28, 0.58, d), lerp(0.46, 0.8, d), lerp(0.72, 1.0, d));
+    hemi.groundColor.setRGB(lerp(0.04, 0.12, d), lerp(0.09, 0.26, d), lerp(0.16, 0.32, d));
+    hemi.intensity = lerp(0.46, 0.88, d) * (1 - sw * 0.08) + sw * 0.22;
+    scene.environmentIntensity = lerp(0.18, 0.52, d) * (1 - sw * 0.2);
     return twilight;
   };
 
@@ -1096,11 +1146,41 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     }
 
     uTime.value = s;
-    uSwell.value = clamp01(swell * activeTuning.ocean.waveScale);
+    uSwell.value = dockMode
+      ? Math.max(0.74, clamp01(swell * activeTuning.ocean.waveScale))
+      : clamp01(swell * activeTuning.ocean.waveScale);
     uDay.value = dayMix;
     // Keep twilight centered on dawn/dusk so overcast day shots (e.g. millhaven-day at 0.72) stay cold slate
     const phase = dayMix < 0.82 ? Math.max(0, Math.sin(clamp01(dayMix / 0.82) * Math.PI)) ** 1.8 : 0;
     const twilightMix = applySolarColors(dayMix, swell, baseStarry, phase);
+    let dockFlash = 0;
+    if (dockMode) {
+      // Cosmic-horror harbour mood strictly inside `?wheelhouse=dock`: darker sky/water, thicker fog,
+      // deeper cold shadows beyond the warm amber desk pool, and eerie double-strike lightning reveals.
+      if (forceDockLightning) {
+        dockFlash = 0.96;
+      } else if (!frozen) {
+        const cy = s % 9.2;
+        if (cy > 1.35 && cy < 1.54) dockFlash = Math.sin(((cy - 1.35) / 0.19) * Math.PI);
+        else if (cy > 1.66 && cy < 1.82) dockFlash = 0.88 * Math.sin(((cy - 1.66) / 0.16) * Math.PI);
+      }
+      const f = dockFlash;
+      uSkyTop.value.setRGB(lerp(0.014, 0.44, f), lerp(0.028, 0.62, f), lerp(0.068, 0.9, f));
+      uSkyHor.value.setRGB(lerp(0.036, 0.58, f), lerp(0.072, 0.76, f), lerp(0.125, 0.98, f));
+      skyRig.bgColor.copy(uSkyHor.value);
+      uFogColor.value.setRGB(lerp(0.032, 0.38, f), lerp(0.068, 0.56, f), lerp(0.105, 0.78, f));
+      uFogDensity.value = 0.032 - f * 0.005;
+      uHeightFogDensity.value = uFogDensity.value / 4.2;
+      uWaterShallow.value.setRGB(lerp(0.008, 0.05, f), lerp(0.048, 0.12, f), lerp(0.076, 0.185, f));
+      uWaterDeep.value.setRGB(lerp(0.004, 0.028, f), lerp(0.018, 0.062, f), lerp(0.042, 0.108, f));
+      uWaterAbyss.value.setRGB(lerp(0.002, 0.014, f), lerp(0.008, 0.032, f), lerp(0.022, 0.06, f));
+      sunLight.color.setRGB(0.56, 0.76, 0.96);
+      sunLight.intensity = 0.46 + f * 1.9;
+      hemi.color.setRGB(0.28, 0.48, 0.64);
+      hemi.groundColor.setRGB(0.09, 0.16, 0.2);
+      hemi.intensity = 0.58 + f * 0.85;
+      scene.environmentIntensity = 0.26 + f * 0.2;
+    }
     skyRig.update(s, frozen ? 0 : dt, dayMix, twilightMix, swell);
     uCoralDusk.value = twilightMix;
     renderPipe.setDread(swell);
@@ -1114,10 +1194,24 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     }
 
     let boat = bayWorld.boatEntity.get(BoatTrait)!;
-    const lSegs = testSail ? [] : leviathanPose(s, swell, leviathanSegCount);
-    const proximity = testSail ? 999 : Math.hypot(boat.x - lSegs[0].x, boat.z - lSegs[0].z);
-    const breach = testSail ? 0 : Math.max(0, Math.min(1, (12 - proximity) / 5));
-    if (!frozen && dt > 0) {
+    const lSegs = testSail || dockMode ? [] : leviathanPose(s, swell, leviathanSegCount);
+    const proximity = testSail || dockMode ? 999 : Math.hypot(boat.x - lSegs[0].x, boat.z - lSegs[0].z);
+    const breach = testSail || dockMode ? 0 : Math.max(0, Math.min(1, (12 - proximity) / 5));
+    if (dockMode) {
+      // Gently bob & yaw the moored trawler beside the wharf bollard without drifting away.
+      boat = {
+        ...boat,
+        x: DOCK_BOAT_POSE.x + Math.sin(s * 0.42) * 0.035,
+        z: DOCK_BOAT_POSE.z + Math.cos(s * 0.31) * 0.03,
+        yaw: DOCK_BOAT_POSE.yaw + Math.sin(s * 0.55) * 0.025,
+        roll: Math.sin(s * 1.15) * (0.045 + swell * 0.04),
+        pitch: Math.cos(s * 0.88) * (0.025 + swell * 0.025),
+        vx: 0,
+        vz: 0,
+        speed: 0,
+      };
+      bayWorld.boatEntity.set(BoatTrait, boat);
+    } else if (!frozen && dt > 0) {
       accum += dt;
       let steps = 0;
       const fields = arch ? [arch.collision, surfacedBody(lSegs, s, breach)] : [];
@@ -1138,12 +1232,24 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     boatGroup.rotation.set(boat.roll, boat.yaw, boat.pitch, 'YXZ');
     uBoatPos.value.set(boat.x, boat.z);
     uBoatHeading.value.set(Math.cos(boat.yaw), Math.sin(boat.yaw));
+    dockWharf?.update(
+      s,
+      frozen ? 0 : dt,
+      boat.x,
+      boatY,
+      boat.z,
+      boat.yaw,
+      dayMix,
+      uLampPower.value,
+      frozen,
+      dockFlash,
+    );
 
     // Quantized boat-following ocean grid snap & compute passes
     oceanRig.snapToBoat(boat.x, boat.z);
     if (testSail) abyssFloor.position.set(boat.x, -3.8, boat.z);
 
-    if (!frozen) {
+    if (!frozen && !dockMode) {
       if (measuring?.off !== 'sea') wakeSonar.update(renderer, boat, sonar, dt);
       if (!testSail) boids.update(renderer, boat.x, boat.z, sonar, s, dt);
     }
@@ -1151,8 +1257,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     lanternPivot.rotation.z = Math.sin(s * 2.4) * 0.08 + boat.bank * 0.4;
     lanternLight.position.set(boat.x, boatY + 0.9, boat.z);
     lanternLight.color.copy(uLampColor.value);
+    const boatHoverBoost = dockMode && dockHoverStation === 'boat' ? 2.1 : 1.0;
     lanternLight.intensity =
-      (2.7 + Math.min(1.2, sentCount * 0.15)) * uLampPower.value * Math.max(swell * 0.65, 1 - dayMix * 0.86);
+      3.2 * uLampPower.value * boatHoverBoost * Math.max(swell * 0.65, 1 - dayMix * 0.86);
 
     // Keep directional shadow frustum centered near the boat so shadows stay crisp across the 52u cove
     sunLight.target.position.set(boat.x, 0, boat.z);
@@ -1179,7 +1286,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       });
     }
 
-    if (!testSail) {
+    if (!testSail && !dockMode) {
       marsh?.update(s, dayMix);
       uMarshDrift.value = s * 0.18;
       townBoats?.update(s, swell);
@@ -1228,6 +1335,10 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         mesh.scale.set(seg.radius * 3.25, seg.radius * 1.2, seg.radius * 1.55);
         mesh.visible = true;
       }
+    } else if (dockMode) {
+      marsh?.update(s, dayMix);
+      uMarshDrift.value = s * 0.18;
+      townBoats?.update(s, swell);
     } else {
       testSailBuoys?.update(s, swell);
     }
@@ -1291,17 +1402,23 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     }
 
     // Camera rig + Sky dome tracking
-    const rawPose = computeCameraPose(
-      boat.x,
-      boat.z,
-      orbitYaw,
-      orbitPitch,
-      width / Math.max(1, height),
-      activeCamDistScale,
-      testSail,
-    );
-    const pose = arch
-      ? (() => {
+    const targetLeanMix = dockLeanStation ? 1 : 0;
+    if (dockMode) {
+      dockLeanMix += (targetLeanMix - dockLeanMix) * (frozen || dt <= 0 ? 1 : Math.min(1, dt * 6));
+    }
+    const pose = dockMode
+      ? computeDockCameraPose(dockPanYaw, width / Math.max(1, height), dockLeanStation, dockLeanMix)
+      : (() => {
+          const rawPose = computeCameraPose(
+            boat.x,
+            boat.z,
+            orbitYaw,
+            orbitPitch,
+            width / Math.max(1, height),
+            activeCamDistScale,
+            testSail,
+          );
+          if (!arch) return rawPose;
           const cleared = clearCamera(
             rawPose,
             boat,
@@ -1312,8 +1429,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
           );
           cameraClear = cleared.state;
           return cleared.pose;
-        })()
-      : rawPose;
+        })();
     camera.fov = pose.fov;
     camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
     camera.lookAt(pose.targetX, pose.targetY, pose.targetZ);
@@ -1403,6 +1519,23 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
           testSailSpots[m.id] = { x: sx, y: sy, inFront, onScreen, ndcX, ndcY };
         }
       }
+      let dockStationsOut:
+        | Partial<Record<DockStationId, { x: number; y: number; visible: boolean }>>
+        | undefined;
+      if (dockMode) {
+        dockStationsOut = {};
+        for (const st of DOCK_STATIONS) {
+          const sx = st.id === 'boat' ? boat.x : st.anchor[0];
+          const sy = st.id === 'boat' ? boatY + 0.95 : st.anchor[1];
+          const sz = st.id === 'boat' ? boat.z : st.anchor[2];
+          const sp = projectSpot(sx, sy, sz);
+          dockStationsOut[st.id] = {
+            x: sp.x,
+            y: sp.y,
+            visible: sp.visible && sp.x >= -10 && sp.x <= width + 10 && sp.y >= -10 && sp.y <= height + 10,
+          };
+        }
+      }
       opts.onHudUpdate({
         cabin: projectSpot(boat.x, boatY + 0.5, boat.z),
         settingsTown: projectSpot(SETTINGS_TOWN.x + 1.8, 1.5, SETTINGS_TOWN.z + 1.5),
@@ -1410,6 +1543,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         openWater: projectSpot(OPEN_WATER_ANCHOR.x, 0.25, OPEN_WATER_ANCHOR.z),
         buoys: buoysOut,
         bottles: bottlesOut,
+        ...(dockStationsOut ? { dockStations: dockStationsOut } : {}),
         ...(testSailSpots ? { testSail: testSailSpots } : {}),
       });
     }
@@ -1685,6 +1819,28 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       if (cur) bayWorld.boatEntity.set(InputTrait, { ...cur, camYaw: orbitYaw });
       redraw();
     },
+    setDockPan: (yawDelta) => {
+      if (!dockMode) return;
+      dockPanYaw = clampDockPan(dockPanYaw + yawDelta);
+      redraw();
+    },
+    setDockLean: (station) => {
+      if (!dockMode) return;
+      dockLeanStation = station;
+      if (frozen) dockLeanMix = station ? 1 : 0;
+      redraw();
+    },
+    setDockHover: (station) => {
+      if (!dockMode) return;
+      dockHoverStation = station;
+      dockWharf?.setHover(station);
+      redraw();
+    },
+    setDockCounts: (counts) => {
+      if (!dockMode) return;
+      dockWharf?.setCounts(counts);
+      redraw();
+    },
     setZoom: (camDistScale) => {
       const next = clampCamDistScale(camDistScale);
       if (next === activeCamDistScale) return;
@@ -1753,6 +1909,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       seaLife?.dispose();
       marsh?.dispose();
       townBoats?.dispose();
+      dockWharf?.dispose();
       testSailBuoys?.dispose();
       arch?.disposeLandmarks();
       for (const g of geos) g.dispose();

@@ -1050,3 +1050,50 @@ html:has(.app .wl) { background: oklch(0.16 0.022 240); }
 .app .wl .w-tide-label { font: 11px var(--font-body); fill: var(--w-textsoft); }
 .app .wl .w-tide-label.now { font-weight: 700; fill: var(--w-text); }
 
+/* First-person 3D Wheelhouse foreman's hut (?wheelhouse=dock) — zero visible labels at rest. */
+.app .wl-dock-hit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 76px;
+  min-height: 76px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  cursor: pointer;
+  z-index: 3;
+  touch-action: manipulation;
+}
+.app .wl-dock-hit[data-station="desk"] {
+  min-width: 118px;
+  min-height: 92px;
+}
+.app .wl-dock-hit[data-station="board"] {
+  min-width: 108px;
+  min-height: 98px;
+}
+.app .wl-dock-hit[hidden] { display: none; }
+.app .wl-dock-back {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  translate: -50% 0;
+  min-width: 88px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 6px;
+  border: 1px solid oklch(0.82 0.08 82 / 48%);
+  background: oklch(0.14 0.025 225 / 84%);
+  color: oklch(0.95 0.04 86);
+  font: 600 14px/1.1 var(--w-serif);
+  cursor: pointer;
+  z-index: 4;
+  touch-action: manipulation;
+}
+.app .wl[data-dock="true"] .wl-dock-hit:focus-visible,
+.app .wl[data-dock="true"] .wl-dock-back:focus-visible {
+  outline: 2px solid var(--w-lamp);
+  outline-offset: 2px;
+}
+

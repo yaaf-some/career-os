@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# Tests ci-lanes.sh: which CI lanes a PR's changed paths start.
+# Tests ci-lanes.sh: Section 5 lanes, draft smoke vs ready full e2e, and fail-closed unmatched paths.
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 script="$here/ci-lanes.sh"
 pass=0
 fail=0
 
-# expect <name> <expected lanes that run, space separated, or "none"> <paths, one per line>
+# expect <name> <expected lanes + mode> <paths> [draft=true|false]
 expect() {
-  local name="$1" want="$2" paths="$3" got
-  got="$(printf '%s' "$paths" | bash "$script" | grep '=true$' | cut -d= -f1 | tr '\n' ' ' | sed 's/ $//')"
+  local name="$1" want="$2" paths="$3" draft="${4:-false}" out got mode
+  out="$(printf '%s' "$paths" | PR_DRAFT="$draft" bash "$script")"
+  got="$(grep '=true$' <<< "$out" | cut -d= -f1 | tr '\n' ' ' | sed 's/ $//')"
   [ -n "$got" ] || got=none
+  mode="$(grep '^e2e_mode=' <<< "$out" | cut -d= -f2)"
+  got="$got ($mode)"
   if [ "$got" = "$want" ]; then
     pass=$((pass + 1)); echo "ok   $name"
   else
@@ -18,28 +21,58 @@ expect() {
   fi
 }
 
-# Rules and docs only: no install, no game, no WebKit.
-expect "agent rules only"         none  $'AGENTS.md\nCLAUDE.md\nREVIEW.md\n.claude/settings.json\n.claude/hooks/on-stop.sh\n.codex/rules/waterline.rules\n.agents/skills/verify/SKILL.md'
-expect "studio docs and roadmap"  none  $'docs/studio/ROADMAP.md\ndocs/runbooks/deploy.md\nREADME.md'
-expect "Markdown inside apps"     none  $'apps/web/CONTEXT.md\napps/worker/CONTEXT.md'
-expect "other workflows"          none  $'.github/workflows/studio-status.yml\n.github/CODEOWNERS\n.github/scripts/ruleset.sh'
+# 1. Docs lane: security + rules only (no lint/web/worker/e2e/assets).
+expect "docs only"                    "none (skip)"                       $'docs/status.md\ndocs/studio/ROADMAP.md\ndocs/runbooks/deploy.md\nREADME.md'
+expect "markdown inside apps"         "none (skip)"                       $'apps/web/CONTEXT.md\napps/worker/CONTEXT.md'
 
-# Code lanes, each only for its own code.
-expect "studio scripts lint"      lint  $'scripts/roadmap.mjs\nscripts/check.sh'
-expect "engine experiments lint"  lint  $'godot/waterline-test/tools/shoot.mjs\nexperiments/native-engines/godot/icon.svg'
-expect "wheelhouse lint"          lint  'apps/wheelhouse/app.js'
-expect "game code"                "lint web worker e2e" 'apps/web/src/app/world/Stage.tsx'
-expect "acceptance tests"         "lint web worker e2e" 'apps/web/e2e/acceptance/stage-1.spec.ts'
-expect "worker code"              "lint web worker" 'apps/worker/src/routes/jobs.ts'
-expect "worker tests"             "lint worker" 'apps/worker/test/canonical.test.ts'
-expect "3D assets"                "lint web worker e2e assets" 'apps/web/public/models/trawler.glb'
-expect "asset package"            "lint web worker e2e assets" 'packages/assets/scripts/assets.mjs'
+# 2. Art / Assets lane.
+expect "3D binary model only"         "assets (skip)"                     'apps/web/public/models/trawler.glb'
+expect "assets package script"        "lint assets (skip)"                'packages/assets/scripts/assets.mjs'
 
-# Shared inputs run everything.
-expect "CI itself"                "lint web worker e2e assets" '.github/workflows/ci.yml'
-expect "the lockfile"             "lint web worker e2e assets" 'pnpm-lock.yaml'
-expect "root package.json"        "lint web worker e2e" 'package.json'
-expect "no paths at all"          "lint web worker e2e assets" ''
+# 3. Web App lane (draft -> smoke; ready -> full).
+expect "web app (draft)"              "lint web e2e (smoke)"              'apps/web/src/app/world/Stage.tsx' true
+expect "web app (ready)"              "lint web e2e (full)"               'apps/web/src/app/world/Stage.tsx' false
+expect "web + model (draft)"          "lint web e2e assets (smoke)"       $'apps/web/src/app/world/Stage.tsx\napps/web/public/models/trawler.glb' true
+
+# 4. Worker / Auth / Data lane.
+expect "worker source route"          "lint web worker (skip)"            'apps/worker/src/routes/jobs.ts'
+expect "worker test only"             "lint worker (skip)"                'apps/worker/test/canonical.test.ts'
+expect "worker csp (draft)"           "lint web worker e2e (smoke)"       'apps/worker/src/csp.ts' true
+expect "worker csp (ready)"           "lint web worker e2e (full)"        'apps/worker/src/csp.ts' false
+expect "cloudflare.config.ts"         "lint web worker (skip)"            'apps/web/cloudflare.config.ts'
+expect "docs/trust.md"                "worker (skip)"                     'docs/trust.md'
+
+# 5. Rules / CI / Config lane (ALWAYS full, even on draft).
+expect "AGENTS.md (draft)"            "lint web worker e2e assets (full)" 'AGENTS.md' true
+expect "CLAUDE.md"                    "lint web worker e2e assets (full)" 'CLAUDE.md'
+expect "GEMINI.md"                    "lint web worker e2e assets (full)" 'GEMINI.md'
+expect "REVIEW.md"                    "lint web worker e2e assets (full)" 'REVIEW.md'
+expect ".claude/settings.json"        "lint web worker e2e assets (full)" '.claude/settings.json'
+expect ".agents/hooks.json"           "lint web worker e2e assets (full)" '.agents/hooks.json'
+expect ".codex/rules"                 "lint web worker e2e assets (full)" '.codex/rules/waterline.rules'
+expect "CI workflow"                  "lint web worker e2e assets (full)" '.github/workflows/ci.yml'
+expect "other workflow"               "lint web worker e2e assets (full)" '.github/workflows/studio-status.yml'
+expect "CODEOWNERS"                   "lint web worker e2e assets (full)" '.github/CODEOWNERS'
+expect "ci-lanes.sh"                  "lint web worker e2e assets (full)" '.github/scripts/ci-lanes.sh'
+expect "biome.json"                   "lint web worker e2e assets (full)" 'biome.json'
+expect "web tsconfig"                 "lint web worker e2e assets (full)" 'apps/web/tsconfig.json'
+expect "worker tsconfig"              "lint web worker e2e assets (full)" 'apps/worker/tsconfig.json'
+expect ".npmrc"                       "lint web worker e2e assets (full)" '.npmrc'
+expect "package.json"                 "lint web worker e2e assets (full)" 'package.json'
+expect "pnpm-workspace.yaml"          "lint web worker e2e assets (full)" 'pnpm-workspace.yaml'
+expect "pnpm-lock.yaml"               "lint web worker e2e assets (full)" 'pnpm-lock.yaml'
+expect "scripts/check.sh"             "lint web worker e2e assets (full)" 'scripts/check.sh'
+expect "budget.mjs"                   "lint web worker e2e assets (full)" 'apps/web/scripts/budget.mjs'
+expect "acceptance test (draft)"      "lint web worker e2e assets (full)" 'apps/web/e2e/acceptance/stage-1.spec.ts' true
+
+# 6. Mixed lanes (Web + Worker).
+expect "web + worker (ready)"         "lint web worker e2e (full)"        $'apps/web/src/main.tsx\napps/worker/src/routes/jobs.ts' false
+
+# 7. Unmatched / empty paths fail closed -> ALL lanes, full e2e even on draft.
+expect "unmatched top-level file"     "lint web worker e2e assets (full)" 'unknown-tool.xyz' true
+expect "unmatched folder"             "lint web worker e2e assets (full)" 'scripts/roadmap.mjs' false
+expect "web + unmatched (draft)"      "lint web worker e2e assets (full)" $'apps/web/src/main.tsx\nnew-dir/foo.txt' true
+expect "empty paths"                  "lint web worker e2e assets (full)" '' true
 
 echo "ci-lanes: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
