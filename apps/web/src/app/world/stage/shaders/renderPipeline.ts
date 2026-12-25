@@ -114,7 +114,7 @@ export function createBayRenderPipeline(
 
   const buildPipeline = (requested: number): RenderPipeline => {
     const samples = features.smoothing ? requested : 0;
-    const scenePass = pass(scene, camera, { samples, type: targetType });
+    const scenePass = pass(scene, camera, { samples, type: targetType, stencilBuffer: true });
     scenePass.setMRT(
       mrt({
         output,

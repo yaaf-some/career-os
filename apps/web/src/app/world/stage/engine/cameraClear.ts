@@ -12,8 +12,8 @@
 import type { CameraPose } from '../bay';
 import type { Skyline } from './skyline';
 
-/** How far down the upper half of the view the camera may tilt; the rest stays sky and horizon. */
-const HORIZON = 0.75;
+/** How far down the upper half of the view the sea horizon may sit when lifting; leaves room for distant cliffs and sky. */
+const HORIZON = 0.36;
 /** The closest the eye gets to what is under it: well over the camera's near plane. */
 export const EYE_CLEARANCE = 0.7;
 /** How steeply the eye rises as it comes up to a wall, in height per unit along the water. */
@@ -29,14 +29,68 @@ const NEAREST = 2.65;
 /** Closest it comes only to see the boat, as a share of its own distance. */
 const SIGHT_NEAREST = 0.5;
 const STEP = 0.25;
+/** Share of the boat behind solid scenery before the muted silhouette fades in. */
+const GHOST_MIN_HIDDEN = 0.65;
+/** Share at which the muted silhouette reaches full strength. */
+const GHOST_FULL_HIDDEN = 0.9;
+/** Sample offsets along the hull length and heights above the waterline for occlusion checks. */
+const HULL_SAMPLES_ALONG = [-0.8, -0.4, 0, 0.4, 0.8] as const;
+const HULL_SAMPLES_Y = [0.35, 0.85, 1.35] as const;
+const HULL_OCCLUDE_FROM = 0.6;
+const HULL_OCCLUDE_STEP = 0.35;
 
 /** How far the camera is from the player's own view: extra tilt, and how much closer. */
 export type CameraClear = { pitch: number; distance: number };
 type Point = { x: number; z: number };
+type Point3 = { x: number; y: number; z: number };
 
-/** The steepest downward look that still leaves the horizon in the picture. */
+/** The steepest downward look that still leaves the horizon and a band of sky in the picture. */
 export function horizonPitch(fov: number): number {
   return Math.atan(Math.tan((fov * Math.PI) / 360) * HORIZON);
+}
+
+/**
+ * Fraction (0..1) of the trawler's above-water hull silhouette blocked by solid scenery (`skyline`)
+ * from `eye`. Non-solid props (cattails, reeds) are absent from `skyline` and never count.
+ */
+export function boatHiddenShare(
+  eye: Point3,
+  boat: { x: number; z: number; yaw?: number },
+  skyline: Skyline,
+): number {
+  const yaw = boat.yaw ?? 0;
+  const fx = Math.sin(yaw);
+  const fz = Math.cos(yaw);
+  let blocked = 0;
+  let total = 0;
+  for (const along of HULL_SAMPLES_ALONG) {
+    const px = boat.x + fx * along;
+    const pz = boat.z + fz * along;
+    const dx = eye.x - px;
+    const dz = eye.z - pz;
+    const len = Math.hypot(dx, dz);
+    for (const py of HULL_SAMPLES_Y) {
+      total++;
+      if (len <= HULL_OCCLUDE_FROM) continue;
+      const dy = eye.y - py;
+      let hit = false;
+      for (let s = HULL_OCCLUDE_FROM; s < len - 0.15; s += HULL_OCCLUDE_STEP) {
+        const t = s / len;
+        if (skyline.heightAt(px + dx * t, pz + dz * t) > py + dy * t) {
+          hit = true;
+          break;
+        }
+      }
+      if (hit) blocked++;
+    }
+  }
+  return total === 0 ? 0 : blocked / total;
+}
+
+/** Maps occluded hull share to silhouette opacity (0..1): off for partial overlaps or ridge rims. */
+export function ghostOpacity(hidden: number): number {
+  const t = Math.max(0, Math.min(1, (hidden - GHOST_MIN_HIDDEN) / (GHOST_FULL_HIDDEN - GHOST_MIN_HIDDEN)));
+  return t * t * (3 - 2 * t);
 }
 
 /**
@@ -162,9 +216,13 @@ export function clearCamera(
   // While it is still on its way, the floor alone keeps the eye out of rock.
   const boomY = pose.targetY + Math.sin(pitch) * distance;
   const eyeY = skyline.floorAt(eyeX, eyeZ, EYE_CLEARANCE, FLOOR_SLOPE, boomY);
+  // If clearing a nearby roof or cliff lifts the eye higher than `cap`, raise the look target by
+  // the excess so the camera stays clear of solid rock without pushing the horizon and sky away.
+  const cap = Math.max(pose.pitch, horizonPitch(pose.fov));
+  const targetY = eyeY > boomY + 1e-6 ? Math.max(pose.targetY, eyeY - Math.tan(cap) * horiz) : pose.targetY;
   const close = Math.max(0, Math.min(1, (6.2 - distance) / (6.2 - NEAREST)));
   return {
-    pose: { ...pose, pitch, distance, fov: pose.fov + close * 8, eyeX, eyeY, eyeZ },
+    pose: { ...pose, targetY, pitch, distance, fov: pose.fov + close * 8, eyeX, eyeY, eyeZ },
     state: next,
   };
 }

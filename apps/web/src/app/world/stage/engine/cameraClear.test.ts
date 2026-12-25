@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeCameraPose } from '../bay';
-import { type CameraClear, clearCamera, horizonPitch } from './cameraClear';
+import { boatHiddenShare, type CameraClear, clearCamera, ghostOpacity, horizonPitch } from './cameraClear';
 import { Skyline } from './skyline';
 
 const PORTRAIT = 393 / 852;
@@ -40,10 +40,12 @@ describe('camera clear of solid scenery', () => {
 
   it('rises to look over low rock behind the boat', () => {
     const skyline = new Skyline();
-    block(skyline, 200, 207, 2, 3.5);
-    const { pose } = clearCamera(base(), BOAT, skyline, null, 0);
-    expect(pose.pitch).toBeGreaterThan(0.34);
-    expect(pose.distance).toBeGreaterThan(base().distance * 0.95);
+    block(skyline, 200, 207, 2, 2.5);
+    const low = computeCameraPose(200, 200, 0, 0.16, PORTRAIT);
+    const { pose } = clearCamera(low, BOAT, skyline, null, 0);
+    expect(pose.pitch).toBeGreaterThan(0.16);
+    expect(pose.pitch).toBeLessThanOrEqual(horizonPitch(low.fov) + 1e-6);
+    expect(pose.distance).toBeGreaterThan(low.distance * 0.95);
     expect(seesBoat(skyline, pose)).toBe(true);
   });
 
@@ -79,13 +81,14 @@ describe('camera clear of solid scenery', () => {
 
   it('eases back once the rock is gone', () => {
     const skyline = new Skyline();
-    block(skyline, 200, 207, 2, 4);
-    const lifted = clearCamera(base(), BOAT, skyline, null, 0);
-    const after = clearCamera(base(), BOAT, new Skyline(), lifted.state, 1 / 60);
-    expect(after.pose.pitch).toBeGreaterThan(0.34);
+    block(skyline, 200, 207, 2, 2.5);
+    const low = computeCameraPose(200, 200, 0, 0.16, PORTRAIT);
+    const lifted = clearCamera(low, BOAT, skyline, null, 0);
+    const after = clearCamera(low, BOAT, new Skyline(), lifted.state, 1 / 60);
+    expect(after.pose.pitch).toBeGreaterThan(0.16);
     expect(after.pose.pitch).toBeLessThan(lifted.pose.pitch);
     let state = after.state;
-    for (let i = 0; i < 240; i++) state = clearCamera(base(), BOAT, new Skyline(), state, 1 / 60).state;
+    for (let i = 0; i < 240; i++) state = clearCamera(low, BOAT, new Skyline(), state, 1 / 60).state;
     expect(state.pitch).toBeLessThan(0.01);
   });
 
@@ -93,9 +96,46 @@ describe('camera clear of solid scenery', () => {
     for (const height of [3, 5, 8, 12, 25]) {
       const skyline = new Skyline();
       block(skyline, 200, 209, 3, height);
-      const { pose } = clearCamera(base(), BOAT, skyline, null, 0);
-      expect(pose.pitch, `height ${height}`).toBeLessThanOrEqual(horizonPitch(base().fov) + 1e-6);
+      const low = computeCameraPose(200, 200, 0, 0.16, PORTRAIT);
+      const { pose } = clearCamera(low, BOAT, skyline, null, 0);
+      expect(pose.pitch, `height ${height}`).toBeLessThanOrEqual(horizonPitch(low.fov) + 1e-6);
+      const horiz = Math.hypot(pose.eyeX - pose.targetX, pose.eyeZ - pose.targetZ);
+      const viewPitch = Math.atan2(pose.eyeY - pose.targetY, horiz);
+      expect(viewPitch, `view pitch height ${height}`).toBeLessThanOrEqual(horizonPitch(low.fov) + 1e-6);
     }
+  });
+
+  it('keeps sky in frame even when floor clearance lifts the eye over a tall roof', () => {
+    const skyline = new Skyline();
+    const low = computeCameraPose(200, 200, 0, 0.16, PORTRAIT);
+    block(skyline, low.eyeX, low.eyeZ, 2, 10);
+    // Mid-transition (not yet pulled in front of the roof): floorAt lifts eyeY above the roof.
+    const { pose } = clearCamera(low, BOAT, skyline, { pitch: 0, distance: 0 }, 1 / 60);
+    expect(pose.eyeY).toBeGreaterThan(10.3);
+    const horiz = Math.hypot(pose.eyeX - pose.targetX, pose.eyeZ - pose.targetZ);
+    const viewPitch = Math.atan2(pose.eyeY - pose.targetY, horiz);
+    expect(viewPitch).toBeLessThanOrEqual(horizonPitch(low.fov) + 1e-6);
+  });
+
+  it('shows the hidden silhouette only when most of the boat is behind solid scenery', () => {
+    const eye = { x: 200, y: 2.5, z: 212 };
+    expect(boatHiddenShare(eye, BOAT, new Skyline())).toBe(0);
+    expect(ghostOpacity(boatHiddenShare(eye, BOAT, new Skyline()))).toBe(0);
+
+    // A low ridge rim hides only the waterline/lower hull — stays hidden.
+    const rim = new Skyline();
+    block(rim, 200, 206, 2, 1.4);
+    const rimShare = boatHiddenShare(eye, BOAT, rim);
+    expect(rimShare).toBeGreaterThan(0);
+    expect(rimShare).toBeLessThan(0.65);
+    expect(ghostOpacity(rimShare)).toBe(0);
+
+    // A solid cliff hides the whole trawler — silhouette reaches full strength.
+    const cliff = new Skyline();
+    block(cliff, 200, 206, 3, 8);
+    const cliffShare = boatHiddenShare(eye, BOAT, cliff);
+    expect(cliffShare).toBeGreaterThan(0.9);
+    expect(ghostOpacity(cliffShare)).toBe(1);
   });
 
   it("keeps the player's view when the boat is in sight and the camera is outside everything", () => {

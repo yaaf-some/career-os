@@ -44,6 +44,8 @@ type Uniforms = {
 export type GlbTrawler = {
   /** Chimney smoke, in world space: call every frame with scene seconds, wind and camera facing. */
   update: (seconds: number, wind: number, facing: Quaternion) => void;
+  /** Sets occluded hull silhouette strength (0 hides the silhouette). */
+  setGhost: (strength: number) => void;
   geos: BufferGeometry[];
   mats: { dispose: () => void }[];
 };
@@ -258,7 +260,8 @@ export async function swapInGlbTrawler(
   rig.rodTipLocal.copy(lineTip);
   rig.pennant.position.copy(pennantPos);
   rig.boatGroup.add(root);
-  mats.push(addHullGhost(rig.boatGroup, root));
+  const hullGhost = addHullGhost(rig.boatGroup, root);
+  mats.push(hullGhost.material);
 
   // Chimney smoke: a handful of soft puffs in one instanced draw, rising and leaning downwind.
   const puffMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
@@ -301,5 +304,5 @@ export async function swapInGlbTrawler(
     puffs.instanceMatrix.needsUpdate = true;
   };
 
-  return { update, geos, mats };
+  return { update, setGhost: hullGhost.setStrength, geos, mats };
 }

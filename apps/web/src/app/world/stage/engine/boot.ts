@@ -54,6 +54,7 @@ export async function bootRenderer(opts: BootOptions): Promise<BootedRenderer> {
   const renderer = new WebGPURenderer({
     antialias: false,
     alpha: false,
+    stencil: true,
     forceWebGL,
   });
 
