@@ -22,17 +22,27 @@
 /gate/ @yaaf-some
 /scripts/gate.test.mjs @yaaf-some
 
-# The scripts CI runs
+# The scripts CI runs and build/lint/type configs
 /package.json @yaaf-some
+/pnpm-workspace.yaml @yaaf-some
+/.npmrc @yaaf-some
+/biome.json @yaaf-some
+/apps/web/tsconfig.json @yaaf-some
+/apps/worker/tsconfig.json @yaaf-some
+/apps/worker/tsconfig.rpc.json @yaaf-some
+/apps/web/scripts/budget.mjs @yaaf-some
 
-# Agent safety rails, and the review bar that stands in for the owner (REVIEW.md). The other
-# written rules and the roadmap (AGENTS.md, CLAUDE.md, GEMINI.md, docs/studio/) merge on CI Gate
-# like other docs (ADR-052).
+# Agent safety rails, instructions, hooks, and the review bar (only the owner approves changes)
 #! rails
+/AGENTS.md @yaaf-some
+/CLAUDE.md @yaaf-some
+/GEMINI.md @yaaf-some
 /REVIEW.md @yaaf-some
 /.claude/hooks/ @yaaf-some
 /.claude/settings.json @yaaf-some
 /.claude/agents/ @yaaf-some
+/.agents/hooks.json @yaaf-some
+/.agents/hooks/ @yaaf-some
 /.codex/ @yaaf-some
 # The gates an agent must pass, so an agent can't lower them to get a green run
 /scripts/check.sh @yaaf-some

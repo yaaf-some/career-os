@@ -23,10 +23,15 @@ expect "access.ts is protected"       "apps/worker/src/access.ts"       "apps/wo
 expect "a migration is protected"     "apps/worker/migrations/0001.sql" "apps/worker/migrations/0001.sql"
 expect "trust doc is protected"       "docs/trust.md"                   "docs/trust.md"
 expect "agent hook is protected"      ".claude/hooks/guard.sh"          ".claude/hooks/guard.sh"
-for doc in AGENTS.md CLAUDE.md GEMINI.md docs/studio/ROADMAP.md docs/studio/OPERATING-MODEL.md; do
+for doc in docs/studio/ROADMAP.md docs/studio/OPERATING-MODEL.md; do
   expect "$doc merges on CI"           ""                                "$doc"
 done
-expect "rails: review rules"          "REVIEW.md"                       "REVIEW.md" rails
+for rail in AGENTS.md CLAUDE.md GEMINI.md REVIEW.md .agents/hooks.json .agents/hooks/handoff-threshold.py; do
+  expect "rails: $rail"                "$rail"                           "$rail" rails
+done
+for cfg in pnpm-workspace.yaml .npmrc biome.json apps/web/tsconfig.json apps/worker/tsconfig.json apps/worker/tsconfig.rpc.json apps/web/scripts/budget.mjs; do
+  expect "config: $cfg is protected"   "$cfg"                            "$cfg"
+done
 expect "the change gate is protected"  "gate/worker.js"                  "gate/worker.js"
 expect "and its tests"                 "scripts/gate.test.mjs"           "scripts/gate.test.mjs"
 expect "web is not"                   ""                                "apps/web/src/main.tsx"

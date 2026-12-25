@@ -2,8 +2,8 @@
 # PreToolUse guard for Edit, Write, MultiEdit and NotebookEdit (see .claude/settings.json).
 # Reads .github/CODEOWNERS through .github/scripts/codeowners.sh, the single list of paths
 # that need the owner review (ADR-041).
-#   - the "rails" section (agent instructions, hooks, settings): asks first, because these
-#     are the limits on the agent itself;
+#   - the "rails" section (agent instructions, hooks, settings, gates): denies edits, because
+#     only the owner may approve rule changes;
 #   - any other protected path: lets the edit through with a note, because GitHub holds the
 #     PR for the owner review anyway, and asking on every edit is only friction.
 # Prints a decision on stdout and exits 0; silent exit 0 = allow.
@@ -38,14 +38,14 @@ print(os.path.relpath(full, root).replace(os.sep, "/"))
 PY
 }
 
-# decide <ask|note> <reason>
+# decide <ask|deny|note> <reason>
 decide() {
   python3 - "$1" "$2" <<'PY'
 import json, sys
 
 kind, reason = sys.argv[1], sys.argv[2]
-if kind == "ask":
-    out = {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": reason}
+if kind in ("ask", "deny"):
+    out = {"hookEventName": "PreToolUse", "permissionDecision": kind, "permissionDecisionReason": reason}
 else:
     out = {"hookEventName": "PreToolUse", "additionalContext": reason}
 print(json.dumps({"hookSpecificOutput": out}))
@@ -59,12 +59,12 @@ codeowners="$root/.github/CODEOWNERS"
 matcher="$here/../../.github/scripts/codeowners.sh"
 
 if [ ! -f "$codeowners" ] || [ ! -f "$matcher" ]; then
-  decide ask "The protected-path list (.github/CODEOWNERS) is missing, so every edit asks first ($rel)."
+  decide deny "The protected-path list (.github/CODEOWNERS) is missing; failing closed ($rel)."
   exit 0
 fi
 
 if [ -n "$(printf '%s\n' "$rel" | bash "$matcher" match rails "$codeowners")" ]; then
-  decide ask "$rel limits what agents may do (.github/CODEOWNERS, rails). Check that this change is in the task scope before going on; its PR needs the owner review."
+  decide deny "$rel is owner-locked (.github/CODEOWNERS, rails). Only the owner approves rule changes; submit a RULE_CHANGE_REQUEST instead."
   exit 0
 fi
 if [ -n "$(printf '%s\n' "$rel" | bash "$matcher" match "" "$codeowners")" ]; then

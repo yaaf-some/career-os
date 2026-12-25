@@ -94,8 +94,8 @@ Usage is the studio's real budget, so pick the cheapest model that does the job 
   (docs/runbooks/cloud-sessions.md).
 - Threads own their PRs through to merge and don't ask the owner to open, ready or approve one if
   it can be avoided. Where a CODEOWNERS path needs his approval, say so plainly and why.
-- Marking a PR ready starts CI, which arms auto-merge. If it doesn't arm and every check is
-  green, the thread may merge ([OPERATING-MODEL.md](OPERATING-MODEL.md#merging) has the conditions).
+- Marking a PR ready starts CI, which arms auto-merge. Threads never merge PRs directly; if
+  auto-merge doesn't arm, report it to the owner (ADR-041).
 - Art taste or direction stays a draft until the owner approves it in the project chat.
 - Keep auto-merge on. Never force-push, push to `main` or toggle auto-merge.
 - No credentials in the repo, no `sudo` or password prompts in any brief.
