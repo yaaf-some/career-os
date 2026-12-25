@@ -1,7 +1,7 @@
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { type Kit, readPrimitives } from './engine/glbKit';
+import { type Kit, type KitPiece, readKit as readGlbKit, readPrimitives } from './engine/glbKit';
 
-export type { Kit, KitImage, KitPrimitive } from './engine/glbKit';
+export type { Kit, KitImage, KitPart, KitPiece, KitPrimitive } from './engine/glbKit';
 
 /**
  * Reads a pipeline GLB (`packages/assets`, ADR-051) as primitives plus its embedded texture. The
@@ -12,4 +12,10 @@ export type { Kit, KitImage, KitPrimitive } from './engine/glbKit';
 export async function readKit(buffer: ArrayBuffer): Promise<Kit> {
   await MeshoptDecoder.ready;
   return readPrimitives(new Uint8Array(buffer), MeshoptDecoder);
+}
+
+/** Reads a pipeline GLB as named top-level pieces with `extras.waterline_anchor` points. */
+export async function readKitPieces(buffer: ArrayBuffer): Promise<Map<string, KitPiece>> {
+  await MeshoptDecoder.ready;
+  return readGlbKit(new Uint8Array(buffer), MeshoptDecoder);
 }
