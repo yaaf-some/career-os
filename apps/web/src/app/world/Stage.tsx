@@ -168,11 +168,11 @@ export default function Stage() {
   const debug = params.has('debug');
   const measure = params.has('measure');
   const testSail = params.has('testsail');
-  const dockMode = params.get('wheelhouse') === 'dock';
+  const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
+  const [dockMode, setDockMode] = useState(() => params.get('wheelhouse') !== 'sea' && !lookdev && !testSail);
   const [dockLean, setDockLean] = useState<DockStationId | null>(null);
   const dockBtnRefs = useRef<Partial<Record<DockStationId, HTMLButtonElement | null>>>({});
   const testSailCtrlRef = useRef<TestSailController | null>(null);
-  const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
   const [still] = useState(reduceMotion);
   // While the models load there is no live frame to fade. Commit chart actions before
   // shader compilation can block the midpoint timer, then replay the destination on boot.
@@ -1154,6 +1154,24 @@ export default function Stage() {
     gestureRef.current = null;
   };
 
+  const enterSea = useCallback(() => {
+    setDockLean(null);
+    setDockMode(false);
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.set('wheelhouse', 'sea');
+    window.history.replaceState(null, '', nextUrl.toString());
+  }, []);
+
+  const enterDock = useCallback(() => {
+    setChart(false);
+    setActiveBuilding(null);
+    setDockLean(null);
+    setDockMode(true);
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.delete('wheelhouse');
+    window.history.replaceState(null, '', nextUrl.toString());
+  }, []);
+
   const goTown = useCallback(
     (town: 'settings' | 'content') => {
       pendingCastRef.current = null;
@@ -1164,7 +1182,11 @@ export default function Stage() {
         setOpenWater(false);
         setTownZone(town);
       });
-      if (sceneRef.current) {
+      if (dockMode) {
+        pendingDestination.current = anchor;
+        boatPosRef.current = { ...boatPosRef.current, x: anchor.x, z: anchor.z };
+        enterSea();
+      } else if (sceneRef.current) {
         sceneRef.current.faceDirection(false);
         sceneRef.current.setAutoTarget({ x: anchor.x, z: anchor.z });
         sceneRef.current.triggerPulse(true);
@@ -1173,7 +1195,7 @@ export default function Stage() {
         boatPosRef.current = { ...boatPosRef.current, x: anchor.x, z: anchor.z };
       }
     },
-    [xfade],
+    [xfade, dockMode, enterSea],
   );
 
   const goOpenWater = useCallback(() => {
@@ -1184,14 +1206,18 @@ export default function Stage() {
       setTownZone(null);
       setOpenWater(true);
     });
-    if (sceneRef.current) {
+    if (dockMode) {
+      pendingDestination.current = OPEN_WATER_ANCHOR;
+      boatPosRef.current = { ...boatPosRef.current, x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z };
+      enterSea();
+    } else if (sceneRef.current) {
       sceneRef.current.setAutoTarget({ x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z });
       sceneRef.current.triggerPulse(true);
     } else {
       pendingDestination.current = OPEN_WATER_ANCHOR;
       boatPosRef.current = { ...boatPosRef.current, x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z };
     }
-  }, [xfade]);
+  }, [xfade, dockMode, enterSea]);
 
   const goSurfaceSpot = useCallback(
     (target: { x: number; z: number }, seaZone: boolean) => {
@@ -1202,14 +1228,18 @@ export default function Stage() {
         setTownZone(null);
         setOpenWater(seaZone);
       });
-      if (sceneRef.current) {
+      if (dockMode) {
+        pendingDestination.current = target;
+        boatPosRef.current = { ...boatPosRef.current, x: target.x, z: target.z };
+        enterSea();
+      } else if (sceneRef.current) {
         sceneRef.current.setAutoTarget(target);
       } else {
         pendingDestination.current = target;
         boatPosRef.current = { ...boatPosRef.current, x: target.x, z: target.z };
       }
     },
-    [xfade],
+    [xfade, dockMode, enterSea],
   );
 
   const onBuildingClick = useCallback(
@@ -1238,9 +1268,7 @@ export default function Stage() {
   const onDockStationClick = useCallback(
     (id: DockStationId) => {
       if (id === 'boat') {
-        const nextUrl = new URL(window.location.href);
-        nextUrl.searchParams.delete('wheelhouse');
-        window.location.assign(nextUrl.toString());
+        enterSea();
         return;
       }
       setDockLean(id);
@@ -1254,7 +1282,7 @@ export default function Stage() {
         else setLogbook({ open: true, at: null, jobs: true });
       }
     },
-    [line.floats],
+    [line.floats, enterSea],
   );
 
   const uptime = useUptime(stats);
@@ -1362,13 +1390,15 @@ export default function Stage() {
         <div className="wl-hud" data-bearings={showBearings}>
           <header className="vh" aria-live="polite">
             <p className="w-place">
-              {townZone === 'settings'
-                ? 'Bellwatch'
-                : townZone === 'content'
-                  ? 'Millhaven'
-                  : openWater
-                    ? 'Open water'
-                    : 'Boat'}
+              {dockMode
+                ? 'Wheelhouse'
+                : townZone === 'settings'
+                  ? 'Bellwatch'
+                  : townZone === 'content'
+                    ? 'Millhaven'
+                    : openWater
+                      ? 'Open water'
+                      : 'Boat'}
             </p>
             <h1 className="w-title">{head.title}</h1>
             <p className="w-sub">{head.sub}</p>
@@ -1557,15 +1587,16 @@ export default function Stage() {
               );
             })}
 
-          {!dockMode && !ring && (
+          {!ring && (
             <div className="wl-helm">
               <SeaMenu
                 kept={hold}
                 onLogbook={() => setLogbook({ open: true, at: null })}
                 onChart={() => setChart(true)}
                 onInventory={openJobs}
+                onWheelhouse={dockMode ? undefined : enterDock}
               />
-              {beside && (
+              {!dockMode && beside && (
                 <button
                   type="button"
                   className="iron h-cast"
@@ -1696,6 +1727,7 @@ export default function Stage() {
             goSurfaceSpot({ x: 0.3, z: 1.5 }, false);
           }
         }}
+        onWheelhouse={dockMode ? undefined : enterDock}
         onAdd={() => {
           setChart(false);
           setAdding(true);

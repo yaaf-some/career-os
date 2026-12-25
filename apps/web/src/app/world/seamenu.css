@@ -53,6 +53,11 @@
   clip-path: polygon(1% 9%, 24% 1%, 56% 5%, 86% 0%, 99% 11%, 98% 88%, 82% 99%, 47% 94%, 14% 99%, 0% 85%);
   animation: w-seatag-rise 0.16s ease-out backwards;
 }
+.app .wl .wl-hud .w-seatag[data-entry="wheelhouse"] {
+  rotate: 0.6deg;
+  background-position: 62% 28%;
+  animation-delay: 0ms;
+}
 .app .wl .wl-hud .w-seatag[data-entry="logbook"] {
   rotate: -1.1deg;
   background-position: 14% 22%;
@@ -82,6 +87,7 @@
   background-repeat: no-repeat;
   mix-blend-mode: multiply;
 }
+.app .wl .w-seatag[data-entry="wheelhouse"] .w-seatag-art { background-position: 50% 50%; }
 .app .wl .w-seatag[data-entry="logbook"] .w-seatag-art { background-position: 0% 50%; }
 .app .wl .w-seatag[data-entry="chart"] .w-seatag-art { background-position: 50% 50%; }
 .app .wl .w-seatag[data-entry="inventory"] .w-seatag-art { background-position: 100% 50%; }

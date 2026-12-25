@@ -251,6 +251,7 @@ const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: fa
 /** The whole app at an address (the sea is the only screen). */
 export async function openApp(href: string, data: Data = {}) {
   const spies = mockApi(data);
+  if (href.startsWith('/') && href.includes('?')) window.history.replaceState(null, '', href);
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [href] }) });
   await router.load();
   render(

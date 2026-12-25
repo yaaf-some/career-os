@@ -123,7 +123,7 @@ test.describe('The Boat', () => {
   test('a sharp joystick turn carries momentum and release coasts to rest', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.clock.install({ time: new Date('2026-06-01T12:00:00Z') });
-    await page.goto('/?stats&renderer=webgl');
+    await page.goto('/?wheelhouse=sea&stats&renderer=webgl');
     expect(await settle(page)).toBe(true);
     const stage = page.locator('.wl-stage');
     await expect(stage).toHaveAttribute('data-speed', '0');
@@ -164,7 +164,7 @@ test.describe('The Boat', () => {
   });
 
   test('opens on the Boat with floats, hidden place list and passes axe', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?wheelhouse=sea');
     await settle(page);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.locator('.w-place')).toHaveText('Boat');
@@ -188,7 +188,7 @@ test.describe('The Boat', () => {
   });
 
   test('records sightings on a quiet voyage and leaves the inventory two taps away', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?wheelhouse=sea');
     if (!(await settle(page))) return;
     const chart = () => fromMenu(page, /^Chart/);
     await chart();
@@ -209,7 +209,7 @@ test.describe('The Boat', () => {
   });
 
   test('Pulse reveals town names without gating fishing or the menu', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?wheelhouse=sea');
     await settle(page);
     const pulse = page.getByRole('button', { name: 'Pulse the bay' });
     const label = page.locator('.wl-harbour-tag span').first();
@@ -231,7 +231,7 @@ test.describe('The Boat', () => {
   test('the stage covers the screen with no legacy art and stays hidden from assistive tech', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/?wheelhouse=sea');
     await expect(page.locator('.wl-stage')).toHaveAttribute('aria-hidden', 'true');
     const fit = await page.evaluate(() => {
       const r = document.querySelector('.wl-stage')?.getBoundingClientRect();
@@ -247,7 +247,7 @@ test.describe('The Boat', () => {
   });
 
   test('the scene’s canvas fills the stage once it runs', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?wheelhouse=sea');
     if (!(await settle(page))) return;
     const canvas = page.locator('.wl-stage canvas');
     await expect(canvas).toHaveCount(1);
@@ -259,7 +259,7 @@ test.describe('The Boat', () => {
   });
 
   test('a resize never shows an emptied canvas', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?wheelhouse=sea');
     if (!(await settle(page))) return;
     const before = await page.locator('.wl-stage canvas').evaluate((c: HTMLCanvasElement) => c.height);
     // Resize observers run after the frame's drawing and before it is shown. This one is added after
@@ -291,7 +291,7 @@ test.describe('The Boat', () => {
         localStorage.setItem('career-os-world-light', 'night');
       }
     });
-    await page.goto('/');
+    await page.goto('/?wheelhouse=sea');
     await settle(page);
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0b2026');
 
@@ -319,7 +319,7 @@ test.describe('The Boat', () => {
   });
 
   test('the inventory opens by keyboard without a cast', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?wheelhouse=sea');
     const menu = page.getByRole('button', { name: 'Menu', exact: true });
     await expect(menu).toBeVisible({ timeout: 20_000 });
     await expect(menu).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -347,7 +347,7 @@ test.describe('The Boat', () => {
       predicate: (m) => m.text().includes('The Boat stays a still picture'),
       timeout: SCENE_MS,
     });
-    await page.goto('/?stats');
+    await page.goto('/?wheelhouse=sea&stats');
     await gaveUp;
     await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'fallback');
     await expect(page.locator('.wl-stats')).toContainText('still picture');
@@ -361,7 +361,7 @@ test.describe('The Boat', () => {
   test('fishing spots carry zero job cards on the water and cast into the wet note, which turns straight into the logbook job page', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/?wheelhouse=sea');
     await settle(page);
 
     await expect(page.locator('.wl-buoy-tag')).toHaveCount(0);
@@ -400,7 +400,7 @@ test.describe('The Boat', () => {
   test('the cabin opens the logbook index, turns to a job, its letter and CV, and passes axe', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/?wheelhouse=sea');
     await settle(page);
 
     await page.getByRole('button', { name: /Open your logbook/ }).click();
@@ -424,7 +424,7 @@ test.describe('The Boat', () => {
     page,
   }) => {
     test.setTimeout(120_000);
-    await page.goto('/');
+    await page.goto('/?wheelhouse=sea');
     await settle(page);
 
     await expect(page.locator('.app')).toHaveAttribute('data-accent', 'amber');
@@ -456,7 +456,7 @@ test.describe('The Boat', () => {
     page,
     browserName,
   }) => {
-    await page.goto('/?stats');
+    await page.goto('/?wheelhouse=sea&stats');
     await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'still', { timeout: SCENE_MS });
     await expect(page.locator('main.wl')).toHaveAttribute('data-xfade', 'idle');
     if (!(await settle(page))) return;
@@ -471,7 +471,7 @@ test.describe('The Boat', () => {
   });
 
   test('the address switches for the phone test: WebGL 2 and the stats line', async ({ page }) => {
-    await page.goto('/?renderer=webgl&stats');
+    await page.goto('/?wheelhouse=sea&renderer=webgl&stats');
     const drew = await settle(page);
     const stats = page.locator('.wl-stats');
     await expect(stats).toBeVisible();
@@ -482,7 +482,7 @@ test.describe('The Boat', () => {
 
   test('installed iOS PWA viewport (393x852) fills the screen cleanly and passes axe', async ({ page }) => {
     await page.setViewportSize({ width: 393, height: 852 });
-    await page.goto('/');
+    await page.goto('/?wheelhouse=sea');
     await settle(page);
     const box = await page.locator('.wl-stage').boundingBox();
     expect(box?.width).toBe(393);
@@ -529,7 +529,7 @@ test.describe('The Boat with motion allowed', () => {
 
   test('the scene moves and keeps running without errors or a reload', async ({ page, browserName }) => {
     test.setTimeout(120_000);
-    await page.goto('/?stats');
+    await page.goto('/?wheelhouse=sea&stats');
     await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: SCENE_MS });
     if (!(await settle(page))) return;
     const marker = await page.evaluate(() => {
@@ -553,7 +553,7 @@ test.describe('The Boat with motion allowed', () => {
 
   test('tapping a fishing spot opens the Dredge catch ring', async ({ page }) => {
     test.setTimeout(120_000);
-    await page.goto('/');
+    await page.goto('/?wheelhouse=sea');
     await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: SCENE_MS });
     if (!(await settle(page))) return;
     // The sail to the spot is paced by frames, and only the page's controls are read from here on.
@@ -575,7 +575,7 @@ test.describe('The Boat with motion allowed', () => {
 
   test('the inventory is one tap away during a cast', async ({ page }) => {
     test.setTimeout(120_000);
-    await page.goto('/');
+    await page.goto('/?wheelhouse=sea');
     await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: SCENE_MS });
     // The timing ring only runs with a live scene and motion on; Reduce Motion goes straight to the note.
     expect(await settle(page)).toBe(true);
@@ -719,7 +719,7 @@ test.describe('The Boat with motion allowed', () => {
         },
       });
     });
-    await page.goto('/?renderer=webgl');
+    await page.goto('/?wheelhouse=sea&renderer=webgl');
     test.skip(!(await settle(page)), 'Requires live rendering and its telemetry updates');
     // The ring and the note are page elements; the frames stepped below need not be drawn.
     await stopPainting(page);
@@ -809,7 +809,7 @@ test('the helm carries Menu, and the action button beside a float', async ({ pag
   test.setTimeout(120_000);
   // Sailing to a float and casting from the boat both need motion.
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/');
+  await page.goto('/?wheelhouse=sea');
   await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: SCENE_MS });
   expect(await settle(page), 'the boat has to sail to a float').toBe(true);
   // The sail to the float is paced by frames, and only the page's controls are read from here on.
@@ -846,7 +846,7 @@ test('a chart selection made while models load survives the first rendered frame
     await route.continue();
   });
   try {
-    await page.goto('/');
+    await page.goto('/?wheelhouse=sea');
     await fromMenu(page, /^Chart/);
     await page
       .getByRole('dialog', { name: 'Your chart' })
@@ -864,7 +864,7 @@ test('a chart selection made while models load survives the first rendered frame
 test('Open water surfaces drifting & 28-day edge bottles without numbers and handles nudge + let-go in Logbook', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?wheelhouse=sea');
   await settle(page);
   await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: SAIL_MS });
 
@@ -914,7 +914,7 @@ test('Open water surfaces drifting & 28-day edge bottles without numbers and han
 test('Bellwatch & Millhaven expose Lighthouse, Signal shed, Boathouse, and Harbour office with accessible sheets', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?wheelhouse=sea');
   await settle(page);
   await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: SAIL_MS });
 
@@ -991,7 +991,7 @@ test('Living solar light keeps contrast, touch targets, and overflow clean acros
   page,
 }) => {
   test.setTimeout(120_000);
-  await page.goto('/');
+  await page.goto('/?wheelhouse=sea');
   await settle(page);
 
   await fromMenu(page, /^Chart/);
@@ -1014,4 +1014,42 @@ test('Living solar light keeps contrast, touch targets, and overflow clean acros
   expect(await smallTargets(page)).toEqual([]);
   expect(await overflowX(page)).toBe(0);
   expect(await axeViolations(page)).toEqual([]);
+});
+
+test('landing opens on the calm 3D Wheelhouse dock with Menu, Cast off to sea, and Wheelhouse return', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await settle(page);
+  const stage = page.locator('main.wl');
+  await expect(stage).toHaveAttribute('data-dock', 'true');
+  await expect(page.locator('.w-place')).toHaveText('Wheelhouse');
+
+  // Menu keeps Logbook, Chart, and Inventory two taps away from the dock.
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  await expect(menu).toBeVisible();
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await menu.click();
+  const dlg = page.getByRole('dialog', { name: 'Menu' });
+  await expect(dlg.getByRole('button', { name: /^Logbook/ })).toBeVisible();
+  await expect(dlg.getByRole('button', { name: /^Chart/ })).toBeVisible();
+  await expect(dlg.getByRole('button', { name: /^Inventory/ })).toBeVisible();
+  await dlg.getByRole('button', { name: 'Close' }).click();
+
+  // Cast off switches smoothly into the sea without reloading back into the dock.
+  await fromMenu(page, /^Chart/);
+  await page
+    .getByRole('dialog', { name: 'Your chart' })
+    .getByRole('button', { name: /^Boat$/ })
+    .click();
+  await expect(stage).not.toHaveAttribute('data-dock', 'true', { timeout: SCENE_MS });
+  expect(new URL(page.url()).searchParams.get('wheelhouse')).toBe('sea');
+  await expect(page.locator('.w-place')).toHaveText('Boat');
+
+  // Return to Wheelhouse dock from Menu.
+  await fromMenu(page, /^Wheelhouse/);
+  await expect(stage).toHaveAttribute('data-dock', 'true', { timeout: SCENE_MS });
+  expect(new URL(page.url()).searchParams.get('wheelhouse')).toBeNull();
 });
