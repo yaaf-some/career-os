@@ -18,7 +18,12 @@ raw = sys.argv[1]
 try:
     data = json.loads(raw)
 except Exception:
-    sys.exit(0)  # not a payload we understand: do not guess, do not block
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": "guard.sh could not parse hook JSON; failing closed.",
+    }}))
+    sys.exit(0)
 
 if data.get("tool_name") != "Bash":
     sys.exit(0)
