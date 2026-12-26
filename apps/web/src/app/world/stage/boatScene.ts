@@ -94,7 +94,9 @@ import {
   DOCK_BOAT_POSE,
   DOCK_STATIONS,
   type DockStationId,
+  TRAWLER_BOW_LOCAL,
 } from './dockPose';
+import { dockBoatWaterPose } from './engine/boatController';
 import { bootRenderer } from './engine/boot';
 import { breachHeight, surfacedBody } from './engine/breaching';
 import { type Backend, createTelemetryBridge, type SceneTelemetry } from './engine/bridge';
@@ -107,6 +109,7 @@ import {
   CORAL_SKY,
   coralReach,
 } from './engine/coral';
+import { dockWeather } from './engine/dockWeather';
 import { createSonarState } from './engine/sonar';
 import {
   BoatTrait,
@@ -422,8 +425,13 @@ async function finishBoatScene(
   const dockMode = opts.dockMode === true;
   const forceDockLightning =
     dockMode &&
+    import.meta.env.VITE_DEMO_MODE === 'true' &&
     typeof location !== 'undefined' &&
     new URLSearchParams(location.search).get('lightning') === '1';
+  const dockWeatherDebug =
+    dockMode &&
+    import.meta.env.VITE_DEMO_MODE === 'true' &&
+    new URLSearchParams(location.search).has('debug');
   const dockStrangePreview =
     dockMode &&
     typeof location !== 'undefined' &&
@@ -1171,6 +1179,7 @@ async function finishBoatScene(
   ] as const;
   const dockDirection = new Vector3();
   const dockTarget = new Vector3();
+  const dockBow = new Vector3();
   const dockSolids = (dockWharf?.group.children ?? []).filter(
     (m): m is Mesh => m instanceof Mesh && m.name.startsWith('dock_'),
   );
@@ -1230,41 +1239,17 @@ async function finishBoatScene(
     }
 
     uTime.value = s;
-    uSwell.value = dockMode
-      ? Math.max(0.74, clamp01(swell * activeTuning.ocean.waveScale))
-      : clamp01(swell * activeTuning.ocean.waveScale);
+    const dockFrame = dockMode
+      ? dockWeather(swell, activeTuning.ocean.waveScale, dayMix, frozen, forceDockLightning)
+      : null;
+    const waterSwell = dockFrame?.waterSwell ?? clamp01(swell * activeTuning.ocean.waveScale);
+    const sampleSwell = dockFrame ? waterSwell : swell;
+    const sampleBoost = dockFrame?.waveBoost ?? 1;
+    uSwell.value = waterSwell;
     uDay.value = dayMix;
-    // Keep twilight centered on dawn/dusk so overcast day shots (e.g. millhaven-day at 0.72) stay cold slate
+    // Keep twilight centered on dawn/dusk; neither scene owns a second solar palette.
     const phase = dayMix < 0.82 ? Math.max(0, Math.sin(clamp01(dayMix / 0.82) * Math.PI)) ** 1.8 : 0;
     const twilightMix = applySolarColors(dayMix, swell, baseStarry, phase);
-    let dockFlash = 0;
-    if (dockMode) {
-      // Cosmic-horror harbour mood strictly inside `?wheelhouse=dock`: darker sky/water, thicker fog,
-      // deeper cold shadows beyond the warm amber desk pool, and eerie double-strike lightning reveals.
-      if (forceDockLightning) {
-        dockFlash = 0.96;
-      } else if (!frozen) {
-        const cy = s % 9.2;
-        if (cy > 1.35 && cy < 1.54) dockFlash = Math.sin(((cy - 1.35) / 0.19) * Math.PI);
-        else if (cy > 1.66 && cy < 1.82) dockFlash = 0.88 * Math.sin(((cy - 1.66) / 0.16) * Math.PI);
-      }
-      const f = dockFlash;
-      uSkyTop.value.setRGB(lerp(0.014, 0.44, f), lerp(0.028, 0.62, f), lerp(0.068, 0.9, f));
-      uSkyHor.value.setRGB(lerp(0.036, 0.58, f), lerp(0.072, 0.76, f), lerp(0.125, 0.98, f));
-      skyRig.bgColor.copy(uSkyHor.value);
-      uFogColor.value.setRGB(lerp(0.032, 0.38, f), lerp(0.068, 0.56, f), lerp(0.105, 0.78, f));
-      uFogDensity.value = 0.032 - f * 0.005;
-      uHeightFogDensity.value = uFogDensity.value / 4.2;
-      uWaterShallow.value.setRGB(lerp(0.008, 0.05, f), lerp(0.048, 0.12, f), lerp(0.076, 0.185, f));
-      uWaterDeep.value.setRGB(lerp(0.004, 0.028, f), lerp(0.018, 0.062, f), lerp(0.042, 0.108, f));
-      uWaterAbyss.value.setRGB(lerp(0.002, 0.014, f), lerp(0.008, 0.032, f), lerp(0.022, 0.06, f));
-      sunLight.color.setRGB(0.56, 0.76, 0.96);
-      sunLight.intensity = 0.46 + f * 1.9;
-      hemi.color.setRGB(0.28, 0.48, 0.64);
-      hemi.groundColor.setRGB(0.09, 0.16, 0.2);
-      hemi.intensity = 0.58 + f * 0.85;
-      scene.environmentIntensity = 0.26 + f * 0.2;
-    }
     skyRig.update(s, frozen ? 0 : dt, dayMix, twilightMix, swell);
     uCoralDusk.value = twilightMix;
     renderPipe.setDread(swell);
@@ -1281,6 +1266,7 @@ async function finishBoatScene(
     const lSegs = testSail || dockMode ? [] : leviathanPose(s, swell, leviathanSegCount);
     const proximity = testSail || dockMode ? 999 : Math.hypot(boat.x - lSegs[0].x, boat.z - lSegs[0].z);
     const breach = testSail || dockMode ? 0 : Math.max(0, Math.min(1, (12 - proximity) / 5));
+    let dockY: number | undefined;
     if (dockMode) {
       // Gently bob & yaw the moored trawler beside the wharf bollard without drifting away.
       boat = {
@@ -1288,12 +1274,14 @@ async function finishBoatScene(
         x: DOCK_BOAT_POSE.x + Math.sin(s * 0.42) * 0.035,
         z: DOCK_BOAT_POSE.z + Math.cos(s * 0.31) * 0.03,
         yaw: DOCK_BOAT_POSE.yaw + Math.sin(s * 0.55) * 0.025,
-        roll: Math.sin(s * 1.15) * (0.045 + swell * 0.04),
-        pitch: Math.cos(s * 0.88) * (0.025 + swell * 0.025),
         vx: 0,
         vz: 0,
         speed: 0,
       };
+      const pose = dockBoatWaterPose(boat, s, sampleSwell, sampleBoost);
+      boat.roll = pose.roll;
+      boat.pitch = pose.pitch;
+      dockY = pose.y;
       bayWorld.boatEntity.set(BoatTrait, boat);
     } else if (!frozen && dt > 0) {
       accum += dt;
@@ -1311,23 +1299,46 @@ async function finishBoatScene(
     }
 
     const sonar = bayWorld.boatEntity.get(SonarTrait) ?? createSonarState();
-    const boatY = boatWaterHeight(boat, s, swell);
+    const boatY = dockY ?? boatWaterHeight(boat, s, sampleSwell, sampleBoost);
     boatGroup.position.set(boat.x, boatY, boat.z);
     boatGroup.rotation.set(boat.roll, boat.yaw, boat.pitch, 'YXZ');
     uBoatPos.value.set(boat.x, boat.z);
     uBoatHeading.value.set(Math.cos(boat.yaw), Math.sin(boat.yaw));
-    dockWharf?.update(
-      s,
-      frozen ? 0 : dt,
-      boat.x,
-      boatY,
-      boat.z,
-      boat.yaw,
-      dayMix,
-      uLampPower.value,
-      frozen,
-      dockFlash,
-    );
+    if (dockWharf && dockFrame) {
+      // Use the same rendered heave and tilt for the existing local bow tie point.
+      boatGroup.localToWorld(dockBow.set(...TRAWLER_BOW_LOCAL));
+      dockWharf.update(
+        s,
+        frozen ? 0 : dt,
+        dockBow.x,
+        dockBow.y,
+        dockBow.z,
+        boatY,
+        dayMix,
+        uLampPower.value,
+        frozen,
+        dockFrame.rain,
+        dockFrame.lightning,
+      );
+    }
+
+    if (dockWeatherDebug && dockWharf && dockFrame) {
+      host.dataset.dockWeather = JSON.stringify({
+        time: s,
+        day: uDay.value,
+        waterSwell: uSwell.value,
+        sampleSwell,
+        sampleBoost,
+        hullY: boatY,
+        boatX: boat.x,
+        boatZ: boat.z,
+        yaw: boat.yaw,
+        roll: boat.roll,
+        pitch: boat.pitch,
+        sky: uSkyHor.value.toArray(),
+        ...dockWharf.weatherDiagnostics(),
+      });
+    }
 
     // Quantized boat-following ocean grid snap & compute passes
     oceanRig.snapToBoat(boat.x, boat.z);
@@ -1373,7 +1384,7 @@ async function finishBoatScene(
     if (!testSail && !dockMode) {
       marsh?.update(s, dayMix);
       uMarshDrift.value = s * 0.18;
-      townBoats?.update(s, swell);
+      townBoats?.update(s, sampleSwell, sampleBoost);
 
       // Articulated abyssal Leviathan patrol + eerie sonar silhouette response
 
@@ -1422,7 +1433,7 @@ async function finishBoatScene(
     } else if (dockMode) {
       marsh?.update(s, dayMix);
       uMarshDrift.value = s * 0.18;
-      townBoats?.update(s, swell);
+      townBoats?.update(s, sampleSwell, sampleBoost);
     } else {
       testSailBuoys?.update(s, swell);
     }
@@ -1431,7 +1442,7 @@ async function finishBoatScene(
     let activeCastBuoy: BuoyVisual | null = null;
     for (const slot of buoyPool) {
       if (!slot.data) continue;
-      const by = waveHeight(slot.data.x, slot.data.z, s, swell);
+      const by = waveHeight(slot.data.x, slot.data.z, s, sampleSwell, sampleBoost);
       slot.group.position.set(slot.data.x, by, slot.data.z);
       slot.group.rotation.z = Math.sin(s * 1.8 + slot.data.slotIndex) * 0.09;
       // a slow-blinking beacon light
@@ -1455,7 +1466,7 @@ async function finishBoatScene(
     for (const slot of bottlePool) {
       if (!slot.data) continue;
       const b = slot.data;
-      const by = waveHeight(b.x, b.z, s, swell);
+      const by = waveHeight(b.x, b.z, s, sampleSwell, sampleBoost);
       slot.group.position.set(b.x, by, b.z);
       slot.group.rotation.y = b.slotIndex * 1.1 + s * 0.14;
       slot.tiltGroup.rotation.z = 0.72 + Math.sin(s * 1.45 + b.slotIndex) * 0.14;
@@ -1471,7 +1482,7 @@ async function finishBoatScene(
       const tipWorld = rodTipLocal.clone().applyMatrix4(boatGroup.matrixWorld);
       const endX = activeCastBuoy.data.x;
       const endZ = activeCastBuoy.data.z;
-      const endY = waveHeight(endX, endZ, s, swell) + 0.14;
+      const endY = waveHeight(endX, endZ, s, sampleSwell, sampleBoost) + 0.14;
       const arr = (castLineGeo.getAttribute('position') as BufferAttribute).array as Float32Array;
       for (let i = 0; i < 12; i++) {
         const u = i / 11;
@@ -1578,13 +1589,13 @@ async function finishBoatScene(
       const buoysOut: Record<string, { x: number; y: number; visible: boolean }> = {};
       for (const slot of buoyPool) {
         if (!slot.data) continue;
-        const by = waveHeight(slot.data.x, slot.data.z, s, swell);
+        const by = waveHeight(slot.data.x, slot.data.z, s, sampleSwell, sampleBoost);
         buoysOut[slot.data.id] = projectSpot(slot.data.x, by + 0.35, slot.data.z);
       }
       const bottlesOut: Record<string, { x: number; y: number; visible: boolean }> = {};
       for (const slot of bottlePool) {
         if (!slot.data) continue;
-        const by = waveHeight(slot.data.x, slot.data.z, s, swell);
+        const by = waveHeight(slot.data.x, slot.data.z, s, sampleSwell, sampleBoost);
         projVec.set(slot.data.x, by + 0.28, slot.data.z).project(camera);
         const bx = (projVec.x * 0.5 + 0.5) * width;
         const byPx = (0.5 - projVec.y * 0.5) * height;
@@ -1596,7 +1607,7 @@ async function finishBoatScene(
       if (testSail && testSailBuoys) {
         testSailSpots = {};
         for (const m of TEST_SAIL_MARKERS) {
-          const wy = waveHeight(m.x, m.z, s, swell) + testSailBuoys.labelHeight;
+          const wy = waveHeight(m.x, m.z, s, sampleSwell, sampleBoost) + testSailBuoys.labelHeight;
           projVec.set(m.x, wy, m.z).project(camera);
           const inFront = projVec.z >= -1 && projVec.z <= 1;
           const ndcX = inFront ? projVec.x : -projVec.x;

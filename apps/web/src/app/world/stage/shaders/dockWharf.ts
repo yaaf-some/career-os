@@ -33,7 +33,8 @@ import {
   type Texture,
   Vector3,
 } from 'three/webgpu';
-import { DOCK_BOLLARD_TIE, DOCK_DECK_Y, type DockStationId, TRAWLER_BOW_LOCAL } from '../dockPose';
+import { DOCK_BOLLARD_TIE, DOCK_DECK_Y, type DockStationId } from '../dockPose';
+import { DOCK_RAIN_NEAR_Z } from '../engine/dockWeather';
 import { type KitPart, type KitPiece, readKitPieces } from '../pipelineGlb';
 import { createStylizedMaterial } from './stylizedMaterial';
 
@@ -49,7 +50,7 @@ import { createStylizedMaterial } from './stylizedMaterial';
  * - In-place vertex-updated catenary mooring rope (zero per-frame TubeGeometry GC)
  * - Swaying mustard-ochre oilskin coat (`dock_coat`), steaming crimson mug wisps, dripping haul-box
  *   droplets into a subtle rippling puddle, live data counts (`fish_1..4`, `slip_1..5`, `stack_1..4`),
- *   and light slanted harbour rain strictly past the roof eaves (`z < -4.2`)
+ *   and light slanted harbour rain strictly past the roof eaves
  */
 
 export const WHEELHOUSE_DOCK_URL = `/models/${manifest.assets['wheelhouse-dock'].export.file.split('/').pop()}`;
@@ -77,15 +78,23 @@ export type DockWharfRig = {
   update: (
     seconds: number,
     dt: number,
-    boatX: number,
+    bowX: number,
+    bowY: number,
+    bowZ: number,
     boatY: number,
-    boatZ: number,
-    boatYaw: number,
     dayMix: number,
     lampPower: number,
     still: boolean,
+    rain: number,
     lightning?: number,
   ) => void;
+  weatherDiagnostics: () => {
+    rainVisible: boolean;
+    rainStrength: number;
+    rainNearZ: number;
+    lightningVisible: boolean;
+    haulWet: boolean;
+  };
   dispose: () => void;
 };
 
@@ -532,6 +541,7 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
 
     // --- 5. Light Slanted Harbour Rain STRICTLY Past the Eaves (`z < -4.2`, clearly legible, no grey wash!) ---
     const rainCount = 88;
+    const uRainStrength = uniform(0);
     const rainGeo = new PlaneGeometry(0.0085, 0.9);
     geos.push(rainGeo);
     const rainTaper = pow(
@@ -544,16 +554,17 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
       depthWrite: false,
       side: DoubleSide,
     });
-    rainMat.opacityNode = rainTaper.mul(float(0.34));
+    rainMat.opacityNode = rainTaper.mul(uRainStrength.mul(0.34));
     mats.push(rainMat);
     const rainMesh = new InstancedMesh(rainGeo, rainMat, rainCount);
     rainMesh.frustumCulled = false;
     const rainSeeds = Array.from({ length: rainCount }, (_, i) => ({
       x: -4.6 + ((i * 73) % 100) * 0.084,
-      z: -4.28 - ((i * 41) % 100) * 0.056,
+      z: DOCK_RAIN_NEAR_Z - ((i * 41) % 100) * 0.056,
       phase: (i * 0.37) % 1,
       speed: 1.45 + ((i * 19) % 10) * 0.08,
     }));
+    const rainNearZ = Math.max(...rainSeeds.map((seed) => seed.z));
     const rainMat4 = new Matrix4();
     const rainTilt = new Matrix4().makeRotationZ(0.21);
     group.add(rainMesh);
@@ -694,7 +705,7 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
     let hoverStation: DockStationId | null = null;
     let lastRopeKey = '';
     let isStrange = false;
-    let lastCounts: DockCounts = { fish: 4, kept: 2, open: 4 };
+    let lastCounts: DockCounts = { fish: 0, kept: 0, open: 0 };
 
     const applyVisibility = () => {
       const fishCount = Math.max(0, Math.min(4, lastCounts.fish));
@@ -728,7 +739,14 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
         isStrange = strange;
         applyVisibility();
       },
-      update: (seconds, dt, boatX, boatY, boatZ, boatYaw, dayMix, lampPower, still, lightning = 0) => {
+      weatherDiagnostics: () => ({
+        rainVisible: rainMesh.visible,
+        rainStrength: uRainStrength.value,
+        rainNearZ,
+        lightningVisible: flashBack.visible || boltGroup.visible,
+        haulWet: dripSpot.visible || droplet.visible || dripRipple.visible,
+      }),
+      update: (seconds, dt, bowX, bowY, bowZ, boatY, dayMix, lampPower, still, rain, lightning = 0) => {
         const nightGlow = Math.max(0.36, 1 - dayMix * 0.52);
         const flick = still ? 1 : 0.94 + 0.04 * Math.sin(seconds * 6.3) + 0.02 * Math.sin(seconds * 15.1);
         deskLight.color.copy(u.uLampColor.value);
@@ -818,14 +836,9 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
         coatPivot.rotation.x = still ? 0 : Math.cos(seconds * 0.85) * 0.016;
 
         // Update catenary mooring line in-place (zero allocations!)
-        const ropeKey = `${boatX.toFixed(2)}:${boatY.toFixed(2)}:${boatZ.toFixed(2)}:${boatYaw.toFixed(2)}`;
+        const ropeKey = `${bowX.toFixed(2)}:${bowY.toFixed(2)}:${bowZ.toFixed(2)}`;
         if (ropeKey !== lastRopeKey) {
           lastRopeKey = ropeKey;
-          const cosY = Math.cos(boatYaw);
-          const sinY = Math.sin(boatYaw);
-          const bowX = boatX + TRAWLER_BOW_LOCAL[0] * cosY + TRAWLER_BOW_LOCAL[2] * sinY;
-          const bowY = boatY + TRAWLER_BOW_LOCAL[1];
-          const bowZ = boatZ - TRAWLER_BOW_LOCAL[0] * sinY + TRAWLER_BOW_LOCAL[2] * cosY;
           const span = Math.hypot(bowX - bollardTie[0], bowZ - bollardTie[2]);
           const sag = Math.max(0.08, 0.22 - (span - 2.4) * 0.08 - (boatY > 0.06 ? 0.04 : 0));
           rope.update(bollardTie[0], bollardTie[1], bollardTie[2], bowX, bowY, bowZ, sag, 0.028);
@@ -852,7 +865,11 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
 
         // Dripping haul-box droplet + soft ripple on deck below
         const dropCycle = still ? 0.35 : (seconds * 0.72) % 1;
-        if (dropCycle < 0.65) {
+        dripSpot.visible = lastCounts.fish > 0;
+        if (!dripSpot.visible) {
+          droplet.visible = false;
+          dripRipple.visible = false;
+        } else if (dropCycle < 0.65) {
           const fall = (dropCycle / 0.65) ** 2;
           droplet.visible = true;
           droplet.position.set(dripAt[0], dripAt[1] - fall * (dripAt[1] - (DOCK_DECK_Y + 0.02)), dripAt[2]);
@@ -866,8 +883,9 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
         }
 
         // Slanted light harbour rain outside the roof eaves (never greys out hut interior)
-        rainMesh.visible = !still;
-        if (!still) {
+        uRainStrength.value = still ? 0 : rain;
+        rainMesh.visible = uRainStrength.value > 0;
+        if (rainMesh.visible) {
           for (let i = 0; i < rainCount; i++) {
             const rs = rainSeeds[i];
             const t = (rs.phase + seconds * rs.speed * 0.35) % 1;

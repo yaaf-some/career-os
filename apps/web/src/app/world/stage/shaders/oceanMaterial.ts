@@ -33,7 +33,7 @@ import {
   Vector2,
 } from 'three/webgpu';
 import { BREAKER_Z, COVE_WALL_RADIUS, MOUTH_WIDTH, WATER_BANDS } from '../engine/sdf';
-import { WAVE_COMPONENTS } from '../engine/swells';
+import { NIGHT_WAVE_BOOST, WAVE_COMPONENTS } from '../engine/swells';
 import type { LampReflections } from './lampReflections';
 import { marshMask } from './marshZone';
 import { SHORE_FOAM } from './oceanLook';
@@ -131,7 +131,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const vertShelter = openSea
     ? float(1)
     : float(0.12).add(smoothstep(float(0), float(8.5), vertDist).mul(0.88));
-  const waveBoost = mix(float(1.55), float(1.0), u.uDay);
+  const waveBoost = mix(float(NIGHT_WAVE_BOOST), float(1.0), u.uDay);
   const waveScale = float(1).add(u.uSwell.mul(1.45)).mul(vertShelter).mul(waveBoost);
 
   let dispX: FloatNode = float(0);

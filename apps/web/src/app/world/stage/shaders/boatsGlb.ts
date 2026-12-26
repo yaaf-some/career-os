@@ -44,7 +44,7 @@ type Uniforms = {
 
 export type TownBoats = {
   /** Ride the swell: call every frame with scene seconds and the swell amount. */
-  update: (seconds: number, swell: number) => void;
+  update: (seconds: number, swell: number, amplitude?: number) => void;
   dispose: () => void;
 };
 
@@ -138,10 +138,10 @@ export async function createTownBoats(scene: Scene, u: Uniforms, url = BOATS_URL
     scene.add(root);
 
     return {
-      update: (seconds, swell) => {
+      update: (seconds, swell, amplitude = 1) => {
         for (const { g, b } of boats) {
-          const h = waveHeight(b.x, b.z, seconds, swell);
-          const s = waveSlope(b.x, b.z, seconds, swell);
+          const h = waveHeight(b.x, b.z, seconds, swell, amplitude);
+          const s = waveSlope(b.x, b.z, seconds, swell, amplitude);
           g.position.y = h - 0.02;
           // pitch and roll follow the local slope, gently
           g.rotation.x = -s.dz * 0.35;
