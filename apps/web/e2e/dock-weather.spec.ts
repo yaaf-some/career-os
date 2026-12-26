@@ -129,7 +129,9 @@ test('actual weather reaches full swell even with one visual frame per second', 
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.clock.install();
   await boot(page);
-  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  // Leave plenty of space for the separate browser-clock RPC on a loaded CI runner.
+  // The starting sample is taken after pausing, so this jump is not part of the 1 Hz proof.
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60_000));
   const start = await frame(page);
   const swell = page.getByRole('slider', { name: /^Swell/ });
   await swell.fill('100');

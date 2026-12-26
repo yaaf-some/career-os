@@ -187,6 +187,43 @@ test('a live return is cancellable through Jobs and context loss does not resume
   await expect(page.getByRole('dialog', { name: 'Inventory' })).toBeVisible();
 });
 
+/** Pilot the actual controller at controlled frame intervals, independently of GPU throughput.
+ * Only suppress the expensive GL draw calls during long telemetry-only transits, restoring
+ * them before the readiness and arrival frames. The scene loop, fixed physics and route
+ * remain unchanged, and a failed predicate always restores the real renderer.
+ */
+async function driveTransit(page: Page, arrived: () => Promise<boolean>) {
+  await page.evaluate(() => {
+    const proto = WebGL2RenderingContext.prototype;
+    const names = ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'] as const;
+    const before = names.map((name) => [name, Object.getOwnPropertyDescriptor(proto, name)] as const);
+    for (const name of names)
+      Object.defineProperty(proto, name, { configurable: true, writable: true, value: () => undefined });
+    Reflect.set(window, 'restoreRecoveryDrawing', () => {
+      for (const [name, descriptor] of before) {
+        if (descriptor) Object.defineProperty(proto, name, descriptor);
+        else Reflect.deleteProperty(proto, name);
+      }
+      Reflect.deleteProperty(window, 'restoreRecoveryDrawing');
+    });
+  });
+  try {
+    // Up to 120 simulated seconds, matching the controller's bounded step
+    // budget. Sample the actual rendered-loop telemetry, never a debug setter.
+    for (let i = 0; i < 2500; i++) {
+      await page.clock.fastForward(48);
+      if (await arrived()) return;
+    }
+    throw new Error('Recovery route did not reach its expected waypoint');
+  } finally {
+    await page.evaluate(() => Reflect.get(window, 'restoreRecoveryDrawing')());
+  }
+}
+
+async function pauseAfterPaint(page: Page) {
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60_000));
+}
+
 test('a recovered wharf resumes distant sea before a physical return', async ({ page }) => {
   test.setTimeout(300_000);
   let requests = 0;
@@ -196,34 +233,36 @@ test('a recovered wharf resumes distant sea before a physical return', async ({ 
   });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install();
   await page.goto('/?wheelhouse=sea&renderer=webgl&debug=1&stats=1');
   await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live', { timeout: 60000 });
   await expect(page.locator('.wl-stage')).toHaveAttribute('data-wharf', 'unavailable');
   await page.getByRole('button', { name: 'Hide diagnostics' }).click();
+  await pauseAfterPaint(page);
   await menu(page, 'Chart');
   await page
     .getByRole('dialog', { name: 'Your chart' })
     .getByRole('button', { name: 'Open water', exact: true })
     .press('Enter');
-  await expect
-    .poll(
-      async () =>
-        page
-          .locator('.wl-stage')
-          .evaluate((e) =>
-            Math.hypot(
-              Number(e.getAttribute('data-boat-x')) - 14.5,
-              Number(e.getAttribute('data-boat-z')) - 10.5,
-            ),
-          ),
-      { timeout: 120000 },
-    )
-    .toBeLessThan(0.25);
+  await driveTransit(page, () =>
+    page
+      .locator('.wl-stage')
+      .evaluate(
+        (e) =>
+          Math.hypot(
+            Number(e.getAttribute('data-boat-x')) - 14.5,
+            Number(e.getAttribute('data-boat-z')) - 10.5,
+          ) < 0.25,
+      ),
+  );
+  // Paint the reached sea pose before requesting the recovered scene.
+  await page.clock.fastForward(48);
   const previous = await page.locator('.wl-stage').evaluate((e) => ({
     x: Number(e.getAttribute('data-boat-x')),
     z: Number(e.getAttribute('data-boat-z')),
   }));
   await menu(page, 'Wheelhouse');
+  await page.clock.resume();
   await expect(page.locator('.wl-stage')).toHaveAttribute('data-wharf', 'shared', { timeout: 60000 });
   await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live', { timeout: 60000 });
   await expect(page.locator('main.wl')).not.toHaveAttribute('data-dock', 'true');
@@ -232,9 +271,36 @@ test('a recovered wharf resumes distant sea before a physical return', async ({ 
   expect(resumed.returning).toBe(true);
   expect(Math.hypot(resumed.boatX - previous.x, resumed.boatZ - previous.z)).toBeLessThan(1);
   expect(Math.hypot(resumed.boatX - DOCK_BOAT_POSE.x, resumed.boatZ - DOCK_BOAT_POSE.z)).toBeGreaterThan(10);
-  await expect(page.locator('main.wl')).toHaveAttribute('data-dock', 'true', { timeout: 180000 });
-  expect(
-    Math.hypot((await frame(page)).boatX - DOCK_BOAT_POSE.x, (await frame(page)).boatZ - DOCK_BOAT_POSE.z),
-  ).toBeLessThan(0.005);
-  expect(await frame(page)).toMatchObject({ docked: true, moored: true });
+  // The restored renderer really painted the distant sea frame above. Drive
+  // back through the real collision controller but restore drawing before the
+  // physically aligned berth completion, not after it.
+  await page.evaluate(() => {
+    const samples: Frame[] = [];
+    Reflect.set(window, 'recoveryFrames', samples);
+    new MutationObserver((records) => {
+      for (const record of records) {
+        const data = (record.target as HTMLElement).getAttribute('data-dock-weather');
+        if (data) samples.push(JSON.parse(data));
+      }
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-dock-weather'] });
+  });
+  await pauseAfterPaint(page);
+  await driveTransit(page, async () => {
+    const f = await frame(page);
+    expect(f.docked).toBe(false);
+    return Math.hypot(f.boatX - DOCK_BOAT_POSE.x, f.boatZ - DOCK_BOAT_POSE.z) < 0.04;
+  });
+  for (let i = 0; i < 180 && !(await frame(page)).docked; i++) await page.clock.fastForward(48);
+  await expect(page.locator('main.wl')).toHaveAttribute('data-dock', 'true');
+  const final = await frame(page);
+  expect(Math.hypot(final.boatX - DOCK_BOAT_POSE.x, final.boatZ - DOCK_BOAT_POSE.z)).toBeLessThan(0.005);
+  expect(final).toMatchObject({ docked: true, moored: true });
+  const samples: Frame[] = await page.evaluate(() => Reflect.get(window, 'recoveryFrames'));
+  expect(samples.length).toBeGreaterThan(20);
+  let position = { x: resumed.boatX, z: resumed.boatZ };
+  for (const sample of samples) {
+    const next = { x: sample.boatX, z: sample.boatZ };
+    expect(wharfSegmentClear(position, next)).toBe(true);
+    position = next;
+  }
 });
