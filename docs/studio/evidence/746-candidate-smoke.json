@@ -1,0 +1,74 @@
+{
+  "commit": "b67e04d9",
+  "ref": null,
+  "setupSeconds": 1,
+  "totalSeconds": 40,
+  "shots": [
+    {
+      "preset": "boat-closeup",
+      "size": "iphone",
+      "file": "boat-closeup-iphone.png",
+      "gpu": "Apple GPU",
+      "backend": "webgpu",
+      "drawCalls": 84,
+      "triangles": 286509,
+      "overflowX": 0,
+      "errors": []
+    },
+    {
+      "preset": "bellwatch-dusk",
+      "size": "iphone",
+      "file": "bellwatch-dusk-iphone.png",
+      "gpu": "Apple GPU",
+      "backend": "webgpu",
+      "drawCalls": 83,
+      "triangles": 334412,
+      "overflowX": 0,
+      "errors": []
+    },
+    {
+      "preset": "boat-closeup",
+      "size": "desktop-1440",
+      "file": "boat-closeup-desktop-1440.png",
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+      "backend": "webgpu",
+      "drawCalls": 102,
+      "triangles": 325629,
+      "overflowX": 0,
+      "errors": []
+    },
+    {
+      "preset": "bellwatch-dusk",
+      "size": "desktop-1440",
+      "file": "bellwatch-dusk-desktop-1440.png",
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+      "backend": "webgpu",
+      "drawCalls": 94,
+      "triangles": 339523,
+      "overflowX": 0,
+      "errors": []
+    },
+    {
+      "preset": "boat-closeup",
+      "size": "desktop-1920",
+      "file": "boat-closeup-desktop-1920.png",
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+      "backend": "webgpu",
+      "drawCalls": 103,
+      "triangles": 325631,
+      "overflowX": 0,
+      "errors": []
+    },
+    {
+      "preset": "bellwatch-dusk",
+      "size": "desktop-1920",
+      "file": "bellwatch-dusk-desktop-1920.png",
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+      "backend": "webgpu",
+      "drawCalls": 94,
+      "triangles": 339523,
+      "overflowX": 0,
+      "errors": []
+    }
+  ]
+}
