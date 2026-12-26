@@ -250,7 +250,7 @@ export function lipDrapes(lips: readonly Lip[], wall?: BufferGeometry, limit = 4
 
 /** [bearing, height, width, depth, jut] of each overhanging ledge. The two big ones carry the skyline. */
 const LEDGES: readonly (readonly [number, number, number, number, number])[] = [
-  [3.04, 17, 6.6, 6.5, 9],
+  [2.99, 17, 5.1, 6.5, 8.2],
   [3.72, 13.5, 4.6, 4.6, 6.4],
   [2.62, 11, 3.2, 3, 3.8],
   [3.3, 9, 2.4, 2.2, 2.4],
@@ -427,64 +427,58 @@ function appendCorbelWedge(base: BufferGeometry): BufferGeometry {
     pushTri(a, c, d, aoVal);
   };
 
-  // Three horizontal cross-sections tapering down & back into the cliff wall (local -Z).
-  const rings: { y: number; front: readonly [number, number][]; backZ: number; ao: number }[] = [
+  // Three uneven cross-sections tucked under the ledge root and tapering down & back into the
+  // cliff wall (local -Z), with per-vertex height steps so no flat horizontal shelf line appears.
+  const rings: { front: readonly V[]; backZ: number; ao: number }[] = [
     {
-      y: -0.62,
       front: [
-        [-0.9, 0.24],
-        [-0.58, 0.72],
-        [-0.14, 0.88],
-        [0.32, 0.78],
-        [0.68, 0.82],
-        [0.9, 0.28],
+        [-0.84, -0.34, 0.22],
+        [-0.54, -0.18, 0.62],
+        [-0.12, -0.3, 0.72],
+        [0.28, -0.16, 0.66],
+        [0.64, -0.28, 0.68],
+        [0.84, -0.36, 0.24],
       ],
       backZ: -0.55,
-      ao: 0.7,
+      ao: 0.62,
     },
     {
-      y: -1.45,
       front: [
-        [-0.78, 0.08],
-        [-0.5, 0.44],
-        [-0.1, 0.56],
-        [0.26, 0.48],
-        [0.56, 0.48],
-        [0.78, 0.1],
+        [-0.76, -1.35, 0.08],
+        [-0.48, -1.52, 0.42],
+        [-0.08, -1.28, 0.54],
+        [0.26, -1.48, 0.44],
+        [0.54, -1.32, 0.46],
+        [0.76, -1.44, 0.1],
       ],
       backZ: -0.7,
-      ao: 0.58,
+      ao: 0.54,
     },
     {
-      y: -2.35,
       front: [
-        [-0.62, -0.18],
-        [-0.4, 0.02],
-        [-0.08, 0.08],
-        [0.2, 0.04],
-        [0.44, 0.02],
-        [0.62, -0.18],
+        [-0.62, -2.28, -0.18],
+        [-0.4, -2.42, 0.02],
+        [-0.08, -2.22, 0.08],
+        [0.2, -2.38, 0.04],
+        [0.44, -2.26, 0.02],
+        [0.62, -2.36, -0.18],
       ],
       backZ: -0.82,
-      ao: 0.48,
+      ao: 0.46,
     },
   ];
   for (let r = 0; r < rings.length - 1; r++) {
     const hi = rings[r];
     const lo = rings[r + 1];
     for (let i = 0; i < hi.front.length - 1; i++) {
-      const a: V = [hi.front[i][0], hi.y, hi.front[i][1]];
-      const b: V = [hi.front[i + 1][0], hi.y, hi.front[i + 1][1]];
-      const c: V = [lo.front[i + 1][0], lo.y, lo.front[i + 1][1]];
-      const d: V = [lo.front[i][0], lo.y, lo.front[i][1]];
-      pushQuad(a, d, c, b, (hi.ao + lo.ao) * 0.5);
+      pushQuad(hi.front[i], lo.front[i], lo.front[i + 1], hi.front[i + 1], (hi.ao + lo.ao) * 0.5);
     }
     // Side flanks closing the wedge straight back into the cliff wall (-Z).
     for (const idx of [0, hi.front.length - 1]) {
-      const a: V = [hi.front[idx][0], hi.y, hi.front[idx][1]];
-      const b: V = [hi.front[idx][0], hi.y, hi.backZ];
-      const c: V = [lo.front[idx][0], lo.y, lo.backZ];
-      const d: V = [lo.front[idx][0], lo.y, lo.front[idx][1]];
+      const a = hi.front[idx];
+      const b: V = [a[0], a[1], hi.backZ];
+      const d = lo.front[idx];
+      const c: V = [d[0], d[1], lo.backZ];
       if (idx === 0) pushQuad(b, c, d, a, hi.ao * 0.92);
       else pushQuad(a, d, c, b, hi.ao * 0.92);
     }
@@ -494,10 +488,10 @@ function appendCorbelWedge(base: BufferGeometry): BufferGeometry {
   for (let i = 0; i < top.front.length - 1; i++) {
     pushQuad(
       [top.front[i][0], 0.12, top.backZ],
-      [top.front[i][0], top.y, top.front[i][1]],
-      [top.front[i + 1][0], top.y, top.front[i + 1][1]],
+      top.front[i],
+      top.front[i + 1],
       [top.front[i + 1][0], 0.12, top.backZ],
-      0.78,
+      0.66,
     );
   }
 
