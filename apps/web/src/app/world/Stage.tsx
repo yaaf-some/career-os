@@ -738,6 +738,14 @@ export default function Stage() {
       if (gone) return;
       let lostDuringBoot = false;
       const recoveringHome = recoverHomeRef.current;
+      let firstPaint = false;
+      let recoveryInstalled = false;
+      const markLive = () => {
+        if (!gone && firstPaint && (!recoveringHome || recoveryInstalled)) {
+          setShown('live');
+          setBooting(false);
+        }
+      };
       setBooting(true);
       try {
         const { startBoatScene } = await import('./stage/boatScene');
@@ -777,10 +785,8 @@ export default function Stage() {
           },
           onShown: () => {
             if (gone) return;
-            if (!recoveringHome) {
-              setShown('live');
-              setBooting(false);
-            }
+            firstPaint = true;
+            markLive();
           },
           onFps: (next) => {
             if (!gone) setFps(next);
@@ -951,8 +957,8 @@ export default function Stage() {
             returnRef.current = false;
             setReturning(false);
           }
-          setShown('live');
-          setBooting(false);
+          recoveryInstalled = true;
+          markLive();
         }
         if (pendingDestination.current) {
           const destination = pendingDestination.current;
