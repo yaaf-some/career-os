@@ -1,0 +1,74 @@
+{
+  "runtimeHead": "6ee12ba7112a73353435682e5997e92ac5ca1aa5",
+  "baseCandidate": "a131e88ba6692698bb43083ec1f180afdbb9625d",
+  "scope": "Fictional synthetic local non-demo SPA with actual Hono Worker and migrated SQLite, independently actual Miniflare D1. Optional Stow preserves exact role/occurrence and decision generation; one confirmed catch shown on provisional existing catch table. Direct Board/Inventory/report/draft remain independent. Actual browser 390x844 and 402x681 WebKit WebGL2, 1440x900 and 1920x1080 Chromium hardware WebGPU. Reduced-motion frames, not physical handset/performance/art acceptance. Letter frame is the existing narrow scrolling panel on a 1920x1080 viewport, after the exact held ID is kept. No real data, new scoring, model inference or deployment.",
+  "checks": {
+    "statefulBrowser": "12 passed on runtimeHead, zero retries, four widths x three scenarios",
+    "workerUnits": "738 passed, one pre-existing skip",
+    "webUnits": "530 passed",
+    "actualD1": "capacity, receipt aliases, delayed/full generation conflict, score drop, owner/ordinary cleanup, transactional injected rollback passed",
+    "shippingDemoBrowser": "136 passed on d11ea765 preceding runtime; final follow-up only real-mode stow generation and held-report controls",
+    "productionBuild": "pass and dry-run on runtimeHead, 3D budget unchanged at 1524/2000 KB",
+    "lookdev": "six existing default presets rendered and inspected on d11ea765; unchanged stage code since",
+    "localCheck": "lint/types/unit/studio/roadmap/no new suppressions/no new skips passed; local unchanged rules script requires PyYAML absent in all existing Python interpreters and ShellCheck 0.12.0 reports SC2337 in unchanged .github/scripts/secret-envs.test.sh:83. #754 Rules CI succeeded. No install or suppression.",
+    "movingBrowser": "2 passed on runtimeHead, actual normal-motion 390x844 WebKit WebGL2 and Chromium hardware WebGPU, same-canvas real cast\u2192timing ring\u2192stow\u2192return\u2192projected haul\u2192let go"
+  },
+  "frames": [
+    {
+      "file": "webkit-390-note.jpg",
+      "sha256": "c922462c11fc73ceb84e4c0a87611899dc3fecb2134f0aadd2eabddd402b383b",
+      "pixels": [390, 844]
+    },
+    {
+      "file": "webkit-390-haul.jpg",
+      "sha256": "4d8426d2cd0cddf086a82d181aac78d05b8ae1902b35ceed1729d29a37c790cc",
+      "pixels": [390, 844]
+    },
+    {
+      "file": "webkit-402-note.jpg",
+      "sha256": "897395374930f49313ce2f403a0b2d0238b05ae0f6d279a6f286c51aa42cc0f8",
+      "pixels": [402, 681]
+    },
+    {
+      "file": "webkit-402-haul.jpg",
+      "sha256": "37cf5ce2b0f6b7e8f80330c5400c6f50a5bb165a42386bb52ec51b4618f451ae",
+      "pixels": [402, 681]
+    },
+    {
+      "file": "webgpu-1440-haul.jpg",
+      "sha256": "c39c1121635dcc41cd7f3bff93e20b7a9d0a071c68cd8865642eaa0116d6e3d7",
+      "pixels": [1440, 900]
+    },
+    {
+      "file": "webgpu-1920-haul.jpg",
+      "sha256": "f731f89738c6d5916648df06125e45fd433a5dae932cb5dd64dd382da94b710c",
+      "pixels": [1920, 1080]
+    },
+    {
+      "file": "webgpu-1920-letter-panel.jpg",
+      "sha256": "cbcf907c89c750f2155b801500014363b22ee82083743a22f90a8a69caedab92",
+      "pixels": [390, 844]
+    },
+    {
+      "file": "moving-webkit-390-haul.jpg",
+      "sha256": "7b9367fcc32b28bad11a54cbb26d97641f6af90e8fffe50c34c83ef1c9f52900",
+      "pixels": [390, 844]
+    },
+    {
+      "file": "moving-webgpu-390-haul.jpg",
+      "sha256": "1800cc2c6984ff60a72ef25af5f7b0bc753afd32adcf2fff24e54f4f1b289a1e",
+      "pixels": [390, 844]
+    }
+  ],
+  "reconciliation": {
+    "mergedMain": "c98cd0cca964f563eeb2646a35b15d24a7e5d6c9",
+    "reconciledRuntimeHead": "561c722646f0a1250e6004e321e2ba991ea9d308",
+    "sourceEquivalence": "All runtime, fixture, assets and captured evidence are byte-identical to earlier tested candidate. The only merged-base differences were apps/web/e2e/dock-continuity.spec.ts and apps/web/e2e/dock-weather.spec.ts.",
+    "rechecked": "Both packages typecheck; 67 focused Worker tests, actual Miniflare D1, 3 real local stateful 390 WebKit WebGL2 cases and 4 updated recovery/slow-weather demo browser cases on iPhone WebKit and desktop Chromium all passed with no retries. New 390 note, haul and draft frames individually inspected. Original full-width captures and normal-motion checks remain recorded against runtimeHead above.",
+    "new390RawFrameSha256": {
+      "optional-wet-note.png": "b35cc981a7ef5f4407f50cd516bf2d90d12b347ae03bb53731c5a81ace719808",
+      "real-haul-station.png": "6319c807ee9fcf1a166654f3cbd302e1c21ad88b026bf6eb5b9b71971e87dd58",
+      "same-draft.png": "75a81f0a4a4b3e94a833b675e04967533913c54bb7f23e84dc53388c9b5ca9b0"
+    }
+  }
+}

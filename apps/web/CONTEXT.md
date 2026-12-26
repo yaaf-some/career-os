@@ -28,3 +28,5 @@ pnpm lint && pnpm --filter @career-os/web typecheck && pnpm --filter @career-os/
 For any PR modifying `src/app/world/stage/`, also run `pnpm lookdev:snap` and visually inspect the captured presets (`ADR-050`).
 
 The real fit response's optional `brief.findings` supplies compact report provenance (Worker CONTEXT). The catch/Logbook fit line must not call an unread, unknown, stale or partial report a strong match, even if its stored score is high. Existing report art/layout and demo routing are unchanged.
+
+Optional real-mode Haul uses `useCatchBox`: the sea Wet Note offers Stow beside direct Read/Keep/Let go; four persistent occurrences maximum. Stow is enabled after a single fresh decision-generation read and retries use the same generation and request token. Only confirmed pending holds appear on the actual catch table or Menu Haul. Keep/Let go from held notes/report resolves the exact occurrence; normal Board/Inventory remain available without fishing. Demo and lookdev never simulate durable stow.

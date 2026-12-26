@@ -207,6 +207,7 @@ function mockApi(data: Data = {}) {
   const tracker = vi
     .spyOn(api, 'tracker')
     .mockImplementation(() => Promise.resolve(data.tracker ?? EMPTY_TRACKER));
+  vi.spyOn(api, 'catchBox').mockResolvedValue({ ids: [], catches: [] });
   const jobs = vi
     .spyOn(api, 'jobs')
     .mockImplementation(() => Promise.resolve(data.jobs ?? { jobs: [], total: 0 }));

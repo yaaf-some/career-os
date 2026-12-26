@@ -1,0 +1,413 @@
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import type * as Fixture from '../../worker/test/grounded-fixture';
+
+async function menu(page: Page, action: string) {
+  await page.getByRole('button', { name: 'Menu', exact: true }).press('Enter');
+  await page
+    .getByRole('dialog', { name: 'Menu' })
+    .getByRole('button', { name: action, exact: true })
+    .press('Enter');
+}
+async function boot(page: Page, renderer = 'webgl') {
+  await page.goto('/?debug=1&renderer=' + renderer);
+  await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live', { timeout: 60000 });
+  await expect(page.locator('main.wl')).toHaveAttribute('data-dock', 'true');
+  if (await page.getByRole('button', { name: 'Hide diagnostics' }).isVisible())
+    await page.getByRole('button', { name: 'Hide diagnostics' }).click();
+}
+async function sailAndCatch(page: Page) {
+  await menu(page, 'Chart');
+  await page
+    .getByRole('dialog', { name: 'Your chart' })
+    .getByRole('button', { name: 'Boat', exact: true })
+    .press('Enter');
+  await expect(page.locator('main.wl')).not.toHaveAttribute('data-dock', 'true');
+  const target = page.locator('.wl-fish-spot[data-slot="0"]');
+  await expect(target).toBeVisible({ timeout: 60000 });
+  await target.press('Enter');
+  const note = page.getByRole('dialog');
+  await expect(note.getByRole('button', { name: 'Stow aboard' })).toBeEnabled();
+  return note;
+}
+async function setup(page: Page, origin: string) {
+  const fixture = (await import(
+    new URL('../../worker/dist/grounded-fixture.js', import.meta.url).href
+  )) as typeof Fixture;
+  const data = await fixture.seedGrounded();
+  const errors: string[] = [];
+  const requests: { id: string; request: string; generation: number }[] = [];
+  let failStows = 0;
+  let lostAcks = 0;
+  const wire = async (context: BrowserContext) =>
+    context.route('**/*', async (route) => {
+      const req = route.request(),
+        url = new URL(req.url());
+      if (url.origin !== origin) {
+        await route.abort();
+        return;
+      }
+      if (!url.pathname.startsWith('/api/')) {
+        await route.continue();
+        return;
+      }
+      expect(req.headers()['x-careeros-client']).toBe('web');
+      const stow = req.method() === 'POST' && /^\/api\/catch-box\/[^/]+$/.test(url.pathname);
+      if (stow) {
+        const body = JSON.parse(req.postData() ?? '{}');
+        requests.push({
+          id: url.pathname.split('/').pop() ?? '',
+          request: body.request,
+          generation: body.generation,
+        });
+        if (failStows > 0) {
+          failStows--;
+          await route.abort('failed');
+          return;
+        }
+      }
+      const result = await data.worker.call(
+        req.method(),
+        url.pathname + url.search,
+        req.postData() ?? undefined,
+      );
+      if (stow && lostAcks > 0) {
+        lostAcks--;
+        await route.abort('failed');
+        return;
+      }
+      await route.fulfill({ status: result.status, json: result.json });
+    });
+  await wire(page.context());
+  page.on('pageerror', (e) => errors.push(e.message));
+  const box = async () => (await data.worker.get('/api/catch-box')).json;
+  const seed = async (i: number, score: number) => {
+    const result = await data.worker.post('/api/jobs', {
+      url: `https://example.com/catch-extra-${i}`,
+      title: 'Fixture extra role ' + i,
+      company: 'Fixture Wharf ' + i,
+      description: 'Synthetic posting',
+      addAnyway: true,
+    });
+    expect(result.status).toBe(201);
+    const id: string = result.json.job.id;
+    await data.db.prepare('UPDATE jobs SET fit_score=? WHERE id=?').bind(score, id).run();
+    return id;
+  };
+  return {
+    ...data,
+    fixture,
+    errors,
+    requests,
+    wire,
+    box,
+    seed,
+    failNext: () => {
+      failStows++;
+    },
+    loseNext: () => {
+      lostAcks++;
+    },
+  };
+}
+
+test('optional stow, failed request and lost acknowledgement, physical return, reload and same-ID report/draft', async ({
+  page,
+  browser,
+  baseURL,
+}, info) => {
+  const f = await setup(page, new URL(baseURL ?? '').origin);
+  const { TITLE, EMPLOYER, FACT, WHY, CLOSING } = f.fixture;
+  await boot(page, info.project.name.startsWith('Desktop') ? 'auto' : 'webgl');
+  console.log(
+    'Actual renderer:',
+    info.project.name,
+    await page.locator('main.wl').getAttribute('data-backend'),
+  );
+  const canvas = await page.locator('.wl-stage canvas').elementHandle();
+  await expect(page.locator('[data-station=haul]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Menu', exact: true }).press('Enter');
+  await expect(
+    page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Haul', exact: true }),
+  ).toHaveCount(0);
+  await page
+    .getByRole('dialog', { name: 'Menu' })
+    .getByRole('button', { name: 'Board', exact: true })
+    .press('Enter');
+  const board = page.getByRole('dialog', { name: 'Job board' });
+  await board.getByRole('button', { name: new RegExp(TITLE + '.*' + EMPLOYER) }).press('Enter');
+  await expect(board.getByRole('region', { name: 'Whether to apply' })).toContainText(FACT);
+  await board.getByRole('button', { name: 'Back to the board' }).press('Enter');
+  await board.getByRole('button', { name: 'Close the board' }).press('Enter');
+  const note = await sailAndCatch(page);
+  await expect(note.locator('.w-note-org')).toHaveText(EMPLOYER);
+  await expect(note.getByRole('button', { name: 'Read the posting' })).toBeEnabled();
+  await expect(note.getByRole('button', { name: 'Keep it in the logbook' })).toBeVisible();
+  await expect(note.getByRole('button', { name: 'Let it go' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('optional-wet-note.png'), scale: 'css' });
+  f.failNext();
+  await note.getByRole('button', { name: 'Stow aboard' }).press('Enter');
+  await expect(note.getByRole('alert')).toBeVisible();
+  expect((await f.box()).ids).toEqual([]);
+  f.loseNext();
+  await note.getByRole('button', { name: 'Stow aboard' }).press('Enter');
+  await expect.poll(async () => (await f.box()).ids).toEqual([f.picked]);
+  await expect(note.getByRole('button', { name: 'Stow aboard' })).toBeEnabled();
+  const occurrence = (await f.box()).catches[0].occurrence;
+  await note.getByRole('button', { name: 'Stow aboard' }).press('Enter');
+  await expect(note).toBeHidden();
+  expect(f.requests.map((r) => r.request)).toEqual([occurrence, occurrence, occurrence]);
+  expect(new Set(f.requests.map((r) => r.generation)).size).toBe(1);
+  expect((await f.box()).catches).toEqual([{ jobId: f.picked, occurrence }]);
+  expect((await f.worker.get('/api/tracker')).json.entries).toEqual([]);
+  // Direct Inventory independent of the held occurrence: still browse real roles.
+  await menu(page, 'Inventory');
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Inventory' })
+      .getByRole('button', { name: new RegExp(TITLE + '.*' + EMPLOYER) }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Close the inventory' }).press('Enter');
+  await menu(page, 'Wheelhouse');
+  await expect(page.locator('main.wl')).toHaveAttribute('data-dock', 'true', { timeout: 60000 });
+  await expect(page.locator('.wl-stage')).toHaveAttribute('data-wharf', 'shared');
+  expect(await canvas.evaluate((el) => el === document.querySelector('.wl-stage canvas'))).toBe(true);
+  const station = page.locator('[data-station=haul]');
+  await expect(station).toHaveAttribute('aria-label', 'Haul, 1 catch');
+  for (let i = 0; i < 7 && !(await station.isVisible()); i++) await page.keyboard.press('ArrowRight');
+  await expect(station).toBeVisible();
+  await page.screenshot({ path: info.outputPath('real-haul-station.png'), scale: 'css' });
+  await station.press('Enter');
+  await expect(page.getByRole('dialog').locator('.w-note-org')).toHaveText(EMPLOYER);
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Stow aboard' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close the haul note' }).press('Enter');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('[data-station=haul]')).toHaveAttribute('aria-label', 'Haul, 1 catch', {
+    timeout: 60000,
+  });
+  const other = await browser.newContext({
+    baseURL,
+    reducedMotion: 'reduce',
+    viewport: { width: 390, height: 844 },
+    serviceWorkers: 'block',
+  });
+  try {
+    await f.wire(other);
+    const p = await other.newPage();
+    p.on('pageerror', (e) => f.errors.push(e.message));
+    await boot(p);
+    await menu(p, 'Haul');
+    const held = p.getByRole('dialog');
+    await expect(held.locator('.w-note-org')).toHaveText(EMPLOYER);
+    await held.getByRole('button', { name: 'Read the posting' }).press('Enter');
+    const report = p.getByRole('dialog', { name: 'Your logbook' });
+    await expect(report.getByRole('region', { name: 'Whether to apply' })).toContainText(FACT);
+    await expect(report.locator('.w-note-org')).toHaveText(EMPLOYER);
+    await report.getByRole('button', { name: 'Keep it in the logbook' }).press('Enter');
+    await expect.poll(async () => (await f.box()).ids).toEqual([]);
+    await expect
+      .poll(async () => (await f.worker.get('/api/tracker')).json.entries)
+      .toEqual([expect.objectContaining({ jobId: f.picked, company: EMPLOYER, stage: 'shortlisted' })]);
+    await report.getByRole('button', { name: 'Write the letter' }).press('Enter');
+    await report.getByLabel('Why this company').fill(WHY);
+    await report.getByLabel('Closing').fill(CLOSING);
+    await report.getByRole('button', { name: 'Write the letter', exact: true }).press('Enter');
+    await expect(report.getByRole('region', { name: 'Cover letter' })).toContainText(FACT);
+    expect((await f.worker.get(`/api/jobs/${f.picked}/draft`)).json.jobId).toBe(f.picked);
+    expect((await f.worker.get(`/api/jobs/${f.other}/draft`)).status).toBe(404);
+    await expect(p.locator('[data-station=haul]')).toHaveCount(0);
+    await p.screenshot({ path: info.outputPath('same-draft.png'), scale: 'css' });
+  } finally {
+    await other.close();
+  }
+  expect(f.errors).toEqual([]);
+});
+
+test('a full haul never blocks Jobs; stale open hold cannot decide a later re-stow', async ({
+  page,
+  browser,
+  baseURL,
+}, info) => {
+  const f = await setup(page, new URL(baseURL ?? '').origin);
+  const heldIds: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    const id = await f.seed(i, 80);
+    heldIds.push(id);
+    expect(
+      (
+        await f.worker.post(`/api/catch-box/${id}`, {
+          request: crypto.randomUUID(),
+          generation: (await f.worker.get(`/api/catch-box/${id}/intent`)).json.generation,
+        })
+      ).status,
+    ).toBe(200);
+  }
+  const first = heldIds[0];
+  const initial = (await f.box()).catches;
+  await boot(page, info.project.name.startsWith('Desktop') ? 'auto' : 'webgl');
+  await expect(page.locator('[data-station=haul]')).toHaveAttribute('aria-label', 'Haul, 4 catches', {
+    timeout: 60000,
+  });
+  await menu(page, 'Inventory');
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Inventory' })
+      .getByRole('button', { name: new RegExp(f.fixture.TITLE + '.*' + f.fixture.EMPLOYER) }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Close the inventory' }).press('Enter');
+  const wet = await sailAndCatch(page);
+  await expect(wet.locator('.w-note-org')).toHaveText(f.fixture.EMPLOYER);
+  await wet.getByRole('button', { name: 'Stow aboard' }).press('Enter');
+  await expect(wet.getByRole('alert')).toContainText('Catch box is full');
+  expect((await f.box()).catches).toEqual(initial);
+  await expect(wet.getByRole('button', { name: 'Read the posting' })).toBeEnabled();
+  await wet.getByRole('button', { name: 'Read the posting' }).press('Enter');
+  const report = page.getByRole('dialog', { name: 'Your logbook' });
+  await expect(report.getByRole('region', { name: 'Whether to apply' })).toContainText(f.fixture.FACT);
+  await report.getByRole('button', { name: 'Keep it in the logbook' }).press('Enter');
+  await expect
+    .poll(async () => (await f.worker.get('/api/tracker')).json.entries)
+    .toEqual([expect.objectContaining({ jobId: f.picked, stage: 'shortlisted' })]);
+  expect((await f.box()).catches).toEqual(initial);
+  await report.getByRole('button', { name: 'Close the logbook' }).press('Enter');
+  await menu(page, 'Wheelhouse');
+  await expect(page.locator('main.wl')).toHaveAttribute('data-dock', 'true');
+  await menu(page, 'Haul');
+  const stale = page.getByRole('dialog');
+  await expect(stale.locator('.w-note-org')).toHaveText('Fixture Wharf 0');
+  const other = await browser.newContext({
+    baseURL,
+    reducedMotion: 'reduce',
+    viewport: { width: 390, height: 844 },
+    serviceWorkers: 'block',
+  });
+  try {
+    await f.wire(other);
+    const p = await other.newPage();
+    p.on('pageerror', (e) => f.errors.push(e.message));
+    await boot(p);
+    // An ordinary direct Board decision is allowed even with every catch slot occupied.
+    await menu(p, 'Board');
+    await p
+      .getByRole('dialog', { name: 'Job board' })
+      .getByRole('button', { name: /Fixture extra role 0.*Fixture Wharf 0/ })
+      .press('Enter');
+    await p.getByRole('button', { name: 'Keep it in the logbook' }).press('Enter');
+    await expect.poll(async () => (await f.box()).ids).toEqual(heldIds.slice(1));
+    // Explicit owner-equivalent restore and a new independent catch request for that exact ID.
+    expect((await f.worker.post(`/api/triage/${first}`, { action: 'restore' })).status).toBe(200);
+    const fresh = crypto.randomUUID();
+    expect(
+      (
+        await f.worker.post(`/api/catch-box/${first}`, {
+          request: fresh,
+          generation: (await f.worker.get(`/api/catch-box/${first}/intent`)).json.generation,
+        })
+      ).status,
+    ).toBe(200);
+    await stale.getByRole('button', { name: 'Let it go' }).press('Enter');
+    await expect(stale).toBeHidden();
+    await expect(page.getByRole('status').filter({ hasText: 'Haul changed. Check it again.' })).toBeVisible();
+    expect((await f.box()).catches).toEqual([...initial.slice(1), { jobId: first, occurrence: fresh }]);
+    expect((await f.worker.get(`/api/jobs/${first}`)).json.job.triageStatus).toBe('pending_triage');
+  } finally {
+    await other.close();
+  }
+  expect(f.errors).toEqual([]);
+});
+
+test('moving physical voyage: real cast-off, approach and timing ring, durable stow and return', async ({
+  page,
+  baseURL,
+}, info) => {
+  test.setTimeout(240000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const f = await setup(page, new URL(baseURL ?? '').origin);
+  await boot(page, info.project.name.startsWith('Desktop') ? 'auto' : 'webgl');
+  const stage = page.locator('main.wl');
+  console.log(
+    'Actual renderer:',
+    info.project.name,
+    await page.locator('main.wl').getAttribute('data-backend'),
+  );
+  const canvas = await page.locator('.wl-stage canvas').elementHandle();
+  await menu(page, 'Cast off');
+  await expect(stage).not.toHaveAttribute('data-dock', 'true');
+  const first = page.locator('.wl-fish-spot[data-slot="0"]');
+  await expect(first).toBeVisible({ timeout: 60000 });
+  await first.press('Enter');
+  const ring = page.getByRole('dialog', { name: 'Fishing line' });
+  await expect(ring).toBeVisible({ timeout: 90000 });
+  // Read the actual rotating needle's displayed position, strike the gold arc
+  // without touching scene/controller state or skipping the live timing ring.
+  await page.waitForFunction(
+    () => {
+      const needle = document.querySelector('.wl-ring-needle');
+      const button = document.querySelector<HTMLButtonElement>('.wl-ring-tap');
+      if (!needle || !button || button.textContent !== 'Tap to catch') return false;
+      const angle =
+        (Math.atan2(Number(needle.getAttribute('cy')) - 55, Number(needle.getAttribute('cx')) - 55) +
+          2 * Math.PI) %
+        (2 * Math.PI);
+      if (angle < 3.75 || angle > 4.25) return false;
+      button.click();
+      return true;
+    },
+    null,
+    { timeout: 30000 },
+  );
+  await expect(ring.getByRole('button', { name: 'Caught!' })).toBeVisible();
+  const note = page
+    .getByRole('dialog')
+    .filter({ has: page.getByRole('heading', { name: f.fixture.TITLE, exact: true }) });
+  await expect(note.locator('.w-note-org')).toHaveText(f.fixture.EMPLOYER, { timeout: 60000 });
+  await note.getByRole('button', { name: 'Stow aboard' }).press('Enter');
+  await expect(note).toBeHidden();
+  expect((await f.box()).ids).toEqual([f.picked]);
+  await menu(page, 'Wheelhouse');
+  await expect(page.locator('.w-place')).toHaveText('Boat');
+  await expect(stage).toHaveAttribute('data-dock', 'true', { timeout: 180000 });
+  expect(await canvas.evaluate((el) => el === document.querySelector('.wl-stage canvas'))).toBe(true);
+  await expect(page.locator('.wl-stage')).toHaveAttribute('data-wharf', 'shared');
+  await expect(stage).toHaveAttribute('data-shown', 'live');
+  const station = page.locator('[data-station=haul]');
+  for (let i = 0; i < 6 && !(await station.isVisible()); i++) {
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(125);
+  }
+  await expect(station).toBeVisible({ timeout: 10000 });
+  await page.screenshot({ path: info.outputPath('moving-return-haul.png'), scale: 'css' });
+  await station.press('Enter');
+  await expect(page.getByRole('dialog').locator('.w-note-org')).toHaveText(f.fixture.EMPLOYER);
+  await page.getByRole('button', { name: 'Let it go' }).press('Enter');
+  await expect.poll(async () => (await f.box()).ids).toEqual([]);
+  expect((await f.worker.get(`/api/jobs/${f.picked}`)).json.job.triageStatus).toBe('skipped');
+  expect(f.errors).toEqual([]);
+});
+
+test('an offline old Wet Note cannot stow a later restored role', async ({ page, baseURL }, info) => {
+  const f = await setup(page, new URL(baseURL ?? '').origin);
+  await boot(page, info.project.name.startsWith('Desktop') ? 'auto' : 'webgl');
+  const note = await sailAndCatch(page);
+  f.failNext();
+  await note.getByRole('button', { name: 'Stow aboard' }).press('Enter');
+  await expect(note.getByRole('alert')).toBeVisible();
+  const old = f.requests[0];
+  const fresh = crypto.randomUUID();
+  expect(
+    (await f.worker.post(`/api/catch-box/${f.picked}`, { request: fresh, generation: old.generation }))
+      .status,
+  ).toBe(200);
+  expect(
+    (await f.worker.post(`/api/catch-box/${f.picked}/resolve`, { occurrence: fresh, action: 'skip' })).status,
+  ).toBe(200);
+  expect((await f.worker.post(`/api/triage/${f.picked}`, { action: 'restore' })).status).toBe(200);
+  await note.getByRole('button', { name: 'Stow aboard' }).press('Enter');
+  await expect(note).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: 'Haul changed. Check it again.' })).toBeVisible();
+  expect(f.requests[1]).toEqual(old);
+  expect((await f.box()).ids).toEqual([]);
+  expect((await f.worker.get(`/api/jobs/${f.picked}`)).json.job.triageStatus).toBe('pending_triage');
+  expect(f.errors).toEqual([]);
+});

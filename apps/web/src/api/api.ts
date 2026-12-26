@@ -211,6 +211,9 @@ export function parseHints(valueJson: string | undefined): string[] {
   }
 }
 
+export type CatchBox = InferResponseType<(typeof rpc)['catch-box']['$get']>;
+export const persistentCatchAvailable = () => !demo();
+
 export const api = {
   version: (): Promise<InferResponseType<typeof rpc.version.$get>> =>
     demo() ? Promise.resolve({ commit: 'demo', environment: 'demo' }) : json(rpc.version.$get()),
@@ -245,6 +248,34 @@ export const api = {
     demo()
       ? Promise.resolve({ unfiltered: false })
       : json(rpc.jobs[':id'].unfilter.$delete({ param: { id: encodeURIComponent(id) } })),
+
+  /** Pending held catches are authoritative Worker occurrences, not Inventory entries. */
+  catchBox: (): Promise<CatchBox> =>
+    demo() ? Promise.resolve({ ids: [], catches: [] }) : json(rpc['catch-box'].$get()),
+  catchIntent: (id: string) =>
+    json(rpc['catch-box'][':id'].intent.$get({ param: { id: encodeURIComponent(id) } })),
+  stowCatch: (id: string, request: string, generation: number): Promise<CatchBox> =>
+    demo()
+      ? Promise.reject(new ApiError('Catch box requires a stateful connection.', 503, 'DEMO_STATELESS'))
+      : json(
+          rpc['catch-box'][':id'].$post({
+            param: { id: encodeURIComponent(id) },
+            json: { request, generation },
+          }),
+        ),
+  resolveCatch: (
+    id: string,
+    occurrence: string,
+    action: 'shortlist' | 'skip',
+  ): Promise<InferResponseType<(typeof rpc)['catch-box'][':id']['resolve']['$post']>> =>
+    demo()
+      ? Promise.reject(new ApiError('Catch box requires a stateful connection.', 503, 'DEMO_STATELESS'))
+      : json(
+          rpc['catch-box'][':id'].resolve.$post({
+            param: { id: encodeURIComponent(id) },
+            json: { action, occurrence },
+          }),
+        ),
 
   // Writes. A demo build changes nothing and answers as if it had.
   triage: (id: string, action: TriageAction): Promise<{ status: TriageStatus }> =>
@@ -418,6 +449,14 @@ export const useCvSettings = () => useQuery({ queryKey: ['cv-settings'], queryFn
 export const useCv = (jobId: string) => useQuery({ queryKey: ['cv', jobId], queryFn: () => api.cv(jobId) });
 export const useTracker = () => useQuery({ queryKey: ['tracker'], queryFn: () => api.tracker() });
 export const useJobs = () => useQuery({ queryKey: ['jobs'], queryFn: () => api.jobs() });
+export const useCatchBox = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['catch-box'],
+    queryFn: () => api.catchBox(),
+    enabled,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
 export const useJob = (id: string | null) =>
   useQuery({ queryKey: ['job', id], queryFn: () => api.job(id as string), enabled: id !== null });
 
@@ -431,4 +470,4 @@ export const useFit = (id: string | null) =>
   });
 
 /** Every write changes what the tracker and the board show; refetch them after one. */
-export const WRITE_KEYS = [['tracker'], ['jobs']] as const;
+export const WRITE_KEYS = [['tracker'], ['jobs'], ['catch-box']] as const;

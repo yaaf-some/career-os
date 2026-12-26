@@ -651,6 +651,11 @@ describe('dead postings (a complete scan no longer lists the job)', () => {
     await scan(ctx, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], NOW);
     expect(Object.values(reasons(ctx)).every((r) => r === null)).toBe(true);
 
+    const role = ctx.d1.sqlite.prepare("SELECT id FROM jobs WHERE title='Role 9'").get() as { id: string };
+    const occurrence = crypto.randomUUID();
+    ctx.d1.sqlite
+      .prepare("INSERT INTO settings(key,value_json) VALUES('waterline_catch_box',?)")
+      .run(JSON.stringify([{ jobId: role.id, occurrence }]));
     // Job 10 is shortlisted by the owner: it stays even though the board dropped it.
     ctx.d1.sqlite.prepare("UPDATE jobs SET triage_status = 'shortlisted' WHERE title = 'Role 10'").run();
     await scan(ctx, [1, 2, 3, 4, 5, 6, 7, 8], later(24 * 3600 * 1000));
@@ -661,6 +666,9 @@ describe('dead postings (a complete scan no longer lists the job)', () => {
 
     await scan(ctx, [1, 2, 3, 4, 5, 6, 7, 8, 9], later(48 * 3600 * 1000));
     expect(reasons(ctx)['Role 9']).toBeNull();
+    expect(
+      ctx.d1.sqlite.prepare("SELECT value_json FROM settings WHERE key='waterline_catch_box'").get(),
+    ).toEqual({ value_json: '[]' });
   });
 
   it('does nothing when the list is empty or would remove more than half the board', async () => {

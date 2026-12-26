@@ -23,7 +23,7 @@ and S10 carry it into rows. If you can't open the page, this is the short of it:
 
 - WaterLine is finished when job searching feels like keeping a small boat on a dreary old coast. A
   new idea has to make sailing, fishing or coming home better, or help the next real job step.
-- Current Wheelhouse is the single-level 3D foreman’s wharf from #739, provisional pending redesign. The tall 2D picture is paused. Board and desk retain the real reports and applications; the catch table is scenery until S9-24/25. Merged #753 makes berth continuity physical; foundation art and physical handset acceptance remain provisional.
+- Current Wheelhouse is the single-level 3D foreman’s wharf from #739, provisional pending redesign. The tall 2D picture is paused. Board and desk retain the real reports and applications; the catch table is scenery when empty; the S9-24/25 candidate makes confirmed pending holds actionable. Merged #753 makes berth continuity physical; foundation art and physical handset acceptance remain provisional.
 - At sea a catch shows only role, place and how strong it is. The full report (where you fit, what is
   missing, the letter angle, quoting only the posting and your own facts) is read at home. The catch
   box holds four.
@@ -109,7 +109,7 @@ All on 2026-12-23:
 Normal dock Board opens a job board of the full API-visible list (including uncaught entries), not the
 sea chest. It shares the existing report/letter drilldown; Menu → Inventory is unchanged. There is no
 closing-date field on the current job list contract, so the board retains API order rather than
-misrepresenting follow-up dates as closing dates. Haul has no action or fabricated content until S9-24/25 establish a persistent catch box. S9-26 is not complete until the remaining acceptance
+misrepresenting follow-up dates as closing dates. Haul remained inactive until the S9-24/25 candidate established a persistent catch box; empty still has no action. S9-26 is not complete until the remaining acceptance
 criteria and visual evidence are satisfied.
 
 ## Sea and station defect correction (26 December, merged #747)
@@ -177,3 +177,14 @@ those pictures CI WebKit stand-ins, not iPhone checks.
 
 ### S4-01 / #573 and #748 — grounded career report candidate (not deployed)
 `feat/grounded-job-findings` supplies the compact real Worker findings contract with raw posting span, stable IDs, citable fact version, one gap and deterministic letter angle. It drops vanished source evidence from strip/letter/CV/prep instead of treating it as a new match; preserves prior saved drafts. One read-only D1 batch, no new inference. Golden and Hono synthetic checks cover source edits, exact provenance, same-title isolation and stale vs empty evidence. On the #753 berth foundation, the existing Wet Note, Board, Inventory, desk Logbook job report and new-letter guidance consume the structured pair, gap and lead rather than generic skill labels. Recheck on report open/focus; show missing, changed, partial, stale or unchecked evidence honestly. A saved letter remains unchanged; new compose verifies current evidence. Direct career access does not require fishing. Synthetic local D1 and stateful browser checks only; independent review and owner iPhone acceptance remain. Supported description/title edits now invalidate extraction inputs atomically even when older quotes survive; keep old score/draft history and require a fresh source read before new composition. Cron completion guards exact source; operator queue hashes reject stale edited submissions. Score writes and letter/CV supersede+insert transactions guard the exact input generation; interleaved source edits cannot publish stale new work or replace saved drafts. Legacy records edited before this fix have no historical input hash, so exact surviving quotes alone are not proof of unchanged posting. The per-requirement strip shows duration unchecked and excludes those rows from the fully covered count.
+
+## Optional durable haul (S9-24/25 candidate)
+
+An actual caught note can be Stowed aboard, or read, kept or let go immediately. The real Worker
+uses one existing settings row, capped at four unique pending job IDs with immutable occurrence
+and request receipts. Each new note captures the current decision/removal generation; delayed and full-box retries cannot cross it. Retrying an acknowledged or lost acknowledgement never restores a resolved
+occurrence. Ordinary triage, owner removal and a confirmed gone posting clear their held entry in
+the same D1 batch. No demo or lookdev creates holds. Confirmed occupied fish and the projected
+catch table (also Menu → Haul) lead to the same actual report and occurrence-bound Keep/Let go;
+Board, Inventory and ordinary Jobs remain independently available. No migration, art approval,
+new scoring behavior or physical handset acceptance is implied.

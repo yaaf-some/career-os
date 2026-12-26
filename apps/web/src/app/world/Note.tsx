@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type PointerEvent, useEffect, useId, useRef, useState } from 'react';
 import { api, type Job, useFit, WRITE_KEYS } from '@/api/api';
+import { ApiError } from '@/api/request';
 import { WetFindings } from '../Brief';
 import { GhostFinger } from './Ghost';
 import { useHints } from './hints';
@@ -34,27 +35,48 @@ const messageOf = (err: unknown) =>
  */
 export function WetNote({
   job,
+  canStow = false,
+  catchOccurrence,
+  onCatchConflict,
   onDecided,
   onClose,
   onRead,
 }: {
   job: Job | null;
+  canStow?: boolean;
+  catchOccurrence?: string;
+  onCatchConflict?: () => void;
   onDecided: (job: Job, fate: 'hold' | 'back') => void;
   onClose: () => void;
   onRead: (job: Job) => void;
 }) {
   return job ? (
-    <NoteDialog key={job.id} job={job} onDecided={onDecided} onClose={onClose} onRead={onRead} />
+    <NoteDialog
+      key={catchOccurrence ?? job.id}
+      job={job}
+      canStow={canStow}
+      catchOccurrence={catchOccurrence}
+      onCatchConflict={onCatchConflict}
+      onDecided={onDecided}
+      onClose={onClose}
+      onRead={onRead}
+    />
   ) : null;
 }
 
 function NoteDialog({
   job,
+  canStow = false,
+  catchOccurrence,
+  onCatchConflict,
   onDecided,
   onClose,
   onRead,
 }: {
   job: Job;
+  canStow?: boolean;
+  catchOccurrence?: string;
+  onCatchConflict?: () => void;
   onDecided: (job: Job, fate: 'hold' | 'back') => void;
   onClose: () => void;
   onRead: (job: Job) => void;
@@ -67,6 +89,26 @@ function NoteDialog({
   const note = useRef<HTMLDivElement>(null);
   const grab = useRef<{ x: number; y: number } | null>(null);
   const titleId = useId();
+  const stowRequest = useRef<string | null>(null);
+  const [generation, setGeneration] = useState<number | null>(null);
+  const [intentError, setIntentError] = useState(false);
+  // Capture once for this opened note, before enabling the optional write. Never
+  // refresh the generation on retry: a different decision belongs to a new catch.
+  useEffect(() => {
+    if (!canStow) return;
+    let alive = true;
+    void api.catchIntent(job.id).then(
+      ({ generation }) => {
+        if (alive) setGeneration(generation);
+      },
+      () => {
+        if (alive) setIntentError(true);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [canStow, job.id]);
   const [leaving, setLeaving] = useState<'up' | 'down' | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The first note shows its gesture once, ever: a ghost finger, or two small arrows with Reduce Motion.
@@ -87,31 +129,78 @@ function NoteDialog({
   }, []);
 
   const decide = useMutation({
-    mutationFn: (action: 'shortlist' | 'skip') => api.triage(job.id, action),
+    mutationFn: async (action: 'shortlist' | 'skip') =>
+      catchOccurrence
+        ? { kind: 'held' as const, data: await api.resolveCatch(job.id, catchOccurrence, action) }
+        : { kind: 'direct' as const, data: await api.triage(job.id, action) },
     onMutate: () => setError(null),
-    onSuccess: (_d, action) => {
+    onSuccess: (result, action) => {
+      if (result.kind === 'held') {
+        const data = result.data;
+        client.setQueryData(['catch-box'], { ids: data.ids, catches: data.catches });
+        if (data.currentStatus !== data.status || data.catches.some((c) => c.jobId === job.id)) {
+          for (const key of WRITE_KEYS) void client.invalidateQueries({ queryKey: [...key] });
+          onCatchConflict?.();
+          onClose();
+          return;
+        }
+      }
       hints.done('note');
       onDecided(job, action === 'shortlist' ? 'hold' : 'back');
       for (const key of WRITE_KEYS) void client.invalidateQueries({ queryKey: [...key] });
     },
     onError: (err) => {
       setLeaving(null);
+      if (catchOccurrence && err instanceof ApiError && err.status === 409) {
+        for (const key of WRITE_KEYS) void client.invalidateQueries({ queryKey: [...key] });
+        onCatchConflict?.();
+        onClose();
+        return;
+      }
       setError(messageOf(err));
     },
   });
 
+  const stow = useMutation({
+    mutationFn: () => {
+      stowRequest.current ??= crypto.randomUUID();
+      if (generation === null) throw new Error('Could not check the haul.');
+      return api.stowCatch(job.id, stowRequest.current, generation);
+    },
+    onMutate: () => setError(null),
+    onSuccess: (data) => {
+      client.setQueryData(['catch-box'], data);
+      hints.done('note');
+      onClose();
+      void client.invalidateQueries({ queryKey: ['catch-box'] });
+    },
+    onError: (err) => {
+      if (
+        err instanceof ApiError &&
+        (err.code === 'CATCH_GENERATION_CHANGED' || err.code === 'CATCH_NOT_HELD')
+      ) {
+        for (const key of WRITE_KEYS) void client.invalidateQueries({ queryKey: [...key] });
+        onCatchConflict?.();
+        onClose();
+        return;
+      }
+      setError(messageOf(err));
+      void client.invalidateQueries({ queryKey: ['catch-box'] });
+    },
+  });
+  const pending = decide.isPending || stow.isPending;
   const keep = () => {
-    if (decide.isPending) return;
+    if (pending) return;
     setLeaving('up');
     decide.mutate('shortlist');
   };
   const letGo = () => {
-    if (decide.isPending) return;
+    if (pending) return;
     setLeaving('down');
     decide.mutate('skip');
   };
   const hangBack = () => {
-    if (decide.isPending) return;
+    if (pending) return;
     hints.done('note');
     onClose();
   };
@@ -122,7 +211,7 @@ function NoteDialog({
     el.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${dx / 36}deg)`;
   };
   const down = (e: PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button') || decide.isPending) return;
+    if ((e.target as HTMLElement).closest('button') || pending) return;
     grab.current = { x: e.clientX, y: e.clientY };
     note.current?.setAttribute('data-drag', '');
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -199,7 +288,7 @@ function NoteDialog({
         <span className="w-drip a" aria-hidden="true" />
         <span className="w-drip b" aria-hidden="true" />
         <span className="w-drip c" aria-hidden="true" />
-        <button type="button" className="w-note-corner" onClick={() => onRead(job)}>
+        <button type="button" className="w-note-corner" disabled={pending} onClick={() => onRead(job)}>
           <span className="vh">Read the posting</span>
         </button>
         <h2 id={titleId} className="w-note-role" tabIndex={-1}>
@@ -214,6 +303,31 @@ function NoteDialog({
               : fitLine(job.matchScore, currentFit)}
         </p>
         <WetFindings report={currentFit?.brief?.findings} jobId={job.id} />
+        {(canStow || catchOccurrence) && (
+          <div className="w-page-acts">
+            {canStow && (
+              <button
+                type="button"
+                className="w-page-act"
+                disabled={pending || generation === null}
+                onClick={() => stow.mutate()}
+              >
+                {stow.isPending ? 'Stowing…' : 'Stow aboard'}
+              </button>
+            )}
+            <button type="button" className="w-page-act seal" disabled={pending} onClick={keep}>
+              Keep it in the logbook
+            </button>
+            <button type="button" className="w-page-act" disabled={pending} onClick={letGo}>
+              Let it go
+            </button>
+          </div>
+        )}
+        {intentError && (
+          <p className="w-note-err" role="status">
+            Could not check the haul. Read or keep this role now.
+          </p>
+        )}
         {error && (
           <p className="w-note-err" role="alert">
             {error}
@@ -221,14 +335,18 @@ function NoteDialog({
         )}
       </div>
       <div className="vh-row">
-        <button type="button" className="vh" onClick={keep} disabled={decide.isPending}>
-          Keep it in the logbook
-        </button>
-        <button type="button" className="vh" onClick={letGo} disabled={decide.isPending}>
-          Let it go
-        </button>
-        <button type="button" className="vh" onClick={hangBack} disabled={decide.isPending}>
-          Hang it back
+        {!canStow && !catchOccurrence && (
+          <>
+            <button type="button" className="vh" onClick={keep} disabled={pending}>
+              Keep it in the logbook
+            </button>
+            <button type="button" className="vh" onClick={letGo} disabled={pending}>
+              Let it go
+            </button>
+          </>
+        )}
+        <button type="button" className="vh" onClick={hangBack} disabled={pending}>
+          {catchOccurrence ? 'Close the haul note' : 'Hang it back'}
         </button>
       </div>
     </dialog>

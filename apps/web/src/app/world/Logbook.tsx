@@ -15,6 +15,7 @@ import {
   useTemplates,
   WRITE_KEYS,
 } from '@/api/api';
+import { ApiError } from '@/api/request';
 import { JobBrief, LetterAngle } from '../Brief';
 import { host, safeLink, showsPrep } from '../board';
 import { ExportButtons } from '../ExportButtons';
@@ -98,6 +99,8 @@ export function Logbook({
   jobs,
   openings,
   boardJobs,
+  catchOccurrence,
+  onCatchConflict,
   emptyMessage,
   onClose,
   onSealed,
@@ -109,18 +112,22 @@ export function Logbook({
   jobs: readonly Job[];
   openings?: readonly Job[];
   boardJobs?: readonly Job[];
+  catchOccurrence?: string;
+  onCatchConflict?: () => void;
   emptyMessage?: string;
   onClose: () => void;
   onSealed: () => void;
 }) {
   return open ? (
     <LogbookDialog
-      key={at ?? 'index'}
+      key={catchOccurrence ?? at ?? 'index'}
       at={at}
       entries={entries}
       jobs={jobs}
       openings={openings}
       boardJobs={boardJobs}
+      catchOccurrence={catchOccurrence}
+      onCatchConflict={onCatchConflict}
       emptyMessage={emptyMessage}
       onClose={onClose}
       onSealed={onSealed}
@@ -159,6 +166,8 @@ function LogbookDialog({
   jobs,
   openings,
   boardJobs,
+  catchOccurrence,
+  onCatchConflict,
   emptyMessage,
   onClose: dismiss,
   onSealed,
@@ -168,6 +177,8 @@ function LogbookDialog({
   jobs: readonly Job[];
   openings?: readonly Job[];
   boardJobs?: readonly Job[];
+  catchOccurrence?: string;
+  onCatchConflict?: () => void;
   emptyMessage?: string;
   onClose: () => void;
   onSealed: () => void;
@@ -308,6 +319,8 @@ function LogbookDialog({
             key={view.jobId}
             job={job}
             app={app}
+            catchOccurrence={catchOccurrence}
+            onCatchConflict={onCatchConflict}
             onBack={at ? onClose : () => setView({ at: 'index' })}
             backWord={
               at
@@ -442,12 +455,16 @@ interface Done {
 function JobPage({
   job,
   app,
+  catchOccurrence,
+  onCatchConflict,
   onBack,
   backWord,
   onLetter,
 }: {
   job: Job | null;
   app: Application | null;
+  catchOccurrence?: string;
+  onCatchConflict?: () => void;
   onBack: () => void;
   backWord: string;
   onLetter: () => void;
@@ -491,14 +508,52 @@ function JobPage({
   const href = safeLink(detail.data?.job.url ?? job.url);
   const sent = mark !== null && mark !== 'kept';
   const paragraphsList = paragraphsOf(detail.data?.job.description);
-  const actions = actionsFor(effectiveJob);
-  const outcomes = outcomesFor(effectiveJob);
-  const canRemove = effectiveJob.stage === null && !effectiveJob.archivedAt;
-  const canWrite = app !== null || effectiveJob.triageStatus === 'shortlisted' || effectiveJob.stage !== null;
+  const heldPending = !!catchOccurrence && !done;
+  // A held page may outlive its occurrence in a second device. Its only
+  // writes must go through the occurrence-bound resolve, not ordinary triage.
+  const actions = heldPending
+    ? (['pursue', 'pass'] as ReturnType<typeof actionsFor>)
+    : actionsFor(effectiveJob);
+  const outcomes = heldPending ? [] : outcomesFor(effectiveJob);
+  const canRemove = !heldPending && effectiveJob.stage === null && !effectiveJob.archivedAt;
+  const canWrite =
+    !heldPending &&
+    ((!!done && !!catchOccurrence) ||
+      app !== null ||
+      effectiveJob.triageStatus === 'shortlisted' ||
+      effectiveJob.stage !== null);
 
   const refresh = () =>
     Promise.all(WRITE_KEYS.map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })));
 
+  async function resolveHeld(action: 'shortlist' | 'skip') {
+    if (!catchOccurrence || !job) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await api.resolveCatch(job.id, catchOccurrence, action);
+      client.setQueryData(['catch-box'], { ids: result.ids, catches: result.catches });
+      await refresh();
+      if (result.currentStatus !== result.status || result.catches.some((c) => c.jobId === job.id)) {
+        onCatchConflict?.();
+        onBack();
+        return;
+      }
+      if (action === 'skip') {
+        onBack();
+        return;
+      }
+      setDone({ message: 'Kept in the logbook.', undo: null });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        await refresh();
+        onCatchConflict?.();
+        onBack();
+      } else setError(refusalLine(e));
+    } finally {
+      setBusy(false);
+    }
+  }
   async function act(write: () => Promise<unknown>, next: Done, onOk?: () => void) {
     setBusy(true);
     setError(null);
@@ -559,7 +614,7 @@ function JobPage({
           </p>
         )}
         {!removed && currentFit?.profileLoaded && (
-          <FitBlock fit={currentFit} jobId={job.id} fold={brief !== null} />
+          <FitBlock fit={currentFit} jobId={heldPending ? undefined : job.id} fold={brief !== null} />
         )}
       </div>
 
@@ -628,10 +683,12 @@ function JobPage({
                   className="w-page-act seal"
                   disabled={busy}
                   onClick={() =>
-                    void act(() => api.triage(job.id, 'shortlist'), {
-                      message: 'Kept in the logbook.',
-                      undo: () => api.triage(job.id, 'restore'),
-                    })
+                    catchOccurrence
+                      ? void resolveHeld('shortlist')
+                      : void act(() => api.triage(job.id, 'shortlist'), {
+                          message: 'Kept in the logbook.',
+                          undo: () => api.triage(job.id, 'restore'),
+                        })
                   }
                 >
                   Keep it in the logbook
@@ -643,10 +700,12 @@ function JobPage({
                   className="w-page-act"
                   disabled={busy}
                   onClick={() =>
-                    void act(() => api.triage(job.id, 'skip'), {
-                      message: 'Let go. It rests on the Seabed.',
-                      undo: () => api.triage(job.id, 'restore'),
-                    })
+                    catchOccurrence
+                      ? void resolveHeld('skip')
+                      : void act(() => api.triage(job.id, 'skip'), {
+                          message: 'Let go. It rests on the Seabed.',
+                          undo: () => api.triage(job.id, 'restore'),
+                        })
                   }
                 >
                   Let it go
@@ -670,7 +729,7 @@ function JobPage({
             </div>
           )}
 
-          {(sent || outcomes.length > 0) && (
+          {!heldPending && (sent || outcomes.length > 0) && (
             <div className="w-scrap tape">
               {app && <EdgeCheck app={app} />}
 
@@ -718,7 +777,7 @@ function JobPage({
             </button>
           )}
 
-          {showsPrep(effectiveJob) && (
+          {!heldPending && showsPrep(effectiveJob) && (
             <div className="w-scrap pin">
               <InterviewPrep jobId={job.id} />
             </div>
