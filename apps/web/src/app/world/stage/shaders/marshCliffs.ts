@@ -251,7 +251,7 @@ export function lipDrapes(lips: readonly Lip[], wall?: BufferGeometry, limit = 4
 /** [bearing, height, width, depth, jut] of each overhanging ledge. The two big ones carry the skyline. */
 const LEDGES: readonly (readonly [number, number, number, number, number])[] = [
   [2.99, 17, 5.1, 6.5, 8.2],
-  [3.72, 13.5, 4.6, 4.6, 6.4],
+  [3.7, 13.5, 4.1, 4.8, 5.4],
   [2.62, 11, 3.2, 3, 3.8],
   [3.3, 9, 2.4, 2.2, 2.4],
   [3.52, 19, 2.6, 2.4, 2.6],
@@ -348,6 +348,7 @@ export function marshLedges(wall: BufferGeometry): Ledges {
         .addScaledVector(side, across * sx * 0.82)
         .addScaledVector(front, rootSz * rim)
         .setY(height - sy * 0.24);
+      if (inFall(top.x, top.z)) continue;
       const length = Math.min(top.y - 1, 1 + sy * (0.25 + hash(seed) ** 2 * 0.95));
       result.drapes.push({
         top,
@@ -440,7 +441,7 @@ function appendCorbelWedge(base: BufferGeometry): BufferGeometry {
         [0.84, -0.36, 0.24],
       ],
       backZ: -0.55,
-      ao: 0.62,
+      ao: 0.72,
     },
     {
       front: [
@@ -452,7 +453,7 @@ function appendCorbelWedge(base: BufferGeometry): BufferGeometry {
         [0.76, -1.44, 0.1],
       ],
       backZ: -0.7,
-      ao: 0.54,
+      ao: 0.64,
     },
     {
       front: [
@@ -464,7 +465,7 @@ function appendCorbelWedge(base: BufferGeometry): BufferGeometry {
         [0.62, -2.36, -0.18],
       ],
       backZ: -0.82,
-      ao: 0.46,
+      ao: 0.56,
     },
   ];
   for (let r = 0; r < rings.length - 1; r++) {
@@ -491,7 +492,7 @@ function appendCorbelWedge(base: BufferGeometry): BufferGeometry {
       top.front[i],
       top.front[i + 1],
       [top.front[i + 1][0], 0.12, top.backZ],
-      0.66,
+      0.74,
     );
   }
 

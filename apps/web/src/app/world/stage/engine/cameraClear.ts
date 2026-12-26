@@ -36,7 +36,7 @@ const GHOST_FULL_HIDDEN = 0.9;
 /** Max sideways swing (radians) to clear a narrow tower or stack before falling back to silhouette. */
 const MAX_YAW_SWING = 0.84;
 /** Step size (radians) when searching left/right around an obstacle. */
-const YAW_STEP = 0.12;
+const YAW_STEP = 0.04;
 /** Extra margin (radians) favouring the current swing side so the camera never flips side-to-side. */
 const SIDE_HYSTERESIS = 0.24;
 /** Maximum occluded hull share considered "clear" when swinging sideways. */
@@ -195,7 +195,9 @@ export function clearTarget(
 
   // Try swinging sideways around narrow towers/stacks while keeping pitch/horizon bounded.
   // Stop extending a side if the eye would have to swing through solid rock taller than `cap`.
+  // Prefer a clear angle that keeps near-full boom distance so towns stay comfortably framed.
   const searchSide = (sign: 1 | -1): CameraClear | null => {
+    let closeFallback: CameraClear | null = null;
     for (let mag = YAW_STEP; mag <= MAX_YAW_SWING + 1e-6; mag += YAW_STEP) {
       const offset = sign * mag;
       const cand = clearOnBearing(pose, pose.yaw + offset, boat, skyline, true);
@@ -204,14 +206,16 @@ export function clearTarget(
         const h = Math.cos(pose.pitch) * pose.distance;
         const ex = pose.targetX + Math.sin(pose.yaw + offset) * h;
         const ez = pose.targetZ + Math.cos(pose.yaw + offset) * h;
-        if (skyline.heightAt(ex, ez) + EYE_CLEARANCE > pose.targetY + Math.tan(cap) * h) return null;
+        if (skyline.heightAt(ex, ez) + EYE_CLEARANCE > pose.targetY + Math.tan(cap) * h) return closeFallback;
         continue;
       }
       if (boatHiddenShare(cand.eye, boat, skyline, SIDE_CLEAR_HIDDEN) <= SIDE_CLEAR_HIDDEN) {
-        return { pitch: cand.pitch, distance: cand.distance, yaw: offset };
+        const hit = { pitch: cand.pitch, distance: cand.distance, yaw: offset };
+        if (cand.distance <= pose.distance * 0.12) return hit;
+        if (!closeFallback) closeFallback = hit;
       }
     }
-    return null;
+    return closeFallback;
   };
   const pos = searchSide(1);
   const neg = searchSide(-1);

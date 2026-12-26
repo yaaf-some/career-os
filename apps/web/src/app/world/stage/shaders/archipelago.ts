@@ -1310,6 +1310,68 @@ export function createArchipelago(
       );
       add(contentGroup, models.millhaven.paint, models.millhaven.glow, shoreWinMat, shorePaint);
 
+      // Subtle broken contact-foam collars around actual Bellwatch & Millhaven piling waterlines
+      // (1 instanced draw, no phantom circular island rings across open water).
+      const pilingSpots: { x: number; z: number; n: number }[] = [];
+      const addPilings = (geo: BufferGeometry, ox: number, oz: number) => {
+        const pos = geo.getAttribute('position');
+        for (let i = 0; i < pos.count; i++) {
+          const y = pos.getY(i);
+          if (y < -0.14 || y > 0.14) continue;
+          const x = pos.getX(i) + ox;
+          const z = pos.getZ(i) + oz;
+          let found = false;
+          for (const p of pilingSpots) {
+            if (Math.hypot(p.x - x, p.z - z) < 0.46) {
+              p.x = (p.x * p.n + x) / (p.n + 1);
+              p.z = (p.z * p.n + z) / (p.n + 1);
+              p.n++;
+              found = true;
+              break;
+            }
+          }
+          if (!found) pilingSpots.push({ x, z, n: 1 });
+        }
+      };
+      addPilings(models.bellwatch.paint, SETTINGS_TOWN.x, SETTINGS_TOWN.z);
+      addPilings(models.millhaven.paint, CONTENT_TOWN.x, CONTENT_TOWN.z);
+      if (pilingSpots.length > 0) {
+        const collarGeo = new PlaneGeometry(1, 1);
+        collarGeo.rotateX(-Math.PI / 2);
+        const collarMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+        const dist = length(uv().sub(0.5));
+        const ring = smoothstep(float(0.49), float(0.28), dist).mul(
+          smoothstep(float(0.14), float(0.26), dist),
+        );
+        const brk = texture(
+          brushTex,
+          uv()
+            .mul(2.0)
+            .add(vec2(positionWorld.x.mul(0.31), positionWorld.z.mul(0.31))),
+        ).x;
+        const pulse = sin(uTime.mul(1.4).add(positionWorld.x.mul(1.3)).add(positionWorld.z.mul(1.1)))
+          .mul(0.16)
+          .add(0.84);
+        collarMat.colorNode = mix(vec3(0.32, 0.46, 0.56), vec3(0.78, 0.88, 0.92), uDay);
+        collarMat.opacityNode = ring
+          .mul(smoothstep(float(0.32), float(0.72), brk))
+          .mul(pulse)
+          .mul(mix(float(0.18), float(0.32), uDay));
+        const collars = new InstancedMesh(collarGeo, collarMat, pilingSpots.length);
+        pilingSpots.forEach((p, idx) => {
+          const r = 0.38 + hash2(idx, 17) * 0.14;
+          collars.setMatrixAt(idx, mat4.makeScale(r, 1, r).setPosition(p.x, 0.03, p.z));
+        });
+        collars.renderOrder = 3;
+        collars.userData.measure = 'towns';
+        const collarGroup = new Group();
+        collarGroup.add(collars);
+        scene.add(collarGroup);
+        late.geos.push(collarGeo);
+        late.mats.push(collarMat);
+        late.groups.push(collarGroup);
+      }
+
       late.geos.push(models.millhaven.wheel);
       wheel.geometry = models.millhaven.wheel;
       wheel.material = shorePaint;
