@@ -174,7 +174,14 @@ export function demoFit(id: string): JobFit {
     skill: string,
     quote: string,
     coverage: JobFit['strip'][number]['coverage'],
-  ): JobFit['strip'][number] => ({ skill, level: 'must', quote, tags: [skill.toLowerCase()], coverage });
+  ): JobFit['strip'][number] => ({
+    skill,
+    level: 'must',
+    years: null,
+    quote,
+    tags: [skill.toLowerCase()],
+    coverage,
+  });
   const scored = (strip: JobFit['strip'], brief: JobFit['brief']): JobFit => ({
     profileLoaded: true,
     overriddenRule: null,

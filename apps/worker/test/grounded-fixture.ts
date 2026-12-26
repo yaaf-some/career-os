@@ -7,7 +7,8 @@ import { makeClient } from './api-helpers';
 export const TITLE = 'Platform Engineer';
 export const EMPLOYER = 'Fixture Harbour';
 export const OTHER_EMPLOYER = 'Fixture Lighthouse';
-export const SOURCE = 'Maintain Linux servers. Manage Terraform modules. Python experience is a plus.';
+export const SOURCE =
+  'Maintain Linux servers. Ten years managing Terraform modules. Python experience is a plus.';
 export const FACT = 'Maintained Linux services for a staging fleet';
 export const OTHER_SOURCE = 'Run Kubernetes clusters. Go and Python experience are a plus.';
 export const OTHER_FACT = 'Operated Kubernetes clusters for a test fleet';
@@ -51,7 +52,7 @@ export async function seedGrounded(database?: D1Database) {
   const makeJob = async (
     company: string,
     source: string,
-    requirements: readonly [string, string, 'must' | 'nice'][],
+    requirements: readonly [string, string, 'must' | 'nice', (number | null)?][],
   ) => {
     const result = await worker.post('/api/jobs', {
       url: `https://example.com/jobs/${company === EMPLOYER ? 'harbour' : 'lighthouse'}`,
@@ -69,18 +70,18 @@ export async function seedGrounded(database?: D1Database) {
       )
       .bind(id, EXTRACT_ENGINE_VERSION)
       .run();
-    for (const [skill, quote, level] of requirements)
+    for (const [skill, quote, level, years = null] of requirements)
       await db
         .prepare(
-          'INSERT INTO job_requirements (id, job_id, engine_version, level, skill, years, quote, char_offset) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)',
+          'INSERT INTO job_requirements (id, job_id, engine_version, level, skill, years, quote, char_offset) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         )
-        .bind(`${id}-${skill}`, id, EXTRACT_ENGINE_VERSION, level, skill, quote, source.indexOf(quote))
+        .bind(`${id}-${skill}`, id, EXTRACT_ENGINE_VERSION, level, skill, years, quote, source.indexOf(quote))
         .run();
     return id;
   };
   const picked = await makeJob(EMPLOYER, SOURCE, [
     ['Linux', 'Maintain Linux servers', 'must'],
-    ['Terraform', 'Manage Terraform modules', 'must'],
+    ['Terraform', 'Ten years managing Terraform modules', 'must', 10],
     ['Python', 'Python experience is a plus', 'nice'],
   ]);
   const other = await makeJob(OTHER_EMPLOYER, OTHER_SOURCE, [

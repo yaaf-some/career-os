@@ -90,7 +90,7 @@ export async function cvInputFor(db: D1Database, job: JobRow): Promise<CvCompose
     templates: { ...templates, default: dflt },
     family: familyOf(job.roleFamily),
     job: { company: job.company, title: job.title },
-    requirements: await loadRequirements(db, job.id),
+    requirements: await loadRequirements(db, job.id, true),
     bank,
     sections,
     bannedPhrases: (await loadSettings(db)).bannedPhrases,

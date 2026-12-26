@@ -1,3 +1,4 @@
+import { POSTING_CHANGED } from '../extract/invalidate';
 /**
  * Tailoring's D1 side (ADR-026, slice 2). It loads what the pure composer reads, and re-checks a
  * stored draft against the database before it is approved or marked sent. The composer itself
@@ -155,7 +156,10 @@ export async function loadBank(db: D1Database): Promise<TailorFact[]> {
 /** The job's latest extracted requirements, in the order fit.ts reads them. */
 async function loadRequirementEvidence(db: D1Database, jobId: string) {
   const [posting, extracted] = await db.batch([
-    db.prepare('SELECT jd_text AS text FROM jobs WHERE id = ?').bind(jobId),
+    db
+      .prepare(`SELECT j.jd_text AS text, r.status, r.model FROM jobs j LEFT JOIN extraction_runs r
+      ON r.job_id = j.id AND r.engine_version = ? WHERE j.id = ?`)
+      .bind(EXTRACT_ENGINE_VERSION, jobId),
     db
       .prepare(
         `SELECT level, skill, years, quote FROM job_requirements
@@ -163,13 +167,31 @@ async function loadRequirementEvidence(db: D1Database, jobId: string) {
       )
       .bind(jobId, EXTRACT_ENGINE_VERSION),
   ]);
-  const raw = posting?.results[0] as { text: string | null } | undefined;
+  const raw = posting?.results[0] as
+    | { text: string | null; status: string | null; model: string | null }
+    | undefined;
   const text = raw?.text ?? null;
-  return { text, requirements: liveRequirements(text, (extracted?.results ?? []) as RequirementInput[]) };
+  const changed = raw?.status !== 'complete' && Boolean(raw?.model?.startsWith(POSTING_CHANGED));
+  return {
+    text,
+    changed,
+    requirements: changed ? [] : liveRequirements(text, (extracted?.results ?? []) as RequirementInput[]),
+  };
 }
 
-export async function loadRequirements(db: D1Database, jobId: string): Promise<RequirementInput[]> {
-  return (await loadRequirementEvidence(db, jobId)).requirements;
+export async function loadRequirements(
+  db: D1Database,
+  jobId: string,
+  requireFresh = false,
+): Promise<RequirementInput[]> {
+  const evidence = await loadRequirementEvidence(db, jobId);
+  if (requireFresh && evidence.changed)
+    throw new HttpError(
+      409,
+      'Posting changed. Read the updated requirements before drafting.',
+      'POSTING_CHANGED',
+    );
+  return evidence.requirements;
 }
 
 export async function loadJob(db: D1Database, id: string): Promise<JobRow | null> {
@@ -191,7 +213,13 @@ export async function composeInputFor(
   if (!dflt) return null;
   const settings = await loadSettings(db);
   const bank = await loadBank(db);
-  const { requirements } = await loadRequirementEvidence(db, job.id);
+  const { requirements, changed } = await loadRequirementEvidence(db, job.id);
+  if (changed)
+    throw new HttpError(
+      409,
+      'Posting changed. Read the updated requirements before drafting.',
+      'POSTING_CHANGED',
+    );
   const { point } = briefFromVerified(requirements, bank, COVER_USES);
   // A baseline fact that has since been retired is skipped, not a reason to refuse every compose.
   const inBank = new Set(bank.map((f) => f.id));

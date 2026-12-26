@@ -6,6 +6,7 @@ import { ADAPTERS, type Provider } from '../src/discovery/adapters';
 import { parseRetryAfter } from '../src/discovery/client';
 import { boardFor, MAX_POSTINGS_PER_TICK } from '../src/discovery/process';
 import { claimTasks, enqueueScans, LEASE_MS, MAX_ATTEMPTS } from '../src/discovery/queue';
+import { EXTRACT_ENGINE_VERSION } from '../src/extract/signals';
 import { FakeD1 } from './d1';
 
 // Every board, company and URL here is fictional (example-co, Example Cloud).
@@ -359,6 +360,56 @@ describe('discovery run (greenhouse, with a mocked fetch)', () => {
     expect(outcome?.changed).toBe(0);
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect((d1.sqlite.prepare('SELECT count(*) AS n FROM jobs').get() as { n: number }).n).toBe(2);
+  });
+
+  it('an actual board description refresh invalidates the old extraction even when quotes survive', async () => {
+    const { env, seed, openPolicy, db, d1 } = setup();
+    openPolicy('greenhouse');
+    seed('s1', 'greenhouse', 'example-co');
+    const initial: Handler = (url) =>
+      url.endsWith('/v1/boards/example-co/jobs')
+        ? json(fixture('greenhouse-list.json'))
+        : json(fixture('greenhouse-detail.json'));
+    await requestScan(db, { now: NOW });
+    await runDiscoveryTick(env, FREQUENT_CRON, NOW, mockFetch(initial));
+    const job = d1.sqlite.prepare("SELECT id,jd_text FROM jobs WHERE title='Platform Engineer'").get() as {
+      id: string;
+      jd_text: string;
+    };
+    await db
+      .prepare(
+        "INSERT INTO extraction_runs (job_id,engine_version,status,model) VALUES (?,?,'complete','fixture')",
+      )
+      .bind(job.id, EXTRACT_ENGINE_VERSION)
+      .run();
+    await db
+      .prepare(
+        "INSERT INTO job_requirements (id,job_id,engine_version,level,skill,quote,char_offset) VALUES ('old-board',?,?,'must','Terraform','Terraform',0)",
+      )
+      .bind(job.id, EXTRACT_ENGINE_VERSION)
+      .run();
+    const list = fixture('greenhouse-list.json') as { jobs: { id: number; updated_at: string }[] };
+    const row = list.jobs.find((j) => j.id === 4001);
+    if (!row) throw new Error('missing fixture');
+    row.updated_at = '2026-12-07T10:00:00Z';
+    const detail = fixture('greenhouse-detail.json') as { content: string };
+    detail.content += '&lt;p&gt;Must operate Go services.&lt;/p&gt;';
+    await requestScan(db, { now: later(60 * 60 * 1000) });
+    const outcome = await runDiscoveryTick(
+      env,
+      FREQUENT_CRON,
+      later(60 * 60 * 1000),
+      mockFetch((url) => (url.endsWith('/v1/boards/example-co/jobs') ? json(list) : json(detail))),
+    );
+    expect(outcome?.changed).toBe(1);
+    expect(d1.sqlite.prepare('SELECT jd_text FROM jobs WHERE id=?').get(job.id)).toEqual({
+      jd_text: expect.stringContaining('Must operate Go services'),
+    });
+    expect(d1.sqlite.prepare('SELECT status,model FROM extraction_runs WHERE job_id=?').get(job.id)).toEqual({
+      status: 'signals',
+      model: 'posting-changed:',
+    });
+    expect(d1.sqlite.prepare('SELECT id FROM job_requirements WHERE job_id=?').get(job.id)).toBeUndefined();
   });
 
   it('never overwrites a job the owner or another source already holds (dedupe)', async () => {

@@ -247,6 +247,7 @@ describe('W3 Boat on /', () => {
               skill: 'Kubernetes',
               level: 'must',
               quote: 'run k8s',
+              years: null,
               tags: ['kubernetes'],
               coverage: 'covered',
             },
@@ -710,7 +711,16 @@ describe('the brief on a job page', () => {
     overriddenRule: null,
     fit: null,
     strip: read
-      ? [{ skill: 'Kubernetes', level: 'must', quote: 'run clusters', tags: ['k8s'], coverage: 'covered' }]
+      ? [
+          {
+            skill: 'Kubernetes',
+            level: 'must',
+            years: null,
+            quote: 'run clusters',
+            tags: ['k8s'],
+            coverage: 'covered',
+          },
+        ]
       : [],
     brief: b,
   });

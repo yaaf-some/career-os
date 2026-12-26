@@ -76,26 +76,19 @@ try {
   assert.equal(saved.status, 200);
   assert(saved.json.text.includes(FACT));
   assert.equal(saved.json.bullets[0].versionId, findings.angle.versionId);
-  await db
-    .prepare('UPDATE jobs SET jd_text = ? WHERE id = ?')
-    .bind('Python experience is a plus.', picked)
-    .run();
-  const partial = (await get()).json.brief.findings;
-  assert.equal(partial.evidenceState, 'partial');
-  assert.equal(partial.scoreState, 'stale');
-  assert.equal(partial.strength, null);
-  assert.equal(partial.angle, null);
-  assert.equal(partial.gap.posting.charOffset, 0);
-  assert.notEqual((await compose()).status, 200);
-  assert.equal((await worker.get(`/api/jobs/${picked}/draft`)).json.id, saved.json.id);
-  assert.equal((await worker.get(`/api/jobs/${other}/draft`)).status, 404);
-  await db.prepare('UPDATE jobs SET jd_text = ? WHERE id = ?').bind('Edited posting entirely.', picked).run();
+  const edited = SOURCE + ' Must operate Go services.';
+  assert.equal((await worker.put(`/api/jobs/${picked}/description`, { text: edited })).status, 200);
   const stale = (await get()).json.brief.findings;
   assert.equal(stale.evidenceState, 'stale');
-  assert.equal(stale.gap, null);
+  assert.equal(stale.scoreState, 'stale');
   assert.equal(stale.strength, null);
+  assert.equal(stale.angle, null);
+  assert.equal(stale.gap, null);
+  assert.equal((await compose()).status, 409);
+  assert.equal((await worker.get(`/api/jobs/${picked}/draft`)).json.id, saved.json.id);
+  assert.equal((await worker.get(`/api/jobs/${other}/draft`)).status, 404);
   console.log(
-    'Actual local D1: verified source offsets, versioned fact, same-ID draft and surviving partial evidence; refusal retains saved draft.',
+    'Actual local D1: verified source offsets, versioned fact, same-ID draft and edited source retaining all old quotes invalidates analysis; refusal retains saved draft.',
   );
 } finally {
   await mf.dispose();

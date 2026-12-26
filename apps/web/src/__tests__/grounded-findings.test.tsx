@@ -113,7 +113,7 @@ describe('actual report evidence presentation', () => {
         engineVersion: 1,
         createdAt: '2026-12-01T00:00:00Z',
       },
-      strip: [{ skill: 'Linux', level: 'must', quote, tags: ['linux'], coverage: 'covered' }],
+      strip: [{ skill: 'Linux', level: 'must', years: null, quote, tags: ['linux'], coverage: 'covered' }],
       brief,
     };
     expect(fitLine(99, fit)).toBe('worth a look');

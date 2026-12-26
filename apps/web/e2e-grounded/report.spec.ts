@@ -17,7 +17,7 @@ test('real grounded career report, direct and caught identity, durable verified 
   const fixture = (await import(
     new URL('../../worker/dist/grounded-fixture.js', import.meta.url).href
   )) as typeof Fixture;
-  const { worker, db, picked, other } = await fixture.seedGrounded();
+  const { worker, picked, other } = await fixture.seedGrounded();
   const { TITLE, EMPLOYER, OTHER_EMPLOYER, FACT, OTHER_FACT, SOURCE, WHY, CLOSING } = fixture;
   const first = await worker.get(`/api/jobs/${picked}/fit`);
   expect(first.json.brief.findings).toMatchObject({
@@ -90,6 +90,12 @@ test('real grounded career report, direct and caught identity, durable verified 
   const direct = await report(EMPLOYER, FACT);
   await expect(direct.getByText(SOURCE, { exact: true })).toBeVisible();
   await expect(direct.getByText('They ask: “Python experience is a plus”', { exact: true })).toBeVisible();
+  await expect(direct.getByText(/1 of 3/)).toBeVisible();
+  await expect(direct.getByText(/1 with skill evidence, years unchecked/)).toBeVisible();
+  await direct.getByText('Each ask, one by one').click();
+  await direct.getByRole('button', { name: 'Terraform: skill evidence, years unchecked' }).press('Enter');
+  await expect(direct.getByText(/requested duration not checked/)).toBeVisible();
+  await direct.getByText('Each ask, one by one').click();
   await shot('board-report');
   expect((await worker.get('/api/tracker')).json.entries).toEqual([]);
   await direct.getByRole('button', { name: 'Back to the board' }).press('Enter');
@@ -151,11 +157,12 @@ test('real grounded career report, direct and caught identity, durable verified 
     .getByRole('button', { name: new RegExp(TITLE + '.*' + EMPLOYER) })
     .press('Enter');
   await report(EMPLOYER, FACT);
-  // Edit posting in the isolated Worker DB; a second independent session sees only surviving evidence.
-  await db
-    .prepare('UPDATE jobs SET jd_text = ? WHERE id = ?')
-    .bind('Python experience is a plus.', picked)
-    .run();
+  // Actual supported edit retains every old quote but appends a new requirement.
+  // Until a genuinely fresh extraction, none of the prior findings are current.
+  expect(
+    (await worker.put(`/api/jobs/${picked}/description`, { text: SOURCE + ' Must operate Go services.' }))
+      .status,
+  ).toBe(200);
   const fresh = await browser.newContext({
     baseURL,
     reducedMotion: 'reduce',
@@ -171,9 +178,9 @@ test('real grounded career report, direct and caught identity, durable verified 
     await menu(p, 'Board');
     await p.getByRole('button', { name: new RegExp(TITLE + '.*' + EMPLOYER) }).press('Enter');
     const evidence = p.getByRole('region', { name: 'Whether to apply' });
-    await expect(evidence).toContainText('Some posting evidence changed');
+    await expect(evidence).toContainText('The posting changed.');
     await expect(evidence).not.toContainText(FACT);
-    await expect(evidence).toContainText('Python experience is a plus');
+    await expect(evidence).not.toContainText('Python experience is a plus');
     const img = await p.screenshot({ path: info.outputPath('stale-report.png'), scale: 'css' });
     await info.attach('stale-report', { body: img, contentType: 'image/png' });
     await p.getByRole('button', { name: 'Write the letter' }).press('Enter');

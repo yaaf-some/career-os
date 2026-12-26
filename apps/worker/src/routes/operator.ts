@@ -10,11 +10,11 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppBindings } from '../env';
+import { POSTING_CHANGED } from '../extract/invalidate';
 import { MAX_POSTING_CHARS, parseReply, REQUIREMENTS_TASK } from '../extract/requirements';
 import { completeStatements, verifyItems, writeSignals } from '../extract/run';
 import { EXTRACT_ENGINE_VERSION } from '../extract/signals';
 import { screenPosting } from '../guard/screen';
-import { auditStatement } from '../lib/audit';
 import { HttpError, newId, parseBody } from '../lib/http';
 import { runScoring } from '../scoring/run';
 
@@ -25,6 +25,11 @@ const SCAN_ROWS = 60;
 /** Recorded as the ai_audit tier. */
 export const OPERATOR_TIER = 'claude-operator';
 
+async function inputHash(title: string, text: string) {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([title, text])));
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 const submitSchema = z.object({
   jobId: z.string().min(1).max(64),
   /** The model that read it, for the record: letters, digits, dots and dashes. */
@@ -33,6 +38,10 @@ const submitSchema = z.object({
     .min(1)
     .max(60)
     .regex(/^[a-z0-9][a-z0-9.-]*$/i),
+  inputHash: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   requirements: z.array(z.unknown()).max(40),
   /** The four stated facts, in the reply's shape (extract/facts.ts). Optional: left out, none is stated. */
   facts: z.unknown().optional(),
@@ -67,7 +76,7 @@ export const operator = new Hono<AppBindings>()
         )
         .bind(EXTRACT_ENGINE_VERSION),
     ]);
-    const jobs: { id: string; title: string; company: string | null; text: string }[] = [];
+    const jobs: { id: string; title: string; company: string | null; text: string; inputHash: string }[] = [];
     let guarded = 0;
     for (const row of (rows?.results ?? []) as {
       id: string;
@@ -86,6 +95,7 @@ export const operator = new Hono<AppBindings>()
         title: row.title,
         company: row.company,
         text: guard.text.slice(0, MAX_POSTING_CHARS),
+        inputHash: await inputHash(row.title, row.jd_text),
       });
     }
     const remaining = ((count?.results?.[0] as { n: number } | undefined)?.n ?? 0) as number;
@@ -100,13 +110,25 @@ export const operator = new Hono<AppBindings>()
     const parsed = parseReply({ requirements: body.requirements, facts: body.facts });
     if (!parsed) throw new HttpError(400, 'requirements must be a list', 'BAD_REQUEST');
     const job = await db
-      .prepare('SELECT id, title, jd_text FROM jobs WHERE id = ?')
-      .bind(body.jobId)
-      .first<{ id: string; title: string; jd_text: string | null }>();
+      .prepare(`SELECT j.id, j.title, j.jd_text, r.model FROM jobs j LEFT JOIN extraction_runs r
+        ON r.job_id = j.id AND r.engine_version = ? WHERE j.id = ?`)
+      .bind(EXTRACT_ENGINE_VERSION, body.jobId)
+      .first<{ id: string; title: string; jd_text: string | null; model: string | null }>();
     if (!job) throw new HttpError(404, 'job not found', 'NOT_FOUND');
     if (!job.jd_text || job.jd_text.trim() === '')
       throw new HttpError(409, 'this job has no posting text', 'NO_TEXT');
     const posting = { id: job.id, title: job.title, jd_text: job.jd_text };
+    // Existing operator clients can still submit an unchanged, never-invalidated posting.
+    // Once edited, only a queue fingerprint of the current exact input is authoritative.
+    if (
+      (body.inputHash && body.inputHash !== (await inputHash(job.title, job.jd_text))) ||
+      (!body.inputHash && job.model?.startsWith(POSTING_CHANGED))
+    )
+      throw new HttpError(
+        409,
+        'Posting changed. Read it again before submitting requirements.',
+        'POSTING_CHANGED',
+      );
 
     if (dryRun) {
       if (screenPosting(posting.jd_text).flags.some((f) => f.severity === 'high')) {
@@ -122,12 +144,14 @@ export const operator = new Hono<AppBindings>()
       });
     }
 
-    const { guarded } = await writeSignals(db, posting);
+    const { guarded, accepted } = await writeSignals(db, posting);
+    if (!accepted) throw new HttpError(409, 'Posting changed. Read it again.', 'POSTING_CHANGED');
     if (guarded) throw new HttpError(409, 'the posting guard holds this posting back', 'GUARDED');
     const { kept, facts, unsupported } = verifyItems(posting.jd_text, parsed.items, parsed.facts);
     const model = `operator:${body.model}`;
-    await db.batch([
-      ...completeStatements(db, job.id, model, kept, parsed.malformed, unsupported, facts),
+    const completion = completeStatements(db, posting, model, kept, parsed.malformed, unsupported, facts);
+    const writes = await db.batch([
+      ...completion,
       // Counts only, as for every AI call: never the posting, never the reply (docs/trust.md section 3).
       db
         .prepare(
@@ -135,13 +159,27 @@ export const operator = new Hono<AppBindings>()
          VALUES (?, ?, ?, ?, 0, 0, 0, 0, 1, NULL)`,
         )
         .bind(newId(), REQUIREMENTS_TASK, OPERATOR_TIER, body.model),
-      auditStatement(db, c.get('user'), 'extract.operator', job.id, {
-        model: body.model,
-        kept: kept.length,
-        droppedMalformed: parsed.malformed,
-        droppedUnsupported: unsupported,
-      }),
+      db
+        .prepare(`INSERT INTO audit_log (id, actor, action, target, detail_json)
+        SELECT ?, ?, 'extract.operator', ?, ? WHERE EXISTS
+        (SELECT 1 FROM jobs WHERE id = ? AND jd_text IS ? AND title IS ?)`)
+        .bind(
+          newId(),
+          c.get('user'),
+          job.id,
+          JSON.stringify({
+            model: body.model,
+            kept: kept.length,
+            droppedMalformed: parsed.malformed,
+            droppedUnsupported: unsupported,
+          }),
+          posting.id,
+          posting.jd_text,
+          posting.title,
+        ),
     ]);
+    if ((writes[completion.length - 1]?.meta.changes ?? 0) === 0)
+      throw new HttpError(409, 'Posting changed. Read it again.', 'POSTING_CHANGED');
     const scoring = await runScoring(c.env, { jobIds: [job.id] });
     return c.json({
       kept: kept.length,

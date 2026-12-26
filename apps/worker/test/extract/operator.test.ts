@@ -232,3 +232,41 @@ describe('operator requirements', () => {
     ).toBe(403);
   });
 });
+
+it('requires a fresh queue fingerprint after an edited posting, even when all old quotes survive', async () => {
+  const { d1, call } = await operatorClient();
+  await insertJob(d1, 'edited', PLATFORM_POSTING);
+  const old = (await call('GET', '/api/operator/queue')).json.jobs[0];
+  const { invalidatePostingEvidence } = await import('../../src/extract/invalidate');
+  const changed = PLATFORM_POSTING + ' Must manage new Go services.';
+  const db = d1.asD1();
+  await db.batch([
+    ...invalidatePostingEvidence(db, 'edited', changed),
+    db.prepare('UPDATE jobs SET jd_text=? WHERE id=?').bind(changed, 'edited'),
+  ]);
+  const body = { jobId: 'edited', model: 'fixture', requirements: GOOD };
+  expect(
+    await call('POST', '/api/operator/requirements', { ...body, inputHash: old.inputHash }),
+  ).toMatchObject({ status: 409, json: { code: 'POSTING_CHANGED' } });
+  expect(await call('POST', '/api/operator/requirements', body)).toMatchObject({
+    status: 409,
+    json: { code: 'POSTING_CHANGED' },
+  });
+  const fresh = (await call('GET', '/api/operator/queue')).json.jobs[0];
+  expect(fresh.inputHash).not.toBe(old.inputHash);
+  expect(
+    (
+      await call('POST', '/api/operator/requirements', {
+        ...body,
+        inputHash: fresh.inputHash,
+        requirements: [
+          ...GOOD,
+          { level: 'must', skill: 'Go', years: null, quote: 'Must manage new Go services' },
+        ],
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    await rows(d1, 'SELECT skill FROM job_requirements WHERE job_id=? AND skill=?', 'edited', 'Go'),
+  ).toHaveLength(1);
+});

@@ -1,3 +1,4 @@
+import { invalidatePostingEvidence } from '../extract/invalidate';
 /**
  * Processes one claimed board-scan task (ADR-025 section 5c). One list call, then at most
  * MAX_POSTINGS_PER_TICK new or changed postings are written, each with at most one detail
@@ -426,6 +427,7 @@ export async function processBoardTask(
     } else {
       changed++;
       statements.push(
+        ...invalidatePostingEvidence(db, item.jobId, description, p.title),
         db
           .prepare(
             `UPDATE jobs SET title = ?, location = ?, workplace_type = ?, posted_at = ?,

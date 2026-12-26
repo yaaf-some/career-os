@@ -1,3 +1,4 @@
+import { invalidatePostingEvidence } from '../extract/invalidate';
 /**
  * Processes one claimed scan of an aggregator feed (feeds.ts). The same queue, policy gate, daily
  * cap, back-off, location rule and per-tick bound as a company board (process.ts), with three
@@ -287,6 +288,7 @@ export async function processFeedTask(
     } else {
       changed++;
       statements.push(
+        ...invalidatePostingEvidence(db, item.jobId, p.description, p.title),
         db
           .prepare(
             `UPDATE jobs SET title = ?, location = ?, workplace_type = ?, posted_at = ?, jd_text = COALESCE(?, jd_text),

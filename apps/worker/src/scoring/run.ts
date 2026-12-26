@@ -8,6 +8,7 @@
  * config, the fact bank, the engine, or its extraction.
  */
 import type { Env } from '../env';
+import { POSTING_CHANGED } from '../extract/invalidate';
 import { EXTRACT_ENGINE_VERSION } from '../extract/signals';
 import { newId } from '../lib/http';
 import {
@@ -181,9 +182,10 @@ export async function runScoring(
        LEFT JOIN fit_overrides o ON o.job_id = j.id
        LEFT JOIN fit_results f ON f.id = (
          SELECT x.id FROM fit_results x WHERE x.job_id = j.id ORDER BY x.created_at DESC, x.id DESC LIMIT 1)
-       WHERE j.archived_at IS NULL
+       WHERE j.archived_at IS NULL AND (r.status = 'complete' OR COALESCE(r.model, '') NOT LIKE '${POSTING_CHANGED}%')
          AND (f.id IS NULL OR f.engine_version != ?2 OR f.config_hash != ?3 OR f.facts_hash != ?4
               OR f.created_at < r.updated_at
+              OR (r.model LIKE '${POSTING_CHANGED}%' AND f.created_at = r.updated_at)
               OR (o.job_id IS NOT NULL) != (coalesce(f.flags_json, '') LIKE '%"${OVERRIDE_FLAG}"%'))
          ${onlyClause}
        ORDER BY j.created_at DESC, j.id

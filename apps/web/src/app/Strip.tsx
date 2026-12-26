@@ -23,11 +23,14 @@ const READ: Record<'covered' | 'stretch' | 'close' | 'missing', string> = {
 };
 
 /** The scored items (a label the app cannot match to a skill is left out) and how many are covered. */
+const durationUnchecked = (s: StripItem) => s.coverage === 'covered' && s.years != null;
+
 export function stripCounts(strip: readonly StripItem[]) {
   const scored = strip.filter((s) => s.coverage !== 'unknown');
   return {
     scored,
-    covered: scored.filter((s) => s.coverage === 'covered').length,
+    covered: scored.filter((s) => s.coverage === 'covered' && !durationUnchecked(s)).length,
+    yearsUnchecked: scored.filter(durationUnchecked).length,
     unknown: strip.length - scored.length,
   };
 }
@@ -93,8 +96,10 @@ export function Strip({ items }: { items: StripItem[] }) {
 
   const item = cur === null ? null : items[cur];
   const count = (c: StripItem['coverage']) => items.filter((s) => s.coverage === c).length;
+  const { covered, yearsUnchecked } = stripCounts(items);
   const summary = [
-    `${count('covered')} covered`,
+    `${covered} covered`,
+    yearsUnchecked > 0 ? `${yearsUnchecked} with skill evidence, years unchecked` : null,
     count('stretch') > 0 ? `${count('stretch')} ${count('stretch') === 1 ? 'stretch' : 'stretches'}` : null,
     count('close') > 0 ? `${count('close')} close` : null,
     count('missing') > 0 ? `${count('missing')} missing` : null,
@@ -108,7 +113,11 @@ export function Strip({ items }: { items: StripItem[] }) {
         {item ? (
           <>
             <b>{item.skill}</b>
-            {item.level === 'nice' ? ' (nice to have)' : ''}. {READ[item.coverage as keyof typeof READ]}
+            {item.level === 'nice' ? ' (nice to have)' : ''}.{' '}
+            {durationUnchecked(item)
+              ? 'Skill evidence is present; requested duration not checked.'
+              : READ[item.coverage as keyof typeof READ]}
+            {item.years != null && !durationUnchecked(item) ? ' Requested duration not checked.' : ''}
             {/* The posting's own words: external data, rendered as text only (docs/trust.md). */}
             <span className="quote">“{item.quote}”</span>
           </>
@@ -133,9 +142,9 @@ export function Strip({ items }: { items: StripItem[] }) {
           <button
             key={i}
             type="button"
-            data-s={s.coverage}
+            data-s={durationUnchecked(s) ? 'stretch' : s.coverage}
             aria-pressed={cur === i}
-            aria-label={`${s.skill}: ${s.coverage}`}
+            aria-label={`${s.skill}: ${durationUnchecked(s) ? 'skill evidence, years unchecked' : s.coverage}`}
             style={{ '--n': i } as CSSProperties}
             // A pointer tap is handled by the scrub; this is the keyboard and VoiceOver path.
             onClick={(e) => e.detail === 0 && pick(i)}
@@ -229,7 +238,7 @@ export function FitBlock({ fit, jobId, fold }: { fit: JobFit; jobId?: string; fo
       )}
     </p>
   ) : null;
-  const { scored, covered, unknown } = stripCounts(fit.strip);
+  const { scored, covered, unknown, yearsUnchecked } = stripCounts(fit.strip);
   if (scored.length === 0) {
     return (
       <>
@@ -252,7 +261,9 @@ export function FitBlock({ fit, jobId, fold }: { fit: JobFit; jobId?: string; fo
           {covered} of {scored.length}
         </b>
         <span>
-          covered by your facts{unknown > 0 ? `, and ${unknown} more the app cannot match to a skill` : ''}
+          covered by your facts
+          {yearsUnchecked > 0 ? `; ${yearsUnchecked} with skill evidence, years unchecked` : ''}
+          {unknown > 0 ? `, and ${unknown} more the app cannot match to a skill` : ''}
         </span>
       </p>
       {fold ? (

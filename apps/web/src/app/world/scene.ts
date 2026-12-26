@@ -115,7 +115,7 @@ export function fitRows(fit: JobFit | null | undefined): { covered: StripItem[];
   if (!fit) return { covered: [], gaps: [] };
   const strip = fit.strip.filter((s) => s.coverage !== 'unknown');
   return {
-    covered: strip.filter((s) => s.coverage === 'covered'),
+    covered: strip.filter((s) => s.coverage === 'covered' && s.years == null),
     gaps: strip.filter((s) => s.coverage === 'missing' || (s.coverage !== 'covered' && s.level === 'must')),
   };
 }
@@ -151,6 +151,8 @@ export function fitLine(score: number | null | undefined, fit: JobFit | null | u
   if (fit?.fit?.verdict === 'drop') return 'filtered out';
   if (strip.some((s) => s.coverage === 'covered')) {
     if (report && !report.strength) return 'some requirements matched; no quotable evidence';
+    if (strip.some((s) => s.coverage === 'covered' && s.years != null))
+      return 'skill match; years not checked';
     return fitWords(report ? fit?.fit?.score : score);
   }
   return strip.some((s) => s.coverage === 'stretch' || s.coverage === 'close')

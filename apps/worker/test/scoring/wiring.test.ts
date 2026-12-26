@@ -463,7 +463,14 @@ describe('fit routes', () => {
     expect(res.json.fit.score).toBeGreaterThan(0);
     expect(res.json.fit.score).toBeLessThanOrEqual(100);
     expect(res.json.strip).toEqual([
-      { skill: 'Kubernetes', level: 'must', quote: 'Kubernetes', tags: ['kubernetes'], coverage: 'covered' },
+      {
+        skill: 'Kubernetes',
+        level: 'must',
+        quote: 'Kubernetes',
+        years: null,
+        tags: ['kubernetes'],
+        coverage: 'covered',
+      },
     ]);
     expect((await c.get('/api/jobs/nope/fit')).status).toBe(404);
     const audit = await rows(c.db, "SELECT action FROM audit_log WHERE action = 'score.run'");

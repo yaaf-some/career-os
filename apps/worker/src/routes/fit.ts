@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppBindings } from '../env';
+import { POSTING_CHANGED } from '../extract/invalidate';
 import { PREFILTER_PREFIX } from '../extract/run';
 import { EXTRACT_ENGINE_VERSION } from '../extract/signals';
 import { auditStatement } from '../lib/audit';
@@ -38,7 +39,7 @@ export const fit = new Hono<AppBindings>()
     const [jobRes, resultRes, reqRes, configRes, bankRes, overrideRes] = await db.batch([
       db
         .prepare(
-          `SELECT j.id, j.url, j.jd_text AS text, r.updated_at AS extractedAt
+          `SELECT j.id, j.url, j.jd_text AS text, r.updated_at AS extractedAt, r.status AS extractionStatus, r.model AS extractionModel
          FROM jobs j LEFT JOIN extraction_runs r ON r.job_id = j.id AND r.engine_version = ?
          WHERE j.id = ?`,
         )
@@ -64,7 +65,14 @@ export const fit = new Hono<AppBindings>()
       db.prepare('SELECT rule FROM fit_overrides WHERE job_id = ?').bind(id),
     ]);
     const job = jobRes?.results[0] as
-      | { id: string; url: string; text: string | null; extractedAt: string | null }
+      | {
+          id: string;
+          url: string;
+          text: string | null;
+          extractedAt: string | null;
+          extractionStatus: string | null;
+          extractionModel: string | null;
+        }
       | undefined;
     if (!job) throw new HttpError(404, 'job not found', 'NOT_FOUND');
     const row = resultRes?.results[0] as
@@ -98,13 +106,18 @@ export const fit = new Hono<AppBindings>()
         : row.engineVersion === ENGINE_VERSION &&
             row.configHash === config.hash &&
             job.extractedAt !== null &&
-            row.createdAt >= job.extractedAt &&
+            job.extractionStatus === 'complete' &&
+            (job.extractionModel?.startsWith(POSTING_CHANGED)
+              ? row.createdAt > job.extractedAt
+              : row.createdAt >= job.extractedAt) &&
             Boolean(override) === Boolean(row.overrideUsed) &&
             row.factsHash ===
               (await hashFactVersions(bankRows.map((r) => ({ id: r.factId, version: r.version }))))
           ? 'matching_inputs'
           : 'stale';
       brief.findings = compactFindings(job, reqs, stored.length, brief, bank, COVER_USES, scoreState);
+      if (job.extractionStatus !== 'complete' && job.extractionModel?.startsWith(POSTING_CHANGED))
+        brief.findings.evidenceState = 'stale';
     }
     return c.json({
       profileLoaded,
@@ -127,7 +140,7 @@ export const fit = new Hono<AppBindings>()
       strip: profileLoaded
         ? reqs.map(({ skill, level, quote, ...r }) => {
             const { tags, match } = matchOf({ skill, level, quote, ...r }, bank);
-            return { skill, level, quote, tags, coverage: match };
+            return { skill, level, quote, years: r.years, tags, coverage: match };
           })
         : [],
       brief,
@@ -159,10 +172,10 @@ export const fit = new Hono<AppBindings>()
       // A posting the title pre-filter skipped was never read: put it back in line for the model.
       db
         .prepare(
-          `UPDATE extraction_runs SET status = 'signals', model = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE job_id = ? AND engine_version = ? AND model LIKE ?`,
+          `UPDATE extraction_runs SET status = 'signals', model = CASE WHEN model LIKE '${POSTING_CHANGED}%' THEN '${POSTING_CHANGED}' ELSE NULL END, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE job_id = ? AND engine_version = ? AND (model LIKE ? OR model LIKE ?)`,
         )
-        .bind(id, EXTRACT_ENGINE_VERSION, `${PREFILTER_PREFIX}%`),
+        .bind(id, EXTRACT_ENGINE_VERSION, `${PREFILTER_PREFIX}%`, `${POSTING_CHANGED}${PREFILTER_PREFIX}%`),
       auditStatement(db, c.get('user'), 'fit.unfilter', id, { rule: latest.rule }),
     ]);
     const scoring = await runScoring(c.env, { jobIds: [id] });

@@ -5,7 +5,8 @@ type Findings = NonNullable<Brief['findings']>;
 
 /** A stale score is not an assertion about a surviving evidence pair. */
 export function findingsStatus(report: Findings): string | null {
-  if (report.evidenceState === 'stale') return 'The posting changed. The earlier evidence no longer matches.';
+  if (report.evidenceState === 'stale')
+    return 'The posting changed. The earlier analysis has not been checked against this version.';
   if (report.evidenceState === 'partial')
     return 'Some posting evidence changed. Only the remaining verified lines are shown.';
   if (report.evidenceState === 'empty') return 'No posting requirements have been verified yet.';

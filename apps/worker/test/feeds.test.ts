@@ -10,6 +10,7 @@ import {
   parseHiringLine,
   titleMatches,
 } from '../src/discovery/feeds';
+import { EXTRACT_ENGINE_VERSION } from '../src/extract/signals';
 import { FakeD1 } from './d1';
 import { seedConfig } from './home';
 
@@ -258,6 +259,54 @@ describe('feed scans through the discovery queue (mocked fetch)', () => {
     expect(
       await runDiscoveryTick(env, FREQUENT_CRON, new Date(NOW.getTime() + 60_000), fetcher),
     ).toMatchObject({ inserted: 0, changed: 0 });
+  });
+
+  it('an actual feed description refresh invalidates the extracted input atomically', async () => {
+    const { db, env, d1 } = setup('remoteok');
+    await requestScan(db, { now: NOW });
+    await runDiscoveryTick(
+      env,
+      FREQUENT_CRON,
+      NOW,
+      mockFetch(() => json(fixture('remoteok.json'))),
+    );
+    const job = d1.sqlite.prepare("SELECT id FROM jobs WHERE title='Senior Platform Engineer'").get() as {
+      id: string;
+    };
+    await db
+      .prepare(
+        "INSERT INTO extraction_runs (job_id,engine_version,status,model) VALUES (?,?,'complete','fixture')",
+      )
+      .bind(job.id, EXTRACT_ENGINE_VERSION)
+      .run();
+    await db
+      .prepare(
+        "INSERT INTO job_requirements (id,job_id,engine_version,level,skill,quote,char_offset) VALUES ('old-feed',?,?,'must','Kubernetes','Kubernetes',0)",
+      )
+      .bind(job.id, EXTRACT_ENGINE_VERSION)
+      .run();
+    const changed = fixture('remoteok.json') as { id?: string; description?: string; date?: string }[];
+    const row = changed.find((j) => j.id === '100001');
+    if (!row) throw new Error('missing fixture');
+    row.description += ' <p>Must operate Go services.</p>';
+    row.date = '2026-12-09T08:00:00+00:00';
+    const later = new Date(NOW.getTime() + 60_000);
+    await requestScan(db, { now: later });
+    const result = await runDiscoveryTick(
+      env,
+      FREQUENT_CRON,
+      later,
+      mockFetch(() => json(changed)),
+    );
+    expect(result?.changed).toBe(1);
+    expect(d1.sqlite.prepare('SELECT jd_text FROM jobs WHERE id=?').get(job.id)).toEqual({
+      jd_text: expect.stringContaining('Must operate Go services'),
+    });
+    expect(d1.sqlite.prepare('SELECT status,model FROM extraction_runs WHERE job_id=?').get(job.id)).toEqual({
+      status: 'signals',
+      model: 'posting-changed:',
+    });
+    expect(d1.sqlite.prepare('SELECT id FROM job_requirements WHERE job_id=?').get(job.id)).toBeUndefined();
   });
 
   it('remotive: with a home set, a posting limited to another region is never saved', async () => {

@@ -27,6 +27,7 @@ const item = (
 ): StripItem => ({
   skill,
   level,
+  years: null,
   quote: `we use ${skill}`,
   tags: coverage === 'unknown' ? [] : [skill.toLowerCase()],
   coverage,
@@ -269,4 +270,17 @@ describe('the strip on the job sheet', () => {
     await openStrip({ fit: () => scored([]) });
     expect(await screen.findByText('Its requirements are not read yet.')).toBeTruthy();
   });
+});
+
+it('does not count a non-selected ten-year requirement as fully covered by a skill fact', async () => {
+  const rows = [
+    item('Linux', 'covered'),
+    { ...item('Terraform', 'covered'), years: 10, quote: 'Ten years of Terraform' },
+  ];
+  expect(stripCounts(rows)).toMatchObject({ covered: 1, yearsUnchecked: 1 });
+  await openStrip({ fit: () => scored(rows), detail: (id) => detail({ id, matchScore: 80 }) });
+  const bar = await screen.findByRole('button', { name: 'Terraform: skill evidence, years unchecked' });
+  fireEvent.click(bar, { detail: 0 });
+  expect(screen.getByText(/Skill evidence is present; requested duration not checked/)).toBeTruthy();
+  expect(screen.getByText(/Ten years of Terraform/)).toBeTruthy();
 });
