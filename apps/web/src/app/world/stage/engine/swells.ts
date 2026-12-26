@@ -25,6 +25,11 @@ export const WAVE_COMPONENTS: readonly GerstnerWave[] = [
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
+export const NIGHT_WAVE_BOOST = 1.55;
+export function dayWaveBoost(day: number): number {
+  return NIGHT_WAVE_BOOST + (1 - NIGHT_WAVE_BOOST) * clamp01(day);
+}
+
 function gerstnerDisplacement(px: number, pz: number, t: number, scale: number) {
   let dx = 0;
   let dz = 0;
@@ -52,8 +57,8 @@ function invertGerstnerXZ(x: number, z: number, t: number, scale: number) {
 }
 
 /** Wave elevation (world units) at `(x, z)` at time `t` (seconds) and weather `swell` (0..1). */
-export function waveHeight(x: number, z: number, t: number, swell: number): number {
-  const scale = (1 + clamp01(swell) * 1.45) * coveShelter(x, z);
+export function waveHeight(x: number, z: number, t: number, swell: number, amplitude = 1): number {
+  const scale = (1 + clamp01(swell) * 1.45) * coveShelter(x, z) * amplitude;
   const { px, pz } = invertGerstnerXZ(x, z, t, scale);
   let y = 0;
   for (const w of WAVE_COMPONENTS) {
@@ -63,8 +68,14 @@ export function waveHeight(x: number, z: number, t: number, swell: number): numb
 }
 
 /** Wave partial derivatives `(dhdx, dhdz)` at `(x, z)` for analytical hull tilt and shading. */
-export function waveSlope(x: number, z: number, t: number, swell: number): { dx: number; dz: number } {
-  const scale = (1 + clamp01(swell) * 1.45) * coveShelter(x, z);
+export function waveSlope(
+  x: number,
+  z: number,
+  t: number,
+  swell: number,
+  amplitude = 1,
+): { dx: number; dz: number } {
+  const scale = (1 + clamp01(swell) * 1.45) * coveShelter(x, z) * amplitude;
   const { px, pz } = invertGerstnerXZ(x, z, t, scale);
   let dx = 0;
   let dz = 0;

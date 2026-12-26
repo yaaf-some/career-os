@@ -69,12 +69,24 @@ function angleDiff(target: number, current: number): number {
 }
 
 /** Samples the 3 hull points (bow, sternPort, sternStarboard) for wave slope tracking. */
-function sampleThreeHullPoints(x: number, z: number, yaw: number, t: number, swell: number) {
+function sampleThreeHullPoints(x: number, z: number, yaw: number, t: number, swell: number, amplitude = 1) {
   const cosY = Math.cos(yaw);
   const sinY = Math.sin(yaw);
-  const hBow = waveHeight(x + cosY * 0.68, z - sinY * 0.68, t, swell);
-  const hSternPort = waveHeight(x - cosY * 0.58 - sinY * 0.32, z + sinY * 0.58 - cosY * 0.32, t, swell);
-  const hSternStbd = waveHeight(x - cosY * 0.58 + sinY * 0.32, z + sinY * 0.58 + cosY * 0.32, t, swell);
+  const hBow = waveHeight(x + cosY * 0.68, z - sinY * 0.68, t, swell, amplitude);
+  const hSternPort = waveHeight(
+    x - cosY * 0.58 - sinY * 0.32,
+    z + sinY * 0.58 - cosY * 0.32,
+    t,
+    swell,
+    amplitude,
+  );
+  const hSternStbd = waveHeight(
+    x - cosY * 0.58 + sinY * 0.32,
+    z + sinY * 0.58 + cosY * 0.32,
+    t,
+    swell,
+    amplitude,
+  );
   return { hBow, hSternPort, hSternStbd };
 }
 
@@ -82,9 +94,43 @@ function sampleThreeHullPoints(x: number, z: number, yaw: number, t: number, swe
 export const BOAT_WATERLINE_OFFSET = -0.11;
 
 /** Direct 3-point average water elevation under the hull + freeboard offset (zero vertical spring lag). */
-export function boatWaterHeight(boat: Pick<BoatState, 'x' | 'z' | 'yaw'>, t: number, swell: number): number {
-  const { hBow, hSternPort, hSternStbd } = sampleThreeHullPoints(boat.x, boat.z, boat.yaw, t, swell);
+export function boatWaterHeight(
+  boat: Pick<BoatState, 'x' | 'z' | 'yaw'>,
+  t: number,
+  swell: number,
+  amplitude = 1,
+): number {
+  const { hBow, hSternPort, hSternStbd } = sampleThreeHullPoints(
+    boat.x,
+    boat.z,
+    boat.yaw,
+    t,
+    swell,
+    amplitude,
+  );
   return (hBow + hSternPort + hSternStbd) / 3 + BOAT_WATERLINE_OFFSET;
+}
+
+/** At a fixed dock berth, derive heave and tilt from the same three wave samples. */
+export function dockBoatWaterPose(
+  boat: Pick<BoatState, 'x' | 'z' | 'yaw'>,
+  t: number,
+  swell: number,
+  amplitude: number,
+) {
+  const { hBow, hSternPort, hSternStbd } = sampleThreeHullPoints(
+    boat.x,
+    boat.z,
+    boat.yaw,
+    t,
+    swell,
+    amplitude,
+  );
+  return {
+    y: (hBow + hSternPort + hSternStbd) / 3 + BOAT_WATERLINE_OFFSET,
+    pitch: Math.atan2(hBow - (hSternPort + hSternStbd) * 0.5, 1.26),
+    roll: Math.atan2(hSternPort - hSternStbd, 0.64),
+  };
 }
 
 /** Advances planar boat velocity, SDF shoreline sliding, and damped 3-point visual pitch/roll. */
