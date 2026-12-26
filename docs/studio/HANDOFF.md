@@ -1,5 +1,10 @@
 # Handoff
 
+## 26 December · exploration pilot (#748)
+
+Fictional-only route study: real fixed-step boat controls/collision at existing cruise speed; voluntary Millhaven/headland/Bell Marsh voyage, tide-post inspection, return to home, physically transfer rubbing onto chart, gain learned revisit destination. Direct Jobs stays available. 22 browser checks across Chrome desktop and WebKit portrait, zero errors, two deterministic collision/route tests passed; independent reviewer found no P0/P1. Virtual clock accelerates simulated travel for tests, not a real iPhone or GPU benchmark. One authored test route proved, arbitrary approach routing and long-term persistence not proved. Visuals schematic. Owner rejected point-and-click hub; meaningful manipulation and action consequences must lead the next interface iteration.
+
+
 ## 26 December · golden voyage audit (#746)
 
 The owner authorized a concept-led technical and creative review. A standalone same-layout web rendering audition compared Three r188 and Babylon 9.40 on actual Mac Chrome in 12 portrait/desktop cases, both backends. Both delivered near-vsync frame pacing; Babylon’s standard loader fixture transferred approximately 3x compressed JS and required a diagnostic workerless Meshopt adjustment to load on desktop WebKit. Retain Three for the first slice; compare production-scale water and atmosphere later. Not real iPhone acceptance.

@@ -1,5 +1,8 @@
 # WaterLine World (`apps/web/src/app/world/`)
 
+**Exploration audition (#748, demo-only).** `?explorationPilot=1` in a fictional fixture exercises actual fixed-step boat steering and collision along one scaled route to a tide post. Observation requires settled position; the home chart action requires a returned genuine discovery, and is idempotent. Direct Jobs remains available. Session-only prototype; no production storage, no unrestricted off-route autopilot claim or art approval.
+
+
 Before WaterLine edits, read the [current roadmap](../../../../../docs/design/waterline-roadmap.md) and [art guide](../../../../../docs/design/art-style.md). The owner-approved private Field Notes and concept books govern visual direction. The world work in hand is roadmap stage S9; the physical-iPhone voyage (#547) is the last step and blocks no earlier work. The notes below describe runtime context, not accepted designs or permission to expand scope.
 
 ## Job

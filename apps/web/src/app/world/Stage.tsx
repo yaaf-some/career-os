@@ -96,6 +96,7 @@ import './iron.css';
 const TechInspector = lazy(() => import('./TechInspector'));
 const MeasurePanel = lazy(() => import('./MeasurePanel'));
 const TestSailPanel = lazy(() => import('./TestSailPanel'));
+const ExplorationPilot = lazy(() => import('./ExplorationPilot'));
 
 function townLabelPositions(settings: number, content: number, width: number) {
   const clamp = (x: number) => Math.max(64, Math.min(width - 64, x));
@@ -1302,6 +1303,42 @@ export default function Stage() {
     ...worldTokens,
     '--w-lamp': lamp.lamp,
   } as CSSProperties;
+
+  if (import.meta.env.VITE_DEMO_MODE === 'true' && params.get('explorationPilot') === '1') {
+    return (
+      <main className="wl" style={mainStyle}>
+        <Suspense fallback={null}>
+          <ExplorationPilot onJobs={openJobs} paused={logbook.open} />
+        </Suspense>
+        <Logbook
+          open={logbook.open}
+          at={logbook.at}
+          openings={logbook.jobs ? line.eligible : undefined}
+          boardJobs={logbook.board ? all : undefined}
+          emptyMessage={
+            jobs.isPending
+              ? 'Loading jobs…'
+              : jobs.isError
+                ? 'Could not load jobs.'
+                : 'No openings right now.'
+          }
+          entries={entries}
+          jobs={all}
+          onClose={() => {
+            setLogbook({ open: false, at: null });
+            setDockLean(null);
+            if (sealedRef.current) {
+              sealedRef.current = false;
+              window.setTimeout(() => sceneRef.current?.flare(), 260);
+            }
+          }}
+          onSealed={() => {
+            sealedRef.current = true;
+          }}
+        />
+      </main>
+    );
+  }
 
   return (
     <main
