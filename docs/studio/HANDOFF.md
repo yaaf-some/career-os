@@ -182,3 +182,6 @@ those pictures CI WebKit stand-ins, not iPhone checks.
 - Deleting the three merged branches named under GitHub cleanup.
 - Older calls are the ⚑ rows in [ROADMAP.md](ROADMAP.md) and the list in
   [project-coordinator.md](project-coordinator.md).
+
+### #748 in-world reel (technical archive; visual gate rejected)
+Preserve the isolated fictional-only reel pilot, not the rejected appearance or catch modal. Independent review cleared the grip ownership, same-role, resource disposal, error fallback and conditional loader P1s. Targeted solver checks 52/52; normal desktop Chrome and portrait Mac WebKit isolated runs 6/6 each, blocked asset paths 4/4 across both browsers. Parallel browser run lost the rendered canvas in Chrome; separate Chrome rerun passed. This is not iPhone or visual approval. No owner preview, PR, production rollout, or default change. The next slice must use approved-art-derived hull, coherent materials and tangible catch sorting.

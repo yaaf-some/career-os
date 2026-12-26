@@ -170,7 +170,9 @@ export default function Stage() {
   const debug = params.has('debug');
   const measure = params.has('measure');
   const testSail = params.has('testsail');
-  const linePilot = import.meta.env.VITE_DEMO_MODE === 'true' && params.get('linePilot') === '1';
+  const reelPilot = import.meta.env.VITE_DEMO_MODE === 'true' && params.get('reelPilot') === '1';
+  const linePilot =
+    reelPilot || (import.meta.env.VITE_DEMO_MODE === 'true' && params.get('linePilot') === '1');
   const handlingPilot =
     linePilot || (import.meta.env.VITE_DEMO_MODE === 'true' && params.get('handlingPilot') === '1');
   const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
@@ -275,7 +277,9 @@ export default function Stage() {
   );
 
   // Solar light progression (usePlace -> clock -> optional Chart light pin).
-  const [lightChoice, setLightChoice] = useState<Light>(() => readLight());
+  const [lightChoice, setLightChoice] = useState<Light>(() =>
+    reelPilot && params.get('reelLight') === 'dusk' ? 'dusk' : readLight(),
+  );
   const sun = useMemo(
     () => (place.data?.place ? sunAt(now, place.data.place) : sunFromClock(now)),
     [place.data, now],
@@ -734,6 +738,7 @@ export default function Stage() {
           still: lookdev ? false : still,
           forceWebGL,
           testSail,
+          reelPilot,
           dockMode,
           lookdev,
           tuning: snap.tuning,
@@ -895,7 +900,7 @@ export default function Stage() {
       sceneRef.current = null;
       live?.dispose();
     };
-  }, [forceWebGL, still, lookdev, testSail, dockMode, startCatchRingFor, stats, handlingPilot]);
+  }, [forceWebGL, still, lookdev, testSail, dockMode, startCatchRingFor, stats, handlingPilot, reelPilot]);
 
   // Sync dock lean-in camera target, live data counts & keyboard navigation in ?wheelhouse=dock mode.
   useEffect(() => {
@@ -1691,6 +1696,16 @@ export default function Stage() {
         <Suspense fallback={null}>
           <LineTendingPilot
             key={renderedLineCast.sequence}
+            reel={
+              reelPilot
+                ? {
+                    hit: (x, y) => sceneRef.current?.reelHitTest?.(x, y) ?? false,
+                    spot: () => sceneRef.current?.reelGripSpot?.() ?? null,
+                    ready: () => sceneRef.current?.reelReady?.() ?? false,
+                    status: () => sceneRef.current?.reelStatus?.() ?? 'loading',
+                  }
+                : undefined
+            }
             onFeel={(feel) => {
               if (isCurrentLineCast()) sceneRef.current?.setLineFeel?.(feel);
             }}

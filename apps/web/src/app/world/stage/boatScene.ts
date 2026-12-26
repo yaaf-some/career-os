@@ -1,3 +1,4 @@
+import type { Material, Object3D, Texture } from 'three/webgpu';
 import type { LineFeel } from './engine/lineTending';
 /**
  * Living Stylized 3D Bay (`ADR-048`, `ADR-049`, `W3d`), drawn with `three/webgpu` (`WebGPURenderer`
@@ -54,6 +55,7 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   PointLight,
+  Raycaster,
   RingGeometry,
   Scene,
   SphereGeometry,
@@ -179,6 +181,7 @@ export type SceneOptions = {
   still: boolean;
   forceWebGL: boolean;
   testSail?: boolean;
+  reelPilot?: boolean;
   dockMode?: boolean;
   lookdev?: LookdevConfig | null;
   tuning?: WorldTuning;
@@ -232,6 +235,10 @@ export type BoatScene = {
   getZoom: () => number;
   setCastLine: (buoyId: string | null) => void;
   setLineFeel?: (feel: LineFeel | null) => void;
+  reelHitTest?: (x: number, y: number) => boolean;
+  reelGripSpot?: () => { x: number; y: number; visible: boolean } | null;
+  reelReady?: () => boolean;
+  reelStatus?: () => 'loading' | 'ready' | 'unavailable';
   triggerPulse: (force?: boolean) => void;
   flare: () => void;
   /**
@@ -571,6 +578,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   // --- 4. Multi-part Dredge-style Fishing Trawler (`trawlerMesh.ts`) + Watertight Dry-Hull Mask ---
   const trawler = createTrawlerRig(uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex, sentCount);
   const { boatGroup, lanternPivot, pennant, rodTipLocal } = trawler;
+  const reelWindowSpill = new PointLight(0xffc18c, 0, 1.7, 2);
+  reelWindowSpill.position.set(0.25, 0.53, 0.26);
+  if (opts.reelPilot) boatGroup.add(reelWindowSpill);
   geos.push(...trawler.geos);
   mats.push(...trawler.mats);
   scene.add(boatGroup);
@@ -630,10 +640,171 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   // Approved steam trawler GLB (S2-02, #554), built on the studio path. The procedural rig above is
   // the fallback: if the file fails to load, the boat is left as it was.
   let glbTrawler: GlbTrawler | null = null;
+  let reelRoot: Group | null = null,
+    reelRotor: Object3D | null = null,
+    reelCrank: Object3D | null = null,
+    reelGrip: Object3D | null = null,
+    reelExit: Object3D | null = null;
+  let reelRotorRest = 0,
+    reelCrankRest = 0,
+    reelFocus = 0;
+  let reelLastEye: Vector3 | null = null,
+    reelLastTarget: Vector3 | null = null;
+  const reelRay = new Raycaster(),
+    reelNdc = new Vector2();
+  const gripScreen = () => {
+    if (!reelGrip || !reelRoot?.visible) return null;
+    const q = reelGrip.getWorldPosition(new Vector3()).project(camera);
+    const rect = renderer.domElement.getBoundingClientRect();
+    return {
+      x: rect.left + (q.x * 0.5 + 0.5) * rect.width,
+      y: rect.top + (-q.y * 0.5 + 0.5) * rect.height,
+      visible: q.z < 1 && Math.abs(q.x) < 0.95 && Math.abs(q.y) < 0.95,
+    };
+  };
+  let reelAssetStatus: 'loading' | 'ready' | 'unavailable' = 'loading';
+  const reelTextureOwnership = new Set<Texture>();
+  const reelDisposedTextures = new WeakSet<Texture>();
+  let reelReleasedTextureCount = 0,
+    reelWatchdog: number | null = null;
+  const releaseReelTexture = (texture: Texture) => {
+    if (!reelDisposedTextures.has(texture)) {
+      reelDisposedTextures.add(texture);
+      texture.dispose();
+      host.dataset.reelDisposedTextures = String(++reelReleasedTextureCount);
+    }
+  };
+  const disposeReel = (root: Group | null) => {
+    const geometries = new Set<BufferGeometry>(),
+      materials = new Set<Material>();
+    root?.traverse((o) => {
+      if (o instanceof Mesh) {
+        geometries.add(o.geometry);
+        for (const material of Array.isArray(o.material) ? o.material : [o.material]) {
+          materials.add(material);
+          for (const value of Object.values(material))
+            if (
+              typeof value === 'object' &&
+              value !== null &&
+              'isTexture' in value &&
+              value.isTexture === true
+            )
+              reelTextureOwnership.add(value as Texture);
+        }
+      }
+    });
+    root?.removeFromParent();
+    for (const geo of geometries) geo.dispose();
+    for (const material of materials) material.dispose();
+    for (const texture of reelTextureOwnership) releaseReelTexture(texture);
+    reelTextureOwnership.clear();
+    host.dataset.reelOwnedTextures = '0';
+  };
+  const loadReel = async () => {
+    if (!opts.reelPilot || sceneDisposed) return;
+    let root: Group | null = null,
+      failed = false;
+    const watchdog = window.setTimeout(() => {
+      failed = true;
+      disposeReel(root);
+      if (!sceneDisposed) {
+        reelAssetStatus = 'unavailable';
+        host.dataset.reel = 'unavailable';
+      }
+    }, 7000);
+    reelWatchdog = watchdog;
+    try {
+      const [{ GLTFLoader }, { MeshoptDecoder }, { LoadingManager, TextureLoader }] = await Promise.all([
+        import('three/addons/loaders/GLTFLoader.js'),
+        import('three/addons/libs/meshopt_decoder.module.js'),
+        import('three/webgpu'),
+      ]);
+      if (sceneDisposed) return;
+      // Same-origin authored JPEGs only. Track texture objects as soon as the
+      // loader owns them, including partial/failed/late completion; GLTF may
+      // otherwise return a material with a silently missing texture.
+      const manager = new LoadingManager();
+      let resourceFailed = false;
+      manager.onError = () => {
+        resourceFailed = true;
+      };
+      const textureLoader = new TextureLoader(manager),
+        originalLoad = textureLoader.load.bind(textureLoader);
+      textureLoader.load = (url, onLoad, onProgress, onError) => {
+        const texture = originalLoad(url, onLoad, onProgress, onError);
+        if (failed || sceneDisposed) releaseReelTexture(texture);
+        else {
+          reelTextureOwnership.add(texture);
+          host.dataset.reelOwnedTextures = String(reelTextureOwnership.size);
+        }
+        return texture;
+      };
+      manager.addHandler(/reel-pilot-texture-\d+\.jpg$/, textureLoader);
+      const gltf = await new GLTFLoader(manager)
+        .setMeshoptDecoder(MeshoptDecoder)
+        .loadAsync('/models/reel-pilot.glb');
+      root = gltf.scene;
+      if (sceneDisposed || failed) {
+        failed = true;
+        disposeReel(root);
+        return;
+      }
+      const rotor = root.getObjectByName('ReelRotor'),
+        crank = root.getObjectByName('ReelCrank');
+      const grip = root.getObjectByName('grip_anchor'),
+        exit = root.getObjectByName('line_exit');
+      const usedTextures = new Set<Texture>();
+      root.traverse((o) => {
+        if (o instanceof Mesh)
+          for (const m of Array.isArray(o.material) ? o.material : [o.material])
+            for (const value of Object.values(m))
+              if (
+                typeof value === 'object' &&
+                value !== null &&
+                'isTexture' in value &&
+                value.isTexture === true
+              )
+                usedTextures.add(value as Texture);
+      });
+      if (resourceFailed || usedTextures.size < 5) throw Error('Reel material textures unavailable');
+      if (!rotor || !crank || !grip || !exit) throw Error('Reel model missing required pivots');
+      root.position.set(-0.53, 0.18, 0.24);
+      root.rotation.y = Math.PI;
+      root.scale.setScalar(0.52);
+      root.traverse((o) => {
+        if (o instanceof Mesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+        }
+      });
+      reelRoot = root;
+      reelRotor = rotor;
+      reelCrank = crank;
+      reelGrip = grip;
+      reelExit = exit;
+      reelRotorRest = rotor.rotation.z;
+      reelCrankRest = crank.rotation.z;
+      boatGroup.add(root);
+      reelAssetStatus = 'ready';
+      host.dataset.reel = 'ready';
+    } catch (err) {
+      failed = true;
+      disposeReel(root);
+      if (!sceneDisposed) {
+        reelAssetStatus = 'unavailable';
+        host.dataset.reel = 'unavailable';
+        console.warn('Reel audition asset unavailable', err);
+      }
+    } finally {
+      window.clearTimeout(watchdog);
+      if (reelWatchdog === watchdog) reelWatchdog = null;
+    }
+  };
   let sceneDisposed = false;
   host.dataset.trawler = 'loading';
   swapInGlbTrawler(trawler, scene, { uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex }, [
     dryMask.mesh,
+    reelWindowSpill,
   ])
     .then((glb) => {
       geos.push(...glb.geos);
@@ -645,12 +816,14 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       }
       glbTrawler = glb;
       host.dataset.trawler = 'v2';
+      void loadReel();
       // Frozen frames (still pictures and ?lookdev) never loop, so draw once more with the new boat.
       redraw();
     })
     .catch((err: unknown) => {
       console.warn('trawler GLB failed to load, keeping the procedural boat', err);
       host.dataset.trawler = 'fallback';
+      void loadReel();
     });
 
   // --- 5. Articulated Deep Abyssal Leviathan Patrol ---
@@ -716,6 +889,47 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   if (fittings) for (const g of Object.values(fittings)) trackGeo(g);
   const corkMat = trackMat(new MeshStandardNodeMaterial({ color: 0xd8c8a2, roughness: 0.75 }));
   const fishMat = trackMat(new MeshStandardNodeMaterial({ color: 0x6baeb0, roughness: 0.6 }));
+  const reelFloat = new Group();
+  if (opts.reelPilot) {
+    const cork = new Mesh(
+      trackGeo(
+        new LatheGeometry(
+          [
+            new Vector2(0, -0.075),
+            new Vector2(0.022, -0.062),
+            new Vector2(0.039, -0.027),
+            new Vector2(0.036, 0.008),
+            new Vector2(0, 0.008),
+          ],
+          12,
+        ),
+      ),
+      trackMat(new MeshStandardNodeMaterial({ color: 0xb39b6b, roughness: 0.8 })),
+    );
+    const paint = new Mesh(
+      trackGeo(
+        new LatheGeometry(
+          [
+            new Vector2(0, 0.008),
+            new Vector2(0.036, 0.008),
+            new Vector2(0.028, 0.038),
+            new Vector2(0.011, 0.063),
+            new Vector2(0, 0.063),
+          ],
+          12,
+        ),
+      ),
+      trackMat(new MeshStandardNodeMaterial({ color: 0xa54e34, roughness: 0.8 })),
+    );
+    const eye = new Mesh(
+      trackGeo(new CylinderGeometry(0.008, 0.008, 0.025, 8)),
+      trackMat(new MeshStandardNodeMaterial({ color: 0xb99a5e, roughness: 0.5 })),
+    );
+    eye.position.y = 0.073;
+    reelFloat.add(cork, paint, eye);
+    reelFloat.visible = false;
+    scene.add(reelFloat);
+  }
   const buoyHotMat = trackMat(new MeshBasicNodeMaterial({ color: 0xf3a73c }));
   buoyHotMat.colorNode = uLampColor;
   buoyHotMat.mrtNode = mrt({ emissive: uLampColor.mul(0.65) });
@@ -1237,6 +1451,14 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     const boatY = boatWaterHeight(boat, s, swell);
     boatGroup.position.set(boat.x, boatY, boat.z);
     boatGroup.rotation.set(boat.roll, boat.yaw, boat.pitch, 'YXZ');
+    if (opts.reelPilot) reelWindowSpill.intensity = (1 - dayMix) * 1.25;
+    if (reelRotor && reelCrank) {
+      const feel = lineFeel;
+      reelRotor.rotation.z = reelRotorRest - (feel?.progress ?? 0) * Math.PI * 12;
+      reelCrank.rotation.z =
+        reelCrankRest - (feel?.effort ?? 0) * 1.45 + Math.sin(s * 8) * (feel?.pull ?? 0) * 0.035;
+    }
+    if (opts.reelPilot) boatGroup.updateMatrixWorld(true);
     uBoatPos.value.set(boat.x, boat.z);
     uBoatHeading.value.set(Math.cos(boat.yaw), Math.sin(boat.yaw));
     dockWharf?.update(
@@ -1357,7 +1579,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       const feel = slot.data.id === castBuoyId ? lineFeel : null;
       let bx = slot.data.x,
         bz = slot.data.z;
-      if (feel) {
+      if (feel && !opts.reelPilot) {
         const dx = boat.x - bx,
           dz = boat.z - bz,
           dist = Math.max(0.1, Math.hypot(dx, dz));
@@ -1366,7 +1588,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         bz += (dz / dist) * advance - (dx / dist) * Math.sin(s * 7) * feel.pull * 0.11;
       }
       const by = waveHeight(bx, bz, s, swell);
-      slot.group.position.set(bx, by - (feel ? feel.pull * 0.1 : 0), bz);
+      slot.group.position.set(bx, by - (feel && !opts.reelPilot ? feel.pull * 0.1 : 0), bz);
       // The static spot-cue plane cuts visibly through waves when tugged
       // below water. During tending the actual dipping buoy and moving line
       // replace that locator; normal spot cues remain untouched.
@@ -1406,10 +1628,31 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     // Arcing 3D fishing line to active catch buoy
     if (activeCastBuoy?.data) {
       castLine.visible = true;
-      const tipWorld = rodTipLocal.clone().applyMatrix4(boatGroup.matrixWorld);
-      const endX = lineFeel ? activeCastBuoy.group.position.x : activeCastBuoy.data.x;
-      const endZ = lineFeel ? activeCastBuoy.group.position.z : activeCastBuoy.data.z;
-      const endY = waveHeight(endX, endZ, s, swell) + 0.14;
+      const tipWorld =
+        opts.reelPilot && reelExit
+          ? reelExit.getWorldPosition(new Vector3())
+          : rodTipLocal.clone().applyMatrix4(boatGroup.matrixWorld);
+      let endX = lineFeel ? activeCastBuoy.group.position.x : activeCastBuoy.data.x;
+      let endZ = lineFeel ? activeCastBuoy.group.position.z : activeCastBuoy.data.z;
+      let endY = waveHeight(endX, endZ, s, swell) + 0.14;
+      if (opts.reelPilot && reelExit) {
+        // Fish at the line; the navigation buoy stays where it was.
+        const dx = boat.x - endX,
+          dz = boat.z - endZ,
+          dist = Math.max(0.1, Math.hypot(dx, dz));
+        const hookedDistance = Math.min(1.45, dist);
+        const advance =
+          dist - hookedDistance + (lineFeel?.progress ?? 0) * Math.max(0, hookedDistance - 0.65);
+        endX += (dx / dist) * advance + (dz / dist) * Math.sin(s * 6) * (lineFeel?.pull ?? 0) * 0.06;
+        endZ += (dz / dist) * advance - (dx / dist) * Math.sin(s * 6) * (lineFeel?.pull ?? 0) * 0.06;
+        const h = waveHeight(endX, endZ, s, swell) - (lineFeel?.pull ?? 0) * 0.03;
+        reelFloat.position.set(endX, h, endZ);
+        reelFloat.rotation.z = Math.sin(s * 8) * (lineFeel?.pull ?? 0) * 0.28;
+        reelFloat.visible = true;
+        endY = h + 0.086;
+      }
+      // The hand reel is a separate physical tool from the existing net
+      // derrick. Its outward guide sends the line clear of the gunwale.
       const arr = (castLineGeo.getAttribute('position') as BufferAttribute).array as Float32Array;
       for (let i = 0; i < 12; i++) {
         const u = i / 11;
@@ -1438,6 +1681,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       }
     } else {
       castLine.visible = false;
+      reelFloat.visible = false;
       if (lineProbeTick !== -1) {
         renderer.domElement.removeAttribute('data-line-probe');
         lineProbeTick = -1;
@@ -1473,6 +1717,37 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
           cameraClear = cleared.state;
           return cleared.pose;
         })();
+    const focusTarget = opts.reelPilot && reelGrip && activeCastBuoy?.data ? 1 : 0;
+    reelFocus += (focusTarget - reelFocus) * (frozen || dt <= 0 ? 1 : 1 - Math.exp(-dt * 4.8));
+    if (reelFocus > 0.002 && reelGrip && activeCastBuoy?.data) {
+      const grip = reelGrip.getWorldPosition(new Vector3());
+      const buoy = reelFloat.visible ? reelFloat.position.clone() : activeCastBuoy.group.position.clone();
+      // Compose the stern work area instead of chasing the buoy across the
+      // frame: the hand reel, existing derrick and close water stay together.
+      const focus = new Vector3(-0.55, 0.28, 0.78).applyMatrix4(boatGroup.matrixWorld);
+      const eye = new Vector3(-0.38, 1.92, 3.05).applyMatrix4(boatGroup.matrixWorld);
+      reelLastEye = eye;
+      reelLastTarget = focus;
+      renderer.domElement.setAttribute(
+        'data-reel-camera',
+        JSON.stringify({
+          buoy: boatGroup.worldToLocal(buoy.clone()).toArray(),
+          grip: boatGroup.worldToLocal(grip.clone()).toArray(),
+          eye: boatGroup.worldToLocal(eye.clone()).toArray(),
+        }),
+      );
+    }
+    if (reelFocus > 0.002 && reelLastEye && reelLastTarget) {
+      const eye = reelLastEye,
+        focus = reelLastTarget;
+      pose.eyeX = lerp(pose.eyeX, eye.x, reelFocus);
+      pose.eyeY = lerp(pose.eyeY, eye.y, reelFocus);
+      pose.eyeZ = lerp(pose.eyeZ, eye.z, reelFocus);
+      pose.targetX = lerp(pose.targetX, focus.x, reelFocus);
+      pose.targetY = lerp(pose.targetY, focus.y, reelFocus);
+      pose.targetZ = lerp(pose.targetZ, focus.z, reelFocus);
+      pose.fov = lerp(pose.fov, 48, reelFocus);
+    }
     camera.fov = pose.fov;
     camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
     camera.lookAt(pose.targetX, pose.targetY, pose.targetZ);
@@ -1915,6 +2190,43 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       precisionBrake = true;
       bayWorld.boatEntity.set(InputTrait, { ...cur, joy: { active: false, dx: 0, dy: 0 }, autoTarget: null });
     },
+    reelReady: () => !!reelRoot && reelFocus > 0.86 && castBuoyId !== null,
+    reelStatus: () => reelAssetStatus,
+    reelGripSpot: gripScreen,
+    reelHitTest: (x, y) => {
+      if (!reelCrank || !reelGrip || reelFocus < 0.86) return false;
+      const rect = renderer.domElement.getBoundingClientRect();
+      const cast = (sx: number, sy: number) => {
+        reelNdc.set(((sx - rect.left) / rect.width) * 2 - 1, (-(sy - rect.top) / rect.height) * 2 + 1);
+        reelRay.setFromCamera(reelNdc, camera);
+        const hit = reelRay.intersectObject(boatGroup, true).find(({ object }) => {
+          let node: Object3D | null = object;
+          while (node) {
+            if (!node.visible) return false;
+            node = node.parent;
+          }
+          if (object instanceof Mesh) {
+            const materials = Array.isArray(object.material) ? object.material : [object.material];
+            if (materials.every((m) => m.transparent || !m.colorWrite)) return false;
+          }
+          return true;
+        });
+        let node = hit?.object ?? null;
+        while (node) {
+          if (node === reelCrank) return true;
+          node = node.parent;
+        }
+        return false;
+      };
+      if (cast(x, y)) {
+        renderer.domElement.setAttribute('data-reel-hit', 'mesh');
+        return true;
+      }
+      const spot = gripScreen();
+      const accessible = !!spot?.visible && Math.hypot(x - spot.x, y - spot.y) <= 22 && cast(spot.x, spot.y);
+      renderer.domElement.setAttribute('data-reel-hit', accessible ? 'grip-tolerance' : 'none');
+      return accessible;
+    },
     setLineFeel: (feel) => {
       lineFeel = feel;
     },
@@ -1950,6 +2262,12 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       `${width}x${height} at ${window.devicePixelRatio}x`,
     dispose: () => {
       sceneDisposed = true;
+      if (reelWatchdog !== null) {
+        window.clearTimeout(reelWatchdog);
+        reelWatchdog = null;
+      }
+      if (opts.reelPilot) disposeReel(reelRoot);
+      reelRoot = null;
       switches.dispose();
       drawReady = false;
       if (pendingFrame !== null) cancelAnimationFrame(pendingFrame);

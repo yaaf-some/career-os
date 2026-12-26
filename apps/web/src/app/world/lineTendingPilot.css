@@ -19,3 +19,20 @@
 .app dialog.wl-tending-veil{margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden}
 .app dialog.wl-tending-veil::backdrop{background:transparent}
 .app dialog.wl-tending-veil:not([open]){display:none}
+
+/* A real modeled reel is the physical control. The native dialog supplies
+   focus/gesture ownership only; no visual veil, panel or illustrated icon. */
+.app dialog.wl-reel-veil{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:hidden;touch-action:none;color:#e9d9ad}
+.app dialog.wl-reel-veil:not([open]){display:none}
+.app dialog.wl-reel-veil::backdrop{background:transparent}
+.app .wl-reel-jobs,.app .wl-reel-back,.app .wl-reel-assist,.app .wl-reel-resume{position:absolute;min-width:44px;min-height:44px;font:600 16px Georgia,serif;border:1px solid #a68b5b;color:#f1dfb5;background:#223d3bea;border-radius:22px;padding:8px 14px;box-shadow:0 2px 6px #162c2b66}
+.app .wl-reel-jobs{right:14px;top:max(16px,env(safe-area-inset-top))}
+.app .wl-reel-back{left:14px;top:max(16px,env(safe-area-inset-top));font-size:23px;padding:0}
+.app .wl-reel-assist{right:14px;bottom:max(20px,env(safe-area-inset-bottom));font-size:14px}
+.app .wl-reel-resume{left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%)}
+.app .wl-reel-grip{position:fixed;width:44px;height:44px;transform:translate(-50%,-50%);margin:0;padding:0;border:0;border-radius:100%;background:transparent;color:transparent;pointer-events:none;outline:none}
+.app .wl-reel-grip:focus-visible{outline:2px solid #cfb15e;outline-offset:2px}
+
+.app .wl-reel-jobs:focus-visible,.app .wl-reel-assist:focus-visible,.app .wl-reel-back:focus-visible,.app .wl-reel-resume:focus-visible{outline:2px solid #d7ba77;outline-offset:2px}
+
+.app .wl-reel-fallback{position:absolute;right:14px;bottom:max(74px,calc(env(safe-area-inset-bottom) + 58px));font:14px Georgia,serif;color:#f1dfb5;padding:6px 8px;background:#223d3b;border-radius:3px}

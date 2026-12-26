@@ -9,19 +9,28 @@ type Props = {
   onUntimed: (e: { timeStamp: number }) => void;
   onCancel: () => void;
   onJobs: () => void;
+  reel?: {
+    hit: (x: number, y: number) => boolean;
+    spot: () => { x: number; y: number; visible: boolean } | null;
+    ready: () => boolean;
+    status: () => 'loading' | 'ready' | 'unavailable';
+  };
 };
-export default function LineTendingPilot({ onFeel, onLanded, onUntimed, onCancel, onJobs }: Props) {
+export default function LineTendingPilot({ onFeel, onLanded, onUntimed, onCancel, onJobs, reel }: Props) {
   const clock = useRef(new LineTending(performance.now()));
+  const readyStarted = useRef(!reel);
   const gripRef = useRef<HTMLButtonElement>(null);
   const resumeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [feel, setFeel] = useState(() => clock.current.read(performance.now()));
+  const [assetStatus, setAssetStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
+  const [gripSpot, setGripSpot] = useState<{ x: number; y: number; visible: boolean } | null>(null);
   const [paused, setPaused] = useState(false),
     [draw, setDraw] = useState(0);
   const hold = useRef<{ owner: LineOwner; pointerId?: number; y?: number; key?: string } | null>(null),
     landed = useRef(false);
-  const api = useRef({ onFeel, onLanded });
-  api.current = { onFeel, onLanded };
+  const api = useRef({ onFeel, onLanded, reel });
+  api.current = { onFeel, onLanded, reel };
   const paint = (next: LineFeel) => {
     setFeel(next);
     setDraw(next.effort);
@@ -32,6 +41,7 @@ export default function LineTendingPilot({ onFeel, onLanded, onUntimed, onCancel
   const begin = (owner: LineOwner, effort: number, event: { timeStamp: number }) => {
     const now = performance.now(),
       at = fishingEventTime(event.timeStamp, now);
+    if (!readyStarted.current) return false;
     const accepted = clock.current.begin(owner, effort, at, now);
     paint(clock.current.read(now));
     return accepted;
@@ -52,12 +62,33 @@ export default function LineTendingPilot({ onFeel, onLanded, onUntimed, onCancel
     let raf = 0,
       lastPaint = 0;
     const tick = (now: number) => {
+      if (!readyStarted.current && api.current.reel) {
+        if (api.current.reel.ready()) {
+          const wasPaused = clock.current.paused;
+          clock.current = new LineTending(now);
+          if (wasPaused) clock.current.pause(now);
+          readyStarted.current = true;
+        } else {
+          // Approach does not consume the first teaching/calm interval.
+          if (now - lastPaint >= 28) {
+            lastPaint = now;
+            setGripSpot(api.current.reel.spot());
+            setAssetStatus(api.current.reel.status());
+          }
+          raf = requestAnimationFrame(tick);
+          return;
+        }
+      }
       const snap = clock.current.read(now);
       api.current.onFeel(snap);
       if (now - lastPaint >= 28) {
         lastPaint = now;
         setFeel(snap);
         setPaused(clock.current.paused);
+        if (api.current.reel) {
+          setGripSpot(api.current.reel.spot());
+          setAssetStatus(api.current.reel.status());
+        }
         if (clock.current.paused) {
           hold.current = null;
           setDraw(0);
@@ -111,11 +142,138 @@ export default function LineTendingPilot({ onFeel, onLanded, onUntimed, onCancel
   const assist = (e: { timeStamp: number }) => {
     const now = performance.now();
     const at = fishingEventTime(e.timeStamp, now);
+    // Before the physical approach is ready there is no live effort to
+    // integrate. A direct accessible catch must never wait for the model.
+    if (!readyStarted.current) {
+      if (clock.current.accepts(at, now)) onUntimed(e);
+      return;
+    }
     clock.current.read(now);
     if (!clock.current.accepts(at, now)) return;
     if (clock.current.paused && !clock.current.resume(at, now)) return;
     onUntimed(e);
   };
+  if (reel)
+    return (
+      <dialog
+        ref={dialogRef}
+        className="wl-reel-veil"
+        aria-modal="true"
+        aria-label="Tend the fishing line"
+        data-phase={feel.phase}
+        data-progress={feel.progress.toFixed(3)}
+        data-pull={feel.pull.toFixed(3)}
+        data-tension={feel.tension.toFixed(3)}
+        data-effort={feel.effort.toFixed(3)}
+        data-reel-ready={reel.ready()}
+        data-reel-status={assetStatus}
+        onCancel={(e) => {
+          e.preventDefault();
+          onCancel();
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== 'Tab') return;
+          const buttons = Array.from(
+            e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])'),
+          ).filter((b) => getComputedStyle(b).visibility !== 'hidden');
+          e.preventDefault();
+          if (!buttons.length) return;
+          const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+          buttons[
+            index < 0
+              ? e.shiftKey
+                ? buttons.length - 1
+                : 0
+              : (index + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length
+          ]?.focus({ preventScroll: true });
+        }}
+        onPointerDown={(e) => {
+          if (
+            paused ||
+            landed.current ||
+            hold.current ||
+            (e.target instanceof HTMLElement && e.target.closest('button')) ||
+            !reel.hit(e.clientX, e.clientY)
+          )
+            return;
+          const owner: LineOwner = `pointer:${e.pointerId}`;
+          if (!begin(owner, 0.15, e)) return;
+          hold.current = { owner, pointerId: e.pointerId, y: e.clientY };
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const active = hold.current;
+          if (active?.pointerId === e.pointerId && active.y !== undefined)
+            update(active.owner, Math.max(0, Math.min(1, (e.clientY - active.y) / 64)), e);
+        }}
+        onPointerUp={(e) => release(`pointer:${e.pointerId}`, e)}
+        onPointerCancel={(e) => release(`pointer:${e.pointerId}`, e)}
+        onLostPointerCapture={(e) => release(`pointer:${e.pointerId}`, e)}
+      >
+        <button type="button" className="wl-reel-jobs" onClick={onJobs}>
+          Jobs
+        </button>
+        <button type="button" className="wl-reel-back" onClick={onCancel} aria-label="Hang back">
+          ←
+        </button>
+        {assetStatus === 'unavailable' && (
+          <span className="wl-reel-fallback" role="status">
+            Reel unavailable. Use Reel in.
+          </span>
+        )}
+        <button type="button" className="wl-reel-assist" onClick={assist} aria-label="Reel in without timing">
+          Reel in
+        </button>
+        {paused ? (
+          <button key="resume" ref={resumeRef} type="button" className="wl-reel-resume" onClick={resume}>
+            Resume
+          </button>
+        ) : (
+          <button
+            key="draw"
+            ref={gripRef}
+            className="wl-reel-grip"
+            type="button"
+            aria-label="Draw the line down and release"
+            data-grip-visible={gripSpot?.visible ?? false}
+            style={{
+              left: gripSpot?.x ?? 0,
+              top: gripSpot?.y ?? 0,
+              visibility: gripSpot?.visible && readyStarted.current ? 'visible' : 'hidden',
+            }}
+            onBlur={(e) => {
+              const active = hold.current;
+              if (active?.key !== undefined) release(active.owner, e);
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== ' ' && e.key !== 'Enter') return;
+              e.preventDefault();
+              if (e.repeat || hold.current) return;
+              const owner: LineOwner = `key:${e.key}`;
+              if (begin(owner, 0.68, e)) hold.current = { owner, key: e.key };
+            }}
+            onKeyUp={(e) => {
+              if (e.key !== ' ' && e.key !== 'Enter') return;
+              e.preventDefault();
+              release(`key:${e.key}`, e);
+            }}
+          >
+            <span className="vh">Reel crank</span>
+          </button>
+        )}
+        <span className="vh" role="status">
+          {paused
+            ? 'Line at rest'
+            : feel.phase === 'slipped'
+              ? 'Give line'
+              : feel.phase === 'landed'
+                ? 'Landed'
+                : feel.tension > 0.79
+                  ? 'Ease the line'
+                  : 'Tend the line'}
+        </span>
+      </dialog>
+    );
   return (
     <dialog
       ref={dialogRef}
