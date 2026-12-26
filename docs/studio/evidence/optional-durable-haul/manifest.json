@@ -59,5 +59,16 @@
       "sha256": "1800cc2c6984ff60a72ef25af5f7b0bc753afd32adcf2fff24e54f4f1b289a1e",
       "pixels": [390, 844]
     }
-  ]
+  ],
+  "reconciliation": {
+    "mergedMain": "c98cd0cca964f563eeb2646a35b15d24a7e5d6c9",
+    "reconciledRuntimeHead": "561c722646f0a1250e6004e321e2ba991ea9d308",
+    "sourceEquivalence": "All runtime, fixture, assets and captured evidence are byte-identical to earlier tested candidate. The only merged-base differences were apps/web/e2e/dock-continuity.spec.ts and apps/web/e2e/dock-weather.spec.ts.",
+    "rechecked": "Both packages typecheck; 67 focused Worker tests, actual Miniflare D1, 3 real local stateful 390 WebKit WebGL2 cases and 4 updated recovery/slow-weather demo browser cases on iPhone WebKit and desktop Chromium all passed with no retries. New 390 note, haul and draft frames individually inspected. Original full-width captures and normal-motion checks remain recorded against runtimeHead above.",
+    "new390RawFrameSha256": {
+      "optional-wet-note.png": "b35cc981a7ef5f4407f50cd516bf2d90d12b347ae03bb53731c5a81ace719808",
+      "real-haul-station.png": "6319c807ee9fcf1a166654f3cbd302e1c21ad88b026bf6eb5b9b71971e87dd58",
+      "same-draft.png": "75a81f0a4a4b3e94a833b675e04967533913c54bb7f23e84dc53388c9b5ca9b0"
+    }
+  }
 }
