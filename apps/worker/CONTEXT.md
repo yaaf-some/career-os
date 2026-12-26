@@ -25,3 +25,17 @@ Cloudflare Worker (Hono 5 + D1 + Workers AI) serving the authenticated API, stat
 ```sh
 pnpm lint && pnpm --filter @career-os/worker typecheck && pnpm --filter @career-os/worker test && pnpm --filter @career-os/web build && pnpm --filter @career-os/web build:check
 ```
+
+## WaterLine pending haul (S9-24/25)
+`GET /api/catch-box`, `POST /api/catch-box/:id`, and
+`POST /api/catch-box/:id/resolve` operate on the internal, bounded settings key
+`waterline_catch_box`, not the unbounded Inventory. Four distinct eligible
+job IDs at most; duplicate stow is idempotent; generic settings PUT cannot
+replace this array. The conditional insert and audit share one D1 batch.
+Resolution gates the existing shortlist/pass semantics and audit on durable
+membership, and frees the slot in the same batch. Ordinary board triage also
+removes a held ID atomically. Stale/noneligible jobs do not appear in the haul
+or consume capacity. No migration 0022 is needed (the earlier sea-chest branch
+was designed for unbounded permanent find history, not a pending catch box).
+`test/catch-box.test.ts` covers contention, retry, stale IDs, capacity,
+rollback, and unrelated jobs; route-guard tests cover authentication and CSRF.

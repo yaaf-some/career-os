@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { AppBindings } from '../env';
 import { configFromRow, latestConfig } from '../extract/prefilter';
 import { auditStatement } from '../lib/audit';
+import { removeCatchStatement } from '../lib/catchBox';
 import { HttpError, intParam, jsonBody, newId, nowIso, parseBody, validate } from '../lib/http';
 import { hiddenByLocation, hiddenScoreSql } from '../lib/visibility';
 import { SCORE_ORDER } from '../scoring/run';
@@ -192,6 +193,7 @@ export const jobs = new Hono<AppBindings>()
           .bind(id),
       );
     }
+    if (action !== 'restore') statements.push(removeCatchStatement(db, id));
     await db.batch(statements);
     return c.json({ status: next });
   })
