@@ -14,8 +14,8 @@ import type { Skyline } from './skyline';
 
 /** How far down the upper half of the view the sea horizon may sit when lifting; leaves room for distant cliffs and sky. */
 const HORIZON = 0.36;
-/** The closest the eye gets to what is under it: well over the camera's near plane. */
-export const EYE_CLEARANCE = 0.7;
+/** The closest the eye gets to what is under or right beside it: clears roof eaves and near plane. */
+export const EYE_CLEARANCE = 1.15;
 /** How steeply the eye rises as it comes up to a wall, in height per unit along the water. */
 const FLOOR_SLOPE = 2.5;
 /** Only the boat from this height up has to be in sight. */
@@ -39,6 +39,12 @@ const MAX_YAW_SWING = 0.84;
 const YAW_STEP = 0.06;
 /** Extra margin (radians) favouring the current swing side so the camera never flips side-to-side. */
 const SIDE_HYSTERESIS = 0.24;
+/** Extra FOV (degrees) applied smoothly while swung sideways so towns stay framed beside the boat. */
+const SWING_FOV_MAX = 18;
+/** Sideways look-target shift (world units) toward the obstacle side while swung so both boat and tower stay framed. */
+const SWING_PAN_MAX = 1.95;
+/** Swing magnitude (radians) at which the temporary FOV widen and pan reach full strength. */
+const SWING_FOV_AT = 0.26;
 /** Maximum occluded hull share considered "clear" when swinging sideways. */
 const SIDE_CLEAR_HIDDEN = 0.45;
 /** Sample offsets along the hull length and heights above the waterline for occlusion checks. */
@@ -197,16 +203,14 @@ export function clearTarget(
     return { pitch: straight.pitch, distance: straight.distance, yaw: 0 };
   }
 
-  // Try swinging sideways around narrow towers/stacks while keeping pitch/horizon bounded.
-  // Stop extending a side if the eye would have to swing through solid rock taller than `cap`.
-  // Prefer a level clear lane (no extra upward tilt, preserving the sky band) before falling back.
+  // Check the arc from the boat's straight line to `yaw` so the camera never cuts through a roof
+  // or tower while easing sideways into the clear lane.
   const searchSide = (sign: 1 | -1): CameraClear | null => {
     let anyFallback: CameraClear | null = null;
     for (let mag = YAW_STEP; mag <= MAX_YAW_SWING + 1e-6; mag += YAW_STEP) {
       const offset = sign * mag;
       const cand = clearOnBearing(pose, pose.yaw + offset, boat, skyline, true);
       if (!cand) {
-        // Blocked eye/arc on this side — don't try to jump past a solid wall.
         const h = Math.cos(pose.pitch) * pose.distance;
         const ex = pose.targetX + Math.sin(pose.yaw + offset) * h;
         const ez = pose.targetZ + Math.cos(pose.yaw + offset) * h;
@@ -215,8 +219,7 @@ export function clearTarget(
       }
       if (boatHiddenShare(cand.eye, boat, skyline, SIDE_CLEAR_HIDDEN) <= SIDE_CLEAR_HIDDEN) {
         const hit = { pitch: cand.pitch, distance: cand.distance, yaw: offset };
-        // Wait for a level clear view (no extra tilt eating the sky above the cliffs).
-        if (cand.pitch <= 0.01 && cand.distance <= pose.distance * 0.15) return hit;
+        if (cand.pitch <= 0.06 && cand.distance <= pose.distance * 0.22) return hit;
         if (!anyFallback) anyFallback = hit;
       }
     }
@@ -269,8 +272,8 @@ export function clearCamera(
             : ease(state.distance, target.distance, dt, 2, 4),
         yaw:
           Math.abs(target.yaw) > Math.abs(state.yaw)
-            ? ease(state.yaw, target.yaw, dt, 4, 0.65)
-            : ease(state.yaw, target.yaw, dt, 2, 0.4),
+            ? ease(state.yaw, target.yaw, dt, 4.5, 0.7)
+            : ease(state.yaw, target.yaw, dt, 2.2, 0.45),
       }
     : target;
   const yaw = pose.yaw + next.yaw;
@@ -287,8 +290,30 @@ export function clearCamera(
   const cap = Math.max(pose.pitch, horizonPitch(pose.fov));
   const targetY = eyeY > boomY + 1e-6 ? Math.max(pose.targetY, eyeY - Math.tan(cap) * horiz) : pose.targetY;
   const close = Math.max(0, Math.min(1, (6.2 - distance) / (6.2 - NEAREST)));
+  // Smoothly widen FOV and bias the look target slightly toward the cleared obstacle while swung
+  // sideways so the boat sits cleanly on the open-bay side and the tower/village stays inside the
+  // narrow portrait frame without cropping or losing sky. Eases back to 0 once clear.
+  const swingMag = Math.max(0, Math.min(1, Math.abs(next.yaw) / SWING_FOV_AT));
+  const swingT = swingMag * swingMag * (3 - 2 * swingMag);
+  const swingFov = swingT * SWING_FOV_MAX;
+  const swingPan = -Math.sign(next.yaw) * swingT * SWING_PAN_MAX;
+  // Camera right vector R = F × Up = (cos(yaw), 0, -sin(yaw)).
+  const targetX = pose.targetX + Math.cos(yaw) * swingPan;
+  const targetZ = pose.targetZ - Math.sin(yaw) * swingPan;
   return {
-    pose: { ...pose, yaw, targetY, pitch, distance, fov: pose.fov + close * 8, eyeX, eyeY, eyeZ },
+    pose: {
+      ...pose,
+      yaw,
+      targetX,
+      targetY,
+      targetZ,
+      pitch,
+      distance,
+      fov: pose.fov + close * 8 + swingFov,
+      eyeX,
+      eyeY,
+      eyeZ,
+    },
     state: next,
   };
 }

@@ -1145,26 +1145,26 @@ export function createArchipelago(
       for (let j = 0; j < count; j++) {
         const age = (seconds * (spray ? 0.56 : 0.24) + j / count + i * 0.37) % 1;
         const sway = Math.sin(j * 17 + seconds * 0.8);
-        const size = Math.sin(age * Math.PI) * (spray ? 2.8 : 0.48 + age * 1.55);
+        const size = Math.sin(age * Math.PI) * (spray ? 2.8 : 0.22 + age * 0.52);
         const drift = age * (0.65 + wind * 1.9);
         pos.set(
-          x + drift + sway * (spray ? 1.2 : age * 0.27),
-          y + (spray ? Math.sin(age * Math.PI) * (1 + sway * 0.6) : age * 2.9),
-          z + age * (spray ? 1.25 : 0.4),
+          x + drift + sway * (spray ? 1.2 : age * 0.16),
+          y + (spray ? Math.sin(age * Math.PI) * (1 + sway * 0.6) : age * 1.55),
+          z + age * (spray ? 1.25 : 0.25),
         );
         scl.set(size * (spray ? 1.4 : 1), size, 1);
         puffs.setMatrixAt(i * count + j, mat4.compose(pos, facing, scl));
       }
     }
-    // Tall, ragged billows share the spray draw. Keep the channel between the docks clear.
+    // Low ragged mist banks hug the water instead of rising as tall vertical smudges over islets.
     for (let i = 0; i < banks.length; i++) {
       const [x, z] = banks[i];
       for (let j = 0; j < count; j++) {
         const age = (seconds * (0.029 + wind * 0.018) + j / count + i * 0.27) % 1;
         const fade = Math.sin(age * Math.PI);
         const curl = Math.sin(j * 13 + seconds * 0.23);
-        pos.set(x + (age - 0.5) * 12, 0.85 + 0.45 * curl, z + 2.2 * Math.cos(j * 7));
-        scl.set((3.6 + 1.4 * Math.sin(j * 5)) * fade, (2.5 + 1.1 * curl) * fade, 1);
+        pos.set(x + (age - 0.5) * 12, 0.42 + 0.18 * curl, z + 2.2 * Math.cos(j * 7));
+        scl.set((4.2 + 1.4 * Math.sin(j * 5)) * fade, (1.05 + 0.35 * curl) * fade, 1);
         puffs.setMatrixAt((sources.length + i) * count + j, mat4.compose(pos, facing, scl));
       }
     }
