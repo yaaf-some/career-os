@@ -1,3 +1,4 @@
+import { BUOY_SLOTS, CAST_RANGE } from '../src/app/world/stage/bay';
 import { expect, test } from './fixtures';
 
 test('actual iPhone fairway projections survive still-mode UI commits and resize', async ({ page }) => {
@@ -64,4 +65,39 @@ test('actual iPhone fairway projections survive still-mode UI commits and resize
   await check();
   await page.locator('.wl-fish-spot[data-slot="0"]').press('Enter');
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Platform Engineer' })).toBeVisible();
+});
+
+test('a cast-off can physically approach the visible first float and open the real ring', async ({
+  page,
+  hasTouch,
+}) => {
+  test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 402, height: 681 });
+  await page.goto('/?renderer=webgl&debug=1');
+  await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live', { timeout: 60000 });
+  await page.getByRole('button', { name: 'Hide diagnostics' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).press('Enter');
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Cast off' }).press('Enter');
+  const spot = page.locator('.wl-fish-spot[data-slot="0"]');
+  await expect(spot).toBeVisible();
+  const distance = async () =>
+    page.locator('.wl-stage').evaluate((el) => {
+      const f = JSON.parse(el.getAttribute('data-dock-weather') ?? '{}');
+      return { docked: f.docked, x: f.boatX, z: f.boatZ };
+    });
+  const before = await distance();
+  expect(before.docked).toBe(false);
+  expect(Math.hypot(before.x - BUOY_SLOTS[0].x, before.z - BUOY_SLOTS[0].z)).toBeGreaterThan(CAST_RANGE);
+  if (hasTouch) await spot.tap();
+  else await spot.click();
+  const ring = page.getByRole('dialog', { name: 'Fishing line' });
+  await expect(ring).toBeVisible({ timeout: 90000 });
+  const after = await distance();
+  expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(0.3);
+  expect(Math.hypot(after.x - BUOY_SLOTS[0].x, after.z - BUOY_SLOTS[0].z)).toBeLessThanOrEqual(
+    CAST_RANGE + 0.1,
+  );
+  await ring.getByRole('button', { name: 'Hang back' }).press('Enter');
+  await expect(ring).toBeHidden();
 });
