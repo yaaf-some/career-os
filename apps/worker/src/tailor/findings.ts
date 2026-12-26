@@ -43,7 +43,7 @@ export interface CompactFindings {
   jobId: string;
   sourceUrl: string;
   evidenceState: 'ready' | 'partial' | 'stale' | 'empty' | 'unchecked';
-  /** Matching bank/config/engine and surviving quotes do not prove the entire posting was unchanged. */
+  /** Matching bank/config/engine/extraction and override, with surviving quotes do not prove the entire posting was unchanged. */
   scoreState: 'matching_inputs' | 'stale' | 'unscored';
   verifiedRequirements: number;
   staleRequirements: number;

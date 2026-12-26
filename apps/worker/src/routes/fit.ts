@@ -6,7 +6,7 @@ import { EXTRACT_ENGINE_VERSION } from '../extract/signals';
 import { auditStatement } from '../lib/audit';
 import { HttpError, parseBody } from '../lib/http';
 import { parseProfileConfig } from '../scoring/adapter';
-import { hashFactVersions, MAX_SCORED_PER_RUN, runScoring } from '../scoring/run';
+import { hashFactVersions, MAX_SCORED_PER_RUN, OVERRIDE_FLAG, runScoring } from '../scoring/run';
 import { ENGINE_VERSION, type PartResult, type StoredRuleId } from '../scoring/types';
 import { briefFromVerified, matchOf } from '../tailor/brief';
 import { compactFindings, liveRequirements, type StoredRequirement } from '../tailor/findings';
@@ -36,11 +36,18 @@ export const fit = new Hono<AppBindings>()
     // One transactional read snapshot: the posting, its extracted evidence, the current
     // fact versions and the stored score must not be assembled from different devices' edits.
     const [jobRes, resultRes, reqRes, configRes, bankRes, overrideRes] = await db.batch([
-      db.prepare('SELECT id, url, jd_text AS text FROM jobs WHERE id = ?').bind(id),
+      db
+        .prepare(
+          `SELECT j.id, j.url, j.jd_text AS text, r.updated_at AS extractedAt
+         FROM jobs j LEFT JOIN extraction_runs r ON r.job_id = j.id AND r.engine_version = ?
+         WHERE j.id = ?`,
+        )
+        .bind(EXTRACT_ENGINE_VERSION, id),
       db
         .prepare(
           `SELECT verdict, score, config_hash AS configHash, facts_hash AS factsHash, primary_rule AS primaryRule, matched_rules_json AS matchedRules, parts_json AS parts,
-                gaps_json AS gaps, flags_json AS flags, engine_version AS engineVersion, created_at AS createdAt
+                gaps_json AS gaps, flags_json AS flags, engine_version AS engineVersion, created_at AS createdAt,
+                (coalesce(flags_json, '') LIKE '%"${OVERRIDE_FLAG}"%') AS overrideUsed
          FROM fit_results WHERE job_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`,
         )
         .bind(id),
@@ -56,7 +63,9 @@ export const fit = new Hono<AppBindings>()
       db.prepare(BANK_QUERY),
       db.prepare('SELECT rule FROM fit_overrides WHERE job_id = ?').bind(id),
     ]);
-    const job = jobRes?.results[0] as { id: string; url: string; text: string | null } | undefined;
+    const job = jobRes?.results[0] as
+      | { id: string; url: string; text: string | null; extractedAt: string | null }
+      | undefined;
     if (!job) throw new HttpError(404, 'job not found', 'NOT_FOUND');
     const row = resultRes?.results[0] as
       | {
@@ -71,6 +80,7 @@ export const fit = new Hono<AppBindings>()
           flags: string | null;
           engineVersion: number;
           createdAt: string;
+          overrideUsed: number;
         }
       | undefined;
 
@@ -87,6 +97,9 @@ export const fit = new Hono<AppBindings>()
         ? 'unscored'
         : row.engineVersion === ENGINE_VERSION &&
             row.configHash === config.hash &&
+            job.extractedAt !== null &&
+            row.createdAt >= job.extractedAt &&
+            Boolean(override) === Boolean(row.overrideUsed) &&
             row.factsHash ===
               (await hashFactVersions(bankRows.map((r) => ({ id: r.factId, version: r.version }))))
           ? 'matching_inputs'

@@ -187,6 +187,18 @@ export function FitBlock({ fit, jobId, fold }: { fit: JobFit; jobId?: string; fo
     </p>
   );
   if (fit.fit?.verdict === 'drop' && fit.fit.primaryRule) {
+    // Keep the historical result for audit, but do not act on a verdict that no longer
+    // matches the current extraction, profile, or override.
+    if (fit.brief?.findings?.scoreState === 'stale') {
+      return (
+        <div className="fit">
+          <p className="read" role="status">
+            Previous filter result — fit needs another look.
+          </p>
+          {err}
+        </div>
+      );
+    }
     return (
       <div className="fit">
         <p className="verdict drop">
