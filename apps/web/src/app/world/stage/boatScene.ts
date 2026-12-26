@@ -187,6 +187,7 @@ export type SceneOptions = {
   testSail?: boolean;
   dockMode?: boolean;
   skipWharf?: boolean;
+  recoverFromSea?: boolean;
   initialBoat?: BoatState;
   onDocked?: () => void;
   onReturnCancelled?: () => void;
@@ -295,11 +296,15 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const dockBlueprint =
     !opts.testSail && !opts.lookdev && !opts.skipWharf
       ? await loadDockBlueprint(opts.signal).catch((err) => {
-          if (opts.dockMode || opts.signal?.aborted) throw err;
+          if (opts.dockMode || opts.recoverFromSea || opts.signal?.aborted) throw err;
           return null;
         })
       : null;
   opts.signal?.throwIfAborted();
+  if ((opts.dockMode || opts.recoverFromSea) && !dockBlueprint) throw new Error('Wharf is unavailable');
+  if (opts.recoverFromSea && (!opts.initialBoat || !wharfClear(opts.initialBoat))) {
+    throw new Error('Recovered wharf occupies current boat position; continue in nonspatial fallback');
+  }
   let lost = false;
   const booted = await bootRenderer({
     forceWebGL: opts.forceWebGL,
@@ -1046,12 +1051,12 @@ async function finishBoatScene(
   let dockLeanMix = 0;
   let dockHoverStation: DockStationId | null = null;
   let activeCamDistScale: number = resolveLookdevCamDistScale(lookdev?.preset.camDistScale);
-  if (dockWharf && !lookdev && !testSail) {
+  if (!lookdev && !testSail) {
     const curBoat = bayWorld.boatEntity.get(BoatTrait);
     if (curBoat) {
       bayWorld.boatEntity.set(BoatTrait, {
         ...curBoat,
-        ...(opts.initialBoat && wharfClear(opts.initialBoat) && !dockMode
+        ...(opts.initialBoat && (!dockWharf || wharfClear(opts.initialBoat)) && !dockMode
           ? opts.initialBoat
           : DOCK_BOAT_POSE),
         vx: 0,
@@ -1094,6 +1099,10 @@ async function finishBoatScene(
       bayWorld.boatEntity.set(InputTrait, { ...curInput, camYaw: orbitYaw, autoTarget: null });
     }
   }
+  // The first helm gesture uses the camera that is actually shown, even before
+  // any user orbit gesture (normal sea entry and recovered sea included).
+  const initialInput = bayWorld.boatEntity.get(InputTrait);
+  if (initialInput) bayWorld.boatEntity.set(InputTrait, { ...initialInput, camYaw: orbitYaw });
   let route: {
     waypoints: { x: number; z: number }[];
     index: number;

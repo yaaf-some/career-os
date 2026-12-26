@@ -130,6 +130,47 @@ test.describe('The Boat', () => {
     await stopPainting(page);
     // Jump once to a fixed virtual instant after boot, even on a slow software renderer.
     await page.clock.pauseAt(new Date('2026-06-01T13:00:00Z'));
+    // Direct sea starts with the west-side camera. Screen-up thrust must move
+    // the east-facing boat along the berth, not across the wharf toward the deck.
+    const launchBox = (await page.locator('.wl-bay-touch').boundingBox())!;
+    const launchX = launchBox.x + launchBox.width * 0.38;
+    const launchY = launchBox.y + launchBox.height * 0.79;
+    const launch = await stage.evaluate((el) => ({
+      x: Number(el.getAttribute('data-boat-x')),
+      z: Number(el.getAttribute('data-boat-z')),
+    }));
+    await page.mouse.move(launchX, launchY);
+    await page.mouse.down();
+    await page.mouse.move(launchX, launchY - 46);
+    for (let i = 0; i < 16; i++) await page.clock.fastForward(48);
+    await page.mouse.up();
+    const thrust = await stage.evaluate((el) => ({
+      x: Number(el.getAttribute('data-boat-x')),
+      z: Number(el.getAttribute('data-boat-z')),
+    }));
+    expect(thrust.x - launch.x).toBeGreaterThan(0.3);
+    expect(Math.abs(thrust.z - launch.z)).toBeLessThan(0.08);
+    // The normal launch is now beside a solid wharf. Sail into the fairway through
+    // the actual Chart controller before measuring unobstructed helm momentum.
+    await page.getByRole('button', { name: 'Menu', exact: true }).press('Enter');
+    await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Chart' }).press('Enter');
+    await page
+      .getByRole('dialog', { name: 'Your chart' })
+      .getByRole('button', { name: 'Sail to the shoal' })
+      .press('Enter');
+    let inFairway = false;
+    for (let i = 0; i < 600; i++) {
+      await page.clock.fastForward(48);
+      inFairway = await stage.evaluate(
+        (el) =>
+          Math.hypot(
+            Number(el.getAttribute('data-boat-x')) + 4,
+            Number(el.getAttribute('data-boat-z')) + 14,
+          ) < 0.3 && Number(el.getAttribute('data-speed')) === 0,
+      );
+      if (inFairway) break;
+    }
+    expect(inFairway).toBe(true);
     const box = (await page.locator('.wl-bay-touch').boundingBox())!;
     const x = box.x + box.width * 0.38;
     const y = box.y + box.height * 0.79;

@@ -172,6 +172,7 @@ export default function Stage() {
   const dockModeRef = useRef(dockMode);
   const [sceneGeneration, setSceneGeneration] = useState(0);
   const skipWharfRef = useRef(false);
+  const recoverHomeRef = useRef(false);
   const returnRef = useRef(false);
   const [returning, setReturning] = useState(false);
   const [dockLean, setDockLean] = useState<DockStationId | null>(null);
@@ -736,6 +737,7 @@ export default function Stage() {
     const begin = async () => {
       if (gone) return;
       let lostDuringBoot = false;
+      const recoveringHome = recoverHomeRef.current;
       setBooting(true);
       try {
         const { startBoatScene } = await import('./stage/boatScene');
@@ -745,7 +747,8 @@ export default function Stage() {
           still: lookdev ? false : still,
           forceWebGL,
           testSail,
-          dockMode: dockModeRef.current,
+          dockMode: dockModeRef.current && !recoveringHome,
+          recoverFromSea: recoveringHome,
           skipWharf: skipWharfRef.current,
           initialBoat: boatPosRef.current,
           onReturnCancelled: () => {
@@ -774,8 +777,10 @@ export default function Stage() {
           },
           onShown: () => {
             if (gone) return;
-            setShown('live');
-            setBooting(false);
+            if (!recoveringHome) {
+              setShown('live');
+              setBooting(false);
+            }
           },
           onFps: (next) => {
             if (!gone) setFps(next);
@@ -872,6 +877,7 @@ export default function Stage() {
           onLost: () => {
             if (gone) return;
             lostDuringBoot = !live;
+            recoverHomeRef.current = recoveringHome && !live;
             returnRef.current = false;
             setReturning(false);
             pendingDestination.current = null;
@@ -931,6 +937,23 @@ export default function Stage() {
         if (cur.buoys !== snap.buoys) scene.setBuoys(cur.buoys);
         if (cur.bottles !== snap.bottles) scene.setBottles(cur.bottles);
         scene.setDockCounts(cur.dockCounts);
+        if (recoveringHome) {
+          // A reappearing model restores the saved sea pose, not a new moored boat.
+          recoverHomeRef.current = false;
+          dockModeRef.current = false;
+          setDockMode(false);
+          const url = new URL(window.location.href);
+          url.searchParams.set('wheelhouse', 'sea');
+          window.history.replaceState(null, '', url.toString());
+          returnRef.current = true;
+          setReturning(true);
+          if (!scene.returnHome()) {
+            returnRef.current = false;
+            setReturning(false);
+          }
+          setShown('live');
+          setBooting(false);
+        }
         if (pendingDestination.current) {
           const destination = pendingDestination.current;
           pendingDestination.current = null;
@@ -1091,7 +1114,14 @@ export default function Stage() {
     setRing(null);
   }, []);
 
+  const cancelHomeRecovery = () => {
+    if (!recoverHomeRef.current) return;
+    recoverHomeRef.current = false;
+    skipWharfRef.current = true;
+    setSceneGeneration((n) => n + 1);
+  };
   function openJobs() {
+    cancelHomeRecovery();
     pendingCastRef.current = null;
     pendingBottleRef.current = null;
     pendingBuildingRef.current = null;
@@ -1250,6 +1280,7 @@ export default function Stage() {
   };
 
   const enterSea = useCallback(() => {
+    recoverHomeRef.current = false;
     setDockLean(null);
     dockModeRef.current = false;
     setDockMode(false);
@@ -1290,13 +1321,19 @@ export default function Stage() {
       }
       return;
     }
-    // A non-spatial home/menu fallback, not an arrival claim or unseen collision.
+    // Nonspatial home access while requesting a fresh validated wharf. The actual
+    // boat pose remains at sea; a successful retry resumes the return from there.
     setShown('fallback');
     setBackend('none');
     skipWharfRef.current = false;
-    completeDock();
+    recoverHomeRef.current = true;
+    dockModeRef.current = true;
+    setDockMode(true);
+    setDockLean(null);
+    setTownZone(null);
+    setOpenWater(false);
     setSceneGeneration((n) => n + 1);
-  }, [completeDock]);
+  }, []);
   const goTown = useCallback(
     (town: 'settings' | 'content') => {
       pendingCastRef.current = null;
@@ -1719,6 +1756,7 @@ export default function Stage() {
               <SeaMenu
                 kept={hold}
                 onLogbook={() => {
+                  cancelHomeRecovery();
                   sceneRef.current?.setAutoTarget(null);
                   dockReturnFocus.current = null;
                   setLogbook({ open: true, at: null });
@@ -1731,6 +1769,7 @@ export default function Stage() {
                 onBoard={
                   dockMode
                     ? () => {
+                        cancelHomeRecovery();
                         dockReturnFocus.current = null;
                         setLogbook({ open: true, at: null, board: true });
                       }
