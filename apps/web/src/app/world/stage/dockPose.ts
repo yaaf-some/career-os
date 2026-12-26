@@ -29,9 +29,12 @@ export const DOCK_FRONT_Z = -3.85;
 /** Default mooring position & heading of the actual trawler outside the open left threshold. */
 export const DOCK_BOAT_POSE = {
   x: -2.62,
-  z: -7.95,
-  yaw: -0.34,
+  z: -5.05,
+  yaw: 0,
 } as const;
+
+/** Safe Chart Boat waypoint seaward of the berth. */
+export const DOCK_APPROACH = { x: DOCK_BOAT_POSE.x, z: -8.1 } as const;
 
 /** Fallback bollard tie position (overridden by GLB `bollard_tie` anchor when loaded). */
 export const DOCK_BOLLARD_TIE = [-2.08, DOCK_DECK_Y + 0.34, -3.56] as const;
@@ -44,9 +47,9 @@ export const DOCK_STATIONS: readonly DockStationDef[] = [
   {
     id: 'boat',
     label: 'Cast off',
-    anchor: [-2.62, 1.05, -7.8],
+    anchor: [-2.62, 1.05, -5.05],
     leanEye: [-1.22, 1.78, -2.55],
-    leanTarget: [-2.62, 0.58, -7.85],
+    leanTarget: [-2.62, 0.58, -5.05],
     leanFov: 48,
   },
   {

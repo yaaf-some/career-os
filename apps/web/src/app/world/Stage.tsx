@@ -88,7 +88,7 @@ import {
   waveHeight,
 } from './stage/bay';
 import type { Backend, BoatScene, HudScreenSpots, SceneTelemetry } from './stage/boatScene';
-import { DOCK_STATIONS, type DockStationId } from './stage/dockPose';
+import { DOCK_APPROACH, DOCK_BOAT_POSE, DOCK_STATIONS, type DockStationId } from './stage/dockPose';
 import type { TestSailController } from './TestSailPanel';
 import './stage/stage.css';
 import './iron.css';
@@ -169,6 +169,11 @@ export default function Stage() {
   const testSail = params.has('testsail');
   const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
   const [dockMode, setDockMode] = useState(() => params.get('wheelhouse') !== 'sea' && !lookdev && !testSail);
+  const dockModeRef = useRef(dockMode);
+  const [sceneGeneration, setSceneGeneration] = useState(0);
+  const skipWharfRef = useRef(false);
+  const returnRef = useRef(false);
+  const [returning, setReturning] = useState(false);
   const [dockLean, setDockLean] = useState<DockStationId | null>(null);
   const dockReturnFocus = useRef<HTMLButtonElement | null>(null);
   const dockBtnRefs = useRef<Partial<Record<DockStationId, HTMLButtonElement | null>>>({});
@@ -350,7 +355,7 @@ export default function Stage() {
   const ringRef = useRef<CatchRing | null>(null);
   const ringNeedleRef = useRef<SVGCircleElement>(null);
 
-  const boatPosRef = useRef<BoatState>(createBoatState());
+  const boatPosRef = useRef<BoatState>({ ...createBoatState(), ...DOCK_BOAT_POSE });
   const pendingCastRef = useRef<BayBuoy | null>(null);
   const lastCancelledBuoyRef = useRef<string | null>(null);
   const pendingBottleRef = useRef<BayBottle | null>(null);
@@ -401,7 +406,7 @@ export default function Stage() {
             ? CONTENT_ANCHOR
             : openWater
               ? OPEN_WATER_ANCHOR
-              : boatPosRef.current
+              : { x: 0.3, z: 3.2 }
         : boatPosRef.current;
     const cam = computeCameraPose(
       sampleBoat.x,
@@ -699,10 +704,29 @@ export default function Stage() {
     setRing(nextRing);
   }, []);
 
+  const completeDock = useCallback(() => {
+    returnRef.current = false;
+    setReturning(false);
+    setChart(false);
+    setActiveBuilding(null);
+    setDockLean(null);
+    setTownZone(null);
+    setOpenWater(false);
+    dockModeRef.current = true;
+    setDockMode(true);
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.delete('wheelhouse');
+    window.history.replaceState(null, '', nextUrl.toString());
+    requestAnimationFrame(() => {
+      if (!document.querySelector('dialog[open]'))
+        document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true });
+    });
+  }, []);
   // Boot lazy `three/webgpu` scene.
   useEffect(() => {
     const el = stageRef.current;
     if (!el || !canDraw()) return;
+    el.dataset.generation = String(sceneGeneration);
     let live: BoatScene | null = null;
     let unwatch: (() => void) | null = null;
     let gone = false;
@@ -721,7 +745,17 @@ export default function Stage() {
           still: lookdev ? false : still,
           forceWebGL,
           testSail,
-          dockMode,
+          dockMode: dockModeRef.current,
+          skipWharf: skipWharfRef.current,
+          initialBoat: boatPosRef.current,
+          onReturnCancelled: () => {
+            if (gone) return;
+            returnRef.current = false;
+            setReturning(false);
+          },
+          onDocked: () => {
+            if (!gone && returnRef.current) completeDock();
+          },
           signal: bootAbort.signal,
           lookdev,
           tuning: snap.tuning,
@@ -761,6 +795,7 @@ export default function Stage() {
               stageRef.current.dataset.boatX = bState.x.toFixed(4);
               stageRef.current.dataset.boatZ = bState.z.toFixed(4);
             }
+            if (dockModeRef.current) return;
             if (testSail) {
               testSailCtrlRef.current?.onBoat(bState.x, bState.z);
               return;
@@ -783,6 +818,7 @@ export default function Stage() {
               }
             }
             setBesideId((prev) => (prev === nearest ? prev : nearest));
+            if (returnRef.current) return;
             const pending = pendingCastRef.current;
             if (pending && Math.hypot(bState.x - pending.x, bState.z - pending.z) <= CAST_RANGE) {
               pendingCastRef.current = null;
@@ -836,6 +872,12 @@ export default function Stage() {
           onLost: () => {
             if (gone) return;
             lostDuringBoot = !live;
+            returnRef.current = false;
+            setReturning(false);
+            pendingDestination.current = null;
+            pendingCastRef.current = null;
+            pendingBottleRef.current = null;
+            pendingBuildingRef.current = null;
             setShown('fallback');
             setBackend('none');
             setBooting(false);
@@ -859,7 +901,7 @@ export default function Stage() {
           scene.dispose();
           return;
         }
-        if (dockMode && !scene.dockAvailable) {
+        if (dockModeRef.current && !scene.dockAvailable) {
           scene.dispose();
           setBooting(false);
           return;
@@ -888,9 +930,7 @@ export default function Stage() {
         if (cur.harbourLit !== snap.harbourLit) scene.setHarbourState(cur.harbourLit);
         if (cur.buoys !== snap.buoys) scene.setBuoys(cur.buoys);
         if (cur.bottles !== snap.bottles) scene.setBottles(cur.bottles);
-        if (dockMode) {
-          scene.setDockCounts(cur.dockCounts);
-        }
+        scene.setDockCounts(cur.dockCounts);
         if (pendingDestination.current) {
           const destination = pendingDestination.current;
           pendingDestination.current = null;
@@ -915,7 +955,7 @@ export default function Stage() {
       sceneRef.current = null;
       live?.dispose();
     };
-  }, [forceWebGL, still, lookdev, testSail, dockMode, startCatchRingFor, stats]);
+  }, [forceWebGL, still, lookdev, testSail, sceneGeneration, startCatchRingFor, stats, completeDock]);
 
   // Sync dock lean-in camera target, live data counts & keyboard navigation in ?wheelhouse=dock mode.
   useEffect(() => {
@@ -979,6 +1019,9 @@ export default function Stage() {
 
   const onBuoyClick = useCallback(
     (b: BayBuoy) => {
+      sceneRef.current?.setAutoTarget(null);
+      pendingCastRef.current = null;
+      pendingBuildingRef.current = null;
       pendingBottleRef.current = null;
       if (still) {
         // Reduce Motion / assistive quick path: skip timed sweep and open WetNote directly.
@@ -999,6 +1042,9 @@ export default function Stage() {
 
   const onBottleClick = useCallback(
     (b: BayBottle) => {
+      sceneRef.current?.setAutoTarget(null);
+      pendingBottleRef.current = null;
+      pendingBuildingRef.current = null;
       pendingCastRef.current = null;
       if (still) {
         sceneRef.current?.setAutoTarget({ x: b.x, z: b.z });
@@ -1121,6 +1167,7 @@ export default function Stage() {
       pendingCastRef.current = null;
       pendingBottleRef.current = null;
       pendingBuildingRef.current = null;
+      sceneRef.current?.setAutoTarget(null);
       gestureRef.current = { kind: 'joy', id: e.pointerId, ox: e.clientX, oy: e.clientY };
       setJoyVisual({ x: e.clientX - rect.left, y: yRel, dx: 0, dy: 0 });
     } else {
@@ -1204,9 +1251,15 @@ export default function Stage() {
 
   const enterSea = useCallback(() => {
     setDockLean(null);
-    setShown('fallback');
-    setBackend('none');
+    dockModeRef.current = false;
     setDockMode(false);
+    if (sceneRef.current?.dockAvailable) sceneRef.current.castOff();
+    else {
+      skipWharfRef.current = true;
+      setShown('fallback');
+      setBackend('none');
+      setSceneGeneration((n) => n + 1);
+    }
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.set('wheelhouse', 'sea');
     window.history.replaceState(null, '', nextUrl.toString());
@@ -1214,46 +1267,57 @@ export default function Stage() {
       document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true }),
     );
   }, []);
-
   const enterDock = useCallback(() => {
     setChart(false);
     setActiveBuilding(null);
-    setDockLean(null);
+    pendingCastRef.current = null;
+    pendingBottleRef.current = null;
+    pendingBuildingRef.current = null;
+    pendingDestination.current = null;
+    const scene = sceneRef.current;
+    if (returnRef.current) {
+      scene?.setAutoTarget(null);
+      returnRef.current = false;
+      setReturning(false);
+      return;
+    }
+    if (scene?.dockAvailable) {
+      returnRef.current = true;
+      setReturning(true);
+      if (!scene.returnHome()) {
+        returnRef.current = false;
+        setReturning(false);
+      }
+      return;
+    }
+    // A non-spatial home/menu fallback, not an arrival claim or unseen collision.
     setShown('fallback');
     setBackend('none');
-    setTownZone(null);
-    setOpenWater(false);
-    setDockMode(true);
-    const nextUrl = new URL(window.location.href);
-    nextUrl.searchParams.delete('wheelhouse');
-    window.history.replaceState(null, '', nextUrl.toString());
-    requestAnimationFrame(() => {
-      if (!document.querySelector('dialog[open]'))
-        document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true });
-    });
-  }, []);
-
+    skipWharfRef.current = false;
+    completeDock();
+    setSceneGeneration((n) => n + 1);
+  }, [completeDock]);
   const goTown = useCallback(
     (town: 'settings' | 'content') => {
       pendingCastRef.current = null;
       pendingBottleRef.current = null;
       pendingBuildingRef.current = null;
       const anchor = town === 'settings' ? SETTINGS_ANCHOR : CONTENT_ANCHOR;
-      xfade(() => {
-        setOpenWater(false);
-        setTownZone(town);
-      });
+      if (!sceneRef.current)
+        xfade(() => {
+          setOpenWater(false);
+          setTownZone(town);
+        });
       if (dockMode) {
-        pendingDestination.current = anchor;
-        boatPosRef.current = { ...boatPosRef.current, x: anchor.x, z: anchor.z };
         enterSea();
+        if (sceneRef.current?.dockAvailable) sceneRef.current.setAutoTarget(anchor);
+        else pendingDestination.current = anchor;
       } else if (sceneRef.current) {
         sceneRef.current.faceDirection(false);
         sceneRef.current.setAutoTarget({ x: anchor.x, z: anchor.z });
         sceneRef.current.triggerPulse(true);
       } else {
         pendingDestination.current = anchor;
-        boatPosRef.current = { ...boatPosRef.current, x: anchor.x, z: anchor.z };
       }
     },
     [xfade, dockMode, enterSea],
@@ -1263,20 +1327,20 @@ export default function Stage() {
     pendingCastRef.current = null;
     pendingBottleRef.current = null;
     pendingBuildingRef.current = null;
-    xfade(() => {
-      setTownZone(null);
-      setOpenWater(true);
-    });
+    if (!sceneRef.current)
+      xfade(() => {
+        setTownZone(null);
+        setOpenWater(true);
+      });
     if (dockMode) {
-      pendingDestination.current = OPEN_WATER_ANCHOR;
-      boatPosRef.current = { ...boatPosRef.current, x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z };
       enterSea();
+      if (sceneRef.current?.dockAvailable) sceneRef.current.setAutoTarget(OPEN_WATER_ANCHOR);
+      else pendingDestination.current = OPEN_WATER_ANCHOR;
     } else if (sceneRef.current) {
       sceneRef.current.setAutoTarget({ x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z });
       sceneRef.current.triggerPulse(true);
     } else {
       pendingDestination.current = OPEN_WATER_ANCHOR;
-      boatPosRef.current = { ...boatPosRef.current, x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z };
     }
   }, [xfade, dockMode, enterSea]);
 
@@ -1285,19 +1349,19 @@ export default function Stage() {
       pendingCastRef.current = null;
       pendingBottleRef.current = null;
       pendingBuildingRef.current = null;
-      xfade(() => {
-        setTownZone(null);
-        setOpenWater(seaZone);
-      });
+      if (!sceneRef.current)
+        xfade(() => {
+          setTownZone(null);
+          setOpenWater(seaZone);
+        });
       if (dockMode) {
-        pendingDestination.current = target;
-        boatPosRef.current = { ...boatPosRef.current, x: target.x, z: target.z };
         enterSea();
+        if (sceneRef.current?.dockAvailable) sceneRef.current.setAutoTarget(target);
+        else pendingDestination.current = target;
       } else if (sceneRef.current) {
         sceneRef.current.setAutoTarget(target);
       } else {
         pendingDestination.current = target;
-        boatPosRef.current = { ...boatPosRef.current, x: target.x, z: target.z };
       }
     },
     [xfade, dockMode, enterSea],
@@ -1305,6 +1369,8 @@ export default function Stage() {
 
   const onBuildingClick = useCallback(
     (id: TownBuildingId) => {
+      sceneRef.current?.setAutoTarget(null);
+      pendingBuildingRef.current = null;
       pendingCastRef.current = null;
       pendingBottleRef.current = null;
       const bldTown = TOWN_BUILDINGS.find((b) => b.id === id)?.town ?? 'settings';
@@ -1421,7 +1487,7 @@ export default function Stage() {
             <button
               type="button"
               aria-current={!dockMode && townZone === null && !openWater ? 'location' : undefined}
-              onClick={() => goSurfaceSpot({ x: 0.3, z: 1.5 }, false)}
+              onClick={() => goSurfaceSpot(DOCK_APPROACH, false)}
             >
               Boat{!dockMode && townZone === null && !openWater ? ', you are here' : ''}
               {waiting.surface ? `, ${waiting.surface}` : ''}
@@ -1441,7 +1507,7 @@ export default function Stage() {
       </nav>
 
       <div className="wl-xfade">
-        <div key={dockMode ? 'dock' : 'sea'} className="wl-stage" ref={stageRef} aria-hidden="true" />
+        <div className="wl-stage" ref={stageRef} aria-hidden="true" />
 
         {/* Full-screen split touch controller (bottom 1/3 floating joystick, upper 2/3 camera orbit, 2-finger pinch zoom). */}
         <div
@@ -1653,12 +1719,14 @@ export default function Stage() {
               <SeaMenu
                 kept={hold}
                 onLogbook={() => {
+                  sceneRef.current?.setAutoTarget(null);
                   dockReturnFocus.current = null;
                   setLogbook({ open: true, at: null });
                 }}
                 onChart={() => setChart(true)}
                 onInventory={openJobs}
                 onWheelhouse={dockMode ? undefined : enterDock}
+                returning={returning}
                 onCastOff={dockMode ? enterSea : undefined}
                 onBoard={
                   dockMode
@@ -1756,7 +1824,9 @@ export default function Stage() {
             onDayOverride={setDayOverride}
             onSwellOverride={setSwellOverride}
             onTuningChange={setTuning}
-            onApplyPreset={(presetId) => sceneRef.current?.applyLookdevPreset(presetId)}
+            onApplyPreset={
+              dockMode ? undefined : (presetId) => sceneRef.current?.applyLookdevPreset(presetId)
+            }
             onPulse={() => sceneRef.current?.triggerPulse(false)}
           />
         </Suspense>
@@ -1800,10 +1870,11 @@ export default function Stage() {
           } else if (to === 'sea' || to === 'horizon') {
             goOpenWater();
           } else {
-            goSurfaceSpot({ x: 0.3, z: 1.5 }, false);
+            goSurfaceSpot(DOCK_APPROACH, false);
           }
         }}
         onWheelhouse={dockMode ? undefined : enterDock}
+        returning={returning}
         onAdd={() => {
           setChart(false);
           setAdding(true);

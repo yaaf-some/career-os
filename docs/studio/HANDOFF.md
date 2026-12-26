@@ -23,7 +23,7 @@ and S10 carry it into rows. If you can't open the page, this is the short of it:
 
 - WaterLine is finished when job searching feels like keeping a small boat on a dreary old coast. A
   new idea has to make sailing, fishing or coming home better, or help the next real job step.
-- Current Wheelhouse is the single-level 3D foreman’s wharf from #739, provisional pending redesign. The tall 2D picture is paused. Board and desk retain the real reports and applications; the catch table is scenery until S9-24/25. Physical berth continuity remains S9-30.
+- Current Wheelhouse is the single-level 3D foreman’s wharf from #739, provisional pending redesign. The tall 2D picture is paused. Board and desk retain the real reports and applications; the catch table is scenery until S9-24/25. S9-30 candidate makes berth continuity physical; foundation art and physical handset acceptance remain provisional.
 - At sea a catch shows only role, place and how strong it is. The full report (where you fit, what is
   missing, the letter angle, quoting only the posting and your own facts) is read at home. The catch
   box holds four.
@@ -133,7 +133,7 @@ pass, a new art approval, or a release. No stage marked done.
 
 ## Pending dock foundation work
 
-Merged #751 keeps Cast off and Board reachable through Menu even when projected station targets are unavailable. Validate named wharf geometry and anchors before GPU boot; cancel held asset requests when leaving. Projected hits reject blocked anchors, cache idle visibility at 10Hz, and return focus to Menu after loss or the Chart return. Physical departure and return are deliberately a separate S9-30 task: the real wharf is absent from the sea scene; the current mode switch starts at BOAT_START rather than its berth. Integrate shared spatial anchors, clearance and collision before claiming a physical voyage. The scoped weather correctness candidate removes the artificial dock storm floor and periodic lightning, uses the shared solar palette and real search-weather swell, gates exterior rain and empty-haul wet effects, and uses matching swell/day amplitude for dock water and moored hull. This does not approve the hut materials, shore composition, or world continuity; note existing sea-only night buoyancy mismatch is not changed.
+Merged #751 keeps Cast off and Board reachable through Menu even when projected station targets are unavailable. Validate named wharf geometry and anchors before GPU boot; cancel held asset requests when leaving. Projected hits reject blocked anchors, cache idle visibility at 10Hz, and return focus to Menu after loss or the Chart return. Merged #752 removes the artificial dock storm floor and periodic lightning, uses the shared solar palette and real search-weather swell, gates exterior rain and empty-haul wet effects, and uses matching swell/day amplitude for dock water and moored hull. S9-30 candidate now loads the same wharf in normal sea and dock, uses a single live canvas and filled swept hull clearance, and keeps exact captured berth pose across cast-off/return. Return uses a bounded detour around the deck, low-speed alignment and cancellable controller intent, not a destination snap. Reduced Motion validates the route without animating travel. Missing graphics keeps Board/Jobs accessible as a nonphysical fallback. The sea-only night buoyancy mismatch is unchanged away from the near-berth blend; art, physical iPhone and long-voyage performance remain under review.
 
 ## Queue, one at a time
 

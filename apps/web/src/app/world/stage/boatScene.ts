@@ -91,12 +91,13 @@ import {
 import {
   clampDockPan,
   computeDockCameraPose,
+  DOCK_APPROACH,
   DOCK_BOAT_POSE,
   DOCK_STATIONS,
   type DockStationId,
   TRAWLER_BOW_LOCAL,
 } from './dockPose';
-import { dockBoatWaterPose } from './engine/boatController';
+import { dockBoatWaterPose, stepBoat } from './engine/boatController';
 import { bootRenderer } from './engine/boot';
 import { breachHeight, surfacedBody } from './engine/breaching';
 import { type Backend, createTelemetryBridge, type SceneTelemetry } from './engine/bridge';
@@ -110,7 +111,9 @@ import {
   coralReach,
 } from './engine/coral';
 import { dockWeather } from './engine/dockWeather';
+import { registerSkyline } from './engine/kitCollisionMesh';
 import { createSonarState } from './engine/sonar';
+import { wharfClear, wharfRoute } from './engine/wharfNavigation';
 import {
   BoatTrait,
   createBayWorld,
@@ -183,6 +186,10 @@ export type SceneOptions = {
   forceWebGL: boolean;
   testSail?: boolean;
   dockMode?: boolean;
+  skipWharf?: boolean;
+  initialBoat?: BoatState;
+  onDocked?: () => void;
+  onReturnCancelled?: () => void;
   signal?: AbortSignal;
   lookdev?: LookdevConfig | null;
   tuning?: WorldTuning;
@@ -208,6 +215,8 @@ export type SceneOptions = {
 export type BoatScene = {
   backend: Backend;
   dockAvailable: boolean;
+  castOff: () => void;
+  returnHome: () => boolean;
   resize: (width: number, height: number) => void;
   setLamp: (rgb: readonly [number, number, number]) => void;
   setSolar: (dayMix: number, swell: number, starry?: boolean) => void;
@@ -283,7 +292,13 @@ function buildBottleGeometry(): BufferGeometry {
 export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Promise<BoatScene> {
   // Validate the wharf before allocating a GPU context: leaving a stalled home
   // must not strand a renderer waiting on an abandoned asset request.
-  const dockBlueprint = opts.dockMode ? await loadDockBlueprint(opts.signal) : null;
+  const dockBlueprint =
+    !opts.testSail && !opts.lookdev && !opts.skipWharf
+      ? await loadDockBlueprint(opts.signal).catch((err) => {
+          if (opts.dockMode || opts.signal?.aborted) throw err;
+          return null;
+        })
+      : null;
   opts.signal?.throwIfAborted();
   let lost = false;
   const booted = await bootRenderer({
@@ -422,20 +437,15 @@ async function finishBoatScene(
   iblMat.dispose();
 
   const testSail = opts.testSail === true;
-  const dockMode = opts.dockMode === true;
+  let dockMode = opts.dockMode === true;
   const forceDockLightning =
-    dockMode &&
     import.meta.env.VITE_DEMO_MODE === 'true' &&
     typeof location !== 'undefined' &&
     new URLSearchParams(location.search).get('lightning') === '1';
   const dockWeatherDebug =
-    dockMode &&
-    import.meta.env.VITE_DEMO_MODE === 'true' &&
-    new URLSearchParams(location.search).has('debug');
+    import.meta.env.VITE_DEMO_MODE === 'true' && new URLSearchParams(location.search).has('debug');
   const dockStrangePreview =
-    dockMode &&
-    typeof location !== 'undefined' &&
-    new URLSearchParams(location.search).get('strange') === '1';
+    typeof location !== 'undefined' && new URLSearchParams(location.search).get('strange') === '1';
   const camera = new PerspectiveCamera(44, 1, 0.25, testSail ? 520 : 175);
 
   const geos: BufferGeometry[] = [];
@@ -620,9 +630,12 @@ async function finishBoatScene(
   const dockWharf: DockWharfRig | null = dockBlueprint
     ? createDockWharf({ uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex }, dockBlueprint)
     : null;
+  host.dataset.wharf = dockWharf ? 'shared' : 'unavailable';
   if (dockWharf) {
     dockWharf.setStrange(dockStrangePreview);
     scene.add(dockWharf.group);
+    const shell = dockWharf.group.getObjectByName('dock_shell');
+    if (shell && arch) registerSkyline(arch.skyline, shell);
   }
 
   // --- 4b. Sea props kit, loaded before the first frame so captures are stable ---
@@ -858,13 +871,13 @@ async function finishBoatScene(
   }
 
   function applyBuoys(list: readonly BayBuoy[]) {
-    if (testSail || dockMode) return;
+    if (testSail) return;
     syncBuoyEntities(bayWorld, list);
     for (let i = 0; i < buoyPool.length; i++) {
       const slot = buoyPool[i];
       const item = list[i] ?? null;
       slot.data = item;
-      slot.group.visible = item !== null;
+      slot.group.visible = !dockMode && item !== null;
       if (item) {
         slot.beacon.material = item.highFit ? buoyHotMat : corkMat;
         slot.cue.material = item.highFit ? spotCueHotMat : spotCueCalmMat;
@@ -945,12 +958,12 @@ async function finishBoatScene(
   }
 
   function applyBottles(list: readonly BayBottle[]) {
-    if (testSail || dockMode) return;
+    if (testSail) return;
     for (let i = 0; i < bottlePool.length; i++) {
       const slot = bottlePool[i];
       const item = list[i] ?? null;
       slot.data = item;
-      slot.group.visible = item !== null;
+      slot.group.visible = !dockMode && item !== null;
       if (item) {
         const urgent = item.due || item.kind === 'edge';
         slot.glass.material = urgent ? glassUrgentMat : glassCalmMat;
@@ -1026,21 +1039,21 @@ async function finishBoatScene(
   // --- Dynamic Simulation State ---
   let width = 1;
   let height = 1;
-  let orbitYaw: number = lookdev ? lookdev.preset.orbitYaw : DEFAULT_ORBIT.yaw;
+  let orbitYaw: number = lookdev ? lookdev.preset.orbitYaw : dockWharf ? -Math.PI / 2 : DEFAULT_ORBIT.yaw;
   let orbitPitch: number = lookdev ? lookdev.preset.orbitPitch : DEFAULT_ORBIT.pitch;
   let dockPanYaw = 0;
   let dockLeanStation: DockStationId | null = null;
   let dockLeanMix = 0;
   let dockHoverStation: DockStationId | null = null;
   let activeCamDistScale: number = resolveLookdevCamDistScale(lookdev?.preset.camDistScale);
-  if (dockMode) {
+  if (dockWharf && !lookdev && !testSail) {
     const curBoat = bayWorld.boatEntity.get(BoatTrait);
     if (curBoat) {
       bayWorld.boatEntity.set(BoatTrait, {
         ...curBoat,
-        x: DOCK_BOAT_POSE.x,
-        z: DOCK_BOAT_POSE.z,
-        yaw: DOCK_BOAT_POSE.yaw,
+        ...(opts.initialBoat && wharfClear(opts.initialBoat) && !dockMode
+          ? opts.initialBoat
+          : DOCK_BOAT_POSE),
         vx: 0,
         vz: 0,
         speed: 0,
@@ -1081,6 +1094,140 @@ async function finishBoatScene(
       bayWorld.boatEntity.set(InputTrait, { ...curInput, camYaw: orbitYaw, autoTarget: null });
     }
   }
+  let route: {
+    waypoints: { x: number; z: number }[];
+    index: number;
+    home: boolean;
+    best: number;
+    idle: number;
+  } | null = null;
+  const toward = (target: { x: number; z: number } | null) => {
+    const input = bayWorld.boatEntity.get(InputTrait);
+    if (input)
+      bayWorld.boatEntity.set(InputTrait, {
+        ...input,
+        autoTarget: target,
+        joy: { active: false, dx: 0, dy: 0 },
+      });
+  };
+  const cancelRoute = () => {
+    if (route?.home) opts.onReturnCancelled?.();
+    route = null;
+    toward(null);
+  };
+  const setMode = (next: boolean) => {
+    dockMode = next;
+    dockWharf?.setMoored(next);
+    dockHoverStation = null;
+    dockLeanStation = null;
+    dockLeanMix = 0;
+    dockPanYaw = 0;
+    dockWharf?.setHover(null);
+    dockSample.time = -Infinity;
+    dockSample.pan = NaN;
+    boids.mesh.visible = !next && !testSail;
+    school.visible = !next && !testSail;
+    if (next) gilded.visible = false;
+    for (const mesh of leviathanSegs) mesh.visible = !next && !testSail;
+    for (const slot of buoyPool) slot.group.visible = !next && slot.data !== null;
+    for (const slot of bottlePool) slot.group.visible = !next && slot.data !== null;
+    if (!next) {
+      orbitYaw = -Math.PI / 2;
+      const input = bayWorld.boatEntity.get(InputTrait);
+      if (input) bayWorld.boatEntity.set(InputTrait, { ...input, camYaw: orbitYaw });
+    }
+    cameraClear = null;
+    redraw();
+  };
+  const installRoute = (target: { x: number; z: number }, home: boolean) => {
+    const boat = bayWorld.boatEntity.get(BoatTrait)!;
+    const approach = DOCK_APPROACH;
+    const nearHome = home && Math.hypot(boat.x - target.x, boat.z - target.z) < 3.2 && wharfClear(boat);
+    const path = dockWharf ? wharfRoute(boat, home && !nearHome ? approach : target) : [target];
+    if (!path) return false;
+    if (home && !nearHome) path.push(DOCK_BOAT_POSE);
+    route = { waypoints: path, index: 0, home, best: Infinity, idle: 0 };
+    toward(path[0]);
+    return true;
+  };
+  const finishWaypoint = (boat: BoatState) => {
+    if (!route) return false;
+    const target = route.waypoints[route.index];
+    const last = route.index === route.waypoints.length - 1;
+    const berth = last && route.home;
+    const distance = Math.hypot(boat.x - target.x, boat.z - target.z);
+    if (distance < route.best - 0.001) {
+      route.best = distance;
+      route.idle = 0;
+    } else route.idle++;
+    if (route.idle > 1200) {
+      cancelRoute();
+      return false;
+    }
+    if (distance > (berth ? 0.004 : 0.18)) return false;
+    if (
+      berth &&
+      (boat.speed > 0.025 ||
+        Math.abs(
+          Math.atan2(Math.sin(boat.yaw - DOCK_BOAT_POSE.yaw), Math.cos(boat.yaw - DOCK_BOAT_POSE.yaw)),
+        ) > 0.004)
+    )
+      return false;
+    if (!last) {
+      route.index++;
+      route.best = Infinity;
+      route.idle = 0;
+      toward(route.waypoints[route.index]);
+      return false;
+    }
+    route = null;
+    toward(null);
+    if (berth) {
+      const stopped = { ...boat, vx: 0, vz: 0, speed: 0, bank: 0 };
+      bayWorld.boatEntity.set(BoatTrait, stopped);
+      setMode(true);
+      opts.onDocked?.();
+    }
+    return true;
+  };
+  const alignmentYaw = () =>
+    route?.home && route.index === route.waypoints.length - 1 ? DOCK_BOAT_POSE.yaw : undefined;
+  const runStillRoute = () => {
+    // Execute the same fixed-step controller and collision constraints without displaying motion.
+    const original = bayWorld.boatEntity.get(BoatTrait)!;
+    let boat = original;
+    let completed = false;
+    for (let i = 0; i < 7200 && route; i++) {
+      const target = route.waypoints[route.index];
+      boat = stepBoat(
+        boat,
+        { active: false, dx: 0, dy: 0 },
+        target,
+        orbitYaw,
+        FIXED_DT,
+        0,
+        swell,
+        activeTuning.boat,
+        arch ? [arch.collision] : [],
+        testSail,
+        Boolean(dockWharf),
+        alignmentYaw(),
+      );
+      bayWorld.boatEntity.set(BoatTrait, boat);
+      completed = finishWaypoint(boat);
+    }
+    if (!completed) {
+      cancelRoute();
+      bayWorld.boatEntity.set(BoatTrait, original);
+    } else {
+      const arrived = bayWorld.boatEntity.get(BoatTrait)!;
+      const stopped = { ...arrived, vx: 0, vz: 0, speed: 0, bank: 0 };
+      bayWorld.boatEntity.set(BoatTrait, stopped);
+      opts.onBoatUpdate?.(stopped);
+    }
+    redraw();
+  };
+  dockWharf?.setMoored(dockMode);
   let castBuoyId: string | null = null;
   let flareLeft = 0;
   let shown = false;
@@ -1239,12 +1386,16 @@ async function finishBoatScene(
     }
 
     uTime.value = s;
-    const dockFrame = dockMode
+    const dockFrame = dockWharf
       ? dockWeather(swell, activeTuning.ocean.waveScale, dayMix, frozen, forceDockLightning)
       : null;
     const waterSwell = dockFrame?.waterSwell ?? clamp01(swell * activeTuning.ocean.waveScale);
-    const sampleSwell = dockFrame ? waterSwell : swell;
-    const sampleBoost = dockFrame?.waveBoost ?? 1;
+    const boatBefore = bayWorld.boatEntity.get(BoatTrait)!;
+    const berthMix = dockWharf
+      ? clamp01((2.5 - Math.hypot(boatBefore.x - DOCK_BOAT_POSE.x, boatBefore.z - DOCK_BOAT_POSE.z)) / 2)
+      : 0;
+    const sampleSwell = swell + (waterSwell - swell) * berthMix;
+    const sampleBoost = 1 + ((dockFrame?.waveBoost ?? 1) - 1) * berthMix;
     uSwell.value = waterSwell;
     uDay.value = dayMix;
     // Keep twilight centered on dawn/dusk; neither scene owns a second solar palette.
@@ -1268,20 +1419,8 @@ async function finishBoatScene(
     const breach = testSail || dockMode ? 0 : Math.max(0, Math.min(1, (12 - proximity) / 5));
     let dockY: number | undefined;
     if (dockMode) {
-      // Gently bob & yaw the moored trawler beside the wharf bollard without drifting away.
-      boat = {
-        ...boat,
-        x: DOCK_BOAT_POSE.x + Math.sin(s * 0.42) * 0.035,
-        z: DOCK_BOAT_POSE.z + Math.cos(s * 0.31) * 0.03,
-        yaw: DOCK_BOAT_POSE.yaw + Math.sin(s * 0.55) * 0.025,
-        vx: 0,
-        vz: 0,
-        speed: 0,
-      };
-      const pose = dockBoatWaterPose(boat, s, sampleSwell, sampleBoost);
-      boat.roll = pose.roll;
-      boat.pitch = pose.pitch;
-      dockY = pose.y;
+      // Retain the exact captured berth pose and sample the same wave as the nearby afloat hull.
+      boat = { ...boat, vx: 0, vz: 0, speed: 0 };
       bayWorld.boatEntity.set(BoatTrait, boat);
     } else if (!frozen && dt > 0) {
       accum += dt;
@@ -1289,7 +1428,21 @@ async function finishBoatScene(
       const fields = arch ? [arch.collision, surfacedBody(lSegs, s, breach)] : [];
       while (accum >= FIXED_DT && steps < 3) {
         simTime += FIXED_DT;
-        boat = stepBayWorld(bayWorld, FIXED_DT, simTime, fields, testSail);
+        boat = stepBayWorld(
+          bayWorld,
+          FIXED_DT,
+          simTime,
+          fields,
+          testSail,
+          Boolean(dockWharf),
+          alignmentYaw(),
+        );
+        finishWaypoint(boat);
+        if (dockMode) {
+          boat = bayWorld.boatEntity.get(BoatTrait)!;
+          accum = 0;
+          break;
+        }
         accum -= FIXED_DT;
         steps++;
       }
@@ -1298,15 +1451,22 @@ async function finishBoatScene(
       }
     }
 
+    if (berthMix > 0 || dockMode) {
+      const pose = dockBoatWaterPose(boat, s, sampleSwell, sampleBoost);
+      boat.roll += (pose.roll - boat.roll) * berthMix;
+      boat.pitch += (pose.pitch - boat.pitch) * berthMix;
+      dockY = pose.y;
+      bayWorld.boatEntity.set(BoatTrait, boat);
+    }
     const sonar = bayWorld.boatEntity.get(SonarTrait) ?? createSonarState();
     const boatY = dockY ?? boatWaterHeight(boat, s, sampleSwell, sampleBoost);
     boatGroup.position.set(boat.x, boatY, boat.z);
     boatGroup.rotation.set(boat.roll, boat.yaw, boat.pitch, 'YXZ');
     uBoatPos.value.set(boat.x, boat.z);
     uBoatHeading.value.set(Math.cos(boat.yaw), Math.sin(boat.yaw));
-    if (dockWharf && dockFrame) {
+    if (dockWharf && dockFrame && (dockMode || Math.hypot(boat.x, boat.z) < 18)) {
       // Use the same rendered heave and tilt for the existing local bow tie point.
-      boatGroup.localToWorld(dockBow.set(...TRAWLER_BOW_LOCAL));
+      if (dockMode) boatGroup.localToWorld(dockBow.set(...TRAWLER_BOW_LOCAL));
       dockWharf.update(
         s,
         frozen ? 0 : dt,
@@ -1318,13 +1478,15 @@ async function finishBoatScene(
         uLampPower.value,
         frozen,
         dockFrame.rain,
-        dockFrame.lightning,
+        dockMode ? dockFrame.lightning : 0,
       );
     }
 
     if (dockWeatherDebug && dockWharf && dockFrame) {
       host.dataset.dockWeather = JSON.stringify({
         time: s,
+        docked: dockMode,
+        returning: route?.home ?? false,
         day: uDay.value,
         waterSwell: uSwell.value,
         sampleSwell,
@@ -1441,7 +1603,7 @@ async function finishBoatScene(
     // Bobbing buoys + circling underwater fish shoals
     let activeCastBuoy: BuoyVisual | null = null;
     for (const slot of buoyPool) {
-      if (!slot.data) continue;
+      if (dockMode || !slot.data) continue;
       const by = waveHeight(slot.data.x, slot.data.z, s, sampleSwell, sampleBoost);
       slot.group.position.set(slot.data.x, by, slot.data.z);
       slot.group.rotation.z = Math.sin(s * 1.8 + slot.data.slotIndex) * 0.09;
@@ -1464,7 +1626,7 @@ async function finishBoatScene(
     // Drifting seaward Open water glass bottles catching moonlight/bloom
     uUrgentPulse.value = 0.58 + 0.42 * Math.sin(s * 3.1);
     for (const slot of bottlePool) {
-      if (!slot.data) continue;
+      if (dockMode || !slot.data) continue;
       const b = slot.data;
       const by = waveHeight(b.x, b.z, s, sampleSwell, sampleBoost);
       slot.group.position.set(b.x, by, b.z);
@@ -1588,13 +1750,13 @@ async function finishBoatScene(
     if (opts.onHudUpdate) {
       const buoysOut: Record<string, { x: number; y: number; visible: boolean }> = {};
       for (const slot of buoyPool) {
-        if (!slot.data) continue;
+        if (dockMode || !slot.data) continue;
         const by = waveHeight(slot.data.x, slot.data.z, s, sampleSwell, sampleBoost);
         buoysOut[slot.data.id] = projectSpot(slot.data.x, by + 0.35, slot.data.z);
       }
       const bottlesOut: Record<string, { x: number; y: number; visible: boolean }> = {};
       for (const slot of bottlePool) {
-        if (!slot.data) continue;
+        if (dockMode || !slot.data) continue;
         const by = waveHeight(slot.data.x, slot.data.z, s, sampleSwell, sampleBoost);
         projVec.set(slot.data.x, by + 0.28, slot.data.z).project(camera);
         const bx = (projVec.x * 0.5 + 0.5) * width;
@@ -1811,6 +1973,17 @@ async function finishBoatScene(
   return {
     backend,
     dockAvailable: Boolean(dockWharf),
+    castOff: () => {
+      cancelRoute();
+      setMode(false);
+    },
+    returnHome: () => {
+      if (!dockWharf || dockMode) return false;
+      cancelRoute();
+      const ok = installRoute(DOCK_BOAT_POSE, true);
+      if (ok && opts.still) runStillRoute();
+      return ok;
+    },
     resize,
     setLamp: (rgb) => {
       uLampColor.value.setRGB(rgb[0], rgb[1], rgb[2]);
@@ -1842,7 +2015,8 @@ async function finishBoatScene(
     },
     applyLookdevPreset: (presetId, timeSec) => {
       const preset = getLookdevPreset(presetId);
-      if (!preset) return;
+      if (!preset || dockMode || (dockWharf && !wharfClear({ x: preset.boatX, z: preset.boatZ }))) return;
+      cancelRoute();
       overrideDayMix = preset.dayMix;
       overrideSwell = preset.swell;
       dayMix = preset.dayMix;
@@ -1895,6 +2069,7 @@ async function finishBoatScene(
       redraw();
     },
     setJoystick: (next) => {
+      if (next.active) cancelRoute();
       const cur = bayWorld.boatEntity.get(InputTrait);
       if (!cur) return;
       bayWorld.boatEntity.set(InputTrait, {
@@ -1904,22 +2079,24 @@ async function finishBoatScene(
       });
     },
     setAutoTarget: (t) => {
-      const cur = bayWorld.boatEntity.get(InputTrait);
-      if (!cur) return;
-      bayWorld.boatEntity.set(InputTrait, { ...cur, autoTarget: t });
-      if (opts.still && t) {
-        const boatCur = bayWorld.boatEntity.get(BoatTrait);
-        if (boatCur) {
-          const snapped = { ...boatCur, x: t.x, z: t.z, vx: 0, vz: 0, speed: 0 };
+      cancelRoute();
+      if (!t || !installRoute(t, false)) return;
+      if (opts.still) {
+        if (dockWharf) runStillRoute();
+        else {
+          const boat = bayWorld.boatEntity.get(BoatTrait)!;
+          const snapped = { ...boat, x: t.x, z: t.z, vx: 0, vz: 0, speed: 0 };
           bayWorld.boatEntity.set(BoatTrait, snapped);
+          cancelRoute();
           opts.onBoatUpdate?.(snapped);
+          redraw();
         }
-        redraw();
       }
     },
     setBoatPosition: (x, z, yaw) => {
       const cur = bayWorld.boatEntity.get(BoatTrait);
-      if (!cur) return;
+      if (!cur || (dockWharf && !wharfClear({ x, z }))) return;
+      cancelRoute();
       const snapped = {
         ...cur,
         x,
@@ -1975,7 +2152,6 @@ async function finishBoatScene(
       redraw();
     },
     setDockCounts: (counts) => {
-      if (!dockMode) return;
       dockWharf?.setCounts(counts);
       redraw();
     },

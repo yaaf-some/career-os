@@ -1,5 +1,6 @@
 import { BREAKER_Z, COVE_WALL_RADIUS, islandGradient, islandSdf, MOUTH_WIDTH } from './sdf';
 import { waveHeight } from './swells';
+import { slideWharf } from './wharfNavigation';
 import { type BoatTuning, DEFAULT_WORLD_TUNING } from './worldConfig';
 
 /**
@@ -145,6 +146,8 @@ export function stepBoat(
   tuning: BoatTuning = DEFAULT_WORLD_TUNING.boat,
   fields: readonly import('./collision').KitCollision[] = [],
   openSea = false,
+  wharfSolid = false,
+  arrivalYaw?: number,
 ): BoatState {
   const clampDt = Math.min(0.05, Math.max(0, dt));
   let wantVx = 0;
@@ -169,13 +172,18 @@ export function stepBoat(
     const dx = autoTarget.x - state.x;
     const dz = autoTarget.z - state.z;
     const dist = Math.hypot(dx, dz);
-    if (dist > 0.16) {
+    if (dist > (arrivalYaw === undefined ? 0.16 : 0.002)) {
       wantMove = true;
       // Keep the approach overdamped so release inside the arrival radius
       // leaves less than one arrival radius of coasting distance.
-      const topSpeed = Math.min(tuning.topSpeed, dist * Math.min(tuning.accel / 4, tuning.drag));
+      const topSpeed = Math.min(
+        arrivalYaw === undefined ? tuning.topSpeed : 0.65,
+        dist * Math.min(tuning.accel / 4, tuning.drag),
+      );
       wantVx = (dx / dist) * topSpeed;
       wantVz = (dz / dist) * topSpeed;
+    } else if (arrivalYaw !== undefined) {
+      wantMove = true;
     }
   }
 
@@ -190,7 +198,10 @@ export function stepBoat(
   }
 
   if (wantMove) {
-    const wantYaw = Math.atan2(-wantVz, wantVx);
+    const wantYaw =
+      arrivalYaw !== undefined && autoTarget && Math.hypot(autoTarget.x - x, autoTarget.z - z) < 0.3
+        ? arrivalYaw
+        : Math.atan2(-wantVz, wantVx);
     const bearing = angleDiff(wantYaw, yaw);
     const manual = joy.active && !returning;
     const reverse = manual && Math.abs(bearing) > Math.PI * 0.78;
@@ -250,6 +261,7 @@ export function stepBoat(
       hull.vz = end.vz;
     }
   }
+  if (wharfSolid) slideWharf(hull, state);
   ({ x, z, vx, vz } = hull);
 
   // 3-point visual slope-tracking (zero vertical spring lag, smoothly damped tilt).

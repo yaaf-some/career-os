@@ -18,6 +18,7 @@ export function SeaMenu({
   onChart,
   onInventory,
   onWheelhouse,
+  returning,
   onCastOff,
   onBoard,
 }: {
@@ -26,6 +27,7 @@ export function SeaMenu({
   onChart: () => void;
   onInventory: () => void;
   onWheelhouse?: () => void;
+  returning?: boolean;
   onCastOff?: () => void;
   onBoard?: () => void;
 }) {
@@ -55,7 +57,9 @@ export function SeaMenu({
   const rows: { key: string; label: string; go: () => void }[] = [
     ...(onCastOff ? [{ key: 'castoff', label: 'Cast off', go: onCastOff }] : []),
     ...(onBoard ? [{ key: 'board', label: 'Board', go: onBoard }] : []),
-    ...(onWheelhouse ? [{ key: 'wheelhouse', label: 'Wheelhouse', go: onWheelhouse }] : []),
+    ...(onWheelhouse
+      ? [{ key: 'wheelhouse', label: returning ? 'Cancel return' : 'Wheelhouse', go: onWheelhouse }]
+      : []),
     { ...ITEMS[0], go: onLogbook },
     { ...ITEMS[1], go: onChart },
     { ...ITEMS[2], go: onInventory },
