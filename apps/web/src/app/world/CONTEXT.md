@@ -3,7 +3,7 @@
 Before WaterLine edits, read the [current roadmap](../../../../../docs/design/waterline-roadmap.md) and [art guide](../../../../../docs/design/art-style.md). The owner-approved private Field Notes and concept books govern visual direction. The world work in hand is roadmap stage S9; the physical-iPhone voyage (#547) is the last step and blocks no earlier work. The notes below describe runtime context, not accepted designs or permission to expand scope.
 
 ## Job
-Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r187 (`WebGPU` with WebGL 2 fallback). The legacy 2D SVG world and the `Below`/`Seabed` underwater dive were retired in WaterLine v2 Phase 1 (`#535`, `ADR-050`), leaving the 3D open bay (`Bellwatch`, `Millhaven`, `Boat`, `Open water`).
+Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r188 (`WebGPU` with WebGL 2 fallback). Renderer boot checks that the WebGPU canvas context exists before requesting an adapter, and hands the selected WebGL2 canvas/context to Three with the original backend attributes. Denied contexts follow the still-picture fallback, not a thrown Three initialization error. The legacy 2D SVG world and the `Below`/`Seabed` underwater dive were retired in WaterLine v2 Phase 1 (`#535`, `ADR-050`), leaving the 3D open bay (`Bellwatch`, `Millhaven`, `Boat`, `Open water`).
 
 ## Bay projection and sailing (#549, #558)
 

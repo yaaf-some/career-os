@@ -1,5 +1,14 @@
 # Handoff
 
+## 26 December · golden voyage audit (#746)
+
+The owner authorized a concept-led technical and creative review. A standalone same-layout web rendering audition compared Three r188 and Babylon 9.40 on actual Mac Chrome in 12 portrait/desktop cases, both backends. Both delivered near-vsync frame pacing; Babylon’s standard loader fixture transferred approximately 3x compressed JS and required a diagnostic workerless Meshopt adjustment to load on desktop WebKit. Retain Three for the first slice; compare production-scale water and atmosphere later. Not real iPhone acceptance.
+
+The isolated dock/wake/shore correction candidate is backed by five synthetic WebKit browser tests: baseline three pass and two fail for board opening Sea chest and fresh haul inventing a catch; corrected candidate passes five. A real Worker route test checks same-title roles at different employers remain individually shortlisted and drafted. The demo does not persist actual catches; a real stateful fictional voyage remains required. Full suite uncovered a pre-existing null WebGPU canvas configuration exception; the revised renderer preflight retains the still-picture fallback and independently tested sea/dock Inventory. No CI or physical phone acceptance claimed.
+
+The revised Bellwatch painted stilt module was accepted as an isolated technical audition (3,458 triangles; 280 KB optimized; zero floating parts; editable source). It is not a shipped or production-art-approved town. Next: a shared-atlas multi-module arrangement aligned with the deck datum and an isolated game material adapter. Follow #746; no production engine migration, protected-rule change or alternate route.
+
+
 The one page that lets a new session on any agent (Codex, Antigravity, Claude Code) carry on from
 where the work stands, with the same goals and the same quality bar. Read [AGENTS.md](../../AGENTS.md)
 first, then this. Update this page before reporting any task done or blocked: rewrite it in place,

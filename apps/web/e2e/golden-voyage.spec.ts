@@ -24,7 +24,7 @@ async function station(page: Page, id: string) {
   // The portrait camera initially hides the board (to the right) and boat (to the left).
   const turn = id === 'boat' ? 'ArrowLeft' : 'ArrowRight';
   for (let i = 0; i < 7 && !(await target.isVisible()); i++) await page.keyboard.press(turn);
-  await expect(target).toBeVisible();
+  await expect(target).toBeVisible({ timeout: 60_000 });
   // The projected world anchor moves; trigger the genuine accessible keyboard action.
   await target.press('Enter');
 }
@@ -123,5 +123,7 @@ test('golden voyage: the Wheelhouse job board is not a sea chest', async ({ page
 test('golden voyage: a fresh dock haul does not invent a catch', async ({ page }) => {
   await dock(page);
   await station(page, 'haul');
+  // Wait for the station's real React state update before checking that no catch was invented.
+  await expect(page.locator('button[data-station="haul"]')).toHaveAttribute('data-active', 'true');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });

@@ -345,19 +345,38 @@ test.describe('The Boat', () => {
         return /webgl|webgpu/.test(id) ? null : Reflect.apply(getContext, this, [id, ...rest]);
       } as typeof getContext;
     });
-    const gaveUp = page.waitForEvent('console', {
-      predicate: (m) => m.text().includes('The Boat stays a still picture'),
-      timeout: SCENE_MS,
-    });
-    await page.goto('/?wheelhouse=sea&stats');
-    await gaveUp;
-    await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'fallback');
-    await expect(page.locator('.wl-stats')).toContainText('still picture');
+    // Both routes preserve the actual Inventory, independently of the in-world Job board.
+    for (const view of ['sea', 'dock']) {
+      const gaveUp = page.waitForEvent('console', {
+        predicate: (m) => m.text().includes('The Boat stays a still picture'),
+        timeout: SCENE_MS,
+      });
+      await page.goto(`/?wheelhouse=${view}&stats`);
+      await gaveUp;
+      const stage = page.locator('main.wl');
+      await expect(stage).toHaveAttribute('data-shown', 'fallback');
+      if (view === 'dock') await expect(stage).toHaveAttribute('data-dock', 'true');
+      else await expect(stage).not.toHaveAttribute('data-dock', 'true');
+      await expect(page.locator('.wl-stats')).toContainText('still picture');
 
-    await fromMenu(page, /^Inventory/);
-    const jobs = page.getByRole('dialog', { name: 'Inventory' });
-    await jobs.locator('.w-page-line').first().click();
-    await expect(jobs.getByRole('button', { name: 'Back to the inventory' })).toBeVisible();
+      // Preserve the sea's pointer path and also verify the dock's accessible keyboard path.
+      if (view === 'sea') await fromMenu(page, /^Inventory/);
+      else {
+        await page.getByRole('button', { name: 'Menu', exact: true }).press('Enter');
+        await page
+          .getByRole('dialog', { name: 'Menu' })
+          .getByRole('button', { name: /^Inventory/ })
+          .press('Enter');
+      }
+      const jobs = page.getByRole('dialog', { name: 'Inventory' });
+      await expect(jobs.getByRole('heading', { name: 'Sea chest' })).toBeVisible();
+      await expect(jobs.getByRole('heading', { name: 'Job board' })).toHaveCount(0);
+      const first = jobs.locator('.w-page-line').first();
+      if (view === 'sea') await first.click();
+      else await first.press('Enter');
+      await expect(jobs.getByRole('button', { name: 'Back to the inventory' })).toBeVisible();
+      await expect(jobs.getByRole('heading', { name: 'Platform Engineer' })).toBeVisible();
+    }
   });
 
   test('fishing spots carry zero job cards on the water and cast into the wet note, which turns straight into the logbook job page', async ({
