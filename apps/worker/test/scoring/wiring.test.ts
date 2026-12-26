@@ -3,7 +3,7 @@
  * run that appends fit results, and the routes. Every posting, fact and number is
  * SYNTHETIC (AGENTS.md rule 1).
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { TECHNICAL_TITLE_TERMS } from '../../src/extract/order';
 import { EXTRACT_ENGINE_VERSION } from '../../src/extract/signals';
 import {
@@ -285,7 +285,7 @@ async function seed(d1: FakeD1, opts: { config?: boolean; facts?: boolean } = {}
   const job = async (id: string, title: string, extracted = true) => {
     await run(
       `INSERT INTO jobs (id, canonical_key, url, company, title, source_type, triage_status, jd_text, created_at, updated_at)
-       VALUES (?, ?, ?, 'Example Cloud', ?, 'manual', 'pending_triage', 'text', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z')`,
+       VALUES (?, ?, ?, 'Example Cloud', ?, 'manual', 'pending_triage', 'Kubernetes', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z')`,
       id,
       `k-${id}`,
       `https://career.example.com/jobs/${id}`,
@@ -468,6 +468,81 @@ describe('fit routes', () => {
     expect((await c.get('/api/jobs/nope/fit')).status).toBe(404);
     const audit = await rows(c.db, "SELECT action FROM audit_log WHERE action = 'score.run'");
     expect(audit).toHaveLength(1);
+  });
+
+  it('returns exact current evidence, a stable lead and an honest gap, then suppresses vanished requirements', async () => {
+    const c = await makeClient();
+    await seed(c.db);
+    await c.db
+      .prepare(`INSERT INTO fact_versions (id, fact_id, version, statement, tags_json, kind, status, allowed_uses_json)
+      VALUES ('f1-v2', 'f1', 2, 'Maintained Kubernetes workloads in a project', '["kubernetes"]', 'project', 'verified', '["scoring","cover"]')`)
+      .run();
+    const original = '🚢  Kubernetes work.\nPython required.';
+    await c.db.prepare('UPDATE jobs SET jd_text = ? WHERE id = ?').bind(original, 'j1').run();
+    await c.db
+      .prepare(`INSERT INTO job_requirements (id, job_id, engine_version, level, skill, years, quote, char_offset)
+      VALUES ('r-python', 'j1', ?, 'must', 'Python', NULL, 'Python required', 23)`)
+      .bind(EXTRACT_ENGINE_VERSION)
+      .run();
+    await c.post('/api/score/run');
+    const prepare = vi.spyOn(c.db, 'prepare');
+    const batch = vi.spyOn(c.db, 'batch');
+    const first = (await c.get('/api/jobs/j1/fit')).json;
+    expect(prepare).toHaveBeenCalledTimes(6);
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect(prepare.mock.calls.every(([sql]) => /^SELECT/.test(sql))).toBe(true);
+    prepare.mockRestore();
+    batch.mockRestore();
+    expect(first.brief.findings).toMatchObject({
+      jobId: 'j1',
+      sourceUrl: 'https://career.example.com/jobs/j1',
+      evidenceState: 'ready',
+      scoreState: 'matching_inputs',
+      verifiedRequirements: 2,
+      staleRequirements: 0,
+      strength: {
+        posting: { id: 'r-j1', quote: 'Kubernetes', charOffset: original.indexOf('Kubernetes') },
+        fact: {
+          factId: 'f1',
+          versionId: 'f1-v2',
+          statement: 'Maintained Kubernetes workloads in a project',
+          kind: 'project',
+        },
+      },
+      gap: { posting: { id: 'r-python', quote: 'Python required' }, reason: 'missing' },
+      angle: { requirementId: 'r-j1', factId: 'f1', versionId: 'f1-v2' },
+    });
+    for (const item of [first.brief.findings.strength, first.brief.findings.gap]) {
+      const { charOffset, quote } = item.posting;
+      expect(original.slice(charOffset, charOffset + quote.length)).toBe(quote);
+    }
+    const other = (await c.get('/api/jobs/j2/fit')).json;
+    expect(other.brief.findings.jobId).toBe('j2');
+    expect(other.brief.findings.strength.posting.id).toBe('r-j2');
+    await c.db.prepare('UPDATE jobs SET jd_text = ? WHERE id = ?').bind('Python required.', 'j1').run();
+    const partial = (await c.get('/api/jobs/j1/fit')).json;
+    expect(partial.strip.map((r: { skill: string }) => r.skill)).toEqual(['Python']);
+    expect(partial.brief.findings).toMatchObject({
+      evidenceState: 'partial',
+      scoreState: 'stale',
+      strength: null,
+      angle: null,
+      gap: { posting: { id: 'r-python', charOffset: 0 } },
+    });
+    await c.db.prepare('UPDATE jobs SET jd_text = ? WHERE id = ?').bind('A different posting.', 'j1').run();
+    const stale = (await c.get('/api/jobs/j1/fit')).json;
+    expect(stale.strip).toEqual([]);
+    expect(stale.brief.findings).toMatchObject({
+      evidenceState: 'stale',
+      scoreState: 'stale',
+      verifiedRequirements: 0,
+      staleRequirements: 2,
+      strength: null,
+      gap: null,
+      angle: null,
+    });
+    const empty = (await c.get('/api/jobs/j3/fit')).json;
+    expect(empty.brief.findings).toMatchObject({ evidenceState: 'empty', scoreState: 'unscored' });
   });
 
   it('says no profile is loaded rather than inventing a strip', async () => {

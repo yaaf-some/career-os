@@ -5,11 +5,12 @@ import { PREFILTER_PREFIX } from '../extract/run';
 import { EXTRACT_ENGINE_VERSION } from '../extract/signals';
 import { auditStatement } from '../lib/audit';
 import { HttpError, parseBody } from '../lib/http';
-import { type RequirementInput, stripFor } from '../scoring/adapter';
-import { loadProfile, MAX_SCORED_PER_RUN, runScoring } from '../scoring/run';
-import type { PartResult, StoredRuleId } from '../scoring/types';
-import { briefFor, matchOf } from '../tailor/brief';
-import { COVER_USES, loadBank } from '../tailor/store';
+import { parseProfileConfig } from '../scoring/adapter';
+import { hashFactVersions, MAX_SCORED_PER_RUN, runScoring } from '../scoring/run';
+import { ENGINE_VERSION, type PartResult, type StoredRuleId } from '../scoring/types';
+import { briefFromVerified, matchOf } from '../tailor/brief';
+import { compactFindings, liveRequirements, type StoredRequirement } from '../tailor/findings';
+import { BANK_QUERY, type BankRow, bankFromRows, COVER_USES } from '../tailor/store';
 
 const runSchema = z.object({ limit: z.number().int().min(1).max(MAX_SCORED_PER_RUN).optional() });
 
@@ -32,30 +33,36 @@ export const fit = new Hono<AppBindings>()
   .get('/jobs/:id/fit', async (c) => {
     const db = c.env.DB;
     const id = c.req.param('id');
-    const job = await db
-      .prepare('SELECT id, jd_text AS text FROM jobs WHERE id = ?')
-      .bind(id)
-      .first<{ id: string; text: string | null }>();
-    if (!job) throw new HttpError(404, 'job not found', 'NOT_FOUND');
-
-    const [resultRes, reqRes] = await db.batch([
+    // One transactional read snapshot: the posting, its extracted evidence, the current
+    // fact versions and the stored score must not be assembled from different devices' edits.
+    const [jobRes, resultRes, reqRes, configRes, bankRes, overrideRes] = await db.batch([
+      db.prepare('SELECT id, url, jd_text AS text FROM jobs WHERE id = ?').bind(id),
       db
         .prepare(
-          `SELECT verdict, score, primary_rule AS primaryRule, matched_rules_json AS matchedRules, parts_json AS parts,
+          `SELECT verdict, score, config_hash AS configHash, facts_hash AS factsHash, primary_rule AS primaryRule, matched_rules_json AS matchedRules, parts_json AS parts,
                 gaps_json AS gaps, flags_json AS flags, engine_version AS engineVersion, created_at AS createdAt
          FROM fit_results WHERE job_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`,
         )
         .bind(id),
       db
         .prepare(
-          `SELECT level, skill, years, quote FROM job_requirements
+          `SELECT id, level, skill, years, quote, char_offset AS charOffset FROM job_requirements
          WHERE job_id = ? AND engine_version = ? ORDER BY char_offset, id`,
         )
         .bind(id, EXTRACT_ENGINE_VERSION),
+      db.prepare(
+        'SELECT config_hash AS hash, body FROM config_versions ORDER BY created_at DESC, id DESC LIMIT 1',
+      ),
+      db.prepare(BANK_QUERY),
+      db.prepare('SELECT rule FROM fit_overrides WHERE job_id = ?').bind(id),
     ]);
+    const job = jobRes?.results[0] as { id: string; url: string; text: string | null } | undefined;
+    if (!job) throw new HttpError(404, 'job not found', 'NOT_FOUND');
     const row = resultRes?.results[0] as
       | {
           verdict: 'drop' | 'score';
+          configHash: string;
+          factsHash: string;
           score: number | null;
           primaryRule: StoredRuleId | null;
           matchedRules: string | null;
@@ -67,16 +74,27 @@ export const fit = new Hono<AppBindings>()
         }
       | undefined;
 
-    const { profile } = await loadProfile(db);
-    const reqs = (reqRes?.results ?? []) as RequirementInput[];
-    // The fact bank with its statements, the rows the cover note cites from.
-    const bank = profile ? await loadBank(db) : [];
-    const override = await db
-      .prepare('SELECT rule FROM fit_overrides WHERE job_id = ?')
-      .bind(id)
-      .first<{ rule: StoredRuleId }>();
+    const config = configRes?.results[0] as { hash: string; body: string } | undefined;
+    const bankRows = (bankRes?.results ?? []) as BankRow[];
+    const profileLoaded = Boolean(config && parseProfileConfig(config.body) && bankRows.length > 0);
+    const stored = (reqRes?.results ?? []) as StoredRequirement[];
+    const reqs = liveRequirements(job.text, stored);
+    const bank = profileLoaded ? bankFromRows(bankRows) : [];
+    const override = overrideRes?.results[0] as { rule: StoredRuleId } | undefined;
+    const brief = profileLoaded ? briefFromVerified(reqs, bank, COVER_USES) : null;
+    if (brief && config) {
+      const scoreState = !row
+        ? 'unscored'
+        : row.engineVersion === ENGINE_VERSION &&
+            row.configHash === config.hash &&
+            row.factsHash ===
+              (await hashFactVersions(bankRows.map((r) => ({ id: r.factId, version: r.version }))))
+          ? 'matching_inputs'
+          : 'stale';
+      brief.findings = compactFindings(job, reqs, stored.length, brief, bank, COVER_USES, scoreState);
+    }
     return c.json({
-      profileLoaded: profile !== null,
+      profileLoaded,
       /** The gate the owner overruled for this job, or null. */
       overriddenRule: override?.rule ?? null,
       fit: row
@@ -93,10 +111,13 @@ export const fit = new Hono<AppBindings>()
           }
         : null,
       // As the page words it: what the score credits from a relative is shown as close.
-      strip: profile
-        ? stripFor(reqs, bank).map((item, i) => ({ ...item, coverage: matchOf(reqs[i]!, bank).match }))
+      strip: profileLoaded
+        ? reqs.map(({ skill, level, quote, ...r }) => {
+            const { tags, match } = matchOf({ skill, level, quote, ...r }, bank);
+            return { skill, level, quote, tags, coverage: match };
+          })
         : [],
-      brief: profile ? briefFor(job.text, reqs, bank, COVER_USES) : null,
+      brief,
     });
   })
 

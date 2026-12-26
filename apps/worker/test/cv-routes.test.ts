@@ -60,6 +60,10 @@ async function seedJob(c: Client) {
       company: 'Example Co',
     })
   ).json;
+  await c.db
+    .prepare('UPDATE jobs SET jd_text = ? WHERE id = ?')
+    .bind('Linux administration. Terraform.', job.id)
+    .run();
   await c.post(`/api/triage/${job.id}`, { action: 'shortlist' });
   const add = (n: number, level: string, skill: string, quote: string, at: number) =>
     c.db
@@ -180,6 +184,24 @@ describe('composing a CV', () => {
     expect((await c.get(`/api/jobs/${jobId}/cv`)).json).toMatchObject({ id: res.json.id, text: EXPECTED });
     // The cover note is untouched.
     expect((await c.get(`/api/jobs/${jobId}/draft`)).status).toBe(404);
+  });
+
+  it('does not present vanished requirements as CV matches; citable baseline facts remain', async () => {
+    const { c, jobId } = await ready();
+    const first = await composeCv(c, jobId);
+    expect(first.status).toBe(200);
+    await c.db.prepare('UPDATE jobs SET jd_text = ? WHERE id = ?').bind('A different opening.', jobId).run();
+    const after = await composeCv(c, jobId);
+    expect(after.status).toBe(200);
+    for (const section of after.json.sections) {
+      for (const bullet of section.bullets) expect(bullet.answers).toBeNull();
+    }
+    expect(after.json.near).toEqual([]);
+    expect(after.json.gaps).toEqual([]);
+    // The earlier record is retained, not silently deleted.
+    expect(
+      c.db.sqlite.prepare('SELECT id FROM tailor_cv_drafts WHERE id = ?').get(first.json.id),
+    ).toBeTruthy();
   });
 
   it('a second compose supersedes the first; the audit row holds ids and counts, never text', async () => {

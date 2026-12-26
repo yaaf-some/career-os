@@ -136,8 +136,19 @@ export function fitWords(score: number | null | undefined): string {
  * work, and gives half for what it cannot name), so then the words say what the bars say instead.
  */
 export function fitLine(score: number | null | undefined, fit: JobFit | null | undefined): string {
+  const report = fit?.brief?.findings;
+  if (report?.evidenceState === 'stale') return 'posting changed — needs another look';
+  if (report?.evidenceState === 'partial' || report?.scoreState === 'stale') return 'fit needs another look';
+  if (
+    report?.evidenceState === 'unchecked' ||
+    report?.evidenceState === 'empty' ||
+    report?.scoreState === 'unscored' ||
+    fit?.profileLoaded === false
+  )
+    return 'fit not checked yet';
   const strip = fit?.strip ?? [];
-  if (strip.length === 0 || strip.some((s) => s.coverage === 'covered')) return fitWords(score);
+  if (strip.length === 0 || strip.every((s) => s.coverage === 'unknown')) return 'fit not checked yet';
+  if (strip.some((s) => s.coverage === 'covered')) return fitWords(score);
   return strip.some((s) => s.coverage === 'stretch' || s.coverage === 'close')
     ? 'only partly matched so far'
     : 'not matched yet';
