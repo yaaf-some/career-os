@@ -94,6 +94,7 @@ export type OceanUniforms = {
   onBindWakeNode?: (node: { value: Texture }) => void;
   /** Open empty water without cove SDF clamping, breakers, marsh, or shore foam (`?testsail`). */
   openSea?: boolean;
+  coherentPilot?: boolean;
 };
 
 export type OceanRig = {
@@ -256,7 +257,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const facetStrength = float(0.028).mul(fragShelter);
   const ripX = vorCellVec.x.add(rippleNoise.r.sub(0.5).mul(1.2)).mul(facetStrength);
   const ripZ = vorCellVec.y.add(rippleNoise.g.sub(0.5).mul(1.4)).mul(facetStrength);
-  const nW = normalize(macroNormal.add(vec3(ripX, float(0), ripZ)));
+  const nW = normalize((u.coherentPilot ? vec3(0, 1, 0) : macroNormal).add(vec3(ripX, float(0), ripZ)));
 
   // Shallow -> Deep bathymetry factor (drives water opacity)
   const shallowToDeep = smoothstep(float(WATER_BANDS.shelf), float(WATER_BANDS.deep), range);
@@ -353,15 +354,30 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     vec2(cameraPosition.x.sub(u.uBoatPos.x), cameraPosition.z.sub(u.uBoatPos.y)).add(vec2(0, 1e-6)),
   );
   const camRightXZ = vec2(camDirXZ.y.negate(), camDirXZ.x);
-  const uAlong = dot(fragXZ, camDirXZ);
-  const uAcross = dot(fragXZ, camRightXZ);
+  const windDir = vec2(0.37, 0.929);
+  const windAcross = vec2(-0.929, 0.37);
+  const uAlong = dot(fragXZ, u.coherentPilot ? windDir : camDirXZ);
+  const uAcross = dot(fragXZ, u.coherentPilot ? windAcross : camRightXZ);
 
   // Layered directional painted swells
-  const swellA = sin(uAlong.mul(1.55).add(nA.x.mul(3.4)).sub(u.uTime.mul(1.05)));
-  const swellB = sin(uAlong.mul(2.7).sub(uAcross.mul(0.28)).add(nB.y.mul(2.8)).sub(u.uTime.mul(0.8)));
+  const swellA = sin(
+    uAlong
+      .mul(u.coherentPilot ? 8.6 : 1.55)
+      .add(nA.x.mul(3.4))
+      .sub(u.uTime.mul(1.05)),
+  );
+  const swellB = sin(
+    uAlong
+      .mul(u.coherentPilot ? 14.2 : 2.7)
+      .sub(uAcross.mul(u.coherentPilot ? 3.1 : 0.28))
+      .add(nB.y.mul(2.8))
+      .sub(u.uTime.mul(0.8)),
+  );
   const swellCombined = swellA.mul(0.6).add(swellB.mul(0.4));
   const troughBand = smoothstep(float(-0.46), float(-0.16), swellCombined);
-  const troughTint = mix(vec3(0.48, 0.6, 0.8), vec3(0.76, 0.84, 0.9), u.uDay);
+  const troughTint = u.coherentPilot
+    ? mix(vec3(0.83, 0.88, 0.92), vec3(0.91, 0.94, 0.96), u.uDay)
+    : mix(vec3(0.48, 0.6, 0.8), vec3(0.76, 0.84, 0.9), u.uDay);
   const waterSwell = mix(withShallow.mul(troughTint), withShallow, troughBand);
 
   // Organic thin stretched horizontal wave-crest streaks in camera-aligned space
@@ -382,15 +398,29 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const ridgeCol = mix(vec3(0.05, 0.145, 0.24), vec3(0.075, 0.24, 0.31), u.uDay);
   const glintCol = mix(vec3(0.16, 0.34, 0.48), vec3(0.32, 0.54, 0.58), u.uDay);
   const oceanTextured = mix(
-    mix(waterSwell, ridgeCol, streakBand.mul(mix(float(0.46), float(0.42), u.uDay))),
+    mix(waterSwell, ridgeCol, streakBand.mul(u.coherentPilot ? 0.1 : mix(float(0.46), float(0.42), u.uDay))),
     glintCol,
-    thinGlint.mul(mix(float(0.2), float(0.28), u.uDay)),
+    thinGlint.mul(u.coherentPilot ? 0.12 : mix(float(0.2), float(0.28), u.uDay)),
   );
   // Preserve Bell Marsh's signature murky bottle-green/jade water (original-bell-marsh-full.webp).
   const marshDay = mix(vec3(0.025, 0.095, 0.072), vec3(0.085, 0.185, 0.082), weed);
   const marshNight = mix(vec3(0.008, 0.036, 0.03), vec3(0.03, 0.082, 0.042), weed);
   const marshCol = mix(marshNight, marshDay, u.uDay);
-  const waterTextured = mix(oceanTextured, marshCol, marsh.mul(0.82));
+  // Fine continuous wind texture sampled in world units. Two broken, unrelated directions
+  // retain small brush-like streaks close up instead of faceted macro-normal bands.
+  const fineA = texture(
+    seaNoise,
+    vec2(uAcross.mul(0.64), uAlong.mul(2.9)).add(vec2(nB.x.mul(0.32), u.uTime.mul(-0.12))),
+  );
+  const fineB = texture(
+    seaNoise,
+    vec2(uAcross.mul(1.3).add(uAlong.mul(0.44)), uAlong.mul(4.2)).add(vec2(u.uTime.mul(0.04), nA.y.mul(0.2))),
+  );
+  const fine = smoothstep(0.43, 0.71, fineA.r.mul(0.66).add(fineB.g.mul(0.34)));
+  const broken = smoothstep(0.57, 0.84, fineA.g.mul(0.58).add(fineB.r.mul(0.42))).mul(fine);
+  const waterGrain = mix(withShallow.mul(0.94), withShallow.mul(1.06), fine);
+  const waterInk = mix(waterGrain, glintCol, broken.mul(0.065).mul(fragShelter));
+  const waterTextured = mix(u.coherentPilot ? waterInk : oceanTextured, marshCol, marsh.mul(0.82));
 
   // Subtle sky Fresnel + crisp directional sun/moon glints
   const crispSkyRefl = mix(u.uSkyHor, u.uSkyTop, float(0.32));
@@ -405,13 +435,13 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     float(0.28),
     sin(uAlong.mul(7.6).sub(u.uTime.mul(2.4)).add(nB.x.mul(3.0))),
   );
-  const boatGlow = exp(dot(lVec, lVec).mul(-0.92))
+  const boatGlow = (u.coherentPilot ? exp(dot(lVec, lVec).mul(-4.8)) : exp(dot(lVec, lVec).mul(-0.92)))
     .mul(u.uLampPower)
-    .mul(boatBar.mul(0.72).add(0.28))
+    .mul(u.coherentPilot ? rippleNoise.r.mul(0.32).add(0.68) : boatBar.mul(0.72).add(0.28))
     .mul(float(1).sub(u.uDay.mul(0.92)));
   const baseSea = mix(waterTextured, crispSkyRefl, seaFresnel)
     .add(u.uSunColor.mul(specTick.mul(thinGlint).mul(0.3)))
-    .add(u.uLampColor.rgb.mul(vec3(1.0, 0.68, 0.26)).mul(boatGlow.mul(0.95)))
+    .add(u.uLampColor.rgb.mul(vec3(1.0, 0.68, 0.26)).mul(boatGlow.mul(u.coherentPilot ? 0.18 : 0.95)))
     .add(sonarColor);
 
   // Crisp horizontal broken amber-gold lamp reflections slicing across dark night water
@@ -424,7 +454,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const crispLamp = u.uLampColor.rgb
     .mul(vec3(1.0, 0.68, 0.24))
     .mul(lampQuant.mul(barBreak.mul(0.84).add(0.16)))
-    .mul(2.35);
+    .mul(u.coherentPilot ? 0.65 : 2.35);
 
   // Broken stylized shore foam hugging pilings/rocks + crisp boat wake
   // A break mask with no nonzero floor; calm shore water must have gaps.
@@ -452,8 +482,14 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const wakeCol = mix(vec3(0.27, 0.43, 0.5), vec3(0.63, 0.75, 0.76), u.uDay);
   const seaOpen = mix(mix(baseSea.add(crispLamp), foamCol, cleanFoam), wakeCol, cleanWake);
   const lipCol = mix(vec3(0.48, 0.66, 0.78), vec3(0.9, 0.96, 1.0), u.uDay);
-  const hullLip = smoothstep(float(0.11), float(0.035), hullDist).mul(float(0.28));
-  material.colorNode = mix(seaOpen.mul(float(1).sub(shade.mul(0.36))), lipCol, hullLip);
+  const hullLip = smoothstep(float(u.coherentPilot ? 0.055 : 0.11), float(0.035), hullDist).mul(
+    float(u.coherentPilot ? 0.035 : 0.28),
+  );
+  material.colorNode = mix(
+    seaOpen.mul(float(1).sub(shade.mul(u.coherentPilot ? 0.16 : 0.36))),
+    lipCol,
+    hullLip,
+  );
   // Dense murky shallows darkening smoothly into opaque ink navy abyss
   const depthOpacity = mix(float(0.88), float(0.99), shallowToDeep);
   material.opacityNode = clamp(

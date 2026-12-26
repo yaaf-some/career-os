@@ -3,6 +3,8 @@ import {
   type BufferGeometry,
   type Group,
   InstancedMesh,
+  LoadingManager,
+  type Material,
   Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
@@ -10,6 +12,7 @@ import {
   PlaneGeometry,
   type Quaternion,
   type Texture,
+  TextureLoader,
   Vector3,
 } from 'three/webgpu';
 import { addHullGhost } from './hullGhost';
@@ -163,14 +166,103 @@ export async function swapInGlbTrawler(
   scene: Object3D,
   u: Uniforms,
   keep: readonly Object3D[] = [],
+  recovered = false,
+  recoveredReport?: (owned: number, released: number) => void,
 ): Promise<GlbTrawler> {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
     import('three/addons/loaders/GLTFLoader.js'),
     import('three/addons/libs/meshopt_decoder.module.js'),
   ]);
-  // No setWorkers(): the CSP keeps worker-src 'none' and allows the Wasm on the main thread (ADR-051).
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(TRAWLER_GLB_URL);
-  const root = gltf.scene as unknown as Group;
+  // No setWorkers(): CSP keeps Wasm on the main thread.
+  const textures = new Set<Texture>(),
+    released = new WeakSet<Texture>();
+  let countReleased = 0,
+    failed = false,
+    resourceFailed = false;
+  const report = () => recoveredReport?.(textures.size, countReleased);
+  const releaseTexture = (t: Texture) => {
+    if (!released.has(t)) {
+      released.add(t);
+      t.dispose();
+      countReleased++;
+    }
+  };
+  const disposeLoaded = (r: Group | null) => {
+    const geos = new Set<BufferGeometry>(),
+      mats = new Set<Material>();
+    r?.traverse((o) => {
+      if (o instanceof Mesh) {
+        geos.add(o.geometry);
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          mats.add(m);
+          for (const v of Object.values(m))
+            if (v && typeof v === 'object' && 'isTexture' in v) textures.add(v as Texture);
+        }
+      }
+    });
+    for (const g of geos) g.dispose();
+    for (const m of mats) m.dispose();
+    for (const t of textures) releaseTexture(t);
+    textures.clear();
+    report();
+  };
+  const manager = recovered ? new LoadingManager() : undefined;
+  if (manager) {
+    manager.onError = () => {
+      resourceFailed = true;
+    };
+    const textureLoader = new TextureLoader(manager),
+      originalLoad = textureLoader.load.bind(textureLoader);
+    textureLoader.load = (url, onLoad, onProgress, onError) => {
+      const t = originalLoad(url, onLoad, onProgress, onError);
+      if (failed) {
+        releaseTexture(t);
+        report();
+      } else {
+        textures.add(t);
+        report();
+      }
+      return t;
+    };
+    manager.addHandler(/trawler-recovered-pilot-texture-\d+\.jpg$/, textureLoader);
+  }
+  let recoveredRoot: Group | null = null,
+    watchdog: number | undefined;
+  const load = new GLTFLoader(manager)
+    .setMeshoptDecoder(MeshoptDecoder)
+    .loadAsync(recovered ? '/models/trawler-recovered-pilot.glb' : TRAWLER_GLB_URL)
+    .then((gltf) => {
+      const r = gltf.scene as unknown as Group;
+      if (recovered) {
+        if (failed) {
+          disposeLoaded(r);
+          throw Error('Late recovered hull');
+        }
+        recoveredRoot = r;
+      }
+      return r;
+    });
+  let root: Group;
+  if (recovered) {
+    try {
+      root = await Promise.race([
+        load,
+        new Promise<never>((_, reject) => {
+          watchdog = window.setTimeout(() => reject(Error('Recovered hull timed out')), 7000);
+        }),
+      ]);
+      // Validate while everything is still owned by the loader, before any rig mutation or new materials.
+      if (resourceFailed || textures.size < 1) throw Error('Recovered hull atlas unavailable');
+      for (const name of ['lantern', 'line_tip', 'pennant', 'smoke'])
+        if (!root.getObjectByName(name)) throw Error('Recovered hull missing ' + name);
+    } catch (e) {
+      failed = true;
+      disposeLoaded(recoveredRoot);
+      throw e;
+    } finally {
+      window.clearTimeout(watchdog);
+    }
+  } else root = await load;
 
   const geos: BufferGeometry[] = [];
   const mats: { dispose: () => void }[] = [];
@@ -203,7 +295,11 @@ export async function swapInGlbTrawler(
       .mul(u.uLampPower)
       .mul(gain * 1.55)
       .mul(dayLampFade);
-    m.colorNode = mix(attribute('color', 'vec3').mul(0.5), glow, dayLampFade);
+    m.colorNode = mix(
+      recovered ? vec3(0.14, 0.24, 0.24) : attribute('color', 'vec3').mul(0.5),
+      glow,
+      dayLampFade,
+    );
     m.mrtNode = mrt({ emissive: glow });
     mats.push(m);
     return m;
@@ -211,9 +307,24 @@ export async function swapInGlbTrawler(
   const windowGlow = glowMat(1);
   const lampGlow = glowMat(1.35);
 
+  const ownedMaterials = new Set<Material>();
   root.updateMatrixWorld(true);
   root.traverse((o) => {
     if (!(o instanceof Mesh)) return;
+    if (recovered) {
+      const source = Array.isArray(o.material) ? o.material : [o.material];
+      const glow = source[0]?.name === 'glow';
+      geos.push(o.geometry);
+      for (const m of source) {
+        ownedMaterials.add(m);
+        for (const v of Object.values(m))
+          if (v && typeof v === 'object' && 'isTexture' in v) textures.add(v as Texture);
+      }
+      if (glow) o.material = o.name.startsWith('lantern') ? lampGlow : windowGlow;
+      o.castShadow = !glow;
+      o.receiveShadow = !glow;
+      return;
+    }
     // Flat facets from the face colours: un-index and take face normals (no normals shipped).
     const flat = (o.geometry as BufferGeometry).toNonIndexed();
     flat.computeVertexNormals();
@@ -229,6 +340,16 @@ export async function swapInGlbTrawler(
     o.castShadow = !glow;
     o.receiveShadow = !glow;
   });
+  mats.push(...ownedMaterials);
+  if (recovered)
+    mats.push({
+      dispose: () => {
+        for (const t of textures) releaseTexture(t);
+        textures.clear();
+        report();
+      },
+    });
+  else mats.push(...textures);
   root.scale.setScalar(GLB_SCALE);
   root.updateMatrixWorld(true);
 

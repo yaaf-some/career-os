@@ -91,6 +91,7 @@ import type { Backend, BoatScene, HudScreenSpots, SceneTelemetry } from './stage
 import { DOCK_STATIONS, type DockStationId } from './stage/dockPose';
 import { FishingClock, fishingEventTime } from './stage/engine/fishingClock';
 import type { TestSailController } from './TestSailPanel';
+import { canReceive, emptyWorkbench, moveCatch, receiveCatch, type SlotId, undoMove } from './workbenchState';
 import './stage/stage.css';
 import './iron.css';
 
@@ -98,6 +99,7 @@ const TechInspector = lazy(() => import('./TechInspector'));
 const MeasurePanel = lazy(() => import('./MeasurePanel'));
 const TestSailPanel = lazy(() => import('./TestSailPanel'));
 const LineTendingPilot = lazy(() => import('./LineTendingPilot'));
+const WorkbenchPilot = lazy(() => import('./WorkbenchPilot'));
 
 function townLabelPositions(settings: number, content: number, width: number) {
   const clamp = (x: number) => Math.max(64, Math.min(width - 64, x));
@@ -170,7 +172,9 @@ export default function Stage() {
   const debug = params.has('debug');
   const measure = params.has('measure');
   const testSail = params.has('testsail');
-  const reelPilot = import.meta.env.VITE_DEMO_MODE === 'true' && params.get('reelPilot') === '1';
+  const workbenchPilot = import.meta.env.VITE_DEMO_MODE === 'true' && params.get('workbenchPilot') === '1';
+  const reelPilot =
+    workbenchPilot || (import.meta.env.VITE_DEMO_MODE === 'true' && params.get('reelPilot') === '1');
   const linePilot =
     reelPilot || (import.meta.env.VITE_DEMO_MODE === 'true' && params.get('linePilot') === '1');
   const handlingPilot =
@@ -358,6 +362,37 @@ export default function Stage() {
   const pilotClockRef = useRef<FishingClock | null>(null);
   const lineCastRef = useRef<{ sequence: number; jobId: string } | null>(null);
   const lineCastSequence = useRef(0);
+  const [workbenchState, setWorkbenchState] = useState(emptyWorkbench);
+  const workbenchRef = useRef(workbenchState);
+  const [workbenchOpen, setWorkbenchOpen] = useState(false);
+  const workbenchOpenRef = useRef(false);
+  workbenchOpenRef.current = workbenchOpen;
+  const receiveOnBench = useCallback((job: Job) => {
+    const next = receiveCatch(workbenchRef.current, job);
+    if (next !== workbenchRef.current) {
+      workbenchRef.current = next;
+      setWorkbenchState(next);
+      setFates((f) => ({ ...f, [job.id]: 'deck' }));
+    }
+    setWorkbenchOpen(true);
+  }, []);
+  const moveOnBench = useCallback((id: string, slot: SlotId) => {
+    const next = moveCatch(workbenchRef.current, id, slot);
+    if (next === workbenchRef.current) return false;
+    workbenchRef.current = next;
+    setWorkbenchState(next);
+    return true;
+  }, []);
+  const undoOnBench = useCallback(() => {
+    const next = undoMove(workbenchRef.current);
+    if (next === workbenchRef.current) return false;
+    workbenchRef.current = next;
+    setWorkbenchState(next);
+    return true;
+  }, []);
+  useEffect(() => {
+    sceneRef.current?.setWorkbenchCovered?.(workbenchOpen);
+  }, [workbenchOpen]);
   const [pilotPaused, setPilotPaused] = useState(false);
   const ringNeedleRef = useRef<SVGCircleElement>(null);
 
@@ -703,6 +738,10 @@ export default function Stage() {
     (b: BayBuoy) => {
       if (linePilot) {
         if (ringRef.current || caughtRef.current) return;
+        if (workbenchPilot && !canReceive(workbenchRef.current)) {
+          setWorkbenchOpen(true);
+          return;
+        }
         lineCastRef.current = { sequence: ++lineCastSequence.current, jobId: b.job.id };
         pendingCastRef.current = null;
       }
@@ -717,7 +756,7 @@ export default function Stage() {
       ringRef.current = nextRing;
       setRing(nextRing);
     },
-    [handlingPilot, linePilot],
+    [handlingPilot, linePilot, workbenchPilot],
   );
 
   // Boot lazy `three/webgpu` scene.
@@ -739,6 +778,7 @@ export default function Stage() {
           forceWebGL,
           testSail,
           reelPilot,
+          coherentPilot: workbenchPilot,
           dockMode,
           lookdev,
           tuning: snap.tuning,
@@ -856,6 +896,7 @@ export default function Stage() {
         }
         live = scene;
         sceneRef.current = scene;
+        if (workbenchOpenRef.current) scene.setWorkbenchCovered?.(true);
         // Starting takes seconds, and the effects above had no scene to tell while it ran. Hand it
         // whatever arrived meanwhile; jobs usually do, and without them there is nothing to fish.
         const cur = initRef.current;
@@ -900,7 +941,18 @@ export default function Stage() {
       sceneRef.current = null;
       live?.dispose();
     };
-  }, [forceWebGL, still, lookdev, testSail, dockMode, startCatchRingFor, stats, handlingPilot, reelPilot]);
+  }, [
+    forceWebGL,
+    still,
+    lookdev,
+    testSail,
+    dockMode,
+    startCatchRingFor,
+    stats,
+    handlingPilot,
+    reelPilot,
+    workbenchPilot,
+  ]);
 
   // Sync dock lean-in camera target, live data counts & keyboard navigation in ?wheelhouse=dock mode.
   useEffect(() => {
@@ -954,6 +1006,11 @@ export default function Stage() {
           pilotClockRef.current = null;
           setPilotPaused(false);
           setRing(null);
+          if (workbenchPilot) {
+            lineCastRef.current = null;
+            receiveOnBench(cur.job);
+            return;
+          }
           if (linePilot) {
             lineCastRef.current = null;
             caughtRef.current = cur.job;
@@ -968,13 +1025,21 @@ export default function Stage() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [ringJobId, ringState, still, linePilot]);
+  }, [ringJobId, ringState, still, linePilot, workbenchPilot, receiveOnBench]);
 
   const onBuoyClick = useCallback(
     (b: BayBuoy) => {
       if (linePilot && (ringRef.current || caughtRef.current)) return;
+      if (workbenchPilot && !canReceive(workbenchRef.current)) {
+        setWorkbenchOpen(true);
+        return;
+      }
       pendingBottleRef.current = null;
       if (still) {
+        if (workbenchPilot) {
+          receiveOnBench(b.job);
+          return;
+        }
         // Reduce Motion / assistive quick path: skip timed sweep and open WetNote directly.
         setFates((f) => ({ ...f, [b.id]: 'deck' }));
         if (linePilot) caughtRef.current = b.job;
@@ -989,7 +1054,7 @@ export default function Stage() {
         sceneRef.current.setAutoTarget({ x: b.x, z: b.z });
       }
     },
-    [still, startCatchRingFor, linePilot],
+    [still, startCatchRingFor, linePilot, workbenchPilot, receiveOnBench],
   );
 
   const onBottleClick = useCallback(
@@ -1353,6 +1418,10 @@ export default function Stage() {
         return;
       }
       setDockLean(id);
+      if (workbenchPilot && id === 'haul') {
+        setWorkbenchOpen(true);
+        return;
+      }
       if (id === 'desk') {
         setLogbook({ open: true, at: null });
       } else if (id === 'board') {
@@ -1361,7 +1430,7 @@ export default function Stage() {
       // The persistent catch box and table belong to S9-24/25. Until then the
       // actual haul is only a station to lean into, never a random opening.
     },
-    [enterSea],
+    [enterSea, workbenchPilot],
   );
 
   const uptime = useUptime(stats);
@@ -1691,6 +1760,32 @@ export default function Stage() {
         </div>
       </div>
 
+      {workbenchPilot && !ring && !caught && !workbenchOpen && !logbook.open && (
+        <button type="button" className="wb-pilot-entry" onClick={() => setWorkbenchOpen(true)}>
+          Workbench · {workbenchState.items.length}
+        </button>
+      )}
+      {workbenchPilot && workbenchOpen && (
+        <Suspense fallback={null}>
+          <WorkbenchPilot
+            state={workbenchState}
+            onMove={moveOnBench}
+            onUndo={undoOnBench}
+            onClose={() => setWorkbenchOpen(false)}
+            onJobs={() => {
+              setWorkbenchOpen(false);
+              openJobs();
+            }}
+            onReport={(job) => {
+              setWorkbenchOpen(false);
+              setLogbook({ open: true, at: job.id });
+            }}
+            still={still}
+            forceWebGL={forceWebGL}
+            stub={params.get('benchStub') === '1'}
+          />
+        </Suspense>
+      )}
       {/* Non-punishing ~1.5s Dredge catch timing ring */}
       {ring && linePilot && renderedLineCast && (
         <Suspense fallback={null}>

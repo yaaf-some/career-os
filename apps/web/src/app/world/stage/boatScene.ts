@@ -182,6 +182,7 @@ export type SceneOptions = {
   forceWebGL: boolean;
   testSail?: boolean;
   reelPilot?: boolean;
+  coherentPilot?: boolean;
   dockMode?: boolean;
   lookdev?: LookdevConfig | null;
   tuning?: WorldTuning;
@@ -239,6 +240,7 @@ export type BoatScene = {
   reelGripSpot?: () => { x: number; y: number; visible: boolean } | null;
   reelReady?: () => boolean;
   reelStatus?: () => 'loading' | 'ready' | 'unavailable';
+  setWorkbenchCovered?: (covered: boolean) => void;
   triggerPulse: (force?: boolean) => void;
   flare: () => void;
   /**
@@ -562,6 +564,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uWakeSize: wakeSonar.uWorldSize,
     onBindWakeNode: wakeSonar.bindTextureNode,
     openSea: testSail,
+    coherentPilot: opts.coherentPilot,
   });
   trackGeo(oceanRig.geometry);
   trackMat(oceanRig.material);
@@ -802,10 +805,19 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   };
   let sceneDisposed = false;
   host.dataset.trawler = 'loading';
-  swapInGlbTrawler(trawler, scene, { uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex }, [
-    dryMask.mesh,
-    reelWindowSpill,
-  ])
+  swapInGlbTrawler(
+    trawler,
+    scene,
+    { uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex },
+    [dryMask.mesh, reelWindowSpill],
+    opts.coherentPilot,
+    opts.coherentPilot
+      ? (owned, released) => {
+          host.dataset.recoveredHullTextures = String(owned);
+          host.dataset.recoveredHullReleased = String(released);
+        }
+      : undefined,
+  )
     .then((glb) => {
       geos.push(...glb.geos);
       mats.push(...glb.mats);
@@ -815,7 +827,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         return;
       }
       glbTrawler = glb;
-      host.dataset.trawler = 'v2';
+      host.dataset.trawler = opts.coherentPilot ? 'recovered' : 'v2';
       void loadReel();
       // Frozen frames (still pictures and ?lookdev) never loop, so draw once more with the new boat.
       redraw();
@@ -1724,8 +1736,12 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       const buoy = reelFloat.visible ? reelFloat.position.clone() : activeCastBuoy.group.position.clone();
       // Compose the stern work area instead of chasing the buoy across the
       // frame: the hand reel, existing derrick and close water stay together.
-      const focus = new Vector3(-0.55, 0.28, 0.78).applyMatrix4(boatGroup.matrixWorld);
-      const eye = new Vector3(-0.38, 1.92, 3.05).applyMatrix4(boatGroup.matrixWorld);
+      const focus = new Vector3(
+        ...(opts.coherentPilot ? ([-0.18, 0.31, 0.68] as const) : ([-0.55, 0.28, 0.78] as const)),
+      ).applyMatrix4(boatGroup.matrixWorld);
+      const eye = new Vector3(
+        ...(opts.coherentPilot ? ([-0.43, 2.62, 4.17] as const) : ([-0.38, 1.92, 3.05] as const)),
+      ).applyMatrix4(boatGroup.matrixWorld);
       reelLastEye = eye;
       reelLastTarget = focus;
       renderer.domElement.setAttribute(
@@ -1746,7 +1762,11 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       pose.targetX = lerp(pose.targetX, focus.x, reelFocus);
       pose.targetY = lerp(pose.targetY, focus.y, reelFocus);
       pose.targetZ = lerp(pose.targetZ, focus.z, reelFocus);
-      pose.fov = lerp(pose.fov, 48, reelFocus);
+      pose.fov = lerp(
+        pose.fov,
+        opts.coherentPilot && host.clientWidth / host.clientHeight < 0.8 ? 58 : 48,
+        reelFocus,
+      );
     }
     camera.fov = pose.fov;
     camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
@@ -1958,11 +1978,13 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         }
       : null;
 
+  let workbenchCovered = false;
   if (frozen) {
     draw(frozenTime, 0);
   } else {
     booted.startLoop((nowMs: number) => {
       timer.update(nowMs);
+      if (workbenchCovered) return;
       const rawDt = timer.getDelta();
       const rawMs = rawDt * 1000;
       const dt = Math.min(0.05, Math.max(0.001, rawDt));
@@ -1996,6 +2018,14 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   return {
     backend,
     resize,
+    setWorkbenchCovered: (covered) => {
+      workbenchCovered = covered;
+      if (!covered) {
+        skipDrsFrames = 3;
+        frames = 0;
+        since = performance.now();
+      }
+    },
     setLamp: (rgb) => {
       uLampColor.value.setRGB(rgb[0], rgb[1], rgb[2]);
       redraw();

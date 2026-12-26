@@ -1,0 +1,41 @@
+.app dialog.wb-pilot{margin:0;padding:0;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;background:#213735;color:#f4dfb0;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto;font:16px Georgia,serif}
+.app dialog.wb-pilot:not([open]){display:none}
+.app dialog.wb-pilot::backdrop{background:#162624}
+.wb-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:max(12px,env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid #987b51;background:#263d3b}
+.wb-header span{font-size:17px;text-align:center}.wb-header i{display:block;font-size:12px;font-style:normal;letter-spacing:.1em}
+.wb-header button,.wb-tools button,.wb-open-report,.wb-a11y button,.wb-a11y select{font:600 15px Georgia,serif;color:#ebd4a4;background:#365754;border:1px solid #9d8357;border-radius:4px;padding:8px 12px;min-height:44px}
+.wb-world{position:relative;min-height:0;touch-action:none;user-select:none;overflow:hidden}
+.wb-world canvas{width:100%;height:100%;display:block;touch-action:none}
+.wb-loading{position:absolute;inset:auto 0 50%;margin:0;text-align:center;padding:0 20px}
+.wb-note-row{padding:6px 14px max(10px,env(safe-area-inset-bottom));background:linear-gradient(100deg,#684a34,#483b2c);border-top:2px solid #ad915b}
+.wb-ticket{max-width:740px;margin:0 auto;background:#eddbad;color:#243d3d;border:1px solid #ab8959;border-radius:2px;box-shadow:1px 4px 7px #191b16;padding:10px 12px;position:relative}
+.wb-ticket-head{display:flex;align-items:center;justify-content:space-between;font-size:13px;letter-spacing:.03em}.wb-ticket-head strong{color:#92472c;font-size:22px}
+.wb-ticket h2{font:700 23px/1.05 Georgia,serif;margin:3px 0 5px}
+.wb-ticket p{font-size:15px;line-height:1.2;margin:3px 0}.wb-ink-gap{color:#99472f}.wb-ink-good{color:#325c4b}
+.wb-open-report{margin-top:6px;display:block;min-height:40px;color:#f8e5b6}
+.wb-empty{padding:12px;font-style:italic}.wb-empty span{font-weight:bold;font-style:normal}
+.wb-tools{display:flex;gap:12px;justify-content:space-between;align-items:center;max-width:740px;margin:5px auto 0}.wb-tools span{font-size:13px}
+.wb-tools button:disabled{opacity:.38}
+.wb-a11y{position:absolute;left:-10000px;bottom:0}.wb-a11y:focus-within{left:10px;right:10px;bottom:60px;padding:12px;background:#203a38;border:1px solid #a48c64;z-index:2;display:flex;flex-wrap:wrap;gap:6px}
+@media(min-width:800px){.wb-note-row{padding:6px 18px}.wb-ticket h2{font-size:26px}.wb-ticket{display:grid;grid-template-columns:1fr auto;column-gap:12px}.wb-ticket-head,.wb-ticket h2,.wb-ticket p{grid-column:1}.wb-open-report{grid-column:2;grid-row:2/5;align-self:center}}
+.app .wb-pilot-entry{position:fixed;top:max(70px,calc(env(safe-area-inset-top) + 55px));right:12px;z-index:4;background:#2b4846;color:#eed7aa;font:15px Georgia,serif;padding:8px 12px;border:1px solid #ad915b;border-radius:5px;min-height:44px}
+.wb-note-row{height:215px;box-sizing:border-box}
+.wb-ticket{height:150px;box-sizing:border-box;overflow:auto}
+@media(min-width:800px){.wb-note-row{height:180px}.wb-ticket{height:123px}}
+/* Camera and real objects are the interface; cards only appear after the catch is inspected. */
+.app dialog.wb-pilot{display:block;background:#202d29}
+.wb-world{position:absolute;inset:0}
+.wb-header{position:absolute;z-index:2;left:0;right:0;top:0;padding:max(14px,env(safe-area-inset-top)) 14px 8px;border:none;background:transparent}
+.wb-header button{min-width:62px;border-radius:999px;background:#263a36e8;border:2px double #bda270;color:#f3deb2;box-shadow:0 2px 8px #02090766}
+.wb-note-row{position:absolute;z-index:2;left:0;right:0;bottom:0;height:auto;border:none;background:none;padding:0 12px max(14px,env(safe-area-inset-bottom));pointer-events:none}
+.wb-note-row[data-selected=false]{min-height:0}
+.wb-note-row .wb-ticket,.wb-note-row button,.wb-note-row .wb-a11y{pointer-events:auto}
+.wb-ticket{height:auto;max-height:185px;max-width:530px;margin:0 auto;background:linear-gradient(125deg,#f2dec1,#e4c997);border:1px solid #bfa16c;border-radius:1px 4px 0 2px;box-shadow:2px 6px 14px #090a07b3;transform:rotate(-.35deg);padding:10px 14px}
+.wb-ticket h2{font-family:Georgia,serif;font-size:20px}
+.wb-open-report{border:none;background:none;color:#8e432c;text-decoration:underline;padding:0;font-size:15px}
+.wb-tools{margin:5px auto 0;justify-content:flex-end}
+.wb-tools span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.wb-tools button{background:#253b35e8;border-radius:50px}
+.wb-tools button[hidden]{display:none}
+.wb-ticket,.wb-ticket h2{font-family:"IM Fell English",Georgia,serif}
+.wb-ticket p{font-family:"IM Fell English",Georgia,serif;font-style:italic}
