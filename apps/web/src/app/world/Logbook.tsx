@@ -614,7 +614,7 @@ function JobPage({
           </p>
         )}
         {!removed && currentFit?.profileLoaded && (
-          <FitBlock fit={currentFit} jobId={job.id} fold={brief !== null} />
+          <FitBlock fit={currentFit} jobId={heldPending ? undefined : job.id} fold={brief !== null} />
         )}
       </div>
 

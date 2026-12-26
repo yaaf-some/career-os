@@ -26,7 +26,7 @@ async function sailAndCatch(page: Page) {
   await expect(target).toBeVisible({ timeout: 60000 });
   await target.press('Enter');
   const note = page.getByRole('dialog');
-  await expect(note.getByRole('button', { name: 'Stow aboard' })).toBeVisible();
+  await expect(note.getByRole('button', { name: 'Stow aboard' })).toBeEnabled();
   return note;
 }
 async function setup(page: Page, origin: string) {
@@ -35,7 +35,7 @@ async function setup(page: Page, origin: string) {
   )) as typeof Fixture;
   const data = await fixture.seedGrounded();
   const errors: string[] = [];
-  const requests: { id: string; request: string }[] = [];
+  const requests: { id: string; request: string; generation: number }[] = [];
   let failStows = 0;
   let lostAcks = 0;
   const wire = async (context: BrowserContext) =>
@@ -54,7 +54,11 @@ async function setup(page: Page, origin: string) {
       const stow = req.method() === 'POST' && /^\/api\/catch-box\/[^/]+$/.test(url.pathname);
       if (stow) {
         const body = JSON.parse(req.postData() ?? '{}');
-        requests.push({ id: url.pathname.split('/').pop() ?? '', request: body.request });
+        requests.push({
+          id: url.pathname.split('/').pop() ?? '',
+          request: body.request,
+          generation: body.generation,
+        });
         if (failStows > 0) {
           failStows--;
           await route.abort('failed');
@@ -152,6 +156,7 @@ test('optional stow, failed request and lost acknowledgement, physical return, r
   await note.getByRole('button', { name: 'Stow aboard' }).press('Enter');
   await expect(note).toBeHidden();
   expect(f.requests.map((r) => r.request)).toEqual([occurrence, occurrence, occurrence]);
+  expect(new Set(f.requests.map((r) => r.generation)).size).toBe(1);
   expect((await f.box()).catches).toEqual([{ jobId: f.picked, occurrence }]);
   expect((await f.worker.get('/api/tracker')).json.entries).toEqual([]);
   // Direct Inventory independent of the held occurrence: still browse real roles.
@@ -228,7 +233,14 @@ test('a full haul never blocks Jobs; stale open hold cannot decide a later re-st
   for (let i = 0; i < 4; i++) {
     const id = await f.seed(i, 80);
     heldIds.push(id);
-    expect((await f.worker.post(`/api/catch-box/${id}`, { request: crypto.randomUUID() })).status).toBe(200);
+    expect(
+      (
+        await f.worker.post(`/api/catch-box/${id}`, {
+          request: crypto.randomUUID(),
+          generation: (await f.worker.get(`/api/catch-box/${id}/intent`)).json.generation,
+        })
+      ).status,
+    ).toBe(200);
   }
   const first = heldIds[0];
   const initial = (await f.box()).catches;
@@ -285,7 +297,14 @@ test('a full haul never blocks Jobs; stale open hold cannot decide a later re-st
     // Explicit owner-equivalent restore and a new independent catch request for that exact ID.
     expect((await f.worker.post(`/api/triage/${first}`, { action: 'restore' })).status).toBe(200);
     const fresh = crypto.randomUUID();
-    expect((await f.worker.post(`/api/catch-box/${first}`, { request: fresh })).status).toBe(200);
+    expect(
+      (
+        await f.worker.post(`/api/catch-box/${first}`, {
+          request: fresh,
+          generation: (await f.worker.get(`/api/catch-box/${first}/intent`)).json.generation,
+        })
+      ).status,
+    ).toBe(200);
     await stale.getByRole('button', { name: 'Let it go' }).press('Enter');
     await expect(stale).toBeHidden();
     await expect(page.getByRole('status').filter({ hasText: 'Haul changed. Check it again.' })).toBeVisible();
@@ -364,5 +383,31 @@ test('moving physical voyage: real cast-off, approach and timing ring, durable s
   await page.getByRole('button', { name: 'Let it go' }).press('Enter');
   await expect.poll(async () => (await f.box()).ids).toEqual([]);
   expect((await f.worker.get(`/api/jobs/${f.picked}`)).json.job.triageStatus).toBe('skipped');
+  expect(f.errors).toEqual([]);
+});
+
+test('an offline old Wet Note cannot stow a later restored role', async ({ page, baseURL }, info) => {
+  const f = await setup(page, new URL(baseURL ?? '').origin);
+  await boot(page, info.project.name.startsWith('Desktop') ? 'auto' : 'webgl');
+  const note = await sailAndCatch(page);
+  f.failNext();
+  await note.getByRole('button', { name: 'Stow aboard' }).press('Enter');
+  await expect(note.getByRole('alert')).toBeVisible();
+  const old = f.requests[0];
+  const fresh = crypto.randomUUID();
+  expect(
+    (await f.worker.post(`/api/catch-box/${f.picked}`, { request: fresh, generation: old.generation }))
+      .status,
+  ).toBe(200);
+  expect(
+    (await f.worker.post(`/api/catch-box/${f.picked}/resolve`, { occurrence: fresh, action: 'skip' })).status,
+  ).toBe(200);
+  expect((await f.worker.post(`/api/triage/${f.picked}`, { action: 'restore' })).status).toBe(200);
+  await note.getByRole('button', { name: 'Stow aboard' }).press('Enter');
+  await expect(note).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: 'Haul changed. Check it again.' })).toBeVisible();
+  expect(f.requests[1]).toEqual(old);
+  expect((await f.box()).ids).toEqual([]);
+  expect((await f.worker.get(`/api/jobs/${f.picked}`)).json.job.triageStatus).toBe('pending_triage');
   expect(f.errors).toEqual([]);
 });

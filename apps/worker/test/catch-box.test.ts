@@ -19,8 +19,10 @@ async function jobs(c: Client, n: number) {
   return ids;
 }
 const read = (c: Client) => c.get('/api/catch-box');
-const stow = (c: Client, id: string, request = crypto.randomUUID()) =>
-  c.post(`/api/catch-box/${id}`, { request });
+const stow = async (c: Client, id: string, request = crypto.randomUUID(), generation?: number) => {
+  generation ??= (await c.get(`/api/catch-box/${id}/intent`)).json.generation ?? 0;
+  return c.post(`/api/catch-box/${id}`, { request, generation });
+};
 const resolve = (c: Client, id: string, occurrence: string, action: 'shortlist' | 'skip') =>
   c.post(`/api/catch-box/${id}/resolve`, { action, occurrence });
 const occurrence = async (c: Client, id: string): Promise<string> => {
@@ -248,4 +250,63 @@ it('does not lose a durable hold when score drops, and owner remove/unremove can
   expect((await read(c)).json.catches).toEqual([]);
   expect((await resolve(c, id, newRequest, 'skip')).status).toBe(409);
   expect((await stow(c, id, newRequest)).status).toBe(409);
+});
+
+it('does not acknowledge a different occurrence when an existing hold is replaced before alias commit', async () => {
+  const c = await makeClient();
+  const [id] = await jobs(c, 1);
+  if (!id) throw new Error('fixture missing');
+  const old = crypto.randomUUID(),
+    alias = crypto.randomUUID(),
+    fresh = crypto.randomUUID();
+  await stow(c, id, old);
+  const original = c.db.batch.bind(c.db);
+  let fired = false;
+  const spy = vi.spyOn(c.db, 'batch').mockImplementation(async (statements) => {
+    if (
+      !fired &&
+      statements.some((s) => s.sql.includes('catch.stow.alias') && s.sql.includes('INSERT INTO audit_log'))
+    ) {
+      fired = true;
+      expect((await resolve(c, id, old, 'skip')).status).toBe(200);
+      await c.post(`/api/triage/${id}`, { action: 'restore' });
+      expect((await stow(c, id, fresh)).status).toBe(200);
+    }
+    return original(statements);
+  });
+  expect((await stow(c, id, alias)).status).toBe(409);
+  spy.mockRestore();
+  expect((await read(c)).json.catches).toEqual([{ jobId: id, occurrence: fresh }]);
+});
+
+it('a full-box or offline delayed request cannot cross a decision generation, but can retry an unchanged generation', async () => {
+  const c = await makeClient();
+  const [a, b, d, e, target, unchanged] = await jobs(c, 6);
+  if (!a || !b || !d || !e || !target || !unchanged) throw new Error('fixture missing');
+  for (const id of [a, b, d, e]) expect((await stow(c, id)).status).toBe(200);
+  const g = (await c.get(`/api/catch-box/${target}/intent`)).json.generation;
+  const same = (await c.get(`/api/catch-box/${unchanged}/intent`)).json.generation;
+  const delayed = crypto.randomUUID(),
+    full = crypto.randomUUID(),
+    offline = crypto.randomUUID();
+  expect(await stow(c, target, delayed, g)).toMatchObject({ status: 409, json: { code: 'CATCH_BOX_FULL' } });
+  expect(await stow(c, unchanged, full, same)).toMatchObject({
+    status: 409,
+    json: { code: 'CATCH_BOX_FULL' },
+  });
+  await resolve(c, a, await occurrence(c, a), 'skip');
+  // A separate client caught, decided, then restored the same exact target.
+  expect((await stow(c, target)).status).toBe(200);
+  await resolve(c, target, await occurrence(c, target), 'skip');
+  await c.post(`/api/triage/${target}`, { action: 'restore' });
+  expect(await stow(c, target, delayed, g)).toMatchObject({
+    status: 409,
+    json: { code: 'CATCH_GENERATION_CHANGED' },
+  });
+  expect(await stow(c, target, offline, g)).toMatchObject({
+    status: 409,
+    json: { code: 'CATCH_GENERATION_CHANGED' },
+  });
+  expect((await stow(c, unchanged, full, same)).status).toBe(200);
+  expect((await read(c)).json.ids).toEqual([b, d, e, unchanged]);
 });

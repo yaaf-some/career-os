@@ -90,6 +90,25 @@ function NoteDialog({
   const grab = useRef<{ x: number; y: number } | null>(null);
   const titleId = useId();
   const stowRequest = useRef<string | null>(null);
+  const [generation, setGeneration] = useState<number | null>(null);
+  const [intentError, setIntentError] = useState(false);
+  // Capture once for this opened note, before enabling the optional write. Never
+  // refresh the generation on retry: a different decision belongs to a new catch.
+  useEffect(() => {
+    if (!canStow) return;
+    let alive = true;
+    void api.catchIntent(job.id).then(
+      ({ generation }) => {
+        if (alive) setGeneration(generation);
+      },
+      () => {
+        if (alive) setIntentError(true);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [canStow, job.id]);
   const [leaving, setLeaving] = useState<'up' | 'down' | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The first note shows its gesture once, ever: a ghost finger, or two small arrows with Reduce Motion.
@@ -145,7 +164,8 @@ function NoteDialog({
   const stow = useMutation({
     mutationFn: () => {
       stowRequest.current ??= crypto.randomUUID();
-      return api.stowCatch(job.id, stowRequest.current);
+      if (generation === null) throw new Error('Could not check the haul.');
+      return api.stowCatch(job.id, stowRequest.current, generation);
     },
     onMutate: () => setError(null),
     onSuccess: (data) => {
@@ -155,6 +175,15 @@ function NoteDialog({
       void client.invalidateQueries({ queryKey: ['catch-box'] });
     },
     onError: (err) => {
+      if (
+        err instanceof ApiError &&
+        (err.code === 'CATCH_GENERATION_CHANGED' || err.code === 'CATCH_NOT_HELD')
+      ) {
+        for (const key of WRITE_KEYS) void client.invalidateQueries({ queryKey: [...key] });
+        onCatchConflict?.();
+        onClose();
+        return;
+      }
       setError(messageOf(err));
       void client.invalidateQueries({ queryKey: ['catch-box'] });
     },
@@ -277,7 +306,12 @@ function NoteDialog({
         {(canStow || catchOccurrence) && (
           <div className="w-page-acts">
             {canStow && (
-              <button type="button" className="w-page-act" disabled={pending} onClick={() => stow.mutate()}>
+              <button
+                type="button"
+                className="w-page-act"
+                disabled={pending || generation === null}
+                onClick={() => stow.mutate()}
+              >
                 {stow.isPending ? 'Stowing…' : 'Stow aboard'}
               </button>
             )}
@@ -288,6 +322,11 @@ function NoteDialog({
               Let it go
             </button>
           </div>
+        )}
+        {intentError && (
+          <p className="w-note-err" role="status">
+            Could not check the haul. Read or keep this role now.
+          </p>
         )}
         {error && (
           <p className="w-note-err" role="alert">

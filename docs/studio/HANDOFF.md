@@ -182,7 +182,7 @@ those pictures CI WebKit stand-ins, not iPhone checks.
 
 An actual caught note can be Stowed aboard, or read, kept or let go immediately. The real Worker
 uses one existing settings row, capped at four unique pending job IDs with immutable occurrence
-and request receipts. Retrying an acknowledged or lost acknowledgement never restores a resolved
+and request receipts. Each new note captures the current decision/removal generation; delayed and full-box retries cannot cross it. Retrying an acknowledged or lost acknowledgement never restores a resolved
 occurrence. Ordinary triage, owner removal and a confirmed gone posting clear their held entry in
 the same D1 batch. No demo or lookdev creates holds. Confirmed occupied fish and the projected
 catch table (also Menu → Haul) lead to the same actual report and occurrence-bound Keep/Let go;

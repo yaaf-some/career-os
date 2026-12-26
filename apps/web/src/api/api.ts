@@ -252,10 +252,17 @@ export const api = {
   /** Pending held catches are authoritative Worker occurrences, not Inventory entries. */
   catchBox: (): Promise<CatchBox> =>
     demo() ? Promise.resolve({ ids: [], catches: [] }) : json(rpc['catch-box'].$get()),
-  stowCatch: (id: string, request: string): Promise<CatchBox> =>
+  catchIntent: (id: string) =>
+    json(rpc['catch-box'][':id'].intent.$get({ param: { id: encodeURIComponent(id) } })),
+  stowCatch: (id: string, request: string, generation: number): Promise<CatchBox> =>
     demo()
       ? Promise.reject(new ApiError('Catch box requires a stateful connection.', 503, 'DEMO_STATELESS'))
-      : json(rpc['catch-box'][':id'].$post({ param: { id: encodeURIComponent(id) }, json: { request } })),
+      : json(
+          rpc['catch-box'][':id'].$post({
+            param: { id: encodeURIComponent(id) },
+            json: { request, generation },
+          }),
+        ),
   resolveCatch: (
     id: string,
     occurrence: string,

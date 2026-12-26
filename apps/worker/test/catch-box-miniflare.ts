@@ -69,7 +69,10 @@ try {
     await db.prepare('UPDATE jobs SET fit_score = 91 WHERE id = ?').bind(id).run();
     ids.push(id);
   }
-  const stow = (id: string, request = crypto.randomUUID()) => c.post(`/api/catch-box/${id}`, { request });
+  const stow = async (id: string, request = crypto.randomUUID(), generation?: number) => {
+    generation ??= (await c.get(`/api/catch-box/${id}/intent`)).json.generation ?? 0;
+    return c.post(`/api/catch-box/${id}`, { request, generation });
+  };
   const read = async () => (await c.get('/api/catch-box')).json;
   const resolve = (id: string, occurrence: string, action: 'shortlist' | 'skip') =>
     c.post(`/api/catch-box/${id}/resolve`, { occurrence, action });
@@ -79,6 +82,11 @@ try {
   assert.equal(results.filter((r) => r.status === 409).length, 1);
   const initial = await read();
   assert.equal(new Set(initial.ids).size, 4);
+  const fifth = ids.find((id) => !initial.ids.includes(id));
+  assert.ok(fifth);
+  const oldGen = (await c.get(`/api/catch-box/${fifth}/intent`)).json.generation;
+  const delayed = crypto.randomUUID();
+  assert.equal((await stow(fifth, delayed, oldGen)).json.code, 'CATCH_BOX_FULL');
   const first = initial.catches[0] as { jobId: string; occurrence: string };
   const alias = crypto.randomUUID();
   assert.deepEqual((await stow(first.jobId, alias)).json, initial);
@@ -88,6 +96,11 @@ try {
     resolve(first.jobId, first.occurrence, 'skip'),
   ]);
   assert.deepEqual(resolves.map((r) => r.status).sort(), [200, 409]);
+  assert.equal((await stow(fifth)).status, 200);
+  const fifthHold = (await read()).catches.find((row: { jobId: string }) => row.jobId === fifth);
+  assert.equal((await resolve(fifth, fifthHold.occurrence, 'skip')).status, 200);
+  assert.equal((await c.post(`/api/triage/${fifth}`, { action: 'restore' })).status, 200);
+  assert.equal((await stow(fifth, delayed, oldGen)).json.code, 'CATCH_GENERATION_CHANGED');
   const winner = resolves[0]?.status === 200 ? 'shortlist' : 'skip';
   const loser = winner === 'shortlist' ? 'skip' : 'shortlist';
   await c.post(`/api/triage/${first.jobId}`, { action: 'restore' });
