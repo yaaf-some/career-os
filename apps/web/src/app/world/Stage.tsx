@@ -97,6 +97,7 @@ import './iron.css';
 const TechInspector = lazy(() => import('./TechInspector'));
 const MeasurePanel = lazy(() => import('./MeasurePanel'));
 const TestSailPanel = lazy(() => import('./TestSailPanel'));
+const LineTendingPilot = lazy(() => import('./LineTendingPilot'));
 
 function townLabelPositions(settings: number, content: number, width: number) {
   const clamp = (x: number) => Math.max(64, Math.min(width - 64, x));
@@ -169,7 +170,9 @@ export default function Stage() {
   const debug = params.has('debug');
   const measure = params.has('measure');
   const testSail = params.has('testsail');
-  const handlingPilot = import.meta.env.VITE_DEMO_MODE === 'true' && params.get('handlingPilot') === '1';
+  const linePilot = import.meta.env.VITE_DEMO_MODE === 'true' && params.get('linePilot') === '1';
+  const handlingPilot =
+    linePilot || (import.meta.env.VITE_DEMO_MODE === 'true' && params.get('handlingPilot') === '1');
   const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
   const [dockMode, setDockMode] = useState(() => params.get('wheelhouse') !== 'sea' && !lookdev && !testSail);
   const [dockLean, setDockLean] = useState<DockStationId | null>(null);
@@ -349,6 +352,8 @@ export default function Stage() {
   // transitions; renderer telemetry must not rewind the sweep or flash.
   const ringRef = useRef<CatchRing | null>(null);
   const pilotClockRef = useRef<FishingClock | null>(null);
+  const lineCastRef = useRef<{ sequence: number; jobId: string } | null>(null);
+  const lineCastSequence = useRef(0);
   const [pilotPaused, setPilotPaused] = useState(false);
   const ringNeedleRef = useRef<SVGCircleElement>(null);
 
@@ -692,9 +697,14 @@ export default function Stage() {
 
   const startCatchRingFor = useCallback(
     (b: BayBuoy) => {
-      setFates((f) => ({ ...f, [b.id]: 'deck' }));
+      if (linePilot) {
+        if (ringRef.current || caughtRef.current) return;
+        lineCastRef.current = { sequence: ++lineCastSequence.current, jobId: b.job.id };
+        pendingCastRef.current = null;
+      }
+      if (!linePilot) setFates((f) => ({ ...f, [b.id]: 'deck' }));
       sceneRef.current?.setCastLine(b.id);
-      sceneRef.current?.triggerPulse(true);
+      if (!linePilot) sceneRef.current?.triggerPulse(true);
       const pilot = handlingPilot ? new FishingClock(b.job, b.highFit, performance.now()) : null;
       pilotClockRef.current = pilot;
       setPilotPaused(false);
@@ -703,7 +713,7 @@ export default function Stage() {
       ringRef.current = nextRing;
       setRing(nextRing);
     },
-    [handlingPilot],
+    [handlingPilot, linePilot],
   );
 
   // Boot lazy `three/webgpu` scene.
@@ -916,9 +926,11 @@ export default function Stage() {
   const ringState = ring?.state ?? null;
   useEffect(() => {
     if (!ringJobId || !ringState || still) return;
+    const castOccurrence = lineCastRef.current;
     let raf = 0;
     let last = performance.now();
     const tick = (nowT: number) => {
+      if (linePilot && lineCastRef.current !== castOccurrence) return;
       const dt = (nowT - last) / 1000;
       last = nowT;
       const cur = ringRef.current;
@@ -937,6 +949,11 @@ export default function Stage() {
           pilotClockRef.current = null;
           setPilotPaused(false);
           setRing(null);
+          if (linePilot) {
+            lineCastRef.current = null;
+            caughtRef.current = cur.job;
+            setFates((f) => ({ ...f, [cur.job.id]: 'deck' }));
+          }
           setCaught(cur.job);
           return;
         }
@@ -946,14 +963,16 @@ export default function Stage() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [ringJobId, ringState, still]);
+  }, [ringJobId, ringState, still, linePilot]);
 
   const onBuoyClick = useCallback(
     (b: BayBuoy) => {
+      if (linePilot && (ringRef.current || caughtRef.current)) return;
       pendingBottleRef.current = null;
       if (still) {
         // Reduce Motion / assistive quick path: skip timed sweep and open WetNote directly.
         setFates((f) => ({ ...f, [b.id]: 'deck' }));
+        if (linePilot) caughtRef.current = b.job;
         setCaught(b.job);
         return;
       }
@@ -965,7 +984,7 @@ export default function Stage() {
         sceneRef.current.setAutoTarget({ x: b.x, z: b.z });
       }
     },
-    [still, startCatchRingFor],
+    [still, startCatchRingFor, linePilot],
   );
 
   const onBottleClick = useCallback(
@@ -1047,6 +1066,7 @@ export default function Stage() {
     }
     sceneRef.current?.setCastLine(null);
     ringRef.current = null;
+    lineCastRef.current = null;
     pilotClockRef.current = null;
     setPilotPaused(false);
     setRing(null);
@@ -1354,6 +1374,13 @@ export default function Stage() {
     '--w-lamp': lamp.lamp,
   } as CSSProperties;
 
+  const renderedLineCast = lineCastRef.current;
+  const isCurrentLineCast = () =>
+    renderedLineCast !== null &&
+    lineCastRef.current === renderedLineCast &&
+    ringRef.current?.job.id === renderedLineCast.jobId &&
+    ringRef.current.state === 'active';
+
   return (
     <main
       className="wl"
@@ -1660,7 +1687,29 @@ export default function Stage() {
       </div>
 
       {/* Non-punishing ~1.5s Dredge catch timing ring */}
-      {ring && (
+      {ring && linePilot && renderedLineCast && (
+        <Suspense fallback={null}>
+          <LineTendingPilot
+            key={renderedLineCast.sequence}
+            onFeel={(feel) => {
+              if (isCurrentLineCast()) sceneRef.current?.setLineFeel?.(feel);
+            }}
+            onLanded={() => {
+              if (isCurrentLineCast()) strikeRing(undefined, true);
+            }}
+            onUntimed={(event) => {
+              if (isCurrentLineCast()) strikeRing(event, true);
+            }}
+            onCancel={() => {
+              if (isCurrentLineCast()) cancelRing();
+            }}
+            onJobs={() => {
+              if (isCurrentLineCast() || lineCastRef.current === renderedLineCast) openJobs();
+            }}
+          />
+        </Suspense>
+      )}
+      {ring && !linePilot && (
         <div className="wl-ring-veil" role="dialog" aria-label="Fishing line">
           <div className="wl-ring-box">
             <svg className="wl-ring-svg" viewBox="0 0 110 110" width="132" height="132" aria-hidden="true">

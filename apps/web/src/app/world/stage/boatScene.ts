@@ -1,3 +1,4 @@
+import type { LineFeel } from './engine/lineTending';
 /**
  * Living Stylized 3D Bay (`ADR-048`, `ADR-049`, `W3d`), drawn with `three/webgpu` (`WebGPURenderer`
  * with proactive adapter probe + automatic `WebGL 2` fallback), TSL compute wake/sonar & boids,
@@ -230,6 +231,7 @@ export type BoatScene = {
   zoomByWheel: (deltaY: number) => void;
   getZoom: () => number;
   setCastLine: (buoyId: string | null) => void;
+  setLineFeel?: (feel: LineFeel | null) => void;
   triggerPulse: (force?: boolean) => void;
   flare: () => void;
   /**
@@ -1027,6 +1029,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     }
   }
   let castBuoyId: string | null = null;
+  let lineFeel: LineFeel | null = null;
+  let lineProbeTick = -1;
   let flareLeft = 0;
   let shown = false;
   let simTime = 0;
@@ -1350,8 +1354,23 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     let activeCastBuoy: BuoyVisual | null = null;
     for (const slot of buoyPool) {
       if (!slot.data) continue;
-      const by = waveHeight(slot.data.x, slot.data.z, s, swell);
-      slot.group.position.set(slot.data.x, by, slot.data.z);
+      const feel = slot.data.id === castBuoyId ? lineFeel : null;
+      let bx = slot.data.x,
+        bz = slot.data.z;
+      if (feel) {
+        const dx = boat.x - bx,
+          dz = boat.z - bz,
+          dist = Math.max(0.1, Math.hypot(dx, dz));
+        const advance = feel.progress * Math.max(0, dist - 0.65);
+        bx += (dx / dist) * advance + (dz / dist) * Math.sin(s * 7) * feel.pull * 0.11;
+        bz += (dz / dist) * advance - (dx / dist) * Math.sin(s * 7) * feel.pull * 0.11;
+      }
+      const by = waveHeight(bx, bz, s, swell);
+      slot.group.position.set(bx, by - (feel ? feel.pull * 0.1 : 0), bz);
+      // The static spot-cue plane cuts visibly through waves when tugged
+      // below water. During tending the actual dipping buoy and moving line
+      // replace that locator; normal spot cues remain untouched.
+      slot.cue.visible = !feel;
       slot.group.rotation.z = Math.sin(s * 1.8 + slot.data.slotIndex) * 0.09;
       // a slow-blinking beacon light
       const blink = Math.max(0, Math.sin(s * 1.4 + slot.data.slotIndex * 2.1));
@@ -1388,20 +1407,41 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     if (activeCastBuoy?.data) {
       castLine.visible = true;
       const tipWorld = rodTipLocal.clone().applyMatrix4(boatGroup.matrixWorld);
-      const endX = activeCastBuoy.data.x;
-      const endZ = activeCastBuoy.data.z;
+      const endX = lineFeel ? activeCastBuoy.group.position.x : activeCastBuoy.data.x;
+      const endZ = lineFeel ? activeCastBuoy.group.position.z : activeCastBuoy.data.z;
       const endY = waveHeight(endX, endZ, s, swell) + 0.14;
       const arr = (castLineGeo.getAttribute('position') as BufferAttribute).array as Float32Array;
       for (let i = 0; i < 12; i++) {
         const u = i / 11;
-        const arc = Math.sin(u * Math.PI) * 0.42;
+        const arc = Math.sin(u * Math.PI) * (lineFeel ? 0.36 * (1 - lineFeel.tension) : 0.42);
         arr[i * 3] = lerp(tipWorld.x, endX, u);
         arr[i * 3 + 1] = lerp(tipWorld.y, endY, u) + arc;
         arr[i * 3 + 2] = lerp(tipWorld.z, endZ, u);
       }
       castLineGeo.getAttribute('position').needsUpdate = true;
+      if (lineFeel) {
+        castLineGeo.computeBoundingSphere();
+        const tick = Math.floor(s * 10);
+        if (tick !== lineProbeTick) {
+          lineProbeTick = tick;
+          renderer.domElement.setAttribute(
+            'data-line-probe',
+            JSON.stringify({
+              id: activeCastBuoy.data.id,
+              visible: castLine.visible,
+              distance: Math.hypot(tipWorld.x - endX, tipWorld.z - endZ),
+              arc: 0.36 * (1 - lineFeel.tension),
+              progress: lineFeel.progress,
+            }),
+          );
+        }
+      }
     } else {
       castLine.visible = false;
+      if (lineProbeTick !== -1) {
+        renderer.domElement.removeAttribute('data-line-probe');
+        lineProbeTick = -1;
+      }
     }
 
     // Camera rig + Sky dome tracking
@@ -1875,8 +1915,12 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       precisionBrake = true;
       bayWorld.boatEntity.set(InputTrait, { ...cur, joy: { active: false, dx: 0, dy: 0 }, autoTarget: null });
     },
+    setLineFeel: (feel) => {
+      lineFeel = feel;
+    },
     setCastLine: (id) => {
       castBuoyId = id;
+      if (!id) lineFeel = null;
       redraw();
     },
     triggerPulse: (force = false) => {

@@ -1,5 +1,9 @@
 # Handoff
 
+## 26 December · tactile fishing candidate (#748)
+
+Dependent isolated demo-only branch for one-thumb line resistance, real visible line/selected buoy motion, forgiving release and direct Jobs. Preserves the reviewed handling pilot as baseline; no default switch or production rollout. Independent reviewer cleared overlap, stale callbacks, modal focus/owner release and bounded queued-event reconciliation. Deterministic targeted suite covers 52 tests, incl 9 line solver tests. Physical handset, actual repeated-gameplay taste and final world art remain unverified. Keep draft dependency until reviewed and approved.
+
 ## 26 December · handling pilot (#748)
 
 Isolated demo-only candidate, separate from persistent catch-box and visual design. 13 focused deterministic and 12 Chrome/WebKit interaction checks, zero functional browser errors; typecheck passed. Full unit run 507/508 (sole existing collision simulation timed out under concurrent browser load and passed 14/14 on unchanged isolated retry). Independent reviewer verified stale input boundary for timed and untimed actions. Proposed exploration loop: learned optional routes, real human shelter, rare discoveries and tangible objects to inspect, not compulsory XP or restrictions on actual career work. No physical handset or art/feel approval. Preserve as a playtest candidate, not a new default.
