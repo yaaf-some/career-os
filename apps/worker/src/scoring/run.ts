@@ -50,6 +50,11 @@ async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** Same version fingerprint for a scoring run and the report's snapshot. */
+export function hashFactVersions(rows: readonly { id: string; version: number }[]): Promise<string> {
+  return sha256(JSON.stringify(rows.map((r) => [r.id, r.version])));
+}
+
 function parseList(json: string): string[] {
   try {
     const v: unknown = JSON.parse(json);
@@ -100,7 +105,7 @@ export async function loadProfile(
   // Built on first use: tagging runs some 40 regexes a fact, and most scheduled ticks find nothing
   // to score, so they must not pay for it out of the 10 ms CPU budget.
   let tagged: Fact[] | undefined;
-  const factsHash = await sha256(JSON.stringify(rows.map((r) => [r.id, r.version])));
+  const factsHash = await hashFactVersions(rows);
   return {
     profile: {
       config,

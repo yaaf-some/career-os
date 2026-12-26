@@ -8,9 +8,10 @@ import { HttpError } from '../lib/http';
 import type { RequirementInput } from '../scoring/adapter';
 import { factTags } from '../scoring/run';
 import type { FactKind, FactStatus, RoleFamily } from '../scoring/types';
-import { briefFor } from './brief';
+import { briefFromVerified } from './brief';
 import { checkDraft, type DraftRecord } from './check';
 import { type ComposeInput, cleanPostingField, findBannedPhrase } from './compose';
+import { liveRequirements } from './findings';
 import { parseTemplate } from './template';
 import {
   type CitedBullet,
@@ -119,21 +120,21 @@ export async function loadTemplates(
  * rows `loadProfile` scores with, so the cover note and the decide card cannot disagree. `id` is
  * the version row's id (facts_current is a view over fact_versions).
  */
-export async function loadBank(db: D1Database): Promise<TailorFact[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT id AS versionId, fact_id AS factId, statement, tags_json AS tags, kind, status, allowed_uses_json AS uses
-       FROM facts_current WHERE retired = 0 ORDER BY fact_id`,
-    )
-    .all<{
-      versionId: string;
-      factId: string;
-      statement: string;
-      tags: string;
-      kind: FactKind;
-      status: FactStatus;
-      uses: string;
-    }>();
+export const BANK_QUERY = `SELECT id AS versionId, fact_id AS factId, version, statement, tags_json AS tags,
+       kind, status, allowed_uses_json AS uses FROM facts_current WHERE retired = 0 ORDER BY fact_id`;
+
+export interface BankRow {
+  versionId: string;
+  factId: string;
+  version: number;
+  statement: string;
+  tags: string;
+  kind: FactKind;
+  status: FactStatus;
+  uses: string;
+}
+
+export function bankFromRows(results: readonly BankRow[]): TailorFact[] {
   return results.map((r) => ({
     id: r.factId,
     versionId: r.versionId,
@@ -147,16 +148,28 @@ export async function loadBank(db: D1Database): Promise<TailorFact[]> {
   }));
 }
 
+export async function loadBank(db: D1Database): Promise<TailorFact[]> {
+  return bankFromRows((await db.prepare(BANK_QUERY).all<BankRow>()).results);
+}
+
 /** The job's latest extracted requirements, in the order fit.ts reads them. */
-export async function loadRequirements(db: D1Database, jobId: string): Promise<RequirementInput[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT level, skill, years, quote FROM job_requirements
+async function loadRequirementEvidence(db: D1Database, jobId: string) {
+  const [posting, extracted] = await db.batch([
+    db.prepare('SELECT jd_text AS text FROM jobs WHERE id = ?').bind(jobId),
+    db
+      .prepare(
+        `SELECT level, skill, years, quote FROM job_requirements
        WHERE job_id = ? AND engine_version = ? ORDER BY char_offset, id`,
-    )
-    .bind(jobId, EXTRACT_ENGINE_VERSION)
-    .all<RequirementInput>();
-  return results;
+      )
+      .bind(jobId, EXTRACT_ENGINE_VERSION),
+  ]);
+  const raw = posting?.results[0] as { text: string | null } | undefined;
+  const text = raw?.text ?? null;
+  return { text, requirements: liveRequirements(text, (extracted?.results ?? []) as RequirementInput[]) };
+}
+
+export async function loadRequirements(db: D1Database, jobId: string): Promise<RequirementInput[]> {
+  return (await loadRequirementEvidence(db, jobId)).requirements;
 }
 
 export async function loadJob(db: D1Database, id: string): Promise<JobRow | null> {
@@ -178,12 +191,8 @@ export async function composeInputFor(
   if (!dflt) return null;
   const settings = await loadSettings(db);
   const bank = await loadBank(db);
-  const requirements = await loadRequirements(db, job.id);
-  const posting = await db
-    .prepare('SELECT jd_text AS text FROM jobs WHERE id = ?')
-    .bind(job.id)
-    .first<{ text: string | null }>();
-  const { point } = briefFor(posting?.text ?? null, requirements, bank, COVER_USES);
+  const { requirements } = await loadRequirementEvidence(db, job.id);
+  const { point } = briefFromVerified(requirements, bank, COVER_USES);
   // A baseline fact that has since been retired is skipped, not a reason to refuse every compose.
   const inBank = new Set(bank.map((f) => f.id));
   return {

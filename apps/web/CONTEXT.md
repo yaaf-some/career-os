@@ -26,3 +26,5 @@ Phone-first React 19 + Vite 8 + TanStack Router/Query PWA serving one screen at 
 pnpm lint && pnpm --filter @career-os/web typecheck && pnpm --filter @career-os/web test && pnpm --filter @career-os/web build && pnpm --filter @career-os/web e2e
 ```
 For any PR modifying `src/app/world/stage/`, also run `pnpm lookdev:snap` and visually inspect the captured presets (`ADR-050`).
+
+The real fit response's optional `brief.findings` supplies compact report provenance (Worker CONTEXT). The catch/Logbook fit line must not call an unread, unknown, stale or partial report a strong match, even if its stored score is high. Existing report art/layout and demo routing are unchanged.

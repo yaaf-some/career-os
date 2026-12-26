@@ -58,6 +58,10 @@ async function seedJob(c: Client, opts: { shortlist?: boolean } = {}) {
       addAnyway: true,
     })
   ).json;
+  await c.db
+    .prepare('UPDATE jobs SET jd_text = ? WHERE id = ?')
+    .bind('Linux administration. Terraform.', job.id)
+    .run();
   if (opts.shortlist !== false) await c.post(`/api/triage/${job.id}`, { action: 'shortlist' });
   await c.db
     .prepare(
@@ -101,6 +105,24 @@ const row = (c: Client, id: string) =>
 
 const stage = (c: Client, id: string) =>
   (c.db.sqlite.prepare('SELECT stage FROM applications WHERE job_id = ?').get(id) as { stage: string }).stage;
+
+describe('current source evidence', () => {
+  it('does not compose from vanished requirements or delete the previous legitimate draft', async () => {
+    const { c, jobId } = await ready();
+    const original = await compose(c, jobId);
+    expect(original.status).toBe(200);
+    await c.db.prepare('UPDATE jobs SET jd_text = ? WHERE id = ?').bind('A different opening.', jobId).run();
+    const rejected = await compose(c, jobId);
+    expect(rejected.status).not.toBe(200);
+    const retained = await c.get(`/api/jobs/${jobId}/draft`);
+    expect(retained.status).toBe(200);
+    expect(retained.json.id).toBe(original.json.id);
+    expect(retained.json.text).toBe(original.json.text);
+    const prep = await c.get(`/api/jobs/${jobId}/prep`);
+    expect(JSON.stringify(prep.json)).not.toContain('Linux administration');
+    expect(JSON.stringify(prep.json)).not.toContain('Terraform');
+  });
+});
 
 describe('tailoring templates', () => {
   it('lists nothing until a template is saved, then the current version per family', async () => {

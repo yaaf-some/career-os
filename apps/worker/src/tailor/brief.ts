@@ -6,11 +6,11 @@
  * It asks more of a fact than the score does. The score credits a relative (AWS work toward an
  * Azure ask, through the `cloud` tag); here that is said as "something close", never as a fit.
  */
-import { indexText, verifyQuote } from '../extract/quotes';
 import { type RequirementInput, stripWithSupport } from '../scoring/adapter';
 import { STRENGTH } from '../scoring/parts';
 import { tagsFor } from '../scoring/vocab';
 import { citableReason, pickBest } from './compose';
+import { type CompactFindings, liveRequirements } from './findings';
 import type { Requirement, TailorFact } from './types';
 
 /**
@@ -37,6 +37,8 @@ type Asked = Requirement & { years: number | null };
 type Short = 'missing' | 'stretch' | 'close';
 
 export interface Brief {
+  /** API projection for compact in-world notes; absent on pure composer output. */
+  findings?: CompactFindings;
   /** How many stated requirements could be weighed against your facts. Zero says nothing either way. */
   checked: number;
   /** Required skills the app knows no tag for, by the posting's labels: neither fit nor gap. */
@@ -95,14 +97,19 @@ export function briefFor(
   bank: readonly TailorFact[],
   citableUses: readonly string[],
 ): Brief {
+  return briefFromVerified(liveRequirements(postingText, requirements), bank, citableUses);
+}
+
+/** Only for input just checked against the same posting snapshot by liveRequirements. */
+export function briefFromVerified(
+  requirements: ReturnType<typeof liveRequirements<RequirementInput>>,
+  bank: readonly TailorFact[],
+  citableUses: readonly string[],
+): Brief {
   if (requirements.length === 0)
     return { checked: 0, unchecked: [], point: null, gap: null, also: [], near: null, unquotable: false };
-  const text = indexText(postingText ?? '');
-  // Must before nice, the posting's order otherwise. A quote that has since left the posting
-  // (the text was edited) no longer backs anything.
-  const live = requirements
-    .filter((r) => verifyQuote(text, r.quote) !== null)
-    .sort((a, b) => Number(a.level === 'nice') - Number(b.level === 'nice'));
+  // Must before nice, the posting's order otherwise.
+  const live = [...requirements].sort((a, b) => Number(a.level === 'nice') - Number(b.level === 'nice'));
 
   const unchecked: string[] = [];
   const weighed = live.flatMap((r) => {

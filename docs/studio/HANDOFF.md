@@ -136,3 +136,6 @@ those pictures CI WebKit stand-ins, not iPhone checks.
 - Deleting the three merged branches named under GitHub cleanup.
 - Older calls are the ⚑ rows in [ROADMAP.md](ROADMAP.md) and the list in
   [project-coordinator.md](project-coordinator.md).
+
+### S4-01 / #573 and #748 — analysis trust, candidate (not deployed)
+`feat/grounded-job-findings` supplies the compact real Worker findings contract with raw posting span, stable IDs, citable fact version, one gap and deterministic letter angle. It drops vanished source evidence from strip/letter/CV/prep instead of treating it as a new match; preserves prior saved drafts. One read-only D1 batch, no new inference. Golden and Hono synthetic checks cover source edits, exact provenance, same-title isolation and stale vs empty evidence. Follow-up: consume this structured contract in the approved illustrated report (not merely show skill tags), require a fresh independent review and test real device when the stage gate allows. Stored scores still require a separate reanalysis policy for complete posting edits that preserve the old quoted spans.

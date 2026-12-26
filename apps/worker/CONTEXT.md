@@ -25,3 +25,6 @@ Cloudflare Worker (Hono 5 + D1 + Workers AI) serving the authenticated API, stat
 ```sh
 pnpm lint && pnpm --filter @career-os/worker typecheck && pnpm --filter @career-os/worker test && pnpm --filter @career-os/web build && pnpm --filter @career-os/web build:check
 ```
+
+## Compact job findings (S4-01 / #573)
+`GET /api/jobs/:id/fit` reads job text, extracted requirements, newest fit, current config/facts and override in one D1 batch (six SELECTs, zero writes/model calls). `brief.findings` is a versioned projection for the game report: stable job/requirement IDs, raw quote and current UTF-16 offset, direct posting URL, one citable fact/version and one explicit gap, plus the deterministic letter lead. Stale quotes are excluded from both strip and report; missing/partial/unchecked evidence and score-input freshness are separate states. A surviving quote does not prove every part of a posting is unchanged, and a requirement's years are not verified by a skill fact. New letter/CV/prep inputs recheck the current posting; existing saved documents are not removed. `test/tailor/findings.test.ts` replays fictional golden postings offline; `test/scoring/wiring.test.ts` tests raw spans, changed posting, stable identity, read budget. No deployment or production-model benchmark implied by those checks.
