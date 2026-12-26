@@ -2,7 +2,7 @@
  * The tailored CV's API (ADR-027): CV templates, sections, CV drafts, approval, and the re-check
  * at marking sent. Every fact, job and template here is SYNTHETIC placeholder data (AGENTS.md rule 1).
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EXTRACT_ENGINE_VERSION } from '../src/extract/signals';
 import { type Client, makeClient } from './api-helpers';
 
@@ -347,5 +347,36 @@ describe('roles: the operator and the widget cannot reach the CV', () => {
     expect((await op('POST', `/api/jobs/${jobId}/cv`, {})).status).toBe(403);
     expect((await op('POST', `/api/jobs/${jobId}/cv/approve`)).status).toBe(403);
     expect((await c.asService('widget-id.access', 'GET', `/api/jobs/${jobId}/cv`)).status).toBe(403);
+  });
+});
+
+it('refuses an interleaved source edit at the CV save boundary and retains the old CV', async () => {
+  const { c, jobId } = await ready();
+  const old = await composeCv(c, jobId);
+  expect(old.status).toBe(200);
+  const original = c.db.batch.bind(c.db);
+  let edited = false;
+  const spy = vi.spyOn(c.db, 'batch').mockImplementation(async (statements) => {
+    if (!edited && statements[0]?.sql.includes('INSERT INTO tailor_cv_drafts')) {
+      edited = true;
+      expect(
+        (
+          await c.put(`/api/jobs/${jobId}/description`, {
+            text: 'Linux administration. Terraform. Must operate Go services.',
+          })
+        ).status,
+      ).toBe(200);
+    }
+    return original(statements);
+  });
+  try {
+    expect(await composeCv(c, jobId)).toMatchObject({ status: 409, json: { code: 'POSTING_CHANGED' } });
+  } finally {
+    spy.mockRestore();
+  }
+  expect(edited).toBe(true);
+  expect((await c.get(`/api/jobs/${jobId}/cv`)).json.id).toBe(old.json.id);
+  expect(c.db.sqlite.prepare('SELECT COUNT(*) n FROM tailor_cv_drafts WHERE job_id=?').get(jobId)).toEqual({
+    n: 1,
   });
 });

@@ -199,16 +199,11 @@ export const cv = new Hono<AppBindings>()
       unused: draft.unused,
       record,
     };
-    await db.batch([
-      db
-        .prepare(
-          "UPDATE tailor_cv_drafts SET superseded = 1 WHERE job_id = ? AND superseded = 0 AND status <> 'frozen'",
-        )
-        .bind(id),
+    const writes = await db.batch([
       db
         .prepare(
           `INSERT INTO tailor_cv_drafts (id, job_id, status, superseded, template_id, template_version, template_family, text, record_json)
-         VALUES (?, ?, 'draft', 0, ?, ?, ?, ?, ?)`,
+         SELECT ?, ?, 'draft', 0, ?, ?, ?, ?, ? WHERE ${input.guard.sql} AND NOT EXISTS (SELECT 1 FROM tailor_cv_drafts WHERE job_id=? AND superseded=0 AND status='frozen')`,
         )
         .bind(
           cvId,
@@ -218,16 +213,37 @@ export const cv = new Hono<AppBindings>()
           draft.templateFamily,
           draft.text,
           JSON.stringify(stored),
+          ...input.guard.args,
+          id,
         ),
-      auditStatement(db, c.get('user'), 'tailor.cv_compose', id, {
-        cvId,
-        templateId: draft.templateId,
-        templateVersion: draft.templateVersion,
-        bullets: draft.sections.reduce((n, s) => n + s.bullets.length, 0),
-        near: draft.near.length,
-        gaps: draft.gaps.length,
-      }),
+      db
+        .prepare(`UPDATE tailor_cv_drafts SET superseded=1 WHERE job_id=? AND id<>? AND superseded=0 AND status<>'frozen'
+        AND EXISTS (SELECT 1 FROM tailor_cv_drafts WHERE id=?)`)
+        .bind(id, cvId, cvId),
+      db
+        .prepare(`INSERT INTO audit_log (id,actor,action,target,detail_json)
+        SELECT ?, ?, 'tailor.cv_compose', ?, ? WHERE EXISTS (SELECT 1 FROM tailor_cv_drafts WHERE id=?)`)
+        .bind(
+          newId(),
+          c.get('user'),
+          id,
+          JSON.stringify({
+            cvId,
+            templateId: draft.templateId,
+            templateVersion: draft.templateVersion,
+            bullets: draft.sections.reduce((n, s) => n + s.bullets.length, 0),
+            near: draft.near.length,
+            gaps: draft.gaps.length,
+          }),
+          cvId,
+        ),
     ]);
+    if ((writes[0]?.meta.changes ?? 0) === 0)
+      throw new HttpError(
+        409,
+        'Posting or evidence changed. Your saved document is unchanged.',
+        'POSTING_CHANGED',
+      );
     const row = await cvStore.cvById(db, cvId);
     if (!row) throw new HttpError(503, 'the CV was not stored, try again', 'NOT_STORED');
     return c.json(cvView(row));

@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { completeStatements, writeSignals } from '../src/extract/run';
 import { EXTRACT_ENGINE_VERSION } from '../src/extract/signals';
+import { runScoring } from '../src/scoring/run';
 import { CLOSING, FACT, SOURCE, seedGrounded, WHY } from './grounded-fixture';
 
 describe('description write invalidates extraction before fresh analysis', () => {
@@ -90,4 +91,94 @@ describe('description write invalidates extraction before fresh analysis', () =>
       expect.objectContaining({ skill: 'Terraform', years: 10, coverage: 'covered' }),
     );
   });
+});
+
+it('does not commit an old computed score over an interleaved posting edit and fresh extraction', async () => {
+  const { worker, db, picked } = await seedGrounded();
+  const old = (await worker.get(`/api/jobs/${picked}/fit`)).json;
+  const oldCount = worker.db.sqlite
+    .prepare('SELECT COUNT(*) AS n FROM fit_results WHERE job_id=?')
+    .get(picked);
+  const oldScore = worker.db.sqlite.prepare('SELECT fit_score FROM jobs WHERE id=?').get(picked);
+  // Select A again, then replace it precisely between scoring read and score write.
+  await db
+    .prepare('UPDATE extraction_runs SET updated_at=? WHERE job_id=?')
+    .bind(new Date(Date.parse(old.fit.createdAt) + 1).toISOString(), picked)
+    .run();
+  const original = worker.db.batch.bind(worker.db);
+  let interleaved = false;
+  const spy = vi.spyOn(worker.db, 'batch').mockImplementation(async (statements) => {
+    if (!interleaved && statements[0]?.sql.includes('INSERT INTO fit_results')) {
+      interleaved = true;
+      const text = SOURCE + ' Must operate Go services.';
+      expect((await worker.put(`/api/jobs/${picked}/description`, { text })).status).toBe(200);
+      const fresh = { id: picked, title: 'Platform Engineer', jd_text: text };
+      expect((await writeSignals(db, fresh)).accepted).toBe(true);
+      await db.batch(
+        completeStatements(
+          db,
+          fresh,
+          'fixture',
+          [
+            {
+              level: 'must',
+              skill: 'Go',
+              years: null,
+              quote: 'Must operate Go services',
+              charOffset: text.indexOf('Must operate Go services'),
+            },
+          ],
+          0,
+          0,
+        ),
+      );
+    }
+    return original(statements);
+  });
+  try {
+    expect(await runScoring({ DB: db }, { jobIds: [picked] })).toMatchObject({ scored: 0, dropped: 0 });
+  } finally {
+    spy.mockRestore();
+  }
+  expect(interleaved).toBe(true);
+  expect(
+    worker.db.sqlite.prepare('SELECT COUNT(*) AS n FROM fit_results WHERE job_id=?').get(picked),
+  ).toEqual(oldCount);
+  expect(worker.db.sqlite.prepare('SELECT fit_score FROM jobs WHERE id=?').get(picked)).toEqual(oldScore);
+  expect((await worker.get(`/api/jobs/${picked}/fit`)).json.brief.findings.scoreState).toBe('stale');
+  await new Promise((r) => setTimeout(r, 5));
+  expect(await runScoring({ DB: db }, { jobIds: [picked] })).toMatchObject({ scored: 1 });
+  expect((await worker.get(`/api/jobs/${picked}/fit`)).json.brief.findings.scoreState).toBe(
+    'matching_inputs',
+  );
+});
+
+it('rejects a concurrent description edit between cover composition read and save, retaining the previous letter', async () => {
+  const { worker, picked } = await seedGrounded();
+  expect((await worker.post(`/api/triage/${picked}`, { action: 'shortlist' })).status).toBe(200);
+  const compose = () => worker.post(`/api/jobs/${picked}/draft`, { whyCompany: WHY, closing: CLOSING });
+  const old = await compose();
+  expect(old.status).toBe(200);
+  const original = worker.db.batch.bind(worker.db);
+  let edited = false;
+  const spy = vi.spyOn(worker.db, 'batch').mockImplementation(async (statements) => {
+    if (!edited && statements[0]?.sql.includes('INSERT INTO tailor_drafts')) {
+      edited = true;
+      expect(
+        (await worker.put(`/api/jobs/${picked}/description`, { text: SOURCE + ' Must operate Go services.' }))
+          .status,
+      ).toBe(200);
+    }
+    return original(statements);
+  });
+  try {
+    expect(await compose()).toMatchObject({ status: 409, json: { code: 'POSTING_CHANGED' } });
+  } finally {
+    spy.mockRestore();
+  }
+  expect(edited).toBe(true);
+  expect((await worker.get(`/api/jobs/${picked}/draft`)).json.id).toBe(old.json.id);
+  expect(worker.db.sqlite.prepare('SELECT COUNT(*) n FROM tailor_drafts WHERE job_id=?').get(picked)).toEqual(
+    { n: 1 },
+  );
 });

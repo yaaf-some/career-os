@@ -153,11 +153,25 @@ export async function loadBank(db: D1Database): Promise<TailorFact[]> {
   return bankFromRows((await db.prepare(BANK_QUERY).all<BankRow>()).results);
 }
 
+const requirementSignature = `(SELECT json_group_array(json_array(id,level,skill,years,quote,char_offset)) FROM
+  (SELECT id,level,skill,years,quote,char_offset FROM job_requirements WHERE job_id=j.id AND engine_version=${EXTRACT_ENGINE_VERSION} ORDER BY id))`;
+type SourceSnapshot = {
+  text: string | null;
+  title: string;
+  company: string;
+  roleFamily: string | null;
+  status: string | null;
+  model: string | null;
+  extractedAt: string | null;
+  requirementSignature: string;
+};
+
 /** The job's latest extracted requirements, in the order fit.ts reads them. */
 async function loadRequirementEvidence(db: D1Database, jobId: string) {
   const [posting, extracted] = await db.batch([
     db
-      .prepare(`SELECT j.jd_text AS text, r.status, r.model FROM jobs j LEFT JOIN extraction_runs r
+      .prepare(`SELECT j.jd_text AS text, j.title, j.company, j.role_family AS roleFamily, r.status, r.model,
+        r.updated_at AS extractedAt, ${requirementSignature} AS requirementSignature FROM jobs j LEFT JOIN extraction_runs r
       ON r.job_id = j.id AND r.engine_version = ? WHERE j.id = ?`)
       .bind(EXTRACT_ENGINE_VERSION, jobId),
     db
@@ -167,13 +181,12 @@ async function loadRequirementEvidence(db: D1Database, jobId: string) {
       )
       .bind(jobId, EXTRACT_ENGINE_VERSION),
   ]);
-  const raw = posting?.results[0] as
-    | { text: string | null; status: string | null; model: string | null }
-    | undefined;
+  const raw = posting?.results[0] as SourceSnapshot | undefined;
   const text = raw?.text ?? null;
   const changed = raw?.status !== 'complete' && Boolean(raw?.model?.startsWith(POSTING_CHANGED));
   return {
     text,
+    source: raw,
     changed,
     requirements: changed ? [] : liveRequirements(text, (extracted?.results ?? []) as RequirementInput[]),
   };
@@ -194,6 +207,49 @@ export async function loadRequirements(
   return evidence.requirements;
 }
 
+/** The write guard is built from the exact source/requirements snapshot and the
+ * fact versions the deterministic composer actually used. No draft is superseded
+ * if a concurrent posting edit or re-extraction has invalidated that snapshot. */
+export async function loadComposeEvidence(db: D1Database, job: JobRow, bank: readonly TailorFact[]) {
+  const evidence = await loadRequirementEvidence(db, job.id);
+  const source = evidence.source;
+  if (
+    evidence.changed ||
+    !source ||
+    source.title !== job.title ||
+    source.company !== job.company ||
+    source.roleFamily !== job.roleFamily
+  )
+    throw new HttpError(
+      409,
+      'Posting changed. Read the updated requirements before drafting.',
+      'POSTING_CHANGED',
+    );
+  return {
+    requirements: evidence.requirements,
+    guard: {
+      sql: `EXISTS (SELECT 1 FROM jobs j LEFT JOIN extraction_runs r ON r.job_id=j.id AND r.engine_version=?
+        WHERE j.id=? AND j.jd_text IS ? AND j.title IS ? AND j.company IS ? AND j.role_family IS ?
+        AND r.status IS ? AND r.model IS ? AND r.updated_at IS ? AND ${requirementSignature} IS ?)
+        AND (SELECT json_group_array(json_array(fact_id,id)) FROM
+          (SELECT fact_id,id FROM facts_current WHERE retired=0 ORDER BY fact_id)) IS ?`,
+      args: [
+        EXTRACT_ENGINE_VERSION,
+        job.id,
+        source.text,
+        source.title,
+        source.company,
+        source.roleFamily,
+        source.status,
+        source.model,
+        source.extractedAt,
+        source.requirementSignature,
+        JSON.stringify(bank.map((f) => [f.id, f.versionId])),
+      ],
+    },
+  };
+}
+
 export async function loadJob(db: D1Database, id: string): Promise<JobRow | null> {
   const row = await db
     .prepare('SELECT id, company, title, role_family AS roleFamily FROM jobs WHERE id = ?')
@@ -207,19 +263,13 @@ export async function composeInputFor(
   db: D1Database,
   job: JobRow,
   owner: { whyCompany: string; closing: string },
-): Promise<ComposeInput | null> {
+): Promise<(ComposeInput & { guard: { sql: string; args: unknown[] } }) | null> {
   const templates = await loadTemplates(db);
   const dflt = templates.default;
   if (!dflt) return null;
   const settings = await loadSettings(db);
   const bank = await loadBank(db);
-  const { requirements, changed } = await loadRequirementEvidence(db, job.id);
-  if (changed)
-    throw new HttpError(
-      409,
-      'Posting changed. Read the updated requirements before drafting.',
-      'POSTING_CHANGED',
-    );
+  const { requirements, guard } = await loadComposeEvidence(db, job, bank);
   const { point } = briefFromVerified(requirements, bank, COVER_USES);
   // A baseline fact that has since been retired is skipped, not a reason to refuse every compose.
   const inBank = new Set(bank.map((f) => f.id));
@@ -229,6 +279,7 @@ export async function composeInputFor(
     citableUses: COVER_USES,
     job: { company: job.company, title: job.title },
     requirements,
+    guard,
     bank,
     ...(point ? { lead: { quote: point.quote, factId: point.factId } } : {}),
     baselineFactIds: settings.baselineFactIds.filter((id) => inBank.has(id)),

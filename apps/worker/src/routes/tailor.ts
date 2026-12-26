@@ -194,16 +194,11 @@ export const tailor = new Hono<AppBindings>()
       unused: draft.unused,
       record,
     };
-    await db.batch([
-      db
-        .prepare(
-          "UPDATE tailor_drafts SET superseded = 1 WHERE job_id = ? AND superseded = 0 AND status <> 'frozen'",
-        )
-        .bind(id),
+    const writes = await db.batch([
       db
         .prepare(
           `INSERT INTO tailor_drafts (id, job_id, kind, status, superseded, template_id, template_version, template_family, text, record_json)
-         VALUES (?, ?, 'cover', 'draft', 0, ?, ?, ?, ?, ?)`,
+         SELECT ?, ?, 'cover', 'draft', 0, ?, ?, ?, ?, ? WHERE ${input.guard.sql} AND NOT EXISTS (SELECT 1 FROM tailor_drafts WHERE job_id=? AND superseded=0 AND status='frozen')`,
         )
         .bind(
           draftId,
@@ -213,16 +208,37 @@ export const tailor = new Hono<AppBindings>()
           draft.templateFamily,
           draft.text,
           JSON.stringify(stored),
+          ...input.guard.args,
+          id,
         ),
-      auditStatement(db, c.get('user'), 'tailor.compose', id, {
-        draftId,
-        templateId: draft.templateId,
-        templateVersion: draft.templateVersion,
-        bullets: draft.bullets.length,
-        near: draft.near.length,
-        gaps: draft.gaps.length,
-      }),
+      db
+        .prepare(`UPDATE tailor_drafts SET superseded=1 WHERE job_id=? AND id<>? AND superseded=0 AND status<>'frozen'
+        AND EXISTS (SELECT 1 FROM tailor_drafts WHERE id=?)`)
+        .bind(id, draftId, draftId),
+      db
+        .prepare(`INSERT INTO audit_log (id,actor,action,target,detail_json)
+        SELECT ?, ?, 'tailor.compose', ?, ? WHERE EXISTS (SELECT 1 FROM tailor_drafts WHERE id=?)`)
+        .bind(
+          newId(),
+          c.get('user'),
+          id,
+          JSON.stringify({
+            draftId,
+            templateId: draft.templateId,
+            templateVersion: draft.templateVersion,
+            bullets: draft.bullets.length,
+            near: draft.near.length,
+            gaps: draft.gaps.length,
+          }),
+          draftId,
+        ),
     ]);
+    if ((writes[0]?.meta.changes ?? 0) === 0)
+      throw new HttpError(
+        409,
+        'Posting or evidence changed. Your saved document is unchanged.',
+        'POSTING_CHANGED',
+      );
     const row = await store.draftById(db, draftId);
     if (!row) throw new HttpError(503, 'the draft was not stored, try again', 'NOT_STORED');
     return c.json(draftView(row));
