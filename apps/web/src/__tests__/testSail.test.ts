@@ -138,10 +138,12 @@ describe('Broken Coast test sail markers and crossings (S9-03)', () => {
 
   it('keeps the camera at full boom distance outside the cove wall in open-sea mode', () => {
     const farMarker = getTestSailMarker('bell-marsh');
+    // Cove wall clamping moved out of computeCameraPose into mesh-based clearCamera (#707);
+    // open-sea mode still skips town framing and keeps full boom distance beyond the cove wall.
     const coveCam = computeCameraPose(farMarker.x, farMarker.z, 0, DEFAULT_ORBIT.pitch, 390 / 844, 1, false);
     const seaCam = computeCameraPose(farMarker.x, farMarker.z, 0, DEFAULT_ORBIT.pitch, 390 / 844, 1, true);
-    expect(coveCam.distance).toBeLessThan(3);
     expect(seaCam.distance).toBeGreaterThan(12);
+    expect(seaCam.distance).toBe(coveCam.distance);
   });
 
   it('starts the clock when leaving a marker, resets if returning, and formats a copyable report', () => {

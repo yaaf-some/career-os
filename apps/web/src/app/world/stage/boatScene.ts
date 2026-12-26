@@ -97,6 +97,7 @@ import {
 import { bootRenderer } from './engine/boot';
 import { breachHeight, surfacedBody } from './engine/breaching';
 import { type Backend, createTelemetryBridge, type SceneTelemetry } from './engine/bridge';
+import { boatHiddenShare, type CameraClear, clearCamera, ghostOpacity } from './engine/cameraClear';
 import {
   CORAL_CENTRE,
   CORAL_CLIFF,
@@ -1118,6 +1119,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     return { x, y, visible };
   };
 
+  let cameraClear: CameraClear | null = null;
+  let ghostLevel = 0;
   const draw = (s: number, dt: number) => {
     if (lost) return;
     if (sizeStale) {
@@ -1406,19 +1409,36 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     }
     const pose = dockMode
       ? computeDockCameraPose(dockPanYaw, width / Math.max(1, height), dockLeanStation, dockLeanMix)
-      : computeCameraPose(
-          boat.x,
-          boat.z,
-          orbitYaw,
-          orbitPitch,
-          width / Math.max(1, height),
-          activeCamDistScale,
-          testSail,
-        );
+      : (() => {
+          const rawPose = computeCameraPose(
+            boat.x,
+            boat.z,
+            orbitYaw,
+            orbitPitch,
+            width / Math.max(1, height),
+            activeCamDistScale,
+            testSail,
+          );
+          if (!arch) return rawPose;
+          const cleared = clearCamera(
+            rawPose,
+            boat,
+            arch.skyline,
+            // A still frame has no next one to ease into, so it lands on the target.
+            dt > 0 ? cameraClear : null,
+            dt,
+          );
+          cameraClear = cleared.state;
+          return cleared.pose;
+        })();
     camera.fov = pose.fov;
     camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
     camera.lookAt(pose.targetX, pose.targetY, pose.targetZ);
     if (arch) {
+      const hidden = boatHiddenShare({ x: pose.eyeX, y: pose.eyeY, z: pose.eyeZ }, boat, arch.skyline);
+      const targetGhost = dockMode ? 0 : ghostOpacity(hidden);
+      ghostLevel = dt > 0 ? ghostLevel + (targetGhost - ghostLevel) * (1 - Math.exp(-dt * 8)) : targetGhost;
+      glbTrawler?.setGhost(ghostLevel);
       lamps.aim(camera.position.x, camera.position.z, dayMix, s);
       const toX = CORAL_CENTRE.x - camera.position.x;
       const toZ = CORAL_CENTRE.z - camera.position.z;

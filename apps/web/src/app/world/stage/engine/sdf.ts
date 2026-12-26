@@ -99,6 +99,9 @@ export function smin(a: number, b: number, k = SDF_SMOOTH_K): number {
   return Math.min(a, b) - h * h * k * 0.25;
 }
 
+/** Placeholder town islands hidden once the painted stilt/pier towns load (`archipelago.ts`). */
+const HIDDEN_TOWN_ISLAND_IDS = new Set(['settings-main', 'settings-spur', 'content-main', 'content-spur']);
+
 /**
  * Signed distance in world units to the nearest landmass or headland
  * (`< 0` inside rock/cliff, `0` shoreline, `> 0` navigable water).
@@ -107,6 +110,21 @@ export function islandSdf(x: number, z: number): number {
   let d = COVE_WALL_RADIUS - Math.hypot(x, z);
   if (z > 0) d = Math.max(d, MOUTH_WIDTH - Math.abs(x));
   for (const isl of BAY_ISLANDS) {
+    const dist = Math.hypot(x - isl.x, z - isl.z) - isl.radius;
+    d = smin(d, dist, SDF_SMOOTH_K);
+  }
+  return d;
+}
+
+/**
+ * Visible-shoreline SDF used for contact foam: excludes the hidden placeholder disks under
+ * Bellwatch's stilts and Millhaven's piers so foam never cuts across open water between pilings.
+ */
+export function shoreSdf(x: number, z: number): number {
+  let d = COVE_WALL_RADIUS - Math.hypot(x, z);
+  if (z > 0) d = Math.max(d, MOUTH_WIDTH - Math.abs(x));
+  for (const isl of BAY_ISLANDS) {
+    if (HIDDEN_TOWN_ISLAND_IDS.has(isl.id)) continue;
     const dist = Math.hypot(x - isl.x, z - isl.z) - isl.radius;
     d = smin(d, dist, SDF_SMOOTH_K);
   }

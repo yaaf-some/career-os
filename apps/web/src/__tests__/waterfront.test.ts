@@ -45,8 +45,9 @@ it('centres the wheel on its axle and lets its paddles reach the tide', () => {
   }
 });
 
-it('bakes a reproducible SDF LUT with no stamped rock tiles (blue channel stays empty)', () => {
+it('bakes a reproducible SDF LUT with visible-shoreline SDF in the blue channel', () => {
   const data = buildCoveSdfLutData(128);
   expect(buildCoveSdfLutData(128).every((v, i) => v === data[i])).toBe(true);
-  expect(data.filter((_, i) => i % 4 === 2).every((v) => v === 0)).toBe(true);
+  // Blue channel stores smooth visible-shoreline SDF (excludes hidden town placeholder disks).
+  expect(data.some((v, i) => i % 4 === 2 && v > 0)).toBe(true);
 });

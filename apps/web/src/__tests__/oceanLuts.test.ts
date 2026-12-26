@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createBoatState } from '@/app/world/stage/engine/boatController';
-import { CONTENT_TOWN, islandSdf, SETTINGS_TOWN } from '@/app/world/stage/engine/sdf';
+import { CONTENT_TOWN, islandSdf, SETTINGS_TOWN, shoreSdf } from '@/app/world/stage/engine/sdf';
 import { createSonarState } from '@/app/world/stage/engine/sonar';
 import {
   BATHY_RANGE_MAX,
@@ -65,6 +65,8 @@ describe('boot-time ocean LUT bakers (Cove SDF + smooth sea noise)', () => {
       const sampled = sampleCoveSdfLutCpu(data, wx, wz, SDF_LUT_SIZE);
       const exactSdf = Math.max(SDF_LUT_MIN, Math.min(SDF_LUT_MAX, islandSdf(wx, wz)));
       expect(Math.abs(sampled.sdf - exactSdf)).toBeLessThan(0.06);
+      const exactShore = Math.max(SDF_LUT_MIN, Math.min(SDF_LUT_MAX, shoreSdf(wx, wz)));
+      expect(Math.abs(sampled.shore - exactShore)).toBeLessThan(0.06);
 
       const exactRange = Math.min(
         BATHY_RANGE_MAX,
@@ -75,6 +77,23 @@ describe('boot-time ocean LUT bakers (Cove SDF + smooth sea noise)', () => {
       );
       expect(Math.abs(sampled.range - exactRange)).toBeLessThan(0.35);
     }
+
+    // Hidden placeholder town disks under Bellwatch & Millhaven pilings must NOT emit fake land/foam.
+    expect(islandSdf(SETTINGS_TOWN.x, SETTINGS_TOWN.z)).toBeLessThan(0);
+    expect(sampleCoveSdfLutCpu(data, SETTINGS_TOWN.x, SETTINGS_TOWN.z, SDF_LUT_SIZE).shore).toBeGreaterThan(
+      0.5,
+    );
+    expect(
+      sampleCoveSdfLutCpu(data, SETTINGS_TOWN.dockX, SETTINGS_TOWN.dockZ, SDF_LUT_SIZE).shore,
+    ).toBeGreaterThan(1.1);
+    expect(
+      sampleCoveSdfLutCpu(data, CONTENT_TOWN.dockX, CONTENT_TOWN.dockZ, SDF_LUT_SIZE).shore,
+    ).toBeGreaterThan(1.1);
+    expect(sampleCoveSdfLutCpu(data, CONTENT_TOWN.x, CONTENT_TOWN.z, SDF_LUT_SIZE).shore).toBeGreaterThan(
+      sampleCoveSdfLutCpu(data, CONTENT_TOWN.x, CONTENT_TOWN.z, SDF_LUT_SIZE).sdf + 1.0,
+    );
+    // Real rock islands still keep contact foam at their shoreline.
+    expect(Math.abs(sampleCoveSdfLutCpu(data, -23.2, 6.0, SDF_LUT_SIZE).shore)).toBeLessThan(0.15);
   });
 
   it('bakes a seamless, smooth sea-noise LUT with no cell edges', () => {
