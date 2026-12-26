@@ -34,7 +34,7 @@ import {
   Vector3,
 } from 'three/webgpu';
 import { DOCK_BOLLARD_TIE, DOCK_DECK_Y, type DockStationId, TRAWLER_BOW_LOCAL } from '../dockPose';
-import { type KitPart, readKitPieces } from '../pipelineGlb';
+import { type KitPart, type KitPiece, readKitPieces } from '../pipelineGlb';
 import { createStylizedMaterial } from './stylizedMaterial';
 
 /**
@@ -182,21 +182,43 @@ function createDynamicRope(radialSegs: number, tubularSegs: number) {
   return { geo, update };
 }
 
-export async function createDockWharf(
-  u: DockWharfUniforms,
-  url = WHEELHOUSE_DOCK_URL,
-): Promise<DockWharfRig | null> {
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const pieces = await readKitPieces(await res.arrayBuffer());
-    if (pieces.size === 0) return null;
+type DockBlueprint = { pieces: Map<string, KitPiece>; anchors: Map<string, [number, number, number]> };
 
-    // Collect every exported `waterline_anchor` across pieces (no hardcoded PointLight coords!)
+export async function loadDockBlueprint(signal?: AbortSignal): Promise<DockBlueprint> {
+  try {
+    const res = await fetch(WHEELHOUSE_DOCK_URL, { signal });
+    if (!res.ok) throw new Error('Wharf request failed: ' + res.status);
+    const pieces = await readKitPieces(await res.arrayBuffer());
+    signal?.throwIfAborted();
+    for (const name of ['dock_shell', 'dock_station_desk', 'dock_station_board', 'dock_station_haul']) {
+      const paint = pieces.get(name)?.parts.paint;
+      if (!paint || paint.index.length === 0) throw new Error('Missing wharf geometry: ' + name);
+    }
     const anchors = new Map<string, [number, number, number]>();
     for (const piece of pieces.values()) {
       for (const [k, v] of Object.entries(piece.anchors)) anchors.set(k, v);
     }
+    for (const name of [
+      'bollard_tie',
+      'lamp_desk',
+      'lamp_wharf',
+      'mug_steam',
+      'drip_origin',
+      'coat_hook',
+      'specimen_jar',
+    ]) {
+      if (!anchors.get(name)?.every(Number.isFinite)) throw new Error('Missing wharf anchor: ' + name);
+    }
+    return { pieces, anchors };
+  } catch (err) {
+    if (!signal?.aborted) console.warn('wheelhouse dock GLB did not load', err);
+    throw err;
+  }
+}
+
+export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint): DockWharfRig | null {
+  try {
+    const { pieces, anchors } = blueprint;
     const anchorOr = (name: string, fallback: readonly [number, number, number]): [number, number, number] =>
       anchors.get(name) ?? [fallback[0], fallback[1], fallback[2]];
 
@@ -415,7 +437,9 @@ export async function createDockWharf(
       if (glow) {
         const g = toGeo(glow);
         geos.push(g);
-        group.add(new Mesh(g, glowMat));
+        const glowMesh = new Mesh(g, glowMat);
+        glowMesh.name = name + '_glow';
+        group.add(glowMesh);
       }
     }
 

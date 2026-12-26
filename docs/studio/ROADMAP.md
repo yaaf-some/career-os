@@ -181,8 +181,7 @@ What those words change:
   the safety net when 3D can't load and for VoiceOver.
 - **The notes and menus are open again.** Field Notes stays the source of mood, not the
   final design. The new design is the owner's pick in S9-11.
-- **The Wheelhouse is a tall 2D painting** you move around in, never a 3D room. Reuse
-  the pictures, prompts and recipes in `apps/wheelhouse/ASSETS.md`, not its raw WebGL.
+- **Current direction (26 December):** the merged #739 sea-level 3D foreman’s wharf is a provisional foundation. The previously approved tall painted Wheelhouse study is paused, not discarded. Audit and rebuild failing parts of the actual dock before any expansion. Historical S9-17 to S9-23 tall-house layout/painting rows remain recorded but are paused. S9-24/25 still require real persistent catches. S9-30 remains pending: ship the safe access contract first, then a separate shared-world berth, collision and camera-continuity implementation.
 - **Upgrades change how the boat looks and feels, not what it can do.** Its speed stays as
   it is. The first is a new coat of paint: the hull is the biggest thing the normal camera
   shows, by day and night, so the change is plain on every trip.
@@ -223,8 +222,8 @@ usual shots at 390 portrait, 1440 and 1920.
 | S9-26 | The board and the desk: every job found, and the jobs you kept with their letters and CVs | cloud | S9-14, S9-21 | todo | An e2e test finds an uncaught job on the board and a kept job's letter at the desk; closing dates come first |
 | S9-27 | The wall: what's due and what's coming, from the dates the app already has | cloud | S9-12, S9-21 | todo | Tests cover due, overdue and nothing due; a note opens its job |
 | S9-28 | Rumours on the wall, worked out by code from true things: a new match, a follow-up due, a company kept before, tonight's light | cloud | S9-27 | todo | Every rumour carries the record it came from; no data gives no rumour; three at most |
-| S9-29 | Home on its rock: a tall narrow hut with a lit window, smoke and a boat shed, as kit pieces | cloud | S9-17 | todo | Clearance and docking tests pass; readable from the far side of the bay by day and dusk; within the triangle budget |
-| S9-30 | Coming in and going out: sail to the shed to enter, use the chart by the door to pick a place, tap the boat to leave | cloud | S9-15, S9-21, S9-29 | todo | An e2e test makes the round trip, and the boat leaves from where it docked |
+| S9-29 | Rebuild the sea-level foreman’s wharf foundation as approved shared kit pieces (the earlier tall hut on its rock is paused) | cloud | S9-17 | todo | Phone and desktop actual scene review; readable berth from the bay by day and dusk, anchored collision and clearance; within the triangle budget |
+| S9-30 | Physical foreman’s wharf continuity: one authoritative berth in the sea world, swept hull/rope/wharf clearance, safe camera approach, cast-off and return | cloud | S9-15, S9-29 | todo | The real sea scene contains the approved berth/collision geometry; a voyage returns and leaves from the same clearance-tested mooring pose without a position jump. Menu and Chart remain accessible while graphics boot or fail. The access-only candidate does not complete this task. |
 | S9-31 | The first quest and upgrade: approve a letter and send that application, find tins of paint on the bench, choose a colour, and the boat wears it | cloud | S9-21, S9-24, S9-32 | todo | A test proves the paint comes only from a recorded sent application with an approved letter, once; the colour survives a reload, can be changed back, and top speed is the same before and after |
 | S9-32 | Three coats of paint for the trawler, old and salt-worn, with darker smoke to match each | cloud | - | todo | Mac shots of each beside today's boat from the normal camera, by day and dusk; no added draw calls; the owner's yes to the colours is quoted here |
 | S9-33 | One Mac set of the Wheelhouse and the new pages, with frame times | mac | S9-16, S9-23, S9-25, S9-26, S9-28, S9-30, S9-31 | todo | One sheet at iPhone portrait, 1440 and 1920 with no console errors |

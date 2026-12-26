@@ -1097,3 +1097,6 @@ html:has(.app .wl) { background: oklch(0.16 0.022 240); }
   outline-offset: 2px;
 }
 
+
+.app .wl[data-dock="true"][data-shown="fallback"] .wl-stage canvas,
+.app .wl[data-dock="true"][data-shown="fallback"] .wl-dock-hit { visibility: hidden; }

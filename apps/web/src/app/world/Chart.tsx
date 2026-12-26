@@ -18,7 +18,7 @@ const PINS: { name: string; x: number; y: number; place: Place }[] = [
 
 const LANDMARKS = [
   { name: 'Last Watch', x: 62, y: 7, note: 'Look for the light high above the eastern cliffs.' },
-  { name: 'Wheelhouse', x: 51, y: 42.5, note: 'Home rock. The boat shed sits just below the loft.' },
+  { name: 'Wheelhouse', x: 51, y: 42.5, note: 'Home wharf.' },
   { name: 'Sunken Sun', x: 74, y: 57, note: 'Stone arches mark the old quay. Mind the reefs.' },
   { name: 'Bell Marsh', x: 29, y: 86.5, note: 'In fog, listen for the bell beyond the reeds.' },
 ];
@@ -50,7 +50,7 @@ interface ChartProps {
   sightings: Sighting[];
   onPulse: () => void;
   onExplore: (destination: 'shoal' | 'trench' | 'passage') => void;
-  here: Place;
+  here: Place | 'wheelhouse';
   onGo: (p: Place) => void;
   onWheelhouse?: () => void;
   accent?: AccentId;
@@ -141,20 +141,26 @@ function ChartDialog({
                 <span>{pin.name}</span>
               </button>
             ))}
-            {onWheelhouse && (
+            {(onWheelhouse || here === 'wheelhouse') && (
               <button
                 type="button"
                 className="w-pin"
                 data-place="wheelhouse"
                 style={{ left: '51%', top: '42.5%' }}
-                onClick={onWheelhouse}
+                aria-current={here === 'wheelhouse' ? 'location' : undefined}
+                onClick={() => {
+                  dialog.current?.close?.();
+                  (onWheelhouse ?? onClose)();
+                }}
               >
                 <span>Wheelhouse</span>
               </button>
             )}
           </div>
           <div role="group" aria-label="Landmark notes">
-            {LANDMARKS.filter((mark) => !onWheelhouse || mark.name !== 'Wheelhouse').map((mark) => (
+            {LANDMARKS.filter(
+              (mark) => mark.name !== 'Wheelhouse' || (!onWheelhouse && here !== 'wheelhouse'),
+            ).map((mark) => (
               <div key={mark.name}>
                 <button
                   type="button"

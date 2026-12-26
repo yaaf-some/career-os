@@ -26,13 +26,15 @@ it('opens on the calm 3D Wheelhouse dock on /, with Menu and Cast off to sea', a
   const dialog = screen.getByRole('dialog', { name: 'Menu' });
   const tags = within(dialog).getAllByRole('button');
   expect(tags.map((t) => t.querySelector('b')?.textContent ?? t.textContent)).toEqual([
+    'Cast off',
+    'Board',
     'Logbook',
     'Chart',
     'Inventory',
     'Close',
   ]);
   fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Cast off' }));
+  await fromMenu('Cast off');
   await waitFor(() => expect(document.querySelector('main.wl')?.getAttribute('data-dock')).toBeNull());
   expect(window.location.search).toContain('wheelhouse=sea');
 });
@@ -43,7 +45,7 @@ it('opens the job board, not the sea chest, from the normal Wheelhouse dock', as
     job({ id: 'kept', title: 'Kept engineer', matchScore: 80, stage: 'shortlisted' }),
   ];
   await openApp('/', { jobs: { jobs, total: jobs.length } });
-  fireEvent.click(await screen.findByRole('button', { name: /^Board/ }));
+  await fromMenu('Board');
   const board = screen.getByRole('dialog', { name: 'Job board' });
   expect(within(board).getByRole('heading', { name: 'Job board' })).toBeTruthy();
   await within(board).findByRole('button', { name: /Uncaught engineer/ });
@@ -60,18 +62,17 @@ it('opens the job board, not the sea chest, from the normal Wheelhouse dock', as
 
 it('keeps an empty board separate from the inventory chest', async () => {
   await openApp('/', { jobs: { jobs: [], total: 0 } });
-  fireEvent.click(await screen.findByRole('button', { name: /^Board/ }));
+  await fromMenu('Board');
   const board = screen.getByRole('dialog', { name: 'Job board' });
   expect(within(board).getByText('No openings right now.')).toBeTruthy();
 });
 
-it.each([0, 1])('leans into the haul without inventing a stored catch from %i open jobs', async (n) => {
+it.each([0, 1])('does not offer an empty haul action with %i open jobs', async (n) => {
   const jobs = n ? [job({ id: 'not-caught', title: 'Uncaught engineer', matchScore: 92 })] : [];
   await openApp('/', { jobs: { jobs, total: jobs.length } });
-  fireEvent.click(await screen.findByRole('button', { name: 'Haul' }));
+  expect(screen.queryByRole('button', { name: 'Haul' })).toBeNull();
   expect(screen.queryByRole('dialog', { name: 'Inventory' })).toBeNull();
   expect(screen.queryByText('Uncaught engineer')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
 });
 
@@ -82,7 +83,7 @@ it('keeps the Wheelhouse desk separate with its kept job and letter page', async
     jobs: { jobs: [kept, unkept], total: 2 },
     tracker: { entries: [application({ jobId: kept.id, title: kept.title, stage: 'shortlisted' })] },
   });
-  fireEvent.click(await screen.findByRole('button', { name: /^Logbook/ }));
+  await fromMenu('Logbook');
   const desk = screen.getByRole('dialog', { name: 'Your logbook' });
   fireEvent.click(await within(desk).findByRole('button', { name: /Kept engineer/ }));
   expect(within(desk).queryByText('Uncaught engineer')).toBeNull();
