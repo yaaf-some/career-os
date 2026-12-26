@@ -1,0 +1,450 @@
+{
+  "runtimeHead": "be77e0e6fa4c12fb13a8132235867b6a58b5d15b",
+  "runtimeCommit": "dc99494b6322b7a4f2074c1057faead79373454f",
+  "baseMain": "d0728ef4e7ac81ef2945745fff09cdee84098ab9",
+  "failedPRHead": "0f814c7a134194c084584eba99220fe7d58120d9",
+  "scope": "Synthetic fictional fixture, actual reduced-motion game, direct sea, cast-off and Chart Boat; bounded safe first generic role float, not an art change. 402x681 DPR3 is Playwright iPhone 17 Pro CI viewport. FPS 0 in screenshots intentionally reflects reduced motion, no performance claim. Projection and actual DOM cue center match to subpixel at all sampled sizes, not fake clamping. WebKit CSP warnings arise only from screenshot tool injection after earlier capture; stand-alone E2E error checks passed. Full prior runtime fbd5b33bed8ac85a65dc3a8d3ecf2e9060b81f05 all 134/134 tests no retries; final fallback/test-only head 12/12 affected tests. Physical iPhone/thermal and final art not approved.",
+  "frames": [
+    {
+      "file": "chromium-1440-gl-direct.jpg",
+      "sha256": "f44adad694218d7a5a47a92ff5aeac6bc90a92644760a1f86e78164b1ab6355c"
+    },
+    {
+      "file": "chromium-1920-auto-direct.jpg",
+      "sha256": "2e48ab88ceb786466a8013058393e306c70d4290d133aa1cee51f45ced738891"
+    },
+    {
+      "file": "webkit-390-auto-direct.jpg",
+      "sha256": "fe61b1a491f7f8b646bb17dd47033f0e4a75143a6cfde3e134a9fb4b7c875b40"
+    },
+    {
+      "file": "webkit-402-auto-direct.jpg",
+      "sha256": "e2d70b8b87362cf7ec2c338585b9caa5108d3cb7856e75e448c7ac94afa33160"
+    },
+    {
+      "file": "webkit-402-gl-cast.jpg",
+      "sha256": "17c3426b31afdb7e7b2a15839b798347c55a2de75c4338f5b8cf5a47a9c095f3"
+    },
+    {
+      "file": "webkit-402-gl-chart.jpg",
+      "sha256": "44e0702898f70df18e9074c7a794c2e109cca917d67c7b85cb3d735fd1f83355"
+    },
+    {
+      "file": "webkit-402-gl-direct.jpg",
+      "sha256": "afb74f633c53170d5560473c1116e379dd8fcb32b36577447b7a4e83ec28bce3"
+    }
+  ],
+  "records": [
+    {
+      "name": "webkit-402-gl",
+      "setup": "direct",
+      "backend": "webgl2",
+      "width": 402,
+      "height": 681,
+      "projection": {
+        "width": 402,
+        "height": 681,
+        "spots": [
+          {
+            "slot": 0,
+            "x": 93.57541589673085,
+            "y": 402.84132193155466,
+            "visible": true
+          },
+          {
+            "slot": 1,
+            "x": 772.8961884872363,
+            "y": 533.6024308442334,
+            "visible": true
+          },
+          {
+            "slot": 2,
+            "x": 183.7282512916232,
+            "y": 386.37092350765573,
+            "visible": true
+          }
+        ]
+      },
+      "boat": {
+        "time": 0,
+        "docked": false,
+        "returning": false,
+        "day": 1,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1,
+        "hullY": -0.08677539454626418,
+        "boatX": -2.62,
+        "boatZ": -8.1,
+        "yaw": 1.5707963267948966,
+        "roll": 0,
+        "pitch": 0,
+        "sky": [0.36, 0.66, 0.8800000000000001],
+        "moored": false,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "center": {
+        "x": 93.5999984741211,
+        "y": 402.79998779296875
+      },
+      "captureOnlyWarnings": []
+    },
+    {
+      "name": "webkit-402-gl",
+      "setup": "cast",
+      "backend": "webgl2",
+      "width": 402,
+      "height": 681,
+      "projection": {
+        "width": 402,
+        "height": 681,
+        "spots": [
+          {
+            "slot": 0,
+            "x": 48.477776599552584,
+            "y": 444.16684094788195,
+            "visible": true
+          },
+          {
+            "slot": 1,
+            "x": 423.47733739130445,
+            "y": 349.4999327022021,
+            "visible": true
+          },
+          {
+            "slot": 2,
+            "x": 73.36330717408609,
+            "y": 397.5112794200624,
+            "visible": true
+          }
+        ]
+      },
+      "boat": {
+        "time": 0,
+        "docked": false,
+        "returning": false,
+        "day": 1,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1,
+        "hullY": -0.1666389571069167,
+        "boatX": -2.62,
+        "boatZ": -5.05,
+        "yaw": 0,
+        "roll": 0.036395739105939594,
+        "pitch": -0.00764004797520661,
+        "sky": [0.36, 0.66, 0.8800000000000001],
+        "moored": false,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "center": {
+        "x": 48.5,
+        "y": 444.20001220703125
+      },
+      "captureOnlyWarnings": [
+        "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy."
+      ]
+    },
+    {
+      "name": "webkit-402-gl",
+      "setup": "chart",
+      "backend": "webgl2",
+      "width": 402,
+      "height": 681,
+      "projection": {
+        "width": 402,
+        "height": 681,
+        "spots": [
+          {
+            "slot": 0,
+            "x": 91.45395006794618,
+            "y": 402.28089711046556,
+            "visible": true
+          },
+          {
+            "slot": 1,
+            "x": 731.0994506345932,
+            "y": 494.1539617217247,
+            "visible": true
+          },
+          {
+            "slot": 2,
+            "x": 179.22187720311373,
+            "y": 386.52579583780636,
+            "visible": true
+          }
+        ]
+      },
+      "boat": {
+        "time": 0,
+        "docked": false,
+        "returning": false,
+        "day": 1,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1,
+        "hullY": -0.08927762843873961,
+        "boatX": -2.62,
+        "boatZ": -7.922358306249301,
+        "yaw": 1.5702611792948307,
+        "roll": 0.023043855860729295,
+        "pitch": 0.012577850961656966,
+        "sky": [0.36, 0.66, 0.8800000000000001],
+        "moored": false,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "center": {
+        "x": 91.5,
+        "y": 402.29998779296875
+      },
+      "captureOnlyWarnings": [
+        "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+        "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy."
+      ]
+    },
+    {
+      "name": "webkit-402-auto",
+      "setup": "direct",
+      "backend": "webgpu",
+      "width": 402,
+      "height": 681,
+      "projection": {
+        "width": 402,
+        "height": 681,
+        "spots": [
+          {
+            "slot": 0,
+            "x": 93.57541589673085,
+            "y": 402.84132193155466,
+            "visible": true
+          },
+          {
+            "slot": 1,
+            "x": 772.8961884872363,
+            "y": 533.6024308442334,
+            "visible": true
+          },
+          {
+            "slot": 2,
+            "x": 183.7282512916232,
+            "y": 386.37092350765573,
+            "visible": true
+          }
+        ]
+      },
+      "boat": {
+        "time": 0,
+        "docked": false,
+        "returning": false,
+        "day": 1,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1,
+        "hullY": -0.08677539454626418,
+        "boatX": -2.62,
+        "boatZ": -8.1,
+        "yaw": 1.5707963267948966,
+        "roll": 0,
+        "pitch": 0,
+        "sky": [0.36, 0.66, 0.8800000000000001],
+        "moored": false,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "center": {
+        "x": 93.5999984741211,
+        "y": 402.79998779296875
+      },
+      "captureOnlyWarnings": []
+    },
+    {
+      "name": "webkit-390-auto",
+      "setup": "direct",
+      "backend": "webgpu",
+      "width": 390,
+      "height": 844,
+      "projection": {
+        "width": 390,
+        "height": 844,
+        "spots": [
+          {
+            "slot": 0,
+            "x": 70.89644251955077,
+            "y": 493.90008105540363,
+            "visible": true
+          },
+          {
+            "slot": 1,
+            "x": 846.0145622979617,
+            "y": 642.6829211966586,
+            "visible": true
+          },
+          {
+            "slot": 2,
+            "x": 175.09531410005295,
+            "y": 475.1151950882834,
+            "visible": true
+          }
+        ]
+      },
+      "boat": {
+        "time": 0,
+        "docked": false,
+        "returning": false,
+        "day": 1,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1,
+        "hullY": -0.08677539454626418,
+        "boatX": -2.62,
+        "boatZ": -8.1,
+        "yaw": 1.5707963267948966,
+        "roll": 0,
+        "pitch": 0,
+        "sky": [0.36, 0.66, 0.8800000000000001],
+        "moored": false,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "center": {
+        "x": 70.9000015258789,
+        "y": 493.90000915527344
+      },
+      "captureOnlyWarnings": []
+    },
+    {
+      "name": "chromium-1440-gl",
+      "setup": "direct",
+      "backend": "webgl2",
+      "width": 1440,
+      "height": 900,
+      "projection": {
+        "width": 1440,
+        "height": 900,
+        "spots": [
+          {
+            "slot": 0,
+            "x": 512.1582153714531,
+            "y": 571.8285310007153,
+            "visible": true
+          },
+          {
+            "slot": 1,
+            "x": 1926.534443625967,
+            "y": 848.0614304991524,
+            "visible": true
+          },
+          {
+            "slot": 2,
+            "x": 686.1289427391096,
+            "y": 537.5315486334354,
+            "visible": true
+          }
+        ]
+      },
+      "boat": {
+        "time": 0,
+        "docked": false,
+        "returning": false,
+        "day": 1,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1,
+        "hullY": -0.08677539454626418,
+        "boatX": -2.62,
+        "boatZ": -8.1,
+        "yaw": 1.5707963267948966,
+        "roll": 0,
+        "pitch": 0,
+        "sky": [0.36, 0.66, 0.8800000000000001],
+        "moored": false,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "center": {
+        "x": 512.2000122070312,
+        "y": 571.7999877929688
+      },
+      "captureOnlyWarnings": []
+    },
+    {
+      "name": "chromium-1920-auto",
+      "setup": "direct",
+      "backend": "webgpu",
+      "width": 1920,
+      "height": 1080,
+      "projection": {
+        "width": 1920,
+        "height": 1080,
+        "spots": [
+          {
+            "slot": 0,
+            "x": 710.5898584457439,
+            "y": 686.1942372008584,
+            "visible": true
+          },
+          {
+            "slot": 1,
+            "x": 2407.84133235116,
+            "y": 1017.6737165989829,
+            "visible": true
+          },
+          {
+            "slot": 2,
+            "x": 919.3547312869315,
+            "y": 645.0378583601224,
+            "visible": true
+          }
+        ]
+      },
+      "boat": {
+        "time": 0,
+        "docked": false,
+        "returning": false,
+        "day": 1,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1,
+        "hullY": -0.08677539454626418,
+        "boatX": -2.62,
+        "boatZ": -8.1,
+        "yaw": 1.5707963267948966,
+        "roll": 0,
+        "pitch": 0,
+        "sky": [0.36, 0.66, 0.8800000000000001],
+        "moored": false,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "center": {
+        "x": 710.5999755859375,
+        "y": 686.2000122070312
+      },
+      "captureOnlyWarnings": []
+    }
+  ]
+}
