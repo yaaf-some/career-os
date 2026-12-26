@@ -103,47 +103,10 @@ jobs:
           fi
           echo "Approved by a required reviewer of production-approval." >> "$GITHUB_STEP_SUMMARY"
 
-  resolve:
-    name: Resolve Cloudflare identifiers
-    needs: [provenance, approval]
-    if: ${{ vars.CF_BOOTSTRAPPED == 'true' && !cancelled() && ((github.event_name == 'push' && needs.provenance.result == 'success') || (github.event_name != 'push' && needs.approval.result == 'success')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: production
-    outputs:
-      d1_id: ${{ steps.d1.outputs.id }}
-      hostname: ${{ steps.host.outputs.hostname }}
-    env:
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-    steps:
-      - id: d1
-        name: Resolve D1 id (found by name in Cloudflare)
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          set -euo pipefail
-          api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}"
-          id="$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "$api/d1/database?name=career-os" \
-            | jq -r '[.result[] | select(.name == "career-os")] | first | .uuid // empty')"
-          [ -n "$id" ] || { echo "D1 database career-os not found in Cloudflare"; exit 1; }
-          echo "id=$id" >> "$GITHUB_OUTPUT"
-      - id: host
-        name: Resolve the public hostname (read from Cloudflare; never written in the repo)
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          set -euo pipefail
-          api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}"
-          host="$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "$api/access/apps" \
-            | jq -r '.result[] | select(.name == "career-os") | .domain | split("/")[0]')"
-          [ -n "$host" ] && [ "$host" != "null" ] || { echo "Access app career-os not found in Cloudflare"; exit 1; }
-          echo "::add-mask::$host"
-          echo "hostname=$host" >> "$GITHUB_OUTPUT"
-
   build:
     name: Build and test (no secrets)
-    needs: [provenance, approval, resolve]
-    if: ${{ vars.CF_BOOTSTRAPPED == 'true' && !cancelled() && needs.resolve.result == 'success' }}
+    needs: [provenance, approval]
+    if: ${{ vars.CF_BOOTSTRAPPED == 'true' && !cancelled() && ((github.event_name == 'push' && needs.provenance.result == 'success') || (github.event_name != 'push' && needs.approval.result == 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -157,25 +120,19 @@ jobs:
         run: |
           pnpm --filter @career-os/web typecheck && pnpm --filter @career-os/web test
           pnpm --filter @career-os/worker typecheck && pnpm --filter @career-os/worker test
-      - name: Build the Worker and the SPA (the config is read now, not at upload)
-        # `cf build` evaluates cloudflare.config.ts, so the hostname, the D1 id and the commit
-        # must be in this step's environment; `--prebuilt` uploads what was recorded here.
+      - name: Build the Worker and the SPA (no secrets; placeholders patched in deploy)
         working-directory: apps/web
         env:
-          CAREER_OS_D1_ID: ${{ needs.resolve.outputs.d1_id }}
-          CAREER_OS_HOSTNAME: ${{ needs.resolve.outputs.hostname }}
-          SITE_HOST: ${{ needs.resolve.outputs.hostname }}
           GIT_SHA: ${{ github.sha }}
           CF_SEND_TELEMETRY: "false"
         run: |
           set -euo pipefail
           pnpm build
           cfg=.cloudflare/output/v1/workers/default/worker.config.json
-          # Fail closed: a build that kept a placeholder, or lost a value, must not be uploaded.
-          if grep -q 'career\.example\.com' "$cfg"; then echo "::error::The built config still has the placeholder hostname."; exit 1; fi
-          grep -q "\"$CAREER_OS_HOSTNAME\"" "$cfg" || { echo "::error::The built config does not carry the resolved hostname."; exit 1; }
-          grep -q "\"id\":\"$CAREER_OS_D1_ID\"" "$cfg" || { echo "::error::The built config does not carry the resolved D1 id."; exit 1; }
+          # Fail closed: confirm GIT_SHA is baked and no stray secrets slipped into the build config.
           grep -q "\"GIT_SHA\":{\"type\":\"text\",\"value\":\"$GIT_SHA\"}" "$cfg" || { echo "::error::The built config does not carry this commit."; exit 1; }
+          jq -e '.domains == ["career.example.com"] and .env.DB.id == "00000000-0000-4000-8000-000000000000"' "$cfg" >/dev/null \
+            || { echo "::error::The secretless build config should keep placeholders until deploy patches them."; exit 1; }
       - name: Pack lockfile-pinned cf CLI (without workerd)
         run: python3 .github/scripts/pack-cf-cli.py cf-cli.tar.gz
       - name: Upload built Worker bundle, migrations, and locked cf CLI
@@ -191,7 +148,7 @@ jobs:
 
   deploy:
     name: Deploy to Cloudflare
-    needs: [provenance, approval, resolve, build]
+    needs: [provenance, approval, build]
     # Stays skipped until bootstrap is done: set repository variable CF_BOOTSTRAPPED=true.
     # Runs only after the secretless build/test job succeeded; zero workspace install or tests run here.
     if: ${{ vars.CF_BOOTSTRAPPED == 'true' && !cancelled() && needs.build.result == 'success' && ((github.event_name == 'push' && needs.provenance.result == 'success') || (github.event_name != 'push' && needs.approval.result == 'success')) }}
@@ -201,9 +158,6 @@ jobs:
     # The API token is set only on the steps that call Cloudflare.
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-      CAREER_OS_D1_ID: ${{ needs.resolve.outputs.d1_id }}
-      CAREER_OS_HOSTNAME: ${{ needs.resolve.outputs.hostname }}
-      SITE_HOST: ${{ needs.resolve.outputs.hostname }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -218,15 +172,49 @@ jobs:
       - name: Unpack lockfile-pinned cf CLI (zero install, zero scripts)
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/cf-cli" "$RUNNER_TEMP/cf-bin"
+          mkdir -p "$RUNNER_TEMP/cf-cli" "$RUNNER_TEMP/cf-bin" apps/web/node_modules
           tar -xzf cf-cli.tar.gz -C "$RUNNER_TEMP/cf-cli"
           cf_rel="$(tr -d '\r\n' < "$RUNNER_TEMP/cf-cli/cf-entry.txt")"
           cf_abs="$RUNNER_TEMP/cf-cli/$cf_rel"
           [ -f "$cf_abs" ] || { echo "::error::Missing unpacked cf binary at $cf_abs"; exit 1; }
+          # Node resolves `import ... from 'cf/config'` in apps/web/cloudflare.config.ts
+          # relative to apps/web, so expose the packed lockfile-pinned package there.
+          cf_pkg="$(dirname "$(dirname "$cf_abs")")"
+          ln -sfn "$cf_pkg" apps/web/node_modules/cf
           printf '#!/usr/bin/env bash\nexec node "%s" "$@"\n' "$cf_abs" > "$RUNNER_TEMP/cf-bin/cf"
           chmod +x "$RUNNER_TEMP/cf-bin/cf"
           echo "$RUNNER_TEMP/cf-bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/cf-bin/cf" --version
+      - name: Resolve Cloudflare identifiers and patch built config
+        # Resolved inside this job so `::add-mask::$host` keeps the hostname out of logs
+        # without GitHub Actions stripping it from a cross-job output.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}"
+          auth="Authorization: Bearer ${CLOUDFLARE_API_TOKEN}"
+          id="$(curl -fsS -H "$auth" "$api/d1/database?name=career-os" \
+            | jq -r '[.result[] | select(.name == "career-os")] | first | .uuid // empty')"
+          [ -n "$id" ] && [ "$id" != "null" ] || { echo "::error::D1 database career-os not found in Cloudflare"; exit 1; }
+          host="$(curl -fsS -H "$auth" "$api/access/apps" \
+            | jq -r '.result[] | select(.name == "career-os") | .domain | split("/")[0]')"
+          [ -n "$host" ] && [ "$host" != "null" ] || { echo "::error::Access app career-os not found in Cloudflare"; exit 1; }
+          echo "::add-mask::$host"
+          {
+            echo "CAREER_OS_D1_ID=$id"
+            echo "CAREER_OS_HOSTNAME=$host"
+            echo "SITE_HOST=$host"
+          } >> "$GITHUB_ENV"
+          cfg=apps/web/.cloudflare/output/v1/workers/default/worker.config.json
+          jq -c --arg h "$host" --arg id "$id" '.domains = [$h] | .env.DB.id = $id' "$cfg" > "$RUNNER_TEMP/worker.config.json"
+          mv "$RUNNER_TEMP/worker.config.json" "$cfg"
+          # Fail closed: a config that kept a placeholder, or lost a value, must not be uploaded.
+          if grep -q 'career\.example\.com' "$cfg"; then echo "::error::The built config still has the placeholder hostname."; exit 1; fi
+          if grep -q '00000000-0000-4000-8000-000000000000' "$cfg"; then echo "::error::The built config still has the placeholder D1 id."; exit 1; }
+          jq -e --arg h "$host" --arg id "$id" --arg sha "$GITHUB_SHA" \
+            '.domains == [$h] and .env.DB.id == $id and .env.GIT_SHA.value == $sha' "$cfg" >/dev/null \
+            || { echo "::error::The patched config does not match the resolved hostname, D1 id, and commit."; exit 1; }
       - name: Record a D1 restore point (Time Travel bookmark) before migrating
         shell: bash
         env:
@@ -469,6 +457,7 @@ jobs:
           # hostname Bot Fight Mode challenges every runner first (docs/runbooks/secrets.md).
           # Here: Access answers 302 (login) or 403/401; anything 2xx would mean the front door is
           # open. A 5xx or no answer means the edge or Worker is unhealthy. Only 3xx and 4xx pass.
+          [ -n "${SITE_HOST:-}" ] || { echo "::error::SITE_HOST is empty; refusing smoke test."; exit 1; }
           for try in 1 2 3; do
             code="$(curl -s -o /dev/null -w '%{http_code}' "https://${SITE_HOST}/healthz")"
             echo "unauthenticated /healthz, try $try -> HTTP $code"
