@@ -97,7 +97,9 @@ pnpm lookdev:snap
 stateful S9-24/25 contract. A genuine catch offers Stow aboard or Release; stow
 waits for its Worker receipt, and only returned stored job IDs count in the
 dock's Haul. It unfolds the oldest held note. Keep/let-go from it or its report
-uses the dedicated atomic catch resolution API. Board and Inventory remain
+uses the dedicated atomic catch resolution API with the occurrence UUID captured
+when the note opened, not a later refetched ID. A stale conflict closes the old
+selection and refreshes haul, jobs and tracker; loading/error do not read as empty. Board and Inventory remain
 separate; no new art or rendering path was introduced. The stateless demo never
 pretends to persist these catches. For local real-route, synthetic stateful
 browser verification see `apps/web/e2e-stateful/README.md`.

@@ -298,3 +298,70 @@ test('S9-24/25 persisted catch: stow, return, reload, haul, keep and draft', asy
   expect((await worker.get(`/api/jobs/${picked}/draft`)).json).toMatchObject({ jobId: picked });
   expect(errors).toEqual([]);
 });
+
+test('stale haul note and report refresh after an opposite decision on another device', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const { worker, picked, calls, errors, attach } = await setup(page, new URL(baseURL ?? '').origin);
+  const otherDevice = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+    serviceWorkers: 'block',
+    isMobile: true,
+    hasTouch: true,
+    baseURL,
+  });
+  try {
+    await attach(otherDevice);
+    const deviceB = await otherDevice.newPage();
+    deviceB.on('pageerror', (e) => errors.push(e.message));
+    const openHaul = async (device: Page) => {
+      await device.goto('/?renderer=webgl&catchBox=1');
+      await expect(device.locator('main.wl')).toHaveAttribute('data-shown', 'live', { timeout: 60_000 });
+      const station = device.locator('button[data-station="haul"]');
+      await expect(station).toHaveAttribute('aria-label', 'Haul, 1 catch');
+      await station.press('Enter');
+      const dialog = device.getByRole('dialog');
+      await expect(dialog.locator('.w-note-org')).toHaveText(EMPLOYER);
+      return dialog;
+    };
+    const checkRefreshed = async (device: Page) => {
+      await expect(device.getByRole('dialog')).toBeHidden();
+      await expect(device.getByRole('status')).toHaveText('Haul changed. Check it again.');
+      const station = device.locator('button[data-station="haul"]');
+      await expect(station).toHaveAttribute('aria-label', 'Haul');
+      await station.press('Enter');
+      await expect(device.getByRole('dialog')).toHaveCount(0);
+    };
+    expect((await worker.post(`/api/catch-box/${picked}`)).status).toBe(200);
+    const aNote = await openHaul(page);
+    const bNote = await openHaul(deviceB);
+    await bNote.getByRole('button', { name: 'Let it go' }).press('Enter');
+    await expect(bNote).toBeHidden();
+    await aNote.getByRole('button', { name: 'Keep it in the logbook' }).press('Enter');
+    await checkRefreshed(page);
+    expect((await worker.get(`/api/jobs/${picked}`)).json.job.triageStatus).toBe('skipped');
+
+    // New real occurrence: same job ID, but not the same catch. This time A has the report open.
+    await worker.post(`/api/triage/${picked}`, { action: 'restore' });
+    expect((await worker.post(`/api/catch-box/${picked}`)).status).toBe(200);
+    const aNew = await openHaul(page);
+    await aNew.getByRole('button', { name: 'Read the posting' }).press('Enter');
+    const aReport = page.getByRole('dialog', { name: 'Your logbook' });
+    await expect(aReport.getByText(SOURCE, { exact: true })).toBeVisible();
+    const bNew = await openHaul(deviceB);
+    await bNew.getByRole('button', { name: 'Keep it in the logbook' }).press('Enter');
+    await expect(bNew).toBeHidden();
+    await aReport.getByRole('button', { name: 'Let it go' }).press('Enter');
+    await checkRefreshed(page);
+    expect((await worker.get(`/api/jobs/${picked}`)).json.job.triageStatus).toBe('shortlisted');
+    expect(
+      calls.filter((call) => call.path === `/api/catch-box/${picked}/resolve` && call.status === 409),
+    ).toHaveLength(2);
+    expect(errors).toEqual([]);
+  } finally {
+    await otherDevice.close();
+  }
+});

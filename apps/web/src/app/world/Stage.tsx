@@ -211,7 +211,8 @@ export default function Stage() {
   const entries = tracker.data?.entries ?? [];
   const line = useMemo(() => lineJobs(all), [all]);
   const heldIds = catchBox.data?.ids;
-  const firstHeldId = catchBoxPreview ? heldIds?.[0] : undefined;
+  const firstOccurrence = catchBoxPreview ? catchBox.data?.catches[0] : undefined;
+  const firstHeldId = firstOccurrence?.jobId;
   const firstHeldFromList = all.find((j) => j.id === firstHeldId);
   // A caught role can become hidden by a changed search area without becoming a phantom.
   // Read that real job directly so it can still be resolved at the haul.
@@ -364,6 +365,9 @@ export default function Stage() {
   const beside = townZone === null ? buoys.find((b) => b.id === besideId) : undefined;
   const bayBottles = useMemo(() => placeBottles(sea.bottles, edge.edge), [sea.bottles, edge.edge]);
   const [caught, setCaught] = useState<Job | null>(null);
+  // Capture the occurrence when the haul is opened, never derive it from a later refetch.
+  const [caughtOccurrence, setCaughtOccurrence] = useState<string>();
+  const [catchNotice, setCatchNotice] = useState<string | null>(null);
   const caughtRef = useRef<Job | null>(null);
   caughtRef.current = caught;
   const [ring, setRing] = useState<CatchRing | null>(null);
@@ -388,7 +392,7 @@ export default function Stage() {
     at: string | null;
     jobs?: boolean;
     board?: boolean;
-    fromCatch?: boolean;
+    catchOccurrence?: string;
     catchJob?: Job;
   }>({
     open: false,
@@ -1049,12 +1053,14 @@ export default function Stage() {
     }
     sceneRef.current?.setCastLine(null);
     setCaught(null);
+    setCaughtOccurrence(undefined);
   }, [caught]);
 
   const onDecided = useCallback((job: Job, fate: 'hold' | 'back') => {
     setFates((f) => ({ ...f, [job.id]: fate }));
     sceneRef.current?.setCastLine(null);
     setCaught(null);
+    setCaughtOccurrence(undefined);
   }, []);
 
   // Wheel & trackpad pinch zoom (non-passive listener so preventDefault blocks page zoom/scroll).
@@ -1298,6 +1304,7 @@ export default function Stage() {
 
   const onDockStationClick = useCallback(
     (id: DockStationId) => {
+      setCatchNotice(null);
       if (id === 'boat') {
         enterSea();
         return;
@@ -1309,10 +1316,28 @@ export default function Stage() {
         setLogbook({ open: true, at: null, board: true });
       } else if (id === 'haul' && catchBoxPreview) {
         // Open only the oldest real held note. Decide it before the next note; no random openings.
-        if (firstHeld) setCaught(firstHeld);
+        if (catchBox.isError || heldDetail.isError) {
+          setCatchNotice('Could not load the haul. Try again.');
+          void catchBox.refetch();
+          if (firstHeldId && !firstHeldFromList) void heldDetail.refetch();
+        } else if (catchBox.isPending || (firstHeldId && !firstHeld)) {
+          setCatchNotice('Loading the haul…');
+        } else if (firstHeld && firstOccurrence) {
+          setCaughtOccurrence(firstOccurrence.occurrence);
+          setCaught(firstHeld);
+        }
       }
     },
-    [enterSea, catchBoxPreview, firstHeld],
+    [
+      enterSea,
+      catchBoxPreview,
+      firstHeld,
+      firstOccurrence,
+      catchBox,
+      heldDetail,
+      firstHeldId,
+      firstHeldFromList,
+    ],
   );
 
   const uptime = useUptime(stats);
@@ -1676,11 +1701,21 @@ export default function Stage() {
         </div>
       )}
 
-      {stats && (
-        <p className="wl-stats" aria-live="off">
-          {backend === 'none' ? 'still picture' : backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'} · {fps} fps ·{' '}
-          {uptime} · DPR {telemetry.dpr.toFixed(2)}
-          {losses > 0 ? ` · GPU lost ${losses}×` : ''}
+      {(stats || catchNotice) && (
+        <p
+          className="wl-stats"
+          role={catchNotice ? 'status' : undefined}
+          aria-live={catchNotice ? 'polite' : 'off'}
+        >
+          {stats && (
+            <>
+              {backend === 'none' ? 'still picture' : backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'} · {fps} fps
+              · {uptime} · DPR {telemetry.dpr.toFixed(2)}
+              {losses > 0 ? ` · GPU lost ${losses}×` : ''}
+            </>
+          )}
+          {stats && catchNotice && <br />}
+          {catchNotice}
         </p>
       )}
 
@@ -1807,7 +1842,8 @@ export default function Stage() {
       <WetNote
         job={caught}
         stowOnly={catchBoxPreview && !dockMode}
-        resolveHeld={catchBoxPreview && dockMode}
+        catchOccurrence={caughtOccurrence}
+        onCatchConflict={() => setCatchNotice('Haul changed. Check it again.')}
         onDecided={onDecided}
         onClose={releaseCatch}
         onRead={(j) => {
@@ -1815,7 +1851,7 @@ export default function Stage() {
           setLogbook({
             open: true,
             at: j.id,
-            fromCatch: catchBoxPreview && dockMode,
+            catchOccurrence: caughtOccurrence,
             catchJob: catchBoxPreview && dockMode ? j : undefined,
           });
         }}
@@ -1824,7 +1860,8 @@ export default function Stage() {
       <Logbook
         open={logbook.open}
         at={logbook.at}
-        fromCatch={logbook.fromCatch}
+        catchOccurrence={logbook.catchOccurrence}
+        onCatchConflict={() => setCatchNotice('Haul changed. Check it again.')}
         openings={logbook.jobs ? line.eligible : undefined}
         boardJobs={logbook.board ? all : undefined}
         emptyMessage={

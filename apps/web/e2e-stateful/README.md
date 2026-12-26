@@ -34,30 +34,46 @@ only a station even after return/reload. The new dedicated authenticated API
 stores IDs in the existing settings table. The older unbounded sea-chest history
 branch and migration 0022 are not reused because Inventory is not the bounded
 pending haul.
-One internal settings row, `waterline_catch_box`, stores ordered job IDs
-(maximum four). Never accept a generic overwrite from a
+One internal settings row, `waterline_catch_box`, stores ordered job IDs and
+per-stow occurrence UUIDs (maximum four). Never accept a generic overwrite from a
 client: that can lose another device's catch. A dedicated authenticated API
 supports:
 
-- GET catch box: returns authoritative stored job IDs; the UI resolves actual
+- GET catch box: returns authoritative stored job IDs and occurrence UUIDs; the UI resolves actual
   roles and employers from the Worker job list or direct job read. IDs are
   references, not new fictional jobs.
 - Stow a caught job ID: validate it is a current eligible, unkept job; insert
   idempotently and atomically subject to four distinct IDs. A fifth distinct
   catch must return a stable full-box result without changing stored state.
-  Two concurrent clients may not overwrite or exceed the cap. Never generate a
+  Idempotent retry of an already held job returns that occurrence even after a
+  profile change. A new admission compares the exact validated profile and job
+  snapshot inside the SQL write; racing edits conflict instead of admitting a
+  different role. Two concurrent clients may not overwrite or exceed the cap. Never generate a
   persisted entry merely from opening the board or haul.
 - Resolve a held ID: keep or let go through existing triage semantics and remove
-  exactly that ID in the same transactional mutation/audit. A transient error
+  exactly that occurrence UUID in the same transactional mutation/audit. A delayed
+  same-decision retry returns the historical receipt, not a later re-stow. An
+  opposite stale decision conflicts without touching the new catch. A transient error
   must not lose the catch. Define stale/removed job handling without inventing
   evidence or exposing a phantom listing.
 - The UI acknowledges only after a durable stow result and permits returning
   from sea, reloading and using another browser. Haul opens **only** held IDs.
-  Existing accessible Jobs/Inventory remains independent of the haul.
+  Existing accessible Jobs/Inventory remains independent of the haul. A stale
+  note/report dismisses upon conflict and refreshes the actual haul, jobs and tracker.
 
 Worker unit tests cover four distinct IDs, contending requests, the fifth refusal,
 duplicate retry, competing decisions, stale IDs and injected transaction failures.
 Browser tests cover two real held IDs across return/reload and a separate browser
-context, same-ID keep/draft, unrelated job isolation and let-go. Add genuine
-local D1/Miniflare checks for conditional SQL and transaction semantics before
-claiming deployed D1 equivalence.
+context, same-ID keep/draft, unrelated job isolation and let-go. The separate stale-note/report test uses two independent browser contexts and
+verifies explicit conflicts, closure and authoritative empty haul without a phantom.
+
+Actual local D1 runtime check (existing pinned Miniflare, no remote bindings):
+
+```sh
+pnpm --filter @career-os/worker exec vite build --ssr test/catch-box-miniflare.ts --outDir dist --emptyOutDir=false
+node apps/worker/dist/catch-box-miniflare.js
+```
+
+This creates the actual migrated schema in an ephemeral local D1 binding, runs actual
+Hono route requests including concurrent stows and resolves, old occurrence retries after
+restore/re-stow and injected transaction rollback. It is not a deployed D1 or device test.

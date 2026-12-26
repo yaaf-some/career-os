@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type PointerEvent, useEffect, useId, useRef, useState } from 'react';
 import { api, type Job, useFit, WRITE_KEYS } from '@/api/api';
+import { ApiError } from '@/api/request';
 import { GhostFinger } from './Ghost';
 import { useHints } from './hints';
 import { fitLine, noteFacts } from './scene';
@@ -34,24 +35,27 @@ const messageOf = (err: unknown) =>
 export function WetNote({
   job,
   stowOnly = false,
-  resolveHeld = false,
+  catchOccurrence,
+  onCatchConflict,
   onDecided,
   onClose,
   onRead,
 }: {
   job: Job | null;
   stowOnly?: boolean;
-  resolveHeld?: boolean;
+  catchOccurrence?: string;
+  onCatchConflict?: () => void;
   onDecided: (job: Job, fate: 'hold' | 'back') => void;
   onClose: () => void;
   onRead: (job: Job) => void;
 }) {
   return job ? (
     <NoteDialog
-      key={job.id}
+      key={catchOccurrence ?? job.id}
       job={job}
       stowOnly={stowOnly}
-      resolveHeld={resolveHeld}
+      catchOccurrence={catchOccurrence}
+      onCatchConflict={onCatchConflict}
       onDecided={onDecided}
       onClose={onClose}
       onRead={onRead}
@@ -62,14 +66,16 @@ export function WetNote({
 function NoteDialog({
   job,
   stowOnly = false,
-  resolveHeld = false,
+  catchOccurrence,
+  onCatchConflict,
   onDecided,
   onClose,
   onRead,
 }: {
   job: Job;
   stowOnly?: boolean;
-  resolveHeld?: boolean;
+  catchOccurrence?: string;
+  onCatchConflict?: () => void;
   onDecided: (job: Job, fate: 'hold' | 'back') => void;
   onClose: () => void;
   onRead: (job: Job) => void;
@@ -102,17 +108,22 @@ function NoteDialog({
 
   const decide = useMutation({
     mutationFn: (action: 'shortlist' | 'skip') =>
-      resolveHeld ? api.resolveCatch(job.id, action) : api.triage(job.id, action),
+      catchOccurrence ? api.resolveCatch(job.id, catchOccurrence, action) : api.triage(job.id, action),
     onMutate: () => setError(null),
     onSuccess: (data, action) => {
-      if ('ids' in data) client.setQueryData(['catch-box'], { ids: data.ids });
+      if ('ids' in data && 'catches' in data)
+        client.setQueryData(['catch-box'], { ids: data.ids, catches: data.catches });
       hints.done('note');
       onDecided(job, action === 'shortlist' ? 'hold' : 'back');
       for (const key of WRITE_KEYS) void client.invalidateQueries({ queryKey: [...key] });
     },
-    onError: (err) => {
+    onError: async (err) => {
       setLeaving(null);
-      setError(messageOf(err));
+      if (catchOccurrence && err instanceof ApiError && err.status === 409) {
+        await Promise.all(WRITE_KEYS.map((key) => client.invalidateQueries({ queryKey: [...key] })));
+        onCatchConflict?.();
+        onClose();
+      } else setError(messageOf(err));
     },
   });
 

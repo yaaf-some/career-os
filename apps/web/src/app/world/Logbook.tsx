@@ -15,6 +15,7 @@ import {
   useTemplates,
   WRITE_KEYS,
 } from '@/api/api';
+import { ApiError } from '@/api/request';
 import { JobBrief, LetterAngle } from '../Brief';
 import { host, safeLink, showsPrep } from '../board';
 import { ExportButtons } from '../ExportButtons';
@@ -93,7 +94,8 @@ export function Logbook({
   jobs,
   openings,
   boardJobs,
-  fromCatch = false,
+  catchOccurrence,
+  onCatchConflict,
   emptyMessage,
   onClose,
   onSealed,
@@ -105,7 +107,8 @@ export function Logbook({
   jobs: readonly Job[];
   openings?: readonly Job[];
   boardJobs?: readonly Job[];
-  fromCatch?: boolean;
+  catchOccurrence?: string;
+  onCatchConflict?: () => void;
   emptyMessage?: string;
   onClose: () => void;
   onSealed: () => void;
@@ -118,7 +121,8 @@ export function Logbook({
       jobs={jobs}
       openings={openings}
       boardJobs={boardJobs}
-      fromCatch={fromCatch}
+      catchOccurrence={catchOccurrence}
+      onCatchConflict={onCatchConflict}
       emptyMessage={emptyMessage}
       onClose={onClose}
       onSealed={onSealed}
@@ -157,7 +161,8 @@ function LogbookDialog({
   jobs,
   openings,
   boardJobs,
-  fromCatch = false,
+  catchOccurrence,
+  onCatchConflict,
   emptyMessage,
   onClose,
   onSealed,
@@ -167,7 +172,8 @@ function LogbookDialog({
   jobs: readonly Job[];
   openings?: readonly Job[];
   boardJobs?: readonly Job[];
-  fromCatch?: boolean;
+  catchOccurrence?: string;
+  onCatchConflict?: () => void;
   emptyMessage?: string;
   onClose: () => void;
   onSealed: () => void;
@@ -304,7 +310,8 @@ function LogbookDialog({
             key={view.jobId}
             job={job}
             app={app}
-            fromCatch={fromCatch}
+            catchOccurrence={catchOccurrence}
+            onCatchConflict={onCatchConflict}
             onBack={at ? onClose : () => setView({ at: 'index' })}
             backWord={
               at
@@ -439,14 +446,16 @@ interface Done {
 function JobPage({
   job,
   app,
-  fromCatch,
+  catchOccurrence,
+  onCatchConflict,
   onBack,
   backWord,
   onLetter,
 }: {
   job: Job | null;
   app: Application | null;
-  fromCatch: boolean;
+  catchOccurrence?: string;
+  onCatchConflict?: () => void;
   onBack: () => void;
   backWord: string;
   onLetter: () => void;
@@ -506,7 +515,11 @@ function JobPage({
       onOk?.();
       await refresh();
     } catch (e) {
-      setError(refusalLine(e));
+      if (catchOccurrence && e instanceof ApiError && e.status === 409) {
+        await refresh();
+        onCatchConflict?.();
+        onBack();
+      } else setError(refusalLine(e));
     } finally {
       setBusy(false);
     }
@@ -622,10 +635,12 @@ function JobPage({
                   onClick={() =>
                     void act(
                       () =>
-                        fromCatch ? api.resolveCatch(job.id, 'shortlist') : api.triage(job.id, 'shortlist'),
+                        catchOccurrence
+                          ? api.resolveCatch(job.id, catchOccurrence, 'shortlist')
+                          : api.triage(job.id, 'shortlist'),
                       {
                         message: 'Kept in the logbook.',
-                        undo: fromCatch ? null : () => api.triage(job.id, 'restore'),
+                        undo: catchOccurrence ? null : () => api.triage(job.id, 'restore'),
                       },
                     )
                   }
@@ -640,10 +655,13 @@ function JobPage({
                   disabled={busy}
                   onClick={() =>
                     void act(
-                      () => (fromCatch ? api.resolveCatch(job.id, 'skip') : api.triage(job.id, 'skip')),
+                      () =>
+                        catchOccurrence
+                          ? api.resolveCatch(job.id, catchOccurrence, 'skip')
+                          : api.triage(job.id, 'skip'),
                       {
                         message: 'Let go. It rests on the Seabed.',
-                        undo: fromCatch ? null : () => api.triage(job.id, 'restore'),
+                        undo: catchOccurrence ? null : () => api.triage(job.id, 'restore'),
                       },
                     )
                   }

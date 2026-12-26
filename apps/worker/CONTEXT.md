@@ -30,12 +30,16 @@ pnpm lint && pnpm --filter @career-os/worker typecheck && pnpm --filter @career-
 `GET /api/catch-box`, `POST /api/catch-box/:id`, and
 `POST /api/catch-box/:id/resolve` operate on the internal, bounded settings key
 `waterline_catch_box`, not the unbounded Inventory. Four distinct eligible
-job IDs at most; duplicate stow is idempotent; generic settings PUT cannot
+job IDs at most, each with an occurrence UUID. Duplicate stow returns the held
+occurrence before re-admission checks; new admission verifies the exact validated
+profile/config and job snapshot inside its conditional write; generic settings PUT cannot
 replace this array. The conditional insert and audit share one D1 batch.
-Resolution gates the existing shortlist/pass semantics and audit on durable
-membership, and frees the slot in the same batch. Ordinary board triage also
+Resolution requires the exact captured occurrence and gates shortlist/pass and audit
+on that membership, freeing only that occurrence in the same batch. Historical
+audit receipts make same-action retries idempotent without resolving a later re-stow;
+opposite stale decisions conflict. Ordinary board triage also
 removes a held ID atomically. Stale/noneligible jobs do not appear in the haul
 or consume capacity. No migration 0022 is needed (the earlier sea-chest branch
 was designed for unbounded permanent find history, not a pending catch box).
 `test/catch-box.test.ts` covers contention, retry, stale IDs, capacity,
-rollback, and unrelated jobs; route-guard tests cover authentication and CSRF.
+rollback, re-stow/receipt, admission races and unrelated jobs; route-guard tests cover authentication and CSRF.

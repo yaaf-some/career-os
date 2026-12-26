@@ -211,6 +211,8 @@ export function parseHints(valueJson: string | undefined): string[] {
   }
 }
 
+export type CatchBox = { ids: string[]; catches: { jobId: string; occurrence: string }[] };
+
 export const api = {
   version: (): Promise<InferResponseType<typeof rpc.version.$get>> =>
     demo() ? Promise.resolve({ commit: 'demo', environment: 'demo' }) : json(rpc.version.$get()),
@@ -246,21 +248,25 @@ export const api = {
       ? Promise.resolve({ unfiltered: false })
       : json(rpc.jobs[':id'].unfilter.$delete({ param: { id: encodeURIComponent(id) } })),
 
-  /** Pending held catches are authoritative Worker IDs, not Inventory entries. */
-  catchBox: (): Promise<{ ids: string[] }> =>
-    demo() ? Promise.resolve({ ids: [] }) : json(rpc['catch-box'].$get()),
-  stowCatch: (id: string): Promise<{ ids: string[] }> =>
+  /** Pending held catches are authoritative Worker occurrences, not Inventory entries. */
+  catchBox: (): Promise<CatchBox> =>
+    demo() ? Promise.resolve({ ids: [], catches: [] }) : json(rpc['catch-box'].$get()),
+  stowCatch: (id: string): Promise<CatchBox> =>
     demo()
       ? Promise.reject(new ApiError('Catch box requires a stateful connection.', 503, 'DEMO_STATELESS'))
       : json(rpc['catch-box'][':id'].$post({ param: { id: encodeURIComponent(id) } })),
   resolveCatch: (
     id: string,
+    occurrence: string,
     action: 'shortlist' | 'skip',
-  ): Promise<{ ids: string[]; status: TriageStatus }> =>
+  ): Promise<CatchBox & { status: TriageStatus }> =>
     demo()
       ? Promise.reject(new ApiError('Catch box requires a stateful connection.', 503, 'DEMO_STATELESS'))
       : json(
-          rpc['catch-box'][':id'].resolve.$post({ param: { id: encodeURIComponent(id) }, json: { action } }),
+          rpc['catch-box'][':id'].resolve.$post({
+            param: { id: encodeURIComponent(id) },
+            json: { action, occurrence },
+          }),
         ),
 
   // Writes. A demo build changes nothing and answers as if it had.
