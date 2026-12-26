@@ -10,7 +10,7 @@ import {
   familyOf,
   type JobRow,
   loadBank,
-  loadRequirements,
+  loadComposeEvidence,
   loadSettings,
   type RecheckFailure,
   recheckCited,
@@ -76,7 +76,10 @@ export async function loadCvTemplates(
  * The inputs of one CV compose. Null when there is no default CV template. A section fact that
  * has since been retired is dropped from its section, not a reason to refuse every compose.
  */
-export async function cvInputFor(db: D1Database, job: JobRow): Promise<CvComposeInput | null> {
+export async function cvInputFor(
+  db: D1Database,
+  job: JobRow,
+): Promise<(CvComposeInput & { guard: { sql: string; args: unknown[] } }) | null> {
   const templates = await loadCvTemplates(db);
   const dflt = templates.default;
   if (!dflt) return null;
@@ -86,11 +89,13 @@ export async function cvInputFor(db: D1Database, job: JobRow): Promise<CvCompose
     ...s,
     factIds: s.factIds.filter((id) => inBank.has(id)),
   }));
+  const { requirements, guard } = await loadComposeEvidence(db, job, bank);
   return {
     templates: { ...templates, default: dflt },
     family: familyOf(job.roleFamily),
     job: { company: job.company, title: job.title },
-    requirements: await loadRequirements(db, job.id),
+    requirements,
+    guard,
     bank,
     sections,
     bannedPhrases: (await loadSettings(db)).bannedPhrases,

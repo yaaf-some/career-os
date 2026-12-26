@@ -8,6 +8,7 @@
  * config, the fact bank, the engine, or its extraction.
  */
 import type { Env } from '../env';
+import { POSTING_CHANGED } from '../extract/invalidate';
 import { EXTRACT_ENGINE_VERSION } from '../extract/signals';
 import { newId } from '../lib/http';
 import {
@@ -48,6 +49,11 @@ export interface LoadedProfile {
 async function sha256(text: string): Promise<string> {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Same version fingerprint for a scoring run and the report's snapshot. */
+export function hashFactVersions(rows: readonly { id: string; version: number }[]): Promise<string> {
+  return sha256(JSON.stringify(rows.map((r) => [r.id, r.version])));
 }
 
 function parseList(json: string): string[] {
@@ -100,7 +106,7 @@ export async function loadProfile(
   // Built on first use: tagging runs some 40 regexes a fact, and most scheduled ticks find nothing
   // to score, so they must not pay for it out of the 10 ms CPU budget.
   let tagged: Fact[] | undefined;
-  const factsHash = await sha256(JSON.stringify(rows.map((r) => [r.id, r.version])));
+  const factsHash = await hashFactVersions(rows);
   return {
     profile: {
       config,
@@ -176,9 +182,10 @@ export async function runScoring(
        LEFT JOIN fit_overrides o ON o.job_id = j.id
        LEFT JOIN fit_results f ON f.id = (
          SELECT x.id FROM fit_results x WHERE x.job_id = j.id ORDER BY x.created_at DESC, x.id DESC LIMIT 1)
-       WHERE j.archived_at IS NULL
+       WHERE j.archived_at IS NULL AND (r.status = 'complete' OR COALESCE(r.model, '') NOT LIKE '${POSTING_CHANGED}%')
          AND (f.id IS NULL OR f.engine_version != ?2 OR f.config_hash != ?3 OR f.facts_hash != ?4
               OR f.created_at < r.updated_at
+              OR (r.model LIKE '${POSTING_CHANGED}%' AND f.created_at = r.updated_at)
               OR (o.job_id IS NOT NULL) != (coalesce(f.flags_json, '') LIKE '%"${OVERRIDE_FLAG}"%'))
          ${onlyClause}
        ORDER BY j.created_at DESC, j.id
@@ -186,12 +193,38 @@ export async function runScoring(
     )
     .bind(EXTRACT_ENGINE_VERSION, ENGINE_VERSION, profile.configHash, profile.factsHash, limit, ...only)
     .all<Candidate & { overridden: number }>();
-  const jobs = picked.results ?? [];
-  if (jobs.length === 0) return { scored: 0, dropped: 0, stoppedFor: null };
+  const candidates = picked.results ?? [];
+  if (candidates.length === 0) return { scored: 0, dropped: 0, stoppedFor: null };
 
-  const ids = jobs.map((j) => j.id);
+  const ids = candidates.map((j) => j.id);
   const marks = ids.map(() => '?').join(',');
-  const [sigRes, reqRes] = await db.batch([
+  // Read current metadata, exact extraction generation and both sets of evidence
+  // together. A source edit between the candidate pick and this snapshot must not
+  // mix an old title with newly extracted requirements.
+  const signalSignature = `(SELECT json_group_array(json_array(id,kind,phrase,char_offset)) FROM
+      (SELECT id,kind,phrase,char_offset FROM job_signals WHERE job_id=j.id AND engine_version=r.engine_version ORDER BY id))`;
+  const requirementSignature = `(SELECT json_group_array(json_array(id,level,skill,years,quote,char_offset)) FROM
+      (SELECT id,level,skill,years,quote,char_offset FROM job_requirements WHERE job_id=j.id AND engine_version=r.engine_version ORDER BY id))`;
+  type Generation = Candidate & {
+    overridden: number;
+    text: string | null;
+    extractedAt: string;
+    extractionStatus: string;
+    extractionModel: string | null;
+    signalSignature: string;
+    requirementSignature: string;
+  };
+  const [currentRes, sigRes, reqRes] = await db.batch([
+    db
+      .prepare(`SELECT j.id,j.title,j.location,j.role_family AS roleFamily,j.workplace_type AS workplaceType,
+        j.salary_min AS salaryMin,j.salary_currency AS salaryCurrency,j.jd_text AS text,
+        (o.job_id IS NOT NULL) AS overridden,r.updated_at AS extractedAt,r.status AS extractionStatus,
+        r.model AS extractionModel,${signalSignature} AS signalSignature,${requirementSignature} AS requirementSignature
+      FROM jobs j JOIN extraction_runs r ON r.job_id=j.id AND r.engine_version=?
+      LEFT JOIN fit_overrides o ON o.job_id=j.id
+      WHERE j.id IN (${marks}) AND j.archived_at IS NULL
+        AND (r.status='complete' OR COALESCE(r.model,'') NOT LIKE '${POSTING_CHANGED}%')`)
+      .bind(EXTRACT_ENGINE_VERSION, ...ids),
     db
       .prepare(
         `SELECT job_id AS jobId, kind, phrase FROM job_signals WHERE engine_version = ? AND job_id IN (${marks}) ORDER BY char_offset, id`,
@@ -204,6 +237,8 @@ export async function runScoring(
       )
       .bind(EXTRACT_ENGINE_VERSION, ...ids),
   ]);
+  const jobs = (currentRes?.results ?? []) as Generation[];
+  if (jobs.length === 0) return { scored: 0, dropped: 0, stoppedFor: null };
   const signals = new Map<string, SignalInput[]>();
   for (const s of (sigRes?.results ?? []) as (SignalInput & { jobId: string })[]) {
     signals.set(s.jobId, [...(signals.get(s.jobId) ?? []), { kind: s.kind, phrase: s.phrase }]);
@@ -218,7 +253,7 @@ export async function runScoring(
 
   // One atomic batch: a result row and the mirrored score per posting (D1 binds at most 100 values, so ids stay ≤ 50).
   const stmts: D1PreparedStatement[] = [];
-  let dropped = 0;
+  const drops: boolean[] = [];
   for (const job of jobs) {
     const config = job.overridden ? gatesOff(profile.config) : profile.config;
     const facts = toPostingFacts(job, signals.get(job.id) ?? [], reqs.get(job.id) ?? [], config);
@@ -228,16 +263,25 @@ export async function runScoring(
         ? { ...evaluated, flags: [...evaluated.flags, OVERRIDE_FLAG].sort() }
         : evaluated;
     const drop = result.verdict === 'drop';
-    if (drop) dropped += 1;
+    drops.push(drop);
+    const resultId = newId();
     stmts.push(
       db
         .prepare(
           `INSERT INTO fit_results (id, job_id, facts_hash, config_hash, engine_version, verdict, primary_rule, score,
              matched_rules_json, parts_json, gaps_json, flags_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (
+             SELECT 1 FROM jobs j JOIN extraction_runs r ON r.job_id=j.id AND r.engine_version=?
+             LEFT JOIN fit_overrides o ON o.job_id=j.id
+             WHERE j.id=? AND j.archived_at IS NULL AND j.title IS ? AND j.jd_text IS ?
+             AND j.location IS ? AND j.role_family IS ? AND j.workplace_type IS ?
+             AND j.salary_min IS ? AND j.salary_currency IS ? AND (o.job_id IS NOT NULL)=?
+             AND r.updated_at IS ? AND r.status IS ? AND r.model IS ?
+             AND ${signalSignature} IS ? AND ${requirementSignature} IS ?
+           )`,
         )
         .bind(
-          newId(),
+          resultId,
           job.id,
           profile.factsHash,
           profile.configHash,
@@ -249,10 +293,31 @@ export async function runScoring(
           drop ? null : JSON.stringify(result.parts),
           drop ? null : JSON.stringify(result.gaps),
           drop ? null : JSON.stringify(result.flags),
+          EXTRACT_ENGINE_VERSION,
+          job.id,
+          job.title,
+          job.text,
+          job.location,
+          job.roleFamily,
+          job.workplaceType,
+          job.salaryMin,
+          job.salaryCurrency,
+          job.overridden,
+          job.extractedAt,
+          job.extractionStatus,
+          job.extractionModel,
+          job.signalSignature,
+          job.requirementSignature,
         ),
-      db.prepare('UPDATE jobs SET fit_score = ? WHERE id = ?').bind(drop ? 0 : result.score / 100, job.id),
+      // The unique inserted result is the witness of the preceding generation guard.
+      db
+        .prepare(
+          'UPDATE jobs SET fit_score = ? WHERE id = ? AND EXISTS (SELECT 1 FROM fit_results WHERE id=?)',
+        )
+        .bind(drop ? 0 : result.score / 100, job.id, resultId),
     );
   }
-  await db.batch(stmts);
-  return { scored: jobs.length, dropped, stoppedFor: null };
+  const writes = await db.batch(stmts);
+  const accepted = drops.filter((_, i) => (writes[i * 2]?.meta.changes ?? 0) > 0);
+  return { scored: accepted.length, dropped: accepted.filter(Boolean).length, stoppedFor: null };
 }

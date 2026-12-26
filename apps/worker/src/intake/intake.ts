@@ -1,3 +1,4 @@
+import { invalidatePostingEvidence } from '../extract/invalidate';
 /**
  * One way in for a job that did not come from a scan: the owner's Add a job, and the operator
  * lane's feed (for example a daily Indeed search). Each comes through the same steps:
@@ -251,8 +252,15 @@ async function fillText(
     .bind(jobId)
     .first<{ jd_text: string | null }>();
   if (row?.jd_text && row.jd_text.trim() !== '') return 'kept_existing';
-  await db.prepare('UPDATE jobs SET jd_text = ?, updated_at = ? WHERE id = ?').bind(text, now, jobId).run();
-  return 'saved';
+  const results = await db.batch([
+    ...invalidatePostingEvidence(db, jobId, text, null, true),
+    db
+      .prepare(
+        "UPDATE jobs SET jd_text = ?, updated_at = ? WHERE id = ? AND (jd_text IS NULL OR trim(jd_text) = '')",
+      )
+      .bind(text, now, jobId),
+  ]);
+  return (results.at(-1)?.meta.changes ?? 0) > 0 ? 'saved' : 'kept_existing';
 }
 
 async function digest(s: string): Promise<string> {

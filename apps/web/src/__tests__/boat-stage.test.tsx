@@ -247,6 +247,7 @@ describe('W3 Boat on /', () => {
               skill: 'Kubernetes',
               level: 'must',
               quote: 'run k8s',
+              years: null,
               tags: ['kubernetes'],
               coverage: 'covered',
             },
@@ -298,7 +299,7 @@ describe('W3 Boat on /', () => {
     // Tap fishing spot -> WetNote opens -> Read the posting opens Logbook directly (no RowSheet).
     fireEvent.click(spotBtn);
     expect(await screen.findByRole('heading', { name: 'Platform Engineer' })).toBeTruthy();
-    expect(screen.getByText('a strong match')).toBeTruthy();
+    expect(await screen.findByText('a strong match')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Read the posting' }));
 
     expect(await screen.findByText('First paragraph of the posting.')).toBeTruthy();
@@ -678,7 +679,13 @@ describe('the words over a fit', () => {
     expect(fitLine(80, of('covered', 'missing'))).toBe('a good match');
     expect(fitLine(80, of('close', 'missing'))).toBe('only partly matched so far');
     expect(fitLine(80, of('missing'))).toBe('not matched yet');
-    expect(fitLine(80, of())).toBe('a good match');
+    expect(fitLine(80, of())).toBe('fit not checked yet');
+    const stale = {
+      ...of('covered'),
+      brief: { findings: { evidenceState: 'partial', scoreState: 'stale' } },
+    } as JobFit;
+    expect(fitLine(99, stale)).toBe('fit needs another look');
+    expect(fitLine(99, undefined)).toBe('fit not checked yet');
   });
 });
 
@@ -704,7 +711,16 @@ describe('the brief on a job page', () => {
     overriddenRule: null,
     fit: null,
     strip: read
-      ? [{ skill: 'Kubernetes', level: 'must', quote: 'run clusters', tags: ['k8s'], coverage: 'covered' }]
+      ? [
+          {
+            skill: 'Kubernetes',
+            level: 'must',
+            years: null,
+            quote: 'run clusters',
+            tags: ['k8s'],
+            coverage: 'covered',
+          },
+        ]
       : [],
     brief: b,
   });

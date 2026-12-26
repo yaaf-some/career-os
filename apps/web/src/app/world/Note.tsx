@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type PointerEvent, useEffect, useId, useRef, useState } from 'react';
 import { api, type Job, useFit, WRITE_KEYS } from '@/api/api';
+import { WetFindings } from '../Brief';
 import { GhostFinger } from './Ghost';
 import { useHints } from './hints';
-import { fitLine, noteFacts } from './scene';
+import { fitLine } from './scene';
 
 /** How far (px) a note is pushed or pulled before it is kept or let go, or swiped aside to hang back. */
 export const NOTE_DECIDE = 90;
@@ -60,7 +61,8 @@ function NoteDialog({
 }) {
   const client = useQueryClient();
   const fit = useFit(job.id);
-  const facts = noteFacts(fit.data);
+  const currentFit = fit.isFetching || fit.isError ? undefined : fit.data;
+
   const dialog = useRef<HTMLDialogElement>(null);
   const note = useRef<HTMLDivElement>(null);
   const grab = useRef<{ x: number; y: number } | null>(null);
@@ -204,14 +206,14 @@ function NoteDialog({
           {job.title}
         </h2>
         <p className="w-note-org">{job.company}</p>
-        <p className="w-note-fit">{fitLine(job.matchScore, fit.data)}</p>
-        {facts.length > 0 && (
-          <ul className="w-note-facts">
-            {facts.map((f) => (
-              <li key={f.skill}>{f.skill}</li>
-            ))}
-          </ul>
-        )}
+        <p className="w-note-fit">
+          {fit.isFetching
+            ? 'Checking the posting…'
+            : fit.isError
+              ? 'Could not recheck fit.'
+              : fitLine(job.matchScore, currentFit)}
+        </p>
+        <WetFindings report={currentFit?.brief?.findings} jobId={job.id} />
         {error && (
           <p className="w-note-err" role="alert">
             {error}

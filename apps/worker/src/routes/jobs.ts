@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppBindings } from '../env';
+import { invalidatePostingEvidence } from '../extract/invalidate';
 import { configFromRow, latestConfig } from '../extract/prefilter';
 import { auditStatement } from '../lib/audit';
 import { HttpError, intParam, jsonBody, newId, nowIso, parseBody, validate } from '../lib/http';
@@ -145,10 +146,12 @@ export const jobs = new Hono<AppBindings>()
   .put('/jobs/:id/description', async (c) => {
     const id = c.req.param('id');
     const { text } = await parseBody(c, descriptionSchema);
-    const result = await c.env.DB.prepare('UPDATE jobs SET jd_text = ?, updated_at = ? WHERE id = ?')
-      .bind(text, nowIso(), id)
-      .run();
-    if ((result.meta.changes ?? 0) === 0) throw new HttpError(404, 'job not found', 'NOT_FOUND');
+    const db = c.env.DB;
+    const results = await db.batch([
+      ...invalidatePostingEvidence(db, id, text),
+      db.prepare('UPDATE jobs SET jd_text = ?, updated_at = ? WHERE id = ?').bind(text, nowIso(), id),
+    ]);
+    if ((results.at(-1)?.meta.changes ?? 0) === 0) throw new HttpError(404, 'job not found', 'NOT_FOUND');
     return c.json({ status: 'ok' });
   })
 

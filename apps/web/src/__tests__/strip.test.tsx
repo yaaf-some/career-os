@@ -27,6 +27,7 @@ const item = (
 ): StripItem => ({
   skill,
   level,
+  years: null,
   quote: `we use ${skill}`,
   tags: coverage === 'unknown' ? [] : [skill.toLowerCase()],
   coverage,
@@ -160,6 +161,40 @@ describe('the strip on the job sheet', () => {
     expect(document.querySelector('.score')).toBeNull();
   });
 
+  it('treats the previous drop as provisional when the score inputs changed', async () => {
+    const previous = scored(STRIP);
+    if (!previous.fit) throw new Error('expected a score fixture');
+    const fit: JobFit = {
+      ...previous,
+      fit: { ...previous.fit, verdict: 'drop', score: null, primaryRule: 'level_title' },
+      brief: {
+        checked: 1,
+        unchecked: [],
+        point: null,
+        gap: null,
+        also: [],
+        near: null,
+        unquotable: false,
+        findings: {
+          version: 1,
+          jobId: 'o1',
+          sourceUrl: 'https://example.com/job',
+          evidenceState: 'ready',
+          scoreState: 'stale',
+          verifiedRequirements: 1,
+          staleRequirements: 0,
+          strength: null,
+          gap: null,
+          angle: null,
+        },
+      },
+    };
+    await openStrip({ fit: () => fit, detail: (id) => detail({ id, matchScore: 0 }) });
+    expect(await screen.findByText('Previous filter result — fit needs another look.')).toBeTruthy();
+    expect(screen.queryByText('Filtered out')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'The filter was wrong' })).toBeNull();
+  });
+
   it('"The filter was wrong" unfilters the job and refetches its fit; "Filter it again" undoes it', async () => {
     const dropped: JobFit = {
       profileLoaded: true,
@@ -235,4 +270,17 @@ describe('the strip on the job sheet', () => {
     await openStrip({ fit: () => scored([]) });
     expect(await screen.findByText('Its requirements are not read yet.')).toBeTruthy();
   });
+});
+
+it('does not count a non-selected ten-year requirement as fully covered by a skill fact', async () => {
+  const rows = [
+    item('Linux', 'covered'),
+    { ...item('Terraform', 'covered'), years: 10, quote: 'Ten years of Terraform' },
+  ];
+  expect(stripCounts(rows)).toMatchObject({ covered: 1, yearsUnchecked: 1 });
+  await openStrip({ fit: () => scored(rows), detail: (id) => detail({ id, matchScore: 80 }) });
+  const bar = await screen.findByRole('button', { name: 'Terraform: skill evidence, years unchecked' });
+  fireEvent.click(bar, { detail: 0 });
+  expect(screen.getByText(/Skill evidence is present; requested duration not checked/)).toBeTruthy();
+  expect(screen.getByText(/Ten years of Terraform/)).toBeTruthy();
 });

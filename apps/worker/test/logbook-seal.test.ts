@@ -43,6 +43,10 @@ async function ready() {
       addAnyway: true,
     })
   ).json;
+  await c.db
+    .prepare('UPDATE jobs SET jd_text = ? WHERE id = ?')
+    .bind('Linux administration. Terraform.', job.id)
+    .run();
   await c.post(`/api/triage/${job.id}`, { action: 'shortlist' });
   for (const [n, level, skill, quote, at] of [
     [1, 'must', 'Linux', 'Linux administration', 0],

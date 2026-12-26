@@ -29,6 +29,7 @@ import {
   type StatedFacts,
   verifyFacts,
 } from './facts';
+import { POSTING_CHANGED } from './invalidate';
 import { paddedTitleSql, technicalRankSql } from './order';
 import { arrivalMark, PREFILTER_PREFIX } from './prefilter';
 import { type IndexedText, indexText, verifyQuote } from './quotes';
@@ -214,7 +215,7 @@ export async function runExtraction(
          WHERE j.jd_text IS NOT NULL AND trim(j.jd_text) <> '' AND j.removed_reason IS NULL
            AND (r.job_id IS NULL OR r.status = 'signals'
                 -- A failure under a model since replaced gets one more chance with the current one.
-                OR (r.status = 'ai_failed' AND (r.model IS NULL OR r.model <> ?)))
+                OR (r.status = 'ai_failed' AND (r.model IS NULL OR replace(r.model, '${POSTING_CHANGED}', '') <> ?)))
            ${onlyClause}
        )
        SELECT id, title, jd_text, overridden FROM c
@@ -239,7 +240,8 @@ export async function runExtraction(
 
   for (const job of results) {
     summary.processed++;
-    const { hits, guard, guarded } = await writeSignals(db, job);
+    const { hits, guard, guarded, accepted } = await writeSignals(db, job);
+    if (!accepted) continue;
     summary.signalRows += hits.length;
 
     // A guarded posting never reaches the model, and it does not use a call slot or the budget.
@@ -252,7 +254,7 @@ export async function runExtraction(
     const gate = profile && !job.overridden ? titlePrefilter(job.title, profile.config) : null;
     if (gate) {
       summary.prefiltered++;
-      await db.batch(completeStatements(db, job.id, `${PREFILTER_PREFIX}${gate}`, [], 0, 0));
+      await db.batch(completeStatements(db, job, `${PREFILTER_PREFIX}${gate}`, [], 0, 0));
       continue;
     }
     if (state.stopped !== null || state.aiCalls >= MAX_AI_CALLS_PER_RUN) continue;
@@ -321,27 +323,33 @@ export async function writeSignals(db: D1Database, job: { id: string; title: str
   const guarded = guard.flags.some((f) => f.severity === 'high');
   const flagKinds = JSON.stringify([...new Set(guard.flags.map((f) => f.kind))].sort());
   const now = nowIso();
-  await db.batch([
-    db.prepare('DELETE FROM job_signals WHERE job_id = ? AND engine_version = ?').bind(job.id, version),
+  const matches = `EXISTS (SELECT 1 FROM jobs WHERE id = ? AND jd_text IS ? AND title IS ?)`;
+  const snapshot = [job.id, job.jd_text, job.title];
+  const results = await db.batch([
+    db
+      .prepare(`DELETE FROM job_signals WHERE job_id = ? AND engine_version = ? AND ${matches}`)
+      .bind(job.id, version, ...snapshot),
     ...hits.map((h) =>
       db
         .prepare(
-          'INSERT INTO job_signals (job_id, kind, phrase, char_offset, engine_version) VALUES (?, ?, ?, ?, ?)',
+          `INSERT INTO job_signals (job_id, kind, phrase, char_offset, engine_version) SELECT ?, ?, ?, ?, ? WHERE ${matches}`,
         )
-        .bind(job.id, h.kind, h.phrase, h.charOffset, version),
+        .bind(job.id, h.kind, h.phrase, h.charOffset, version, ...snapshot),
     ),
-    db.prepare('UPDATE jobs SET role_family = ? WHERE id = ?').bind(classifyRoleFamily(job.title), job.id),
+    db
+      .prepare('UPDATE jobs SET role_family = ? WHERE id = ? AND jd_text IS ? AND title IS ?')
+      .bind(classifyRoleFamily(job.title), ...snapshot),
     db
       .prepare(
         `INSERT INTO extraction_runs (job_id, engine_version, status, signals_count, guard_flags, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
+         SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${matches}
          ON CONFLICT (job_id, engine_version) DO UPDATE
            SET status = excluded.status, signals_count = excluded.signals_count,
                guard_flags = excluded.guard_flags, updated_at = excluded.updated_at`,
       )
-      .bind(job.id, version, guarded ? 'guarded' : 'signals', hits.length, flagKinds, now, now),
+      .bind(job.id, version, guarded ? 'guarded' : 'signals', hits.length, flagKinds, now, now, ...snapshot),
   ]);
-  return { hits, guard, guarded };
+  return { hits, guard, guarded, accepted: (results.at(-1)?.meta.changes ?? 0) > 0 };
 }
 
 /** A requirement whose quote was found verbatim in the posting, with its offset there. */
@@ -390,7 +398,7 @@ export function verifyItems(
  */
 export function completeStatements(
   db: D1Database,
-  jobId: string,
+  job: { id: string; jd_text: string; title: string },
   model: string,
   kept: KeptRequirement[],
   malformed: number,
@@ -398,37 +406,67 @@ export function completeStatements(
   facts: KeptFact[] = [],
 ): D1PreparedStatement[] {
   const now = nowIso();
+  const jobId = job.id;
+  const matches = `EXISTS (SELECT 1 FROM jobs WHERE id = ? AND jd_text IS ? AND title IS ?)`;
+  const snapshot = [job.id, job.jd_text, job.title];
   return [
     db
-      .prepare('DELETE FROM job_requirements WHERE job_id = ? AND engine_version = ?')
-      .bind(jobId, EXTRACT_ENGINE_VERSION),
+      .prepare(`DELETE FROM job_requirements WHERE job_id = ? AND engine_version = ? AND ${matches}`)
+      .bind(jobId, EXTRACT_ENGINE_VERSION, ...snapshot),
     db
       .prepare(
-        `DELETE FROM job_signals WHERE job_id = ? AND engine_version = ? AND substr(kind, 1, ${FACT_SIGNAL_PREFIX.length}) = ?`,
+        `DELETE FROM job_signals WHERE job_id = ? AND engine_version = ? AND substr(kind, 1, ${FACT_SIGNAL_PREFIX.length}) = ? AND ${matches}`,
       )
-      .bind(jobId, EXTRACT_ENGINE_VERSION, FACT_SIGNAL_PREFIX),
+      .bind(jobId, EXTRACT_ENGINE_VERSION, FACT_SIGNAL_PREFIX, ...snapshot),
     ...facts.map((f) =>
       db
         .prepare(
-          'INSERT INTO job_signals (job_id, kind, phrase, char_offset, engine_version) VALUES (?, ?, ?, ?, ?)',
+          `INSERT INTO job_signals (job_id, kind, phrase, char_offset, engine_version) SELECT ?, ?, ?, ?, ? WHERE ${matches}`,
         )
-        .bind(jobId, factSignalKind(f.name, f.level), f.quote, f.charOffset, EXTRACT_ENGINE_VERSION),
+        .bind(
+          jobId,
+          factSignalKind(f.name, f.level),
+          f.quote,
+          f.charOffset,
+          EXTRACT_ENGINE_VERSION,
+          ...snapshot,
+        ),
     ),
     ...kept.map((k) =>
       db
         .prepare(
           `INSERT INTO job_requirements (id, job_id, engine_version, level, skill, years, quote, char_offset)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+           SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${matches}`,
         )
-        .bind(newId(), jobId, EXTRACT_ENGINE_VERSION, k.level, k.skill, k.years, k.quote, k.charOffset),
+        .bind(
+          newId(),
+          jobId,
+          EXTRACT_ENGINE_VERSION,
+          k.level,
+          k.skill,
+          k.years,
+          k.quote,
+          k.charOffset,
+          ...snapshot,
+        ),
     ),
     db
       .prepare(
         `UPDATE extraction_runs
-         SET status = 'complete', model = ?, requirements_kept = ?, dropped_malformed = ?, dropped_unsupported = ?, updated_at = ?
-         WHERE job_id = ? AND engine_version = ?`,
+         SET status = 'complete', model = CASE WHEN model LIKE '${POSTING_CHANGED}%' THEN '${POSTING_CHANGED}' || ? ELSE ? END, requirements_kept = ?, dropped_malformed = ?, dropped_unsupported = ?, updated_at = ?
+         WHERE job_id = ? AND engine_version = ? AND ${matches}`,
       )
-      .bind(model, kept.length, malformed, unsupported, now, jobId, EXTRACT_ENGINE_VERSION),
+      .bind(
+        model,
+        model,
+        kept.length,
+        malformed,
+        unsupported,
+        now,
+        jobId,
+        EXTRACT_ENGINE_VERSION,
+        ...snapshot,
+      ),
   ];
 }
 
@@ -523,15 +561,18 @@ async function requirementsForJob(
   if (parsed === null) {
     await db
       .prepare(
-        `UPDATE extraction_runs SET status = 'ai_failed', model = ?, updated_at = ?
-         WHERE job_id = ? AND engine_version = ?`,
+        `UPDATE extraction_runs SET status = 'ai_failed', model = CASE WHEN model LIKE '${POSTING_CHANGED}%' THEN '${POSTING_CHANGED}' || ? ELSE ? END, updated_at = ?
+         WHERE job_id = ? AND engine_version = ? AND EXISTS (SELECT 1 FROM jobs WHERE id = ? AND jd_text IS ? AND title IS ?)`,
       )
-      .bind(EXTRACT_MODEL, now, job.id, EXTRACT_ENGINE_VERSION)
+      .bind(EXTRACT_MODEL, EXTRACT_MODEL, now, job.id, EXTRACT_ENGINE_VERSION, job.id, job.jd_text, job.title)
       .run();
     return { kind: 'failed' };
   }
 
   const { kept, facts, unsupported } = verifyItems(job.jd_text, parsed.items, parsed.facts);
-  await db.batch(completeStatements(db, job.id, EXTRACT_MODEL, kept, parsed.malformed, unsupported, facts));
+  const results = await db.batch(
+    completeStatements(db, job, EXTRACT_MODEL, kept, parsed.malformed, unsupported, facts),
+  );
+  if ((results.at(-1)?.meta.changes ?? 0) === 0) return { kind: 'skipped' };
   return { kind: 'complete', kept: kept.length, malformed: parsed.malformed, unsupported };
 }

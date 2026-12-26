@@ -115,7 +115,7 @@ export function fitRows(fit: JobFit | null | undefined): { covered: StripItem[];
   if (!fit) return { covered: [], gaps: [] };
   const strip = fit.strip.filter((s) => s.coverage !== 'unknown');
   return {
-    covered: strip.filter((s) => s.coverage === 'covered'),
+    covered: strip.filter((s) => s.coverage === 'covered' && s.years == null),
     gaps: strip.filter((s) => s.coverage === 'missing' || (s.coverage !== 'covered' && s.level === 'must')),
   };
 }
@@ -136,8 +136,25 @@ export function fitWords(score: number | null | undefined): string {
  * work, and gives half for what it cannot name), so then the words say what the bars say instead.
  */
 export function fitLine(score: number | null | undefined, fit: JobFit | null | undefined): string {
+  const report = fit?.brief?.findings;
+  if (report?.evidenceState === 'stale') return 'posting changed — needs another look';
+  if (report?.evidenceState === 'partial' || report?.scoreState === 'stale') return 'fit needs another look';
+  if (
+    report?.evidenceState === 'unchecked' ||
+    report?.evidenceState === 'empty' ||
+    report?.scoreState === 'unscored' ||
+    fit?.profileLoaded === false
+  )
+    return 'fit not checked yet';
   const strip = fit?.strip ?? [];
-  if (strip.length === 0 || strip.some((s) => s.coverage === 'covered')) return fitWords(score);
+  if (strip.length === 0 || strip.every((s) => s.coverage === 'unknown')) return 'fit not checked yet';
+  if (fit?.fit?.verdict === 'drop') return 'filtered out';
+  if (strip.some((s) => s.coverage === 'covered')) {
+    if (report && !report.strength) return 'some requirements matched; no quotable evidence';
+    if (strip.some((s) => s.coverage === 'covered' && s.years != null))
+      return 'skill match; years not checked';
+    return fitWords(report ? fit?.fit?.score : score);
+  }
   return strip.some((s) => s.coverage === 'stretch' || s.coverage === 'close')
     ? 'only partly matched so far'
     : 'not matched yet';

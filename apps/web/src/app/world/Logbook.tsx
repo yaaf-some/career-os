@@ -54,8 +54,13 @@ const isDue = (app: Application, now = Date.now()) =>
  * The brief, unless there is nothing to weigh (no requirements read) or the posting was filtered
  * out: the fit block says why, and encouragement above it would mislead.
  */
-const briefOf = (fit: JobFit | undefined) =>
-  fit?.strip.length && fit.fit?.verdict !== 'drop' ? fit.brief : null;
+const briefOf = (fit: JobFit | undefined, jobId: string) =>
+  fit?.brief &&
+  (!fit.brief.findings || fit.brief.findings.jobId === jobId) &&
+  (fit.brief.findings || fit.strip.length) &&
+  (fit.fit?.verdict !== 'drop' || fit.brief.findings?.scoreState === 'stale')
+    ? fit.brief
+    : null;
 
 /** A small inked mark for where a job stands: a ring when kept, filling in and growing as it goes. */
 export function MarkGlyph({ mark }: { mark: Mark }) {
@@ -481,7 +486,8 @@ function JobPage({
     triageStatus: app && job.triageStatus === 'pending_triage' ? 'shortlisted' : job.triageStatus,
   };
   const mark = app ? markOf(app) : null;
-  const brief = briefOf(fit.data);
+  const currentFit = fit.isFetching || fit.isError ? undefined : fit.data;
+  const brief = briefOf(currentFit, job.id);
   const href = safeLink(detail.data?.job.url ?? job.url);
   const sent = mark !== null && mark !== 'kept';
   const paragraphsList = paragraphsOf(detail.data?.job.description);
@@ -544,10 +550,16 @@ function JobPage({
           )}
         </p>
         {!removed && (job.matchScore ?? 0) >= LINE && (
-          <p className="w-note-fit">{fitLine(job.matchScore, fit.data)}</p>
+          <p className="w-note-fit">
+            {fit.isFetching
+              ? 'Checking the posting…'
+              : fit.isError
+                ? 'Could not recheck fit.'
+                : fitLine(job.matchScore, currentFit)}
+          </p>
         )}
-        {!removed && fit.data?.profileLoaded && (
-          <FitBlock fit={fit.data} jobId={job.id} fold={brief !== null} />
+        {!removed && currentFit?.profileLoaded && (
+          <FitBlock fit={currentFit} jobId={job.id} fold={brief !== null} />
         )}
       </div>
 
@@ -990,7 +1002,8 @@ function LetterPage({
   const cvTemplates = useCvTemplates();
   const draft = useDraft(job.id);
   const cv = useCv(job.id);
-  const brief = briefOf(useFit(job.id).data);
+  const fit = useFit(job.id);
+  const brief = briefOf(fit.isFetching || fit.isError ? undefined : fit.data, job.id);
   const [words, setWords] = useState<OwnWords>(() => loadWords(job.id));
   const [busy, setBusy] = useState(false);
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
@@ -1177,9 +1190,16 @@ function LetterPage({
         </section>
       )}
 
+      {!alreadySent && fit.isError && (
+        <div className="w-scrap tape">
+          <p className="w-page-sub" role="status">
+            Could not recheck the posting.{note ? ' Your saved letter is unchanged.' : ''}
+          </p>
+        </div>
+      )}
       {!alreadySent && brief && (
         <div className="w-scrap tape">
-          <LetterAngle brief={brief} />
+          <LetterAngle brief={brief} saved={Boolean(note)} />
         </div>
       )}
 

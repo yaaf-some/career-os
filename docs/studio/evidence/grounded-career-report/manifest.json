@@ -1,0 +1,43 @@
+{
+  "runtimeHead": "4677eb3131616c91c516778e09214f388675c9e9",
+  "baseMain": "aec764c9e6ef88e1bd8ee456882aaa7222b8d6e3",
+  "scope": "Fictional synthetic fixture only: actual non-demo SPA and authenticated Hono Worker on local migrated SQLite; actual independent Miniflare D1 checked. No real postings, user facts, model calls, or live deployment. Direct Board/Inventory plus caught Wet Note/desk with same identity, a citable Linux fact and exact source line, real Python gap, non-selected requested duration unverified, and the same-ID saved letter. A source edit keeping old quotes invalidates prior evidence and refuses new draft; saved document unchanged. Actual WebKit 390x844 and 402x681, Chromium 1440x900/1920x1080 forced WebGL2. Reduced-motion frames; not physical handset or performance acceptance. Paper scrolls below fold at phone height. No art or simulation change.",
+  "checks": {
+    "statefulBrowser": "4 passed / no retries on runtimeHead",
+    "shippingDemoBrowser": "136 passed on prior runtime before strip correction; 22 affected passed on runtimeHead, no retries",
+    "workerUnits": "727 passed, one pre-existing skip",
+    "webUnits": "530 passed",
+    "productionBuild": "pass, dry-run only",
+    "check": "lint/types/unit/agent rails/studio/roadmap/no new suppressions/no new skips pass; existing Mac ShellCheck SC2337 warning in unchanged .github/scripts/secret-envs.test.sh:83"
+  },
+  "frames": [
+    {
+      "file": "chromium-1440-board.jpg",
+      "sha256": "3392ee91582ebce7fe648715f8ade6f08a6523a655cc037cd0d2c19e94d05481"
+    },
+    {
+      "file": "chromium-1920-board.jpg",
+      "sha256": "891e9e6f524cd634d692020bcc2e705bcf951010922199e60367dab1f874be41"
+    },
+    {
+      "file": "chromium-1920-letter.jpg",
+      "sha256": "7e87ce948075ac7a68811a8d6d102211b9728e2a26f0025a1307bf9d1831671d"
+    },
+    {
+      "file": "webkit-390-board.jpg",
+      "sha256": "3d7fc920d34a93eb8802e92a73be643c937b6cc72b2e0fa4b7b66b29e42bb5c7"
+    },
+    {
+      "file": "webkit-390-changed-posting.jpg",
+      "sha256": "9b52ca0850725f0d10b24036f6d1bca127b2411241db48931b895382e1b5c973"
+    },
+    {
+      "file": "webkit-390-wet-note.jpg",
+      "sha256": "c4c67b46101e2b92cf3fd9dbd9194d6becaeea84e7942e1d98818d4339912aed"
+    },
+    {
+      "file": "webkit-402-board.jpg",
+      "sha256": "3f716220104c4721f6fc89b8d3b181807b1a912133e0b028a9fb1edd48c974a3"
+    }
+  ]
+}

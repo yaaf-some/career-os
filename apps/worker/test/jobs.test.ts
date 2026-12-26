@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { EXTRACT_ENGINE_VERSION } from '../src/extract/signals';
 import { makeClient } from './api-helpers';
 
 const posting = {
@@ -51,8 +52,20 @@ describe('jobs', () => {
 
   it('fills a missing description on a duplicate', async () => {
     const c = await makeClient();
-    await c.post('/api/jobs', posting);
+    const first = await c.post('/api/jobs', posting);
+    await c.db
+      .prepare(
+        "INSERT INTO extraction_runs (job_id,engine_version,status,model) VALUES (?,?,'complete','fixture')",
+      )
+      .bind(first.json.job.id, EXTRACT_ENGINE_VERSION)
+      .run();
     const again = await c.post('/api/jobs', { url: posting.url, description: 'now with text' });
+    expect(
+      await c.db
+        .prepare('SELECT status,model FROM extraction_runs WHERE job_id=?')
+        .bind(first.json.job.id)
+        .first(),
+    ).toEqual({ status: 'signals', model: 'posting-changed:' });
     expect(again.json).toMatchObject({
       duplicate: true,
       descriptionResult: 'saved',

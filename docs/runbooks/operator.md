@@ -16,7 +16,7 @@ ADR-020 tier 3. **Standing choice (owner, 2026-12-10): postings are read by Clou
    - `level` is `must` unless the posting says preferred, nice to have, a plus, bonus or similar.
    - `skill` is a short label a person would use: "Kubernetes", "Terraform", "On-call".
    - Do not add what the posting does not state. A posting with no requirements gets `"requirements": []`.
-3. Send each with `POST /api/operator/requirements` (headers `CF-Access-Client-Id`, `CF-Access-Client-Secret`, `X-CareerOS-Client: web`). The answer gives the kept and dropped counts and the scoring summary.
+3. Echo the queue item inputHash in the requirement submission. This SHA-256 fingerprint covers the exact original posting and title, not the truncated/cleaned queue text. If a posting was edited, an old or missing fingerprint returns 409 POSTING_CHANGED; fetch the queue and read the current posting, never reuse the old findings. Unchanged legacy submissions still work. Send each with `POST /api/operator/requirements` (headers `CF-Access-Client-Id`, `CF-Access-Client-Secret`, `X-CareerOS-Client: web`). The answer gives the kept and dropped counts and the scoring summary.
 4. Stop when `remaining` reaches 0, or when the subscription's limits say so. The Cron keeps reading new postings either way.
 
 ## A feed hands over jobs (for example a daily Indeed search)
