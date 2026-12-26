@@ -448,3 +448,63 @@
     animation: none;
   }
 }
+
+/* Job board: pinned papers on the existing Wheelhouse wall; not the sea chest.
+ * Opaque so the dock's buttons cannot ghost through the last slips. */
+.app .wl .w-note-veil.w-board-veil {
+  background: #101817;
+}
+/* The existing planks are cut from the approved Wheelhouse paintings (see art/LICENSES.txt).
+ * Keep the papers on a single framed timber surface at every size. */
+.app .wl .w-note-veil.w-board-veil > .w-page {
+  background:
+    linear-gradient(rgb(11 19 19 / 0.62), rgb(11 19 19 / 0.74)),
+    url("./art/planks.webp") center / auto 100%;
+  border-inline: 6px solid #342a20;
+  box-shadow: inset 0 0 0 2px #715743, inset 0 0 24px #070908;
+}
+.app .wl .w-logbook .w-board-slips {
+  list-style: none;
+  margin: 0;
+  padding: 8px 6px;
+}
+.app .wl .w-logbook .w-board-slips button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.app .wl .w-logbook .w-board-slips button:focus-visible {
+  outline: 3px solid currentColor;
+}
+
+/* A wide wall holds several papers side by side; on a phone they stay at readable width. */
+@media (min-width: 850px) {
+  .app .wl .w-note-veil.w-board-veil > .w-page {
+    width: min(100%, 66rem);
+    padding-inline: 24px;
+  }
+  .app .wl .w-logbook .w-board-slips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 22px;
+  }
+  .app .wl .w-logbook .w-board-slips > li {
+    margin: 0;
+  }
+}
+@media (min-width: 1400px) {
+  .app .wl .w-note-veil.w-board-veil > .w-page {
+    width: min(100%, 87rem);
+  }
+  .app .wl .w-logbook .w-board-slips {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

@@ -97,6 +97,34 @@ All on 2026-12-23:
 | Cozy Dredge-inspired shader style | #733 (`feat/cozy-style-default`) | Single default style across the bay (fallback `?style=current`, `wearTexture.ts`, and `wornSurfaces.ts` removed). Release check across all 5 locations (day, night, Sunken Sun dusk), open water, HUD/Menu/Chart/Inventory/Logbook, and standalone Wheelhouse in `~/Code/career-os-native-tools/shots/style-test/release/`. |
 | Broken Coast test sail (S9-03) | `?testsail` on #716, `feat/s9-03-test-sail` | Six labelled marker buoys in empty water (`BROKEN_COAST_SCALE = 4`, ordinary 37–73 s, longest `Last Watch` ↔ `Bell Marsh` 1:58 at `3.6 u/s`). Checked in macOS WebKit (iPhone 17 Pro, `390×844` DPR 2) and Desktop Chrome Metal (`1440×900`, `1920×1080`) with zero errors; real iPhone run is S9-05 |
 
+## Wheelhouse board routing (S9-26, candidate)
+
+Normal dock Board opens a job board of the full API-visible list (including uncaught entries), not the
+sea chest. It shares the existing report/letter drilldown; Menu → Inventory is unchanged. There is no
+closing-date field on the current job list contract, so the board retains API order rather than
+misrepresenting follow-up dates as closing dates. Haul leans in without fabricated catch content or
+Inventory until S9-24/25 establish a persistent catch box. S9-26 is not complete until the remaining acceptance
+criteria and visual evidence are satisfied.
+
+## Sea and station defect correction (26 December, local candidate)
+
+The reported white wake blob was reproduced with a controlled accelerating/turning/stopping
+route. A stale CPU wake texture upload is regression-tested; both wake implementations now preserve
+a quieter center and fading arms, independent of the sonar channel. The continuous white shoreline
+and large foreground glare were isolated to the shore foam and sun specular masks. The angular fog
+wedge was isolated to the waterfall mist cards. The reduced candidate fixes these artifacts without
+changing collision geometry, and retains the current surface pattern rather than adopting a rejected
+experimental wave material. The larger cliff forms and camera-relative surface texture still need
+design work. The dock's Board and Haul no longer substitute the inventory or invent a catch; actual
+stored catches and closing dates remain separate roadmap dependencies.
+
+Local checks on the combined candidate: lint, types, 495 web unit tests and 712 Worker tests
+(one existing skip), rails, studio scripts, roadmap. Local ShellCheck 0.12 still warns on the
+unchanged secret-environments test, so the full gate is not green. Board touch and navigation pass
+Mac WebKit at 390 portrait. Mac Chrome captures at 390 portrait (WebGL2 and WebGPU), 1440 and 1920
+show no console errors. Wake motion was compared in both backends; this is not a physical iPhone
+pass, a new art approval, or a release. No stage marked done.
+
 ## Queue, one at a time
 
 1. **#725, the sea menu and inventory.** Mark it ready only after the owner says yes to the

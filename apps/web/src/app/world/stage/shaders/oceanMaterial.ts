@@ -36,6 +36,7 @@ import { BREAKER_Z, COVE_WALL_RADIUS, MOUTH_WIDTH, WATER_BANDS } from '../engine
 import { WAVE_COMPONENTS } from '../engine/swells';
 import type { LampReflections } from './lampReflections';
 import { marshMask } from './marshZone';
+import { SHORE_FOAM } from './oceanLook';
 import {
   BATHY_RANGE_MAX,
   createCoveSdfLut,
@@ -206,7 +207,6 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const fragSdf = openSea ? float(10.5) : sdfSample.x.mul(SDF_LUT_RANGE).add(SDF_LUT_MIN);
   const fragShoreSdf = openSea ? float(10.5) : sdfSample.z.mul(SDF_LUT_RANGE).add(SDF_LUT_MIN);
   const range = openSea ? float(WATER_BANDS.deep + 4) : sdfSample.y.mul(BATHY_RANGE_MAX);
-  const dBoat = length(fragXZ.sub(u.uBoatPos));
 
   // Sample 128x128 boat-centered wake & sonar grid (Channel R = wake, Channel G = sonar pulse)
   const wakeUVRaw = fragXZ.sub(u.uWakeOrigin).div(u.uWakeSize).add(0.5);
@@ -268,10 +268,9 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
 
   // Shore waterline band (visible rocks/cliffs only — excludes hidden placeholder town disks),
   // hull ring & storm whitecaps
-  const shoreMask = smoothstep(float(1.1), float(0.0), fragShoreSdf).mul(
+  const shoreMask = smoothstep(float(SHORE_FOAM.width), float(0.0), fragShoreSdf).mul(
     smoothstep(float(-0.2), float(0.08), fragShoreSdf),
   );
-  const hullRing = smoothstep(float(0.68), float(0.35), dBoat).mul(wakeRaw);
   const stormCrest = smoothstep(float(0.42), float(0.95), u.uSwell)
     .mul(smoothstep(float(0.1), float(0.5), positionWorld.y))
     .mul(smoothstep(float(0.3), float(0.75), wind.mul(0.5).add(nA.x.mul(0.5))))
@@ -411,7 +410,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     .mul(boatBar.mul(0.72).add(0.28))
     .mul(float(1).sub(u.uDay.mul(0.92)));
   const baseSea = mix(waterTextured, crispSkyRefl, seaFresnel)
-    .add(u.uSunColor.mul(specTick))
+    .add(u.uSunColor.mul(specTick.mul(thinGlint).mul(0.3)))
     .add(u.uLampColor.rgb.mul(vec3(1.0, 0.68, 0.26)).mul(boatGlow.mul(0.95)))
     .add(sonarColor);
 
@@ -428,24 +427,32 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     .mul(2.35);
 
   // Broken stylized shore foam hugging pilings/rocks + crisp boat wake
-  const foamBreak = smoothstep(float(0.36), float(0.66), nB.x.mul(0.55).add(rippleNoise.g.mul(0.6)));
-  const cleanShore = smoothstep(
-    float(0.36),
-    float(0.5),
-    shoreMask
-      .mul(float(0.6).add(foamBreak.mul(0.6)))
-      .mul(float(0.72).add(sin(fragShoreSdf.mul(5.2).sub(u.uTime.mul(1.8))).mul(0.28))),
+  // A break mask with no nonzero floor; calm shore water must have gaps.
+  const foamBreak = smoothstep(
+    float(SHORE_FOAM.breakLow),
+    float(SHORE_FOAM.breakHigh),
+    nB.x.mul(0.55).add(rippleNoise.g.mul(0.6)),
   );
-  const cleanWake = smoothstep(float(0.18), float(0.32), wakeRaw);
-  const cleanFoam = clamp(
-    max(cleanShore.mul(0.76), cleanWake.mul(0.88)).add(stormCrest.mul(0.72)).add(hullRing.mul(0.5)),
-    float(0),
-    float(0.92),
-  );
+  const shorePulse = sin(fragShoreSdf.mul(5.2).sub(u.uTime.mul(1.8)))
+    .mul(0.5)
+    .add(0.5)
+    .mul(SHORE_FOAM.pulseRange)
+    .add(SHORE_FOAM.minPulse);
+  const cleanShore = shoreMask.mul(foamBreak).mul(shorePulse);
+  // Foam follows the advected wake field, not a solid thresholded white footprint.
+  // World-space noise breaks the two shoulders while preserving a quieter center.
+  // Sample a finer scale than the broad sea swells so the small wake has broken crests.
+  const wakeGrain = texture(seaNoise, fragXZ.mul(0.46).add(vec2(nA.x.mul(0.17), nB.y.mul(0.19))));
+  const wakeBreak = smoothstep(float(0.32), float(0.72), wakeGrain.y);
+  const cleanWake = smoothstep(float(0.1), float(0.66), wakeRaw)
+    .mul(float(0.25).add(wakeBreak.mul(0.75)))
+    .mul(0.62);
+  const cleanFoam = clamp(cleanShore.mul(0.76).add(stormCrest.mul(0.72)), float(0), float(0.92));
   const foamCol = mix(vec3(0.34, 0.5, 0.64), vec3(0.88, 0.96, 1.0), u.uDay);
-  const seaOpen = mix(baseSea.add(crispLamp), foamCol, cleanFoam);
+  const wakeCol = mix(vec3(0.27, 0.43, 0.5), vec3(0.63, 0.75, 0.76), u.uDay);
+  const seaOpen = mix(mix(baseSea.add(crispLamp), foamCol, cleanFoam), wakeCol, cleanWake);
   const lipCol = mix(vec3(0.48, 0.66, 0.78), vec3(0.9, 0.96, 1.0), u.uDay);
-  const hullLip = smoothstep(float(0.11), float(0.035), hullDist).mul(float(0.68));
+  const hullLip = smoothstep(float(0.11), float(0.035), hullDist).mul(float(0.28));
   material.colorNode = mix(seaOpen.mul(float(1).sub(shade.mul(0.36))), lipCol, hullLip);
   // Dense murky shallows darkening smoothly into opaque ink navy abyss
   const depthOpacity = mix(float(0.88), float(0.99), shallowToDeep);

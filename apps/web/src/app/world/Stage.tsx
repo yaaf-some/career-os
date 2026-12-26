@@ -359,7 +359,12 @@ export default function Stage() {
   const buoyBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const bottleBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  const [logbook, setLogbook] = useState<{ open: boolean; at: string | null; jobs?: boolean }>({
+  const [logbook, setLogbook] = useState<{
+    open: boolean;
+    at: string | null;
+    jobs?: boolean;
+    board?: boolean;
+  }>({
     open: false,
     at: null,
   });
@@ -664,7 +669,7 @@ export default function Stage() {
     buoys,
     bottles: bayBottles,
     tuning,
-    dockCounts: { fish: line.floats.length, kept: hold, open: line.eligible.length },
+    dockCounts: { fish: 0, kept: hold, open: all.length },
   });
   initRef.current = {
     lamp: lamp.glow,
@@ -678,7 +683,7 @@ export default function Stage() {
     buoys,
     bottles: bayBottles,
     tuning,
-    dockCounts: { fish: line.floats.length, kept: hold, open: line.eligible.length },
+    dockCounts: { fish: 0, kept: hold, open: all.length },
   };
 
   const startCatchRingFor = useCallback((b: BayBuoy) => {
@@ -878,11 +883,11 @@ export default function Stage() {
   useEffect(() => {
     if (!dockMode) return;
     sceneRef.current?.setDockCounts({
-      fish: line.floats.length,
+      fish: 0,
       kept: hold,
-      open: line.eligible.length,
+      open: all.length,
     });
-  }, [dockMode, line.floats.length, hold, line.eligible.length]);
+  }, [dockMode, hold, all.length]);
   useEffect(() => {
     if (!dockMode) return;
     const onKey = (e: KeyboardEvent) => {
@@ -1275,14 +1280,12 @@ export default function Stage() {
       if (id === 'desk') {
         setLogbook({ open: true, at: null });
       } else if (id === 'board') {
-        setLogbook({ open: true, at: null, jobs: true });
-      } else if (id === 'haul') {
-        const topCatch = line.floats[0];
-        if (topCatch) setCaught(topCatch);
-        else setLogbook({ open: true, at: null, jobs: true });
+        setLogbook({ open: true, at: null, board: true });
       }
+      // The persistent catch box and table belong to S9-24/25. Until then the
+      // actual haul is only a station to lean into, never a random opening.
     },
-    [line.floats, enterSea],
+    [enterSea],
   );
 
   const uptime = useUptime(stats);
@@ -1407,23 +1410,14 @@ export default function Stage() {
           {dockMode && (
             <>
               {DOCK_STATIONS.map((st) => {
-                const count =
-                  st.id === 'desk'
-                    ? hold
-                    : st.id === 'haul'
-                      ? line.floats.length
-                      : st.id === 'board'
-                        ? line.eligible.length
-                        : 0;
+                const count = st.id === 'desk' ? hold : st.id === 'board' ? all.length : 0;
                 const aria =
                   st.id === 'desk'
                     ? count > 0
                       ? `Logbook, ${count} kept`
                       : 'Logbook'
                     : st.id === 'haul'
-                      ? count > 0
-                        ? `Haul, ${count} catches`
-                        : 'Haul'
+                      ? 'Haul'
                       : st.id === 'board'
                         ? count > 0
                           ? `Board, ${count} openings`
@@ -1788,6 +1782,7 @@ export default function Stage() {
         open={logbook.open}
         at={logbook.at}
         openings={logbook.jobs ? line.eligible : undefined}
+        boardJobs={logbook.board ? all : undefined}
         emptyMessage={
           jobs.isPending ? 'Loading jobs…' : jobs.isError ? 'Could not load jobs.' : 'No openings right now.'
         }
@@ -1795,6 +1790,7 @@ export default function Stage() {
         jobs={all}
         onClose={() => {
           setLogbook({ open: false, at: null });
+          setDockLean(null);
           if (sealedRef.current) {
             sealedRef.current = false;
             window.setTimeout(() => sceneRef.current?.flare(), 260);

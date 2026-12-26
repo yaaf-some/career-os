@@ -1055,3 +1055,29 @@ test('landing opens on the calm 3D Wheelhouse dock with Menu, Cast off to sea, a
   await expect(stage).toHaveAttribute('data-dock', 'true', { timeout: SCENE_MS });
   expect(new URL(page.url()).searchParams.get('wheelhouse')).toBeNull();
 });
+
+test('Wheelhouse Board opens real job slips, not the inventory chest', async ({ page, hasTouch }) => {
+  await page.setViewportSize(hasTouch ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  await page.goto('/');
+  if (!(await settle(page))) return;
+  const boardHit = page.getByRole('button', { name: /^Board/ });
+  // On a portrait display the board starts to the right of the view: turn towards it
+  // using the game's keyboard pan, then interact with the actual projected station.
+  for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowRight');
+  await expect(boardHit).toBeVisible({ timeout: SCENE_MS });
+  if (hasTouch) await boardHit.tap();
+  else await boardHit.click();
+  const board = page.getByRole('dialog', { name: 'Job board' });
+  await expect(board.getByRole('heading', { name: 'Job board' })).toBeVisible();
+  await expect(board.locator('.w-inventory')).toHaveCount(0);
+  const slip = board.locator('.w-board-slips').getByRole('button').first();
+  await expect(slip).toBeVisible();
+  expect(await overflowX(page)).toBe(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await slip.click();
+  await board.getByRole('button', { name: 'Back to the board' }).click();
+  await board.getByRole('button', { name: 'Close the board' }).click();
+  await expect(board).toBeHidden();
+  await fromMenu(page, /^Inventory/);
+  await expect(page.getByRole('dialog', { name: 'Inventory' })).toBeVisible();
+});

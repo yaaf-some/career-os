@@ -31,7 +31,17 @@ import {
 import type { BoatState } from '../engine/boatController';
 import type { Backend } from '../engine/bridge';
 import type { SonarState } from '../engine/sonar';
-import { CpuWakeField, WAKE_WORLD_SIZE } from '../engine/wakeField';
+import {
+  CpuWakeField,
+  WAKE_ARM_START,
+  WAKE_ARM_STRENGTH,
+  WAKE_ARM_WIDTH,
+  WAKE_DECAY,
+  WAKE_GPU_DIFFUSION,
+  WAKE_STERN_RADIUS,
+  WAKE_STERN_STRENGTH,
+  WAKE_WORLD_SIZE,
+} from '../engine/wakeField';
 
 /**
  * 128x128 30 Hz Boat-Centered Wake & Sonar Interaction Field (`ADR-049`, `exp/ocean-lut-gpu-opt`):
@@ -82,6 +92,8 @@ export function createWakeSonarSystem(backend: Backend, initX: number, initZ: nu
         accum %= STEP_HZ;
         cpu.step(boat, sonar, stepDt);
         uOrigin.value.set(cpu.originX, cpu.originZ);
+        // The CPU field swaps its backing arrays; upload the same tick as uOrigin.
+        dataTex.image.data = cpu.data;
         dataTex.needsUpdate = true;
       },
       dispose: () => {
@@ -134,9 +146,14 @@ export function createWakeSonarSystem(backend: Backend, initX: number, initZ: nu
         const cU = textureLoad(srcTex, ivec2(sx, sy.add(1)));
         const lapR = cL.x.add(cR.x).add(cD.x).add(cU.x).mul(0.25);
 
-        const decayR = exp(uStepDt.mul(-1.45));
+        const decayR = exp(uStepDt.mul(-WAKE_DECAY));
         const decayG = exp(uStepDt.mul(-4.2));
-        rVal.assign(c.x.mul(0.65).add(lapR.mul(0.35)).mul(decayR));
+        rVal.assign(
+          c.x
+            .mul(1 - WAKE_GPU_DIFFUSION)
+            .add(lapR.mul(WAKE_GPU_DIFFUSION))
+            .mul(decayR),
+        );
         gVal.assign(c.y.mul(decayG));
       });
 
@@ -151,19 +168,22 @@ export function createWakeSonarSystem(backend: Backend, initX: number, initZ: nu
       const wakeAmp = clamp(uBoatSpeed.div(3.8), 0, 1);
       const stern = uBoat.sub(uBoatHeading.mul(0.65));
       const dStern = length(wPos.sub(stern));
-      const sternPulse = smoothstep(float(0.88), float(0.05), dStern).mul(0.92).mul(wakeAmp);
+      const sternPulse = max(float(0), float(1).sub(dStern.div(WAKE_STERN_RADIUS)))
+        .mul(WAKE_STERN_STRENGTH)
+        .mul(wakeAmp);
 
       const rel = wPos.sub(uBoat);
       const along = rel.x.mul(uBoatHeading.x).add(rel.y.mul(uBoatHeading.y));
       const side = abs(rel.x.mul(uBoatHeading.y.negate()).add(rel.y.mul(uBoatHeading.x)));
-      const inWakeLen = smoothstep(float(0.22), float(-0.15), along).mul(
-        smoothstep(float(-2.5), float(-0.3), along),
-      );
-      const vTarget = float(0.32).add(abs(along).mul(0.42));
-      const vBand = smoothstep(float(0.38), float(0.02), abs(side.sub(vTarget)))
-        .mul(inWakeLen)
+      const inWakeLen = along.lessThan(float(0.2)).and(along.greaterThan(float(-2.4)));
+      const vTarget = float(WAKE_ARM_START).add(abs(along).mul(0.42));
+      const vBand = max(float(0), float(1).sub(abs(side.sub(vTarget)).div(WAKE_ARM_WIDTH)))
+        .mul(max(float(0), float(1).sub(abs(along).div(2.6))))
         .mul(wakeAmp);
-      rVal.assign(max(rVal, max(sternPulse, vBand.mul(0.85))));
+      rVal.assign(max(rVal, sternPulse));
+      If(inWakeLen, () => {
+        rVal.assign(max(rVal, vBand.mul(WAKE_ARM_STRENGTH)));
+      });
 
       // Stamp expanding bioluminescent sonar shockwave into channel G
       const dSonar = length(wPos.sub(uSonarOrigin));
