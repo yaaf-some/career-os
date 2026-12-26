@@ -18,15 +18,20 @@ export function SeaMenu({
   onChart,
   onInventory,
   onWheelhouse,
+  onCastOff,
+  onBoard,
 }: {
   kept?: number;
   onLogbook: () => void;
   onChart: () => void;
   onInventory: () => void;
   onWheelhouse?: () => void;
+  onCastOff?: () => void;
+  onBoard?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const menu = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const el = dialog.current;
@@ -40,6 +45,7 @@ export function SeaMenu({
   const shut = () => {
     dialog.current?.close?.();
     setOpen(false);
+    menu.current?.focus({ preventScroll: true });
   };
   const pick = (go: () => void) => () => {
     shut();
@@ -47,6 +53,8 @@ export function SeaMenu({
   };
 
   const rows: { key: string; label: string; go: () => void }[] = [
+    ...(onCastOff ? [{ key: 'castoff', label: 'Cast off', go: onCastOff }] : []),
+    ...(onBoard ? [{ key: 'board', label: 'Board', go: onBoard }] : []),
     ...(onWheelhouse ? [{ key: 'wheelhouse', label: 'Wheelhouse', go: onWheelhouse }] : []),
     { ...ITEMS[0], go: onLogbook },
     { ...ITEMS[1], go: onChart },
@@ -55,7 +63,13 @@ export function SeaMenu({
 
   return (
     <>
-      <button type="button" className="iron h-menu" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        ref={menu}
+        className="iron h-menu"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
         Menu
       </button>
       {open && (
@@ -82,7 +96,9 @@ export function SeaMenu({
                 data-entry={row.key}
                 onClick={pick(row.go)}
               >
-                <span className="w-seatag-art" aria-hidden="true" />
+                {row.key !== 'castoff' && row.key !== 'board' && (
+                  <span className="w-seatag-art" aria-hidden="true" />
+                )}
                 <b>{row.label}</b>
               </button>
             ))}

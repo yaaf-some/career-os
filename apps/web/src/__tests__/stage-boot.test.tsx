@@ -1,5 +1,5 @@
 /** What arrives while the 3D scene is still starting must reach it, or the water has no fishing spots. */
-import { cleanup, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { SceneOptions } from '@/app/world/stage/boatScene';
 import { job, openApp } from './harness';
@@ -44,4 +44,35 @@ it('hands the started scene the jobs that loaded while it was starting', async (
   started(scene);
 
   await waitFor(() => expect(scene.setBuoys).toHaveBeenCalledWith([expect.objectContaining({ id: 'late' })]));
+});
+
+it('ignores a superseded dock boot when Cast off starts a new scene', async () => {
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { gpu: {} }));
+  boot.start.mockClear();
+  const resolves: ((scene: unknown) => void)[] = [];
+  boot.start.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        resolves.push(resolve);
+      }),
+  );
+  await openApp('/', { jobs: { jobs: [], total: 0 } });
+  await waitFor(() => expect(boot.start).toHaveBeenCalledTimes(1));
+  const old = boot.start.mock.calls[0][1];
+  fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+  fireEvent.click(
+    within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Cast off' }),
+  );
+  await waitFor(() => expect(boot.start).toHaveBeenCalledTimes(2));
+  const stage = document.querySelector('main.wl')!;
+  const disposed = vi.fn();
+  act(() => {
+    old.onShown();
+    resolves[0]({ dispose: disposed });
+  });
+  await waitFor(() => expect(disposed).toHaveBeenCalled());
+  expect(stage.getAttribute('data-dock')).toBeNull();
+  expect(stage.getAttribute('data-shown')).toBe('fallback');
+  act(() => boot.start.mock.calls[1][1].onShown());
+  expect(stage.getAttribute('data-shown')).toBe('live');
 });

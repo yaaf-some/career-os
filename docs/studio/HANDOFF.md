@@ -23,9 +23,7 @@ and S10 carry it into rows. If you can't open the page, this is the short of it:
 
 - WaterLine is finished when job searching feels like keeping a small boat on a dreary old coast. A
   new idea has to make sailing, fishing or coming home better, or help the next real job step.
-- The Wheelhouse is home, on its own rock: a tall painted 2D picture (boat shed, main room, loft).
-  Drag to climb, tap to lean in, Back to lean out. The board holds every job, the wall notes and due
-  dates, the catch table opens and keeps or lets go a catch, the desk holds letters and CVs.
+- Current Wheelhouse is the single-level 3D foreman’s wharf from #739, provisional pending redesign. The tall 2D picture is paused. Board and desk retain the real reports and applications; the catch table is scenery until S9-24/25. Physical berth continuity remains S9-30.
 - At sea a catch shows only role, place and how strong it is. The full report (where you fit, what is
   missing, the letter angle, quoting only the posting and your own facts) is read at home. The catch
   box holds four.
@@ -99,23 +97,22 @@ All on 2026-12-23:
 | Sea chart (S9-15) | #724, then #726 (with #728 sightings) | Merged and live (`ae7427c3`). Inked Broken Coast with place names printed directly beside each landmark (no brass tack, no stickers, no boat label, no explanatory captions on the map or sightings page), lamp/time watercolour page, sightings 2×2 page and three painted course actions. Bellwatch, Millhaven, Open water and the unlabelled trawler steer; four other names open notes. Not yet tried on a physical iPhone or the installed app |
 | Wheelhouse room (S9-18, S9-19, S9-21 preview) | #721, paintings in #718 ([sheet](../design/wheelhouse-room/s9-18/), [prompts](../../apps/wheelhouse/source/gen/prompts/s9-18-main-room.txt)) | Merged (`#718` `0e98f3f6`). Owner picked [A, Lantern shift](../design/wheelhouse-room/s9-18/a-lantern-shift.png), and asked for it live. It is the standalone `apps/wheelhouse` page (a private Claude artifact, republished by hand, not by the release; updated with this room on 2026-12-23, and its job board still shows the 20 December report). Catch handling and the in-game hub remain to build. |
 | Three-level Wheelhouse (S9-21, first cut) | #732 | Loft, Lantern shift main room and boat shed in one tall view in `apps/wheelhouse` (`hut-tower.js`); loft and shed are grey boxes with a one-word name each. Chart, bench, boat and catch table only lean in. Check: `apps/web/e2e/wheelhouse.spec.ts`, which also prints CI WebKit pictures on `wheelhouse` branches. The owner's published page is updated by hand and was not republished. Still to do for S9-21: a separate plain list and the in-game hub; S9-20 paintings are a later batch the owner picks from. `?classic=1` is left alone: the owner uses only the normal view (2026-12-23) |
-| Wheelhouse 3D dock (default home view) | #739, `feat/wheelhouse-dock-3d` | Releasing as the normal landing view (Option 1, calm by default, `&strange=1` preview-only for the strange state). Sculta + Hullyeah studio GLB (`wheelhouse-dock.0bc898c69c7f.glb`, `196.3/350 KB`; total 3D `1524.0/2000 KB`). `Menu` keeps `Logbook`, `Chart` (`Add job`, lamp/time/auto-cast settings, towns, open water), and `Inventory` reachable on the dock; **Cast off** transitions smoothly to `?wheelhouse=sea` without reloading into a loop; `Menu → Wheelhouse` and `Chart → Wheelhouse` return home. Known polish item: fish jaw and tail movement is still hard to see in motion strips. |
+| Wheelhouse 3D dock (default home view) | #739, `feat/wheelhouse-dock-3d` | Merged as the normal landing view (original Option 1 claim: calm by default, `&strange=1` preview-only for the strange state). Sculta + Hullyeah studio GLB (`wheelhouse-dock.0bc898c69c7f.glb`, `196.3/350 KB`; total 3D `1524.0/2000 KB`). `Menu` keeps `Logbook`, `Chart` (`Add job`, lamp/time/auto-cast settings, towns, open water), and `Inventory` reachable on the dock; **Cast off** switches modes to `?wheelhouse=sea` without reloading into a loop; `Menu → Wheelhouse` and `Chart → Wheelhouse` return home. Known polish item: fish jaw and tail movement is still hard to see in motion strips. |
 | Full screen in the installed iPhone app | #723 | Merged and live. **Confirmed full screen on the owner's iPhone** (2026-12-23). A page-level height rule for WebKit bug 301108 replaced #705's taller layers, which iOS 26 clips; keep it that way |
 | Phone speed test (S9-02) | `?measure` on the app | In place. Not yet run on a real iPhone or looked at by eye: S9-04 (Mac) and S9-05 (owner) |
 | Action button, sea menu and inventory (S9-15) | #725 (`9d7a5d7d`), #729 (`7a89265a`), #730 (`feat/sea-chest-inventory`) | Merged `#725` and `#729` (three separate small worn parchment tabs above `Close` with transparent backdrop and zero subtitles). `#730` replaces `#729`'s pinned-notes Inventory with the owner-approved open ship's sea chest (`sea-chest.webp`, five finds per view, zero digits, `Back up` / `Dig deeper`). |
 | Cozy Dredge-inspired shader style | #733 (`feat/cozy-style-default`) | Single default style across the bay (fallback `?style=current`, `wearTexture.ts`, and `wornSurfaces.ts` removed). Release check across all 5 locations (day, night, Sunken Sun dusk), open water, HUD/Menu/Chart/Inventory/Logbook, and standalone Wheelhouse in `~/Code/career-os-native-tools/shots/style-test/release/`. |
 | Broken Coast test sail (S9-03) | `?testsail` on #716, `feat/s9-03-test-sail` | Six labelled marker buoys in empty water (`BROKEN_COAST_SCALE = 4`, ordinary 37–73 s, longest `Last Watch` ↔ `Bell Marsh` 1:58 at `3.6 u/s`). Checked in macOS WebKit (iPhone 17 Pro, `390×844` DPR 2) and Desktop Chrome Metal (`1440×900`, `1920×1080`) with zero errors; real iPhone run is S9-05 |
 
-## Wheelhouse board routing (S9-26, candidate)
+## Wheelhouse board routing (S9-26, merged #747)
 
 Normal dock Board opens a job board of the full API-visible list (including uncaught entries), not the
 sea chest. It shares the existing report/letter drilldown; Menu → Inventory is unchanged. There is no
 closing-date field on the current job list contract, so the board retains API order rather than
-misrepresenting follow-up dates as closing dates. Haul leans in without fabricated catch content or
-Inventory until S9-24/25 establish a persistent catch box. S9-26 is not complete until the remaining acceptance
+misrepresenting follow-up dates as closing dates. Haul has no action or fabricated content until S9-24/25 establish a persistent catch box. S9-26 is not complete until the remaining acceptance
 criteria and visual evidence are satisfied.
 
-## Sea and station defect correction (26 December, local candidate)
+## Sea and station defect correction (26 December, merged #747)
 
 The reported white wake blob was reproduced with a controlled accelerating/turning/stopping
 route. A stale CPU wake texture upload is regression-tested; both wake implementations now preserve
@@ -133,6 +130,10 @@ unchanged secret-environments test, so the full gate is not green. Board touch a
 Mac WebKit at 390 portrait. Mac Chrome captures at 390 portrait (WebGL2 and WebGPU), 1440 and 1920
 show no console errors. Wake motion was compared in both backends; this is not a physical iPhone
 pass, a new art approval, or a release. No stage marked done.
+
+## Pending dock foundation work
+
+Access candidate keeps Cast off and Board reachable through Menu even when projected station targets are unavailable. Physical departure and return are deliberately a separate S9-30 task: the real wharf is absent from the sea scene; the current mode switch starts at BOAT_START rather than its berth. Integrate shared spatial anchors, clearance and collision before claiming a physical voyage. Calm weather and art remain separate unapproved redesign work.
 
 ## Queue, one at a time
 

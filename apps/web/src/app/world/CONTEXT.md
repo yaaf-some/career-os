@@ -2,6 +2,9 @@
 
 Before WaterLine edits, read the [current roadmap](../../../../../docs/design/waterline-roadmap.md) and [art guide](../../../../../docs/design/art-style.md). The owner-approved private Field Notes and concept books govern visual direction. The world work in hand is roadmap stage S9; the physical-iPhone voyage (#547) is the last step and blocks no earlier work. The notes below describe runtime context, not accepted designs or permission to expand scope.
 
+## Current dock foundation
+The normal home is the provisional sea-level 3D foreman's hut (#739), not the paused standalone three-level painting. Dock Menu offers Cast off and Board beside the existing Logbook, Chart and Inventory, whether the graphics are available or not. Projected stations require an in-frame, unobstructed anchor on the loaded dock; the Haul is scenery until S9-24/25. The location and renderer readiness are independent. The dock/sea mode switch still boots a different scene, with sea initialization at BOAT_START; shared physical berthing, collision, and continuity belong to S9-30, not this access change. Default weather and art remain under review.
+
 ## Job
 Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r188 (`WebGPU` with WebGL 2 fallback). Renderer boot checks that the WebGPU canvas context exists before requesting an adapter, and hands the selected WebGL2 canvas/context to Three with the original backend attributes. Denied contexts follow the still-picture fallback, not a thrown Three initialization error. The legacy 2D SVG world and the `Below`/`Seabed` underwater dive were retired in WaterLine v2 Phase 1 (`#535`, `ADR-050`), leaving the 3D open bay (`Bellwatch`, `Millhaven`, `Boat`, `Open water`).
 

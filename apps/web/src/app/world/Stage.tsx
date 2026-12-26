@@ -154,6 +154,7 @@ export default function Stage() {
   // Chart actions are available while the renderer and model kit are still loading.
   const pendingDestination = useRef<{ x: number; z: number } | null>(null);
   const [shown, setShown] = useState<Shown>('fallback');
+  const [booting, setBooting] = useState(false);
   const [backend, setBackend] = useState<Backend | 'none'>('none');
   const [fps, setFps] = useState(0);
   const [losses, setLosses] = useState(0);
@@ -171,6 +172,7 @@ export default function Stage() {
   const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
   const [dockMode, setDockMode] = useState(() => params.get('wheelhouse') !== 'sea' && !lookdev && !testSail);
   const [dockLean, setDockLean] = useState<DockStationId | null>(null);
+  const dockReturnFocus = useRef<HTMLButtonElement | null>(null);
   const dockBtnRefs = useRef<Partial<Record<DockStationId, HTMLButtonElement | null>>>({});
   const testSailCtrlRef = useRef<TestSailController | null>(null);
   const [still] = useState(reduceMotion);
@@ -313,7 +315,7 @@ export default function Stage() {
 
   const herePlace: Place =
     townZone === 'settings' ? 'port' : townZone === 'content' ? 'shore' : openWater ? 'sea' : 'surface';
-  const head = headFor(herePlace, {
+  const seaHead = headFor(herePlace, {
     lineTotal: line.total,
     hold,
     sent: townZone !== null ? counts[0] : sea.total,
@@ -326,6 +328,8 @@ export default function Stage() {
     edgeDays: edge.edge?.days ?? 0,
     loading: jobs.isPending || tracker.isPending,
   });
+
+  const head = dockMode ? { title: 'Wheelhouse', sub: '' } : seaHead;
 
   const [fates, setFates] = useState<Record<string, Fate>>({});
   const visibleFloats = useMemo(
@@ -494,6 +498,8 @@ export default function Stage() {
               const y = Math.max(60, Math.min(size.h - 72, p.y));
               btn.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
             } else {
+              if (document.activeElement === btn)
+                document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true });
               btn.hidden = true;
             }
           }
@@ -705,6 +711,9 @@ export default function Stage() {
     let retried = false;
 
     const begin = async () => {
+      if (gone) return;
+      let lostDuringBoot = false;
+      setBooting(true);
       try {
         const { startBoatScene } = await import('./stage/boatScene');
         if (gone) return;
@@ -726,12 +735,25 @@ export default function Stage() {
           harbourLit: snap.harbourLit,
           buoys: snap.buoys,
           bottles: snap.bottles,
-          onSighting: (kind) => setSightings((old) => (old.includes(kind) ? old : [...old, kind])),
-          onShown: () => setShown('live'),
-          onFps: setFps,
-          onTelemetry: setTelemetry,
-          onHudUpdate: (spots) => applyHudRef.current(spots),
+          onSighting: (kind) => {
+            if (!gone) setSightings((old) => (old.includes(kind) ? old : [...old, kind]));
+          },
+          onShown: () => {
+            if (gone) return;
+            setShown('live');
+            setBooting(false);
+          },
+          onFps: (next) => {
+            if (!gone) setFps(next);
+          },
+          onTelemetry: (next) => {
+            if (!gone) setTelemetry(next);
+          },
+          onHudUpdate: (spots) => {
+            if (!gone) applyHudRef.current(spots);
+          },
           onBoatUpdate: (bState) => {
+            if (gone) return;
             boatPosRef.current = bState;
             if (stats && stageRef.current) {
               stageRef.current.dataset.heading = String(bState.yaw);
@@ -812,7 +834,12 @@ export default function Stage() {
             }
           },
           onLost: () => {
+            if (gone) return;
+            lostDuringBoot = !live;
             setShown('fallback');
+            setBackend('none');
+            setBooting(false);
+            for (const button of Object.values(dockBtnRefs.current)) if (button) button.hidden = true;
             setLosses((n) => n + 1);
             live?.dispose();
             live = null;
@@ -823,8 +850,13 @@ export default function Stage() {
             }
           },
         });
-        if (gone) {
+        if (gone || lostDuringBoot) {
           scene.dispose();
+          return;
+        }
+        if (dockMode && !scene.dockAvailable) {
+          scene.dispose();
+          setBooting(false);
           return;
         }
         live = scene;
@@ -863,6 +895,10 @@ export default function Stage() {
         unwatch?.();
         unwatch = watchSize(el, () => live?.resize(el.clientWidth, el.clientHeight));
       } catch (e) {
+        if (gone) return;
+        setBooting(false);
+        setBackend('none');
+        setShown('fallback');
         console.warn('The Boat stays a still picture:', e);
       }
     };
@@ -891,6 +927,7 @@ export default function Stage() {
   useEffect(() => {
     if (!dockMode) return;
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return;
       if (e.key === 'ArrowLeft') sceneRef.current?.setDockPan(-0.14);
       else if (e.key === 'ArrowRight') sceneRef.current?.setDockPan(0.14);
       else if (e.key === 'Escape') setDockLean(null);
@@ -1161,16 +1198,25 @@ export default function Stage() {
 
   const enterSea = useCallback(() => {
     setDockLean(null);
+    setShown('fallback');
+    setBackend('none');
     setDockMode(false);
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.set('wheelhouse', 'sea');
     window.history.replaceState(null, '', nextUrl.toString());
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true }),
+    );
   }, []);
 
   const enterDock = useCallback(() => {
     setChart(false);
     setActiveBuilding(null);
     setDockLean(null);
+    setShown('fallback');
+    setBackend('none');
+    setTownZone(null);
+    setOpenWater(false);
     setDockMode(true);
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.delete('wheelhouse');
@@ -1276,17 +1322,28 @@ export default function Stage() {
         enterSea();
         return;
       }
+      if (id === 'haul') return;
+      dockReturnFocus.current = dockBtnRefs.current[id] ?? null;
       setDockLean(id);
       if (id === 'desk') {
         setLogbook({ open: true, at: null });
       } else if (id === 'board') {
         setLogbook({ open: true, at: null, board: true });
       }
-      // The persistent catch box and table belong to S9-24/25. Until then the
-      // actual haul is only a station to lean into, never a random opening.
+      // Haul is scenery until S9-24/25 provide actual stored catches.
     },
     [enterSea],
   );
+
+  const restoreDockFocus = () => {
+    const origin = dockReturnFocus.current;
+    dockReturnFocus.current = null;
+    requestAnimationFrame(() => {
+      if (document.querySelector('dialog[open]')) return;
+      if (origin?.isConnected && !origin.hidden) origin.focus({ preventScroll: true });
+      else document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true });
+    });
+  };
 
   const uptime = useUptime(stats);
   const seaCueNote = waiting.sea ?? waiting.horizon ?? null;
@@ -1307,14 +1364,15 @@ export default function Stage() {
     <main
       className="wl"
       data-shown={shown}
+      data-loading={booting ? 'true' : undefined}
       data-backend={backend}
       data-motion={still ? 'still' : 'moving'}
       data-xfade={xfadePhase}
       data-time={activeTime}
       data-weather={weather.kind}
       data-sea={openWater ? 'true' : 'false'}
-      data-harbour={townZone !== null ? 'true' : 'false'}
-      data-town={townZone ?? undefined}
+      data-harbour={!dockMode && townZone !== null ? 'true' : 'false'}
+      data-town={dockMode ? undefined : (townZone ?? undefined)}
       data-lamp={shell.accent}
       data-lookdev={lookdev ? lookdev.preset.id : undefined}
       data-lookdev-clean={lookdev?.hideHud ? 'true' : undefined}
@@ -1325,42 +1383,47 @@ export default function Stage() {
       {/* Hidden place list for keyboard and VoiceOver: first on screen. */}
       <nav aria-label="Places" className="vh">
         <ul>
+          {dockMode && (
+            <li>
+              <span aria-current="location">Wheelhouse</span>
+            </li>
+          )}
           <li>
             <button
               type="button"
-              aria-current={townZone === 'settings' ? 'location' : undefined}
+              aria-current={!dockMode && townZone === 'settings' ? 'location' : undefined}
               onClick={() => goTown('settings')}
             >
-              Bellwatch{townZone === 'settings' ? ', you are here' : ''}
+              Bellwatch{!dockMode && townZone === 'settings' ? ', you are here' : ''}
             </button>
           </li>
           <li>
             <button
               type="button"
-              aria-current={townZone === 'content' ? 'location' : undefined}
+              aria-current={!dockMode && townZone === 'content' ? 'location' : undefined}
               onClick={() => goTown('content')}
             >
-              Millhaven{townZone === 'content' ? ', you are here' : ''}
+              Millhaven{!dockMode && townZone === 'content' ? ', you are here' : ''}
               {waiting.shore ? `, ${waiting.shore}` : ''}
             </button>
           </li>
           <li>
             <button
               type="button"
-              aria-current={townZone === null && !openWater ? 'location' : undefined}
+              aria-current={!dockMode && townZone === null && !openWater ? 'location' : undefined}
               onClick={() => goSurfaceSpot({ x: 0.3, z: 1.5 }, false)}
             >
-              Boat{townZone === null && !openWater ? ', you are here' : ''}
+              Boat{!dockMode && townZone === null && !openWater ? ', you are here' : ''}
               {waiting.surface ? `, ${waiting.surface}` : ''}
             </button>
           </li>
           <li>
             <button
               type="button"
-              aria-current={townZone === null && openWater ? 'location' : undefined}
+              aria-current={!dockMode && townZone === null && openWater ? 'location' : undefined}
               onClick={goOpenWater}
             >
-              Open water{townZone === null && openWater ? ', you are here' : ''}
+              Open water{!dockMode && townZone === null && openWater ? ', you are here' : ''}
               {seaCueNote ? `, ${seaCueNote}` : ''}
             </button>
           </li>
@@ -1368,7 +1431,7 @@ export default function Stage() {
       </nav>
 
       <div className="wl-xfade">
-        <div className="wl-stage" ref={stageRef} aria-hidden="true" />
+        <div key={dockMode ? 'dock' : 'sea'} className="wl-stage" ref={stageRef} aria-hidden="true" />
 
         {/* Full-screen split touch controller (bottom 1/3 floating joystick, upper 2/3 camera orbit, 2-finger pinch zoom). */}
         <div
@@ -1409,20 +1472,18 @@ export default function Stage() {
 
           {dockMode && (
             <>
-              {DOCK_STATIONS.map((st) => {
+              {DOCK_STATIONS.filter((st) => st.id !== 'haul').map((st) => {
                 const count = st.id === 'desk' ? hold : st.id === 'board' ? all.length : 0;
                 const aria =
                   st.id === 'desk'
                     ? count > 0
                       ? `Logbook, ${count} kept`
                       : 'Logbook'
-                    : st.id === 'haul'
-                      ? 'Haul'
-                      : st.id === 'board'
-                        ? count > 0
-                          ? `Board, ${count} openings`
-                          : 'Board'
-                        : 'Cast off';
+                    : st.id === 'board'
+                      ? count > 0
+                        ? `Board, ${count} postings`
+                        : 'Board'
+                      : 'Cast off';
                 return (
                   <button
                     key={st.id}
@@ -1431,6 +1492,7 @@ export default function Stage() {
                     }}
                     type="button"
                     className="wl-dock-hit"
+                    hidden
                     data-station={st.id}
                     data-active={dockLean === st.id ? 'true' : undefined}
                     aria-label={aria}
@@ -1445,11 +1507,6 @@ export default function Stage() {
                   />
                 );
               })}
-              {dockLean && (
-                <button type="button" className="wl-dock-back" onClick={() => setDockLean(null)}>
-                  Back
-                </button>
-              )}
             </>
           )}
 
@@ -1585,10 +1642,22 @@ export default function Stage() {
             <div className="wl-helm">
               <SeaMenu
                 kept={hold}
-                onLogbook={() => setLogbook({ open: true, at: null })}
+                onLogbook={() => {
+                  dockReturnFocus.current = null;
+                  setLogbook({ open: true, at: null });
+                }}
                 onChart={() => setChart(true)}
                 onInventory={openJobs}
                 onWheelhouse={dockMode ? undefined : enterDock}
+                onCastOff={dockMode ? enterSea : undefined}
+                onBoard={
+                  dockMode
+                    ? () => {
+                        dockReturnFocus.current = null;
+                        setLogbook({ open: true, at: null, board: true });
+                      }
+                    : undefined
+                }
               />
               {!dockMode && beside && (
                 <button
@@ -1700,8 +1769,11 @@ export default function Stage() {
         }}
         autoCast={autoCast}
         onAutoCast={still ? undefined : setAutoCast}
-        onClose={() => setChart(false)}
-        here={herePlace}
+        onClose={() => {
+          setChart(false);
+          if (dockMode) restoreDockFocus();
+        }}
+        here={dockMode ? 'wheelhouse' : herePlace}
         accent={shell.accent}
         onAccent={shell.setAccent}
         light={lightChoice}
@@ -1791,6 +1863,7 @@ export default function Stage() {
         onClose={() => {
           setLogbook({ open: false, at: null });
           setDockLean(null);
+          if (dockMode) restoreDockFocus();
           if (sealedRef.current) {
             sealedRef.current = false;
             window.setTimeout(() => sceneRef.current?.flare(), 260);

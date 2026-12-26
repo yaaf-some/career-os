@@ -53,6 +53,7 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   PointLight,
+  Raycaster,
   RingGeometry,
   Scene,
   SphereGeometry,
@@ -202,6 +203,7 @@ export type SceneOptions = {
 
 export type BoatScene = {
   backend: Backend;
+  dockAvailable: boolean;
   resize: (width: number, height: number) => void;
   setLamp: (rgb: readonly [number, number, number]) => void;
   setSolar: (dayMix: number, swell: number, starry?: boolean) => void;
@@ -1111,6 +1113,20 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   };
 
   const projVec = new Vector3();
+  const dockRay = new Raycaster();
+  const dockHits: ReturnType<Raycaster['intersectObjects']> = [];
+  const dockBoatPoints = [
+    [0, 0.95, 0],
+    [-0.6, 0.5, 0],
+    [0.6, 0.5, 0],
+    [0, 0.65, 0.25],
+    [0, 1.15, 0],
+  ] as const;
+  const dockDirection = new Vector3();
+  const dockTarget = new Vector3();
+  const dockSolids = (dockWharf?.group.children ?? []).filter(
+    (m) => m instanceof Mesh && m.name.startsWith('dock_'),
+  );
   const projectSpot = (wx: number, wy: number, wz: number) => {
     projVec.set(wx, wy, wz).project(camera);
     const x = (projVec.x * 0.5 + 0.5) * width;
@@ -1530,15 +1546,36 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       if (dockMode) {
         dockStationsOut = {};
         for (const st of DOCK_STATIONS) {
-          const sx = st.id === 'boat' ? boat.x : st.anchor[0];
-          const sy = st.id === 'boat' ? boatY + 0.95 : st.anchor[1];
-          const sz = st.id === 'boat' ? boat.z : st.anchor[2];
-          const sp = projectSpot(sx, sy, sz);
-          dockStationsOut[st.id] = {
-            x: sp.x,
-            y: sp.y,
-            visible: sp.visible && sp.x >= -10 && sp.x <= width + 10 && sp.y >= -10 && sp.y <= height + 10,
-          };
+          if (!dockWharf || st.id === 'haul') continue;
+          // The cabin anchor may sit behind a post. Try the visible hull ends as well,
+          // but never shift a hit target to another object or clamp an off-screen anchor.
+          const points = st.id === 'boat' ? dockBoatPoints : [st.anchor];
+          const margin = st.id === 'desk' ? 59 : st.id === 'board' ? 54 : 44;
+          for (const point of points) {
+            dockTarget.set(point[0], point[1], point[2]);
+            if (st.id === 'boat') boatGroup.localToWorld(dockTarget);
+            const sp = projectSpot(dockTarget.x, dockTarget.y, dockTarget.z);
+            if (!sp.visible || sp.x < margin || sp.x > width - margin || sp.y < 60 || sp.y > height - 72)
+              continue;
+            dockDirection.subVectors(dockTarget, camera.position);
+            const distance = dockDirection.length();
+            dockRay.set(camera.position, dockDirection.normalize());
+            dockRay.far = Math.max(0, distance - 0.08);
+            const covered = dockRay
+              .intersectObjects(dockSolids, false, dockHits)
+              .some(
+                ({ object }) =>
+                  object.visible &&
+                  !object.name.startsWith('dock_station_' + st.id) &&
+                  !(st.id === 'board' && object.name.startsWith('dock_slip_')) &&
+                  !(st.id === 'desk' && object.name.startsWith('dock_stack_')),
+              );
+            dockHits.length = 0;
+            if (!covered) {
+              dockStationsOut[st.id] = { x: sp.x, y: sp.y, visible: true };
+              break;
+            }
+          }
         }
       }
       opts.onHudUpdate({
@@ -1555,7 +1592,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
 
     if (!shown) {
       shown = true;
-      opts.onShown();
+      if (!dockMode || dockWharf) opts.onShown();
     }
   };
   drawReady = true;
@@ -1678,6 +1715,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
 
   return {
     backend,
+    dockAvailable: Boolean(dockWharf),
     resize,
     setLamp: (rgb) => {
       uLampColor.value.setRGB(rgb[0], rgb[1], rgb[2]);

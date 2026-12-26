@@ -155,7 +155,7 @@ function LogbookDialog({
   openings,
   boardJobs,
   emptyMessage,
-  onClose,
+  onClose: dismiss,
   onSealed,
 }: {
   at: string | null;
@@ -168,6 +168,10 @@ function LogbookDialog({
   onSealed: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const onClose = () => {
+    dialog.current?.close?.();
+    dismiss();
+  };
   const page = useRef<HTMLDivElement>(null);
   const grab = useRef<number | null>(null);
   const [view, setView] = useState<LogbookPage>(at ? { at: 'job', jobId: at } : { at: 'index' });

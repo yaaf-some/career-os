@@ -415,7 +415,9 @@ export async function createDockWharf(
       if (glow) {
         const g = toGeo(glow);
         geos.push(g);
-        group.add(new Mesh(g, glowMat));
+        const glowMesh = new Mesh(g, glowMat);
+        glowMesh.name = name + '_glow';
+        group.add(glowMesh);
       }
     }
 
