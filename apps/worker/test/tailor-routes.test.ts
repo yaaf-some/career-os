@@ -48,13 +48,13 @@ async function seedBank(c: Client) {
 }
 
 /** A shortlisted job with the two requirements above. Returns its id. */
-async function seedJob(c: Client, opts: { shortlist?: boolean } = {}) {
+async function seedJob(c: Client, opts: { shortlist?: boolean; company?: string } = {}) {
   urlCounter += 1;
   const { job } = (
     await c.post('/api/jobs', {
       url: `https://example.com/jobs/${urlCounter}`,
       title: 'Platform Engineer',
-      company: 'Example Co',
+      company: opts.company ?? 'Example Co',
       addAnyway: true,
     })
   ).json;
@@ -224,6 +224,45 @@ describe('tailoring settings', () => {
 });
 
 describe('cover-note drafts', () => {
+  it('keeps and drafts only the selected job ID when two roles have the same title', async () => {
+    const c = await makeClient();
+    await seedBank(c);
+    await c.put('/api/tailor/templates', { family: 'default', text: TEMPLATE });
+    const picked = await seedJob(c, { shortlist: false, company: 'Example Co' });
+    const other = await seedJob(c, { shortlist: false, company: 'Fixture Labs' });
+
+    const list = (await c.get('/api/jobs')).json.jobs;
+    expect(list).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: picked, title: 'Platform Engineer', company: 'Example Co' }),
+        expect.objectContaining({ id: other, title: 'Platform Engineer', company: 'Fixture Labs' }),
+      ]),
+    );
+    expect(await c.post(`/api/triage/${picked}`, { action: 'shortlist' })).toMatchObject({
+      status: 200,
+      json: { status: 'shortlisted' },
+    });
+    const tracker = (await c.get('/api/tracker')).json.entries;
+    expect(tracker).toEqual([
+      expect.objectContaining({
+        jobId: picked,
+        title: 'Platform Engineer',
+        company: 'Example Co',
+        stage: 'shortlisted',
+      }),
+    ]);
+    expect((await c.get(`/api/jobs/${other}`)).json.application).toBeNull();
+
+    const draft = await compose(c, picked);
+    expect(draft).toMatchObject({ status: 200, json: { jobId: picked, text: EXPECTED_TEXT } });
+    expect((await c.get(`/api/jobs/${picked}/draft`)).json).toMatchObject({
+      id: draft.json.id,
+      jobId: picked,
+      text: EXPECTED_TEXT,
+    });
+    expect((await c.get(`/api/jobs/${other}/draft`)).status).toBe(404);
+  });
+
   it('composes from the job, cites verified facts, stores a draft and reads it back', async () => {
     const { c, jobId } = await ready();
     const res = await compose(c, jobId);
