@@ -34,7 +34,7 @@ jobs:
     # path, the owner review (the main ruleset, no bypass; ADR-041). That review is the
     # release approval, so this only checks that every commit the push brought is the squash
     # merge of exactly one PR, in case a commit reached main some other way. Fails closed.
-    if: vars.CF_BOOTSTRAPPED == 'true' && github.event_name == 'push'
+    if: vars.CF_BOOTSTRAPPED == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -43,6 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Check each commit came from a merged PR
@@ -58,6 +59,9 @@ jobs:
             exit 1
           }
           [ -n "$SINCE" ] || refuse "Could not read what this push brought to main."
+          if [ "$(git rev-parse HEAD)" != "$SHA" ] || ! git merge-base --is-ancestor "$SINCE" "$SHA"; then
+            refuse "Unverified commit range."
+          fi
           commits="$(git rev-list --first-parent --reverse "$SINCE..$SHA")"
           [ -n "$commits" ] || refuse "No commits between ${SINCE:0:12} and ${SHA:0:12}."
           for c in $commits; do
@@ -80,7 +84,7 @@ jobs:
     # A manual run of Release or Deploy did not come through a reviewed merge, so it waits
     # here for the owner. The environment holds no secrets; it exists only for its required
     # reviewer.
-    if: vars.CF_BOOTSTRAPPED == 'true' && github.event_name != 'push'
+    if: vars.CF_BOOTSTRAPPED == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: production-approval
@@ -106,7 +110,7 @@ jobs:
   build:
     name: Build and test (no secrets)
     needs: [provenance, approval]
-    if: ${{ vars.CF_BOOTSTRAPPED == 'true' && !cancelled() && ((github.event_name == 'push' && needs.provenance.result == 'success') || (github.event_name != 'push' && needs.approval.result == 'success')) }}
+    if: ${{ vars.CF_BOOTSTRAPPED == 'true' && github.ref == 'refs/heads/main' && !cancelled() && ((github.event_name == 'push' && needs.provenance.result == 'success') || (github.event_name != 'push' && needs.approval.result == 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -114,6 +118,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
       - name: Test before shipping
@@ -133,63 +138,88 @@ jobs:
           grep -q "\"GIT_SHA\":{\"type\":\"text\",\"value\":\"$GIT_SHA\"}" "$cfg" || { echo "::error::The built config does not carry this commit."; exit 1; }
           jq -e '.domains == ["career.example.com"] and .env.DB.id == "00000000-0000-4000-8000-000000000000"' "$cfg" >/dev/null \
             || { echo "::error::The secretless build config should keep placeholders until deploy patches them."; exit 1; }
-      - name: Pack lockfile-pinned cf CLI (without workerd)
-        run: python3 .github/scripts/pack-cf-cli.py cf-cli.tar.gz
-      - name: Upload built Worker bundle, migrations, and locked cf CLI
+      - name: Pack only Worker and static asset data
+        run: python3 .github/scripts/release-payload.py pack apps/web/.cloudflare/output/v1/workers/default "$RUNNER_TEMP/release-payload.zip"
+      - name: Upload data-only release payload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: deploy-bundle
           retention-days: 1
-          path: |
-            apps/web/.cloudflare/output
-            apps/web/cloudflare.config.ts
-            apps/worker/migrations
-            cf-cli.tar.gz
+          archive: false
+          if-no-files-found: error
+          path: ${{ runner.temp }}/release-payload.zip
 
   deploy:
     name: Deploy to Cloudflare
     needs: [provenance, approval, build]
     # Stays skipped until bootstrap is done: set repository variable CF_BOOTSTRAPPED=true.
-    # Runs only after the secretless build/test job succeeded; zero workspace install or tests run here.
-    if: ${{ vars.CF_BOOTSTRAPPED == 'true' && !cancelled() && needs.build.result == 'success' && ((github.event_name == 'push' && needs.provenance.result == 'success') || (github.event_name != 'push' && needs.approval.result == 'success')) }}
+    # Runs only after the secretless build/test job succeeded; only independent deploy tooling is installed here.
+    if: ${{ vars.CF_BOOTSTRAPPED == 'true' && github.ref == 'refs/heads/main' && !cancelled() && needs.build.result == 'success' && ((github.event_name == 'push' && needs.provenance.result == 'success') || (github.event_name != 'push' && needs.approval.result == 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
-    # The API token is set only on the steps that call Cloudflare.
-    env:
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+    # No production secret is mapped until after independent tooling and data validation.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
-          sparse-checkout: .github/scripts/service-clients.sh
+          sparse-checkout: |
+            /.github/scripts/prepare-deploy.py
+            /.github/scripts/release-payload.py
+            /.github/deploy-toolchain/
+            /.github/scripts/service-clients.sh
+            /apps/web/cloudflare.config.ts
+            /apps/worker/migrations/
           sparse-checkout-cone-mode: false
-      - name: Download built Worker bundle and migrations
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
-          name: deploy-bundle
-          path: .
-      - name: Unpack lockfile-pinned cf CLI (zero install, zero scripts)
+          node-version: "22.24.0"
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: "12.29.0"
+          package_json_file: .github/deploy-toolchain/package.json
+          cache: false
+      - name: Acquire reviewed inputs and independent locked CLI (no lifecycle scripts)
+        env:
+          NPM_CONFIG_USERCONFIG: /dev/null
+          NPM_CONFIG_GLOBALCONFIG: /dev/null
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/cf-cli" "$RUNNER_TEMP/cf-bin" apps/web/node_modules
-          tar -xzf cf-cli.tar.gz -C "$RUNNER_TEMP/cf-cli"
-          cf_rel="$(tr -d '\r\n' < "$RUNNER_TEMP/cf-cli/cf-entry.txt")"
-          cf_abs="$RUNNER_TEMP/cf-cli/$cf_rel"
-          [ -f "$cf_abs" ] || { echo "::error::Missing unpacked cf binary at $cf_abs"; exit 1; }
-          # Node resolves `import ... from 'cf/config'` in apps/web/cloudflare.config.ts
-          # relative to apps/web, so expose the packed lockfile-pinned package there.
-          cf_pkg="$(dirname "$(dirname "$cf_abs")")"
-          ln -sfn "$cf_pkg" apps/web/node_modules/cf
-          printf '#!/usr/bin/env bash\nexec node "%s" "$@"\n' "$cf_abs" > "$RUNNER_TEMP/cf-bin/cf"
-          chmod +x "$RUNNER_TEMP/cf-bin/cf"
-          echo "$RUNNER_TEMP/cf-bin" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/cf-bin/cf" --version
+          root="$RUNNER_TEMP/release-work"
+          python3 .github/scripts/prepare-deploy.py "$root" "$GITHUB_SHA"
+          tool="$root/.github/deploy-toolchain"
+          cd "$tool"
+          pnpm install --frozen-lockfile --ignore-workspace --ignore-scripts --prod --store-dir "$RUNNER_TEMP/release-store"
+          ln -s "$tool/node_modules" "$root/apps/web/node_modules"
+          echo "$tool/node_modules/.bin" >> "$GITHUB_PATH"
+          "$tool/node_modules/.bin/cf" --version
+      - name: Download data only (no automatic extraction)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release-payload.zip
+          path: ${{ runner.temp }}/release-download
+          skip-decompress: true
+          digest-mismatch: error
+      - name: Validate payload and reconstruct reviewed configuration (no secrets)
+        env:
+          GIT_SHA: ${{ github.sha }}
+          CF_SEND_TELEMETRY: "false"
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/release-work"
+          web="$root/apps/web"
+          mkdir -p "$web/.cloudflare/output/v1/workers"
+          python3 .github/scripts/release-payload.py unpack "$RUNNER_TEMP/release-download/release-payload.zip" "$web/.cloudflare/output/v1/workers/default"
+          node "$root/.github/deploy-toolchain/prepare-output.mjs" "$web"
+          cd "$web"
+          cf deploy --prebuilt --dry-run
       - name: Resolve Cloudflare identifiers and patch built config
         # Resolved inside this job so `::add-mask::$host` keeps the hostname out of logs
         # without GitHub Actions stripping it from a cross-job output.
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}"
@@ -202,11 +232,12 @@ jobs:
           [ -n "$host" ] && [ "$host" != "null" ] || { echo "::error::Access app career-os not found in Cloudflare"; exit 1; }
           echo "::add-mask::$host"
           {
+            echo "CLOUDFLARE_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID"
             echo "CAREER_OS_D1_ID=$id"
             echo "CAREER_OS_HOSTNAME=$host"
             echo "SITE_HOST=$host"
           } >> "$GITHUB_ENV"
-          cfg=apps/web/.cloudflare/output/v1/workers/default/worker.config.json
+          cfg="$RUNNER_TEMP/release-work/apps/web/.cloudflare/output/v1/workers/default/worker.config.json"
           jq -c --arg h "$host" --arg id "$id" '.domains = [$h] | .env.DB.id = $id' "$cfg" > "$RUNNER_TEMP/worker.config.json"
           mv "$RUNNER_TEMP/worker.config.json" "$cfg"
           # Fail closed: a config that kept a placeholder, or lost a value, must not be uploaded.
@@ -233,7 +264,7 @@ jobs:
             echo "Restore with: \`cf d1 time-travel restore <database id> --bookmark $bookmark\` (docs/runbooks/d1-restore.md)"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Apply D1 migrations
-        working-directory: apps/web
+        working-directory: ${{ runner.temp }}/release-work/apps/web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_SEND_TELEMETRY: "false"
@@ -246,7 +277,7 @@ jobs:
           jq -e 'length == 0' <<<"$pending" >/dev/null \
             || { echo "::error::Migrations are still unapplied after apply. Nothing was uploaded."; exit 1; }
       - name: Upload the Worker as a version (with its auth config; not yet serving, unless the dashboard changed it)
-        working-directory: apps/web
+        working-directory: ${{ runner.temp }}/release-work/apps/web
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -420,7 +451,7 @@ jobs:
           echo "::error::The new version did not answer healthy with commit ${GITHUB_SHA:0:12} (last HTTP $code). Nothing was promoted; the site keeps the version it had."
           exit 1
       - name: Promote the version to 100%
-        working-directory: apps/web
+        working-directory: ${{ runner.temp }}/release-work/apps/web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_SEND_TELEMETRY: "false"
@@ -471,7 +502,7 @@ jobs:
         # domain in cloudflare.config.ts reach Cloudflare only through `triggers deploy`.
         # Without this step the scheduled handler never runs (found 2026-12-10). It reads the
         # build from `cf build`, so the hostname is the real one.
-        working-directory: apps/web
+        working-directory: ${{ runner.temp }}/release-work/apps/web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_SEND_TELEMETRY: "false"
@@ -482,7 +513,7 @@ jobs:
         # On the `cf deploy --force` path the new version is live from the upload on, so any
         # failure before the smoke test passes rolls back too.
         if: ${{ failure() && (steps.smoke.outcome == 'failure' || (env.FORCED_LIVE == 'yes' && steps.smoke.outcome != 'success')) }}
-        working-directory: apps/web
+        working-directory: ${{ runner.temp }}/release-work/apps/web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_SEND_TELEMETRY: "false"

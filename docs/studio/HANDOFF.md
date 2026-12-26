@@ -1,5 +1,9 @@
 # Handoff
 
+## Release boundary
+
+The isolated release-workflow candidate separates reviewed deploy tooling/config/migrations from data-only build output and skips docs/test-only pushes. It requires the normal protected-path owner review and CI; no deployment or independent signed controller is claimed. See [deploy runbook](../runbooks/deploy.md).
+
 ## 26 December · golden voyage audit (#746)
 
 The owner authorized a concept-led technical and creative review. A standalone same-layout web rendering audition compared Three r188 and Babylon 9.40 on actual Mac Chrome in 12 portrait/desktop cases, both backends. Both delivered near-vsync frame pacing; Babylon’s standard loader fixture transferred approximately 3x compressed JS and required a diagnostic workerless Meshopt adjustment to load on desktop WebKit. Retain Three for the first slice; compare production-scale water and atmosphere later. Not real iPhone acceptance.
