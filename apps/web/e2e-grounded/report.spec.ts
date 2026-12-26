@@ -91,7 +91,9 @@ test('real grounded career report, direct and caught identity, durable verified 
   await expect(direct.getByText(SOURCE, { exact: true })).toBeVisible();
   await expect(direct.getByText('They ask: “Python experience is a plus”', { exact: true })).toBeVisible();
   await expect(direct.getByText(/1 of 3/)).toBeVisible();
-  await expect(direct.getByText(/1 with skill evidence, years unchecked/)).toBeVisible();
+  await expect(
+    direct.getByText('covered by your facts; 1 with skill evidence, years unchecked', { exact: true }),
+  ).toBeVisible();
   await direct.getByText('Each ask, one by one').click();
   await direct.getByRole('button', { name: 'Terraform: skill evidence, years unchecked' }).press('Enter');
   await expect(direct.getByText(/requested duration not checked/)).toBeVisible();
