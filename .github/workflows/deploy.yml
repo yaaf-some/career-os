@@ -211,7 +211,7 @@ jobs:
           mv "$RUNNER_TEMP/worker.config.json" "$cfg"
           # Fail closed: a config that kept a placeholder, or lost a value, must not be uploaded.
           if grep -q 'career\.example\.com' "$cfg"; then echo "::error::The built config still has the placeholder hostname."; exit 1; fi
-          if grep -q '00000000-0000-4000-8000-000000000000' "$cfg"; then echo "::error::The built config still has the placeholder D1 id."; exit 1; }
+          if grep -q '00000000-0000-4000-8000-000000000000' "$cfg"; then echo "::error::The built config still has the placeholder D1 id."; exit 1; fi
           jq -e --arg h "$host" --arg id "$id" --arg sha "$GITHUB_SHA" \
             '.domains == [$h] and .env.DB.id == $id and .env.GIT_SHA.value == $sha' "$cfg" >/dev/null \
             || { echo "::error::The patched config does not match the resolved hostname, D1 id, and commit."; exit 1; }
