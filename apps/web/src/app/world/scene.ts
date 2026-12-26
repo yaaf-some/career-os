@@ -148,7 +148,11 @@ export function fitLine(score: number | null | undefined, fit: JobFit | null | u
     return 'fit not checked yet';
   const strip = fit?.strip ?? [];
   if (strip.length === 0 || strip.every((s) => s.coverage === 'unknown')) return 'fit not checked yet';
-  if (strip.some((s) => s.coverage === 'covered')) return fitWords(score);
+  if (fit?.fit?.verdict === 'drop') return 'filtered out';
+  if (strip.some((s) => s.coverage === 'covered')) {
+    if (report && !report.strength) return 'some requirements matched; no quotable evidence';
+    return fitWords(report ? fit?.fit?.score : score);
+  }
   return strip.some((s) => s.coverage === 'stretch' || s.coverage === 'close')
     ? 'only partly matched so far'
     : 'not matched yet';

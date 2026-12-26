@@ -6,7 +6,7 @@ import { AUD, EMAIL, makeIssuer, TEAM } from './helpers';
 
 /** An authenticated client for the whole app over a fresh, migrated in-memory database. */
 export async function makeClient(
-  options: { ai?: AiBinding; serviceClients?: string; ctx?: ExecutionContext } = {},
+  options: { ai?: AiBinding; serviceClients?: string; ctx?: ExecutionContext; database?: D1Database } = {},
 ) {
   const { getKey, sign } = await makeIssuer();
   const app = createApp({ getKey });
@@ -16,7 +16,7 @@ export async function makeClient(
     ACCESS_TEAM_DOMAIN: TEAM,
     ACCESS_AUD: AUD,
     ALLOWED_EMAIL: EMAIL,
-    DB: d1.asD1(),
+    DB: options.database ?? d1.asD1(),
     ASSETS: { fetch: async () => new Response('spa') } as unknown as Fetcher,
     ...(options.ai ? { AI: options.ai } : {}),
     ...(options.serviceClients ? { SERVICE_CLIENTS: options.serviceClients } : {}),

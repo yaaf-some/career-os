@@ -1,6 +1,55 @@
 import type { JobFit } from '@/api/api';
 
 type Brief = NonNullable<JobFit['brief']>;
+type Findings = NonNullable<Brief['findings']>;
+
+/** A stale score is not an assertion about a surviving evidence pair. */
+export function findingsStatus(report: Findings): string | null {
+  if (report.evidenceState === 'stale') return 'The posting changed. The earlier evidence no longer matches.';
+  if (report.evidenceState === 'partial')
+    return 'Some posting evidence changed. Only the remaining verified lines are shown.';
+  if (report.evidenceState === 'empty') return 'No posting requirements have been verified yet.';
+  if (report.evidenceState === 'unchecked')
+    return 'The posting is read, but its requirements have not been matched to your evidence.';
+  if (report.scoreState === 'stale')
+    return 'The earlier fit result needs another look. The evidence below is checked against the current inputs.';
+  if (report.scoreState === 'unscored') return 'A current fit score is not available yet.';
+  return null;
+}
+
+/** Keep the wet note small; the opened report carries each full, verbatim line. */
+function snippet(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  const end = text.lastIndexOf(' ', limit);
+  return `${text.slice(0, end > limit / 2 ? end : limit)}…`;
+}
+
+export function WetFindings({ report, jobId }: { report: Findings | undefined; jobId: string }) {
+  if (!report || report.jobId !== jobId) return null;
+  const { strength, gap } = report;
+  if (!strength && !gap) return null;
+  return (
+    <ul className="w-note-facts" aria-label="Posting evidence">
+      {strength && (
+        <li>
+          Your evidence: “{snippet(strength.fact.statement, 110)}”<br />
+          They ask: “{snippet(strength.posting.quote, 90)}”
+          {strength.yearsUnchecked && (
+            <>
+              <br />
+              Years not checked.
+            </>
+          )}
+        </li>
+      )}
+      {gap && (
+        <li>
+          Gap: {snippet(gap.posting.skill, 40)}. {GAP_WORDS[gap.reason]}
+        </li>
+      )}
+    </ul>
+  );
+}
 
 const NOTHING_CHECKED = 'The app could not check anything they ask against your facts.';
 const NO_FIT = 'Nothing in your facts matches what they ask for yet.';
@@ -15,7 +64,14 @@ function noFitWords({ unquotable, near, gap, also }: Brief): string {
 }
 
 /** What to say in the letter, from the fit and the gap only. It adds no claim of its own. */
-export function angleWords({ checked, point, gap }: Brief): string {
+export function angleWords({ checked, point, gap, findings }: Brief): string {
+  if (findings) {
+    const lead =
+      findings.angle && findings.strength
+        ? `Lead with your evidence for ${findings.strength.posting.skill} above.`
+        : 'No verified opening to suggest from your facts.';
+    return findings.gap ? `${lead} Don’t claim ${findings.gap.posting.skill} beyond the evidence.` : lead;
+  }
   if (checked === 0) return 'No angle to suggest: read the posting and judge it yourself.';
   const lead = point
     ? `Your letter’s facts open with your ${point.skill} work, as your answer to “${point.quote}”.`
@@ -41,7 +97,39 @@ const GAP_WORDS = {
 } as const;
 
 /** On the letter's page: the composer copies the facts in itself, this one first. */
-export function LetterAngle({ brief: { point, gap } }: { brief: Brief }) {
+export function LetterAngle({ brief, saved }: { brief: Brief; saved?: boolean }) {
+  const { point, gap, findings } = brief;
+  if (findings) {
+    const status = findingsStatus(findings);
+    const lead = findings.angle && findings.strength;
+    return (
+      <>
+        <h3 className="w-page-h">For a new letter</h3>
+        {status && (
+          <p className="w-page-sub" role="status">
+            {status}
+          </p>
+        )}
+        {lead ? (
+          <>
+            <blockquote className="w-page-quote">{lead.fact.statement}</blockquote>
+            <p className="w-page-sub">Answer their “{lead.posting.quote}” in your own words.</p>
+            {lead.yearsUnchecked && (
+              <p className="w-page-sub">Do not claim the requested years; they have not been checked.</p>
+            )}
+            {findings.gap && (
+              <p className="w-page-sub">
+                {findings.gap.posting.skill}: {GAP_WORDS[findings.gap.reason]}
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="w-page-sub">No verified opening to suggest from your facts.</p>
+        )}
+        {saved && <p className="w-page-sub">Your saved letter is unchanged.</p>}
+      </>
+    );
+  }
   if (!point) return null;
   return (
     <>
@@ -61,7 +149,61 @@ export function LetterAngle({ brief: { point, gap } }: { brief: Brief }) {
  * external data and your facts are yours word for word; both are rendered as text only.
  */
 export function JobBrief({ brief }: { brief: Brief }) {
-  const { checked, unchecked, point, gap, also, near } = brief;
+  const { checked, unchecked, point, gap, also, near, findings } = brief;
+  if (findings) {
+    const status = findingsStatus(findings);
+    const { strength, gap } = findings;
+    return (
+      <section className="w-page-sec" aria-label="Whether to apply">
+        <div className="w-scrap pin">
+          <h3 className="w-page-h">Your evidence</h3>
+          {status && (
+            <p className="w-page-sub" role="status">
+              {status}
+            </p>
+          )}
+          {strength ? (
+            <>
+              <blockquote className="w-page-quote">{strength.fact.statement}</blockquote>
+              <p className="w-page-sub w-ask">
+                They ask{nice(strength.posting.level)}: “{strength.posting.quote}”
+              </p>
+              {strength.yearsUnchecked && (
+                <p className="w-page-sub">The requested years have not been checked.</p>
+              )}
+            </>
+          ) : (
+            <p className="w-page-sub">No verified, quotable evidence matches yet.</p>
+          )}
+        </div>
+        <div className="w-scrap tape">
+          <h3 className="w-page-h">Mind the gap</h3>
+          {gap ? (
+            <>
+              <p className="w-page-sub">
+                {gap.posting.skill}
+                {nice(gap.posting.level)}. {GAP_WORDS[gap.reason]}
+              </p>
+              <p className="w-page-sub w-ask">They ask: “{gap.posting.quote}”</p>
+            </>
+          ) : (
+            <p className="w-page-sub">
+              {checked > 0 && findings.evidenceState === 'ready'
+                ? 'No gap among the requirements checked.'
+                : 'There is not enough checked evidence to rule out gaps.'}
+            </p>
+          )}
+          {unchecked.length > 0 && (
+            <p className="w-page-sub">Check these yourself: {unchecked.join(', ')}.</p>
+          )}
+        </div>
+        <div className="w-scrap pin">
+          <h3 className="w-page-h">For a new letter</h3>
+          <p className="w-page-sub">{angleWords(brief)}</p>
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="w-page-sec" aria-label="Whether to apply">
       {checked === 0 ? (

@@ -422,7 +422,13 @@ export const useJob = (id: string | null) =>
   useQuery({ queryKey: ['job', id], queryFn: () => api.job(id as string), enabled: id !== null });
 
 export const useFit = (id: string | null) =>
-  useQuery({ queryKey: ['fit', id], queryFn: () => api.fit(id as string), enabled: id !== null });
+  useQuery({
+    queryKey: ['fit', id],
+    queryFn: () => api.fit(id as string),
+    enabled: id !== null,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
 
 /** Every write changes what the tracker and the board show; refetch them after one. */
 export const WRITE_KEYS = [['tracker'], ['jobs']] as const;
