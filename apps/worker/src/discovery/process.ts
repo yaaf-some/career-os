@@ -7,6 +7,7 @@ import { invalidatePostingEvidence } from '../extract/invalidate';
  */
 import { arrivalMark, loadTitleConfig } from '../extract/prefilter';
 import { canonicalKey, hostLabel } from '../lib/canonical';
+import { clearCatchIds } from '../lib/catchBox';
 import { newId } from '../lib/http';
 import { isExcludedLocation } from '../lib/visibility';
 import { ADAPTERS, type Adapter, isProvider, isValidBoard, type Posting, type Provider } from './adapters';
@@ -121,17 +122,22 @@ async function goneStatements(
     return [];
   }
   const ids = JSON.stringify(gone.map((g) => g.id));
+  const eligible = `id IN (SELECT value FROM json_each(?)) AND removed_reason IS NULL
+    AND triage_status IN ('pending_scoring','pending_triage')
+    AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.job_id=jobs.id)`;
   return [
     db
-      .prepare(
-        `UPDATE jobs SET archived_at = ?1, removed_reason = 'gone', updated_at = ?1 WHERE id IN (SELECT value FROM json_each(?2))`,
-      )
-      .bind(now, ids),
-    db
-      .prepare(
-        `INSERT INTO job_events (id, job_id, kind, from_value, to_value) SELECT lower(hex(randomblob(16))), value, 'removed', NULL, 'gone' FROM json_each(?)`,
-      )
+      .prepare(`INSERT INTO job_events (id,job_id,kind,from_value,to_value)
+      SELECT lower(hex(randomblob(16))),id,'removed',NULL,'gone' FROM jobs WHERE ${eligible}`)
       .bind(ids),
+    db
+      .prepare(`UPDATE jobs SET archived_at=?,removed_reason='gone',updated_at=? WHERE ${eligible}`)
+      .bind(now, now, ids),
+    clearCatchIds(
+      db,
+      gone.map((g) => g.id),
+      true,
+    ),
   ];
 }
 
@@ -140,16 +146,16 @@ function reappearedStatements(db: D1Database, ids: string[], now: string): D1Pre
   if (ids.length === 0) return [];
   const json = JSON.stringify(ids);
   return [
+    clearCatchIds(db, ids, true),
     db
-      .prepare(
-        `UPDATE jobs SET archived_at = NULL, removed_reason = NULL, updated_at = ?1 WHERE id IN (SELECT value FROM json_each(?2))`,
-      )
-      .bind(now, json),
-    db
-      .prepare(
-        `INSERT INTO job_events (id, job_id, kind, from_value, to_value) SELECT lower(hex(randomblob(16))), value, 'removed', 'gone', 'back' FROM json_each(?)`,
-      )
+      .prepare(`INSERT INTO job_events (id,job_id,kind,from_value,to_value)
+      SELECT lower(hex(randomblob(16))),id,'removed','gone','back' FROM jobs
+      WHERE removed_reason='gone' AND id IN (SELECT value FROM json_each(?))`)
       .bind(json),
+    db
+      .prepare(`UPDATE jobs SET archived_at=NULL,removed_reason=NULL,updated_at=?
+      WHERE removed_reason='gone' AND id IN (SELECT value FROM json_each(?))`)
+      .bind(now, json),
   ];
 }
 

@@ -1345,7 +1345,8 @@ async function finishBoatScene(
     (m): m is Mesh => m instanceof Mesh && m.name.startsWith('dock_'),
   );
   for (const solid of dockSolids) solid.geometry.computeBoundingBox();
-  const dockClickable = DOCK_STATIONS.filter((st) => st.id !== 'haul').map((st) => ({
+  let haulPresent = false;
+  const dockClickable = DOCK_STATIONS.map((st) => ({
     ...st,
     points: st.id === 'boat' ? dockBoatPoints : [st.anchor],
     margin: st.id === 'desk' ? 59 : st.id === 'board' ? 54 : 44,
@@ -1821,6 +1822,7 @@ async function finishBoatScene(
         };
         dockSpots = {};
         for (const st of dockClickable) {
+          if (st.id === 'haul' && !haulPresent) continue;
           // The cabin anchor may sit behind a post. Try the visible hull ends as well,
           // but never shift a hit target to another object or clamp an off-screen anchor.
           for (const point of st.points) {
@@ -1846,7 +1848,8 @@ async function finishBoatScene(
                   object.visible &&
                   !object.name.startsWith(st.ownName) &&
                   !(st.id === 'board' && object.name.startsWith('dock_slip_')) &&
-                  !(st.id === 'desk' && object.name.startsWith('dock_stack_')),
+                  !(st.id === 'desk' && object.name.startsWith('dock_stack_')) &&
+                  !(st.id === 'haul' && object.name.startsWith('dock_fish_')),
               );
             dockHits.length = 0;
             if (!covered) {
@@ -2183,6 +2186,11 @@ async function finishBoatScene(
       redraw();
     },
     setDockCounts: (counts) => {
+      const present = counts.fish > 0;
+      if (haulPresent !== present) {
+        haulPresent = present;
+        dockSample.time = -Infinity;
+      }
       dockWharf?.setCounts(counts);
       redraw();
     },

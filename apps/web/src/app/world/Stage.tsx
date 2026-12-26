@@ -12,8 +12,11 @@ import {
 } from 'react';
 import {
   type Job,
+  persistentCatchAvailable,
+  useCatchBox,
   useCvTemplates,
   useFacts,
+  useJob,
   useJobs,
   usePlace,
   usePolicy,
@@ -185,6 +188,12 @@ export default function Stage() {
   const [dockLean, setDockLean] = useState<DockStationId | null>(null);
   const dockReturnFocus = useRef<HTMLButtonElement | null>(null);
   const dockBtnRefs = useRef<Partial<Record<DockStationId, HTMLButtonElement | null>>>({});
+  const haulBtnRef = useCallback((el: HTMLButtonElement | null) => {
+    if (!el && document.activeElement === dockBtnRefs.current.haul) {
+      document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true });
+    }
+    dockBtnRefs.current.haul = el;
+  }, []);
   const testSailCtrlRef = useRef<TestSailController | null>(null);
   const [still] = useState(reduceMotion);
   // While the models load there is no live frame to fade. Commit chart actions before
@@ -207,6 +216,8 @@ export default function Stage() {
   const wakeWantedRef = useRef(false);
 
   const jobs = useJobs();
+  const catchEnabled = persistentCatchAvailable() && !testSail && !lookdev;
+  const catchBox = useCatchBox(catchEnabled);
   const tracker = useTracker();
   const place = usePlace();
   const sources = useSources();
@@ -218,6 +229,28 @@ export default function Stage() {
   const all = jobs.data?.jobs ?? [];
   const entries = tracker.data?.entries ?? [];
   const line = useMemo(() => lineJobs(all), [all]);
+  const held = catchEnabled ? (catchBox.data?.catches ?? []) : [];
+  const heldCount = held.length;
+  const firstOccurrence = held[0];
+  const firstHeldId = firstOccurrence?.jobId;
+  const fromList = all.find((j) => j.id === firstHeldId);
+  const heldDetail = useJob(firstHeldId && !fromList ? firstHeldId : null);
+  const firstHeld =
+    fromList ??
+    (heldDetail.data && heldDetail.data.job.id === firstHeldId
+      ? {
+          ...heldDetail.data.job,
+          stage: heldDetail.data.application?.stage ?? null,
+          nextFollowUpAt: heldDetail.data.application?.nextFollowUpAt ?? null,
+        }
+      : undefined);
+  const fishingLine = useMemo(
+    () =>
+      catchEnabled && catchBox.data ? lineJobs(all.filter((j) => !catchBox.data?.ids.includes(j.id))) : line,
+    [all, catchEnabled, catchBox.data, line],
+  );
+  const haulReady = heldCount > 0 && !!firstHeld && !catchBox.isError && !heldDetail.isError;
+  const [catchNotice, setCatchNotice] = useState<string | null>(null);
   const hold = useMemo(() => holdCount(entries), [entries]);
   const sentCount = useMemo(
     () => entries.filter((e) => e.stage !== 'shortlisted' && e.stage !== 'closed').length,
@@ -305,10 +338,10 @@ export default function Stage() {
       waitingPlaces({
         reply: replyUnread,
         due: sea.due,
-        fresh: line.floats.length,
+        fresh: fishingLine.floats.length,
         edge: edge.total,
       }),
-    [replyUnread, sea.due, line.floats.length, edge.total],
+    [replyUnread, sea.due, fishingLine.floats.length, edge.total],
   );
   const [openWater, setOpenWater] = useState(false);
   const [sightings, setSightings] = useState<Sighting[]>([]);
@@ -327,7 +360,7 @@ export default function Stage() {
   const herePlace: Place =
     townZone === 'settings' ? 'port' : townZone === 'content' ? 'shore' : openWater ? 'sea' : 'surface';
   const seaHead = headFor(herePlace, {
-    lineTotal: line.total,
+    lineTotal: fishingLine.total,
     hold,
     sent: townZone !== null ? counts[0] : sea.total,
     replied: repliedCount,
@@ -343,9 +376,18 @@ export default function Stage() {
   const head = dockMode ? { title: 'Wheelhouse', sub: '' } : seaHead;
 
   const [fates, setFates] = useState<Record<string, Fate>>({});
+  // Local fates prevent a one-frame repeat while the ledger mutation refreshes. In the
+  // stateful game, the newly fetched authoritative list decides whether a role returns.
+  useEffect(() => {
+    if (!catchEnabled || !jobs.dataUpdatedAt) return;
+    setFates((previous) => {
+      if (!Object.values(previous).some((f) => f !== 'deck')) return previous;
+      return Object.fromEntries(Object.entries(previous).filter(([, f]) => f === 'deck'));
+    });
+  }, [catchEnabled, jobs.dataUpdatedAt]);
   const visibleFloats = useMemo(
-    () => line.floats.filter((j) => fates[j.id] === undefined),
-    [line.floats, fates],
+    () => fishingLine.floats.filter((j) => fates[j.id] === undefined),
+    [fishingLine.floats, fates],
   );
   const buoys = useMemo(() => placeBuoys(visibleFloats), [visibleFloats]);
   const buoysRef = useRef(buoys);
@@ -355,6 +397,7 @@ export default function Stage() {
   const beside = townZone === null ? buoys.find((b) => b.id === besideId) : undefined;
   const bayBottles = useMemo(() => placeBottles(sea.bottles, edge.edge), [sea.bottles, edge.edge]);
   const [caught, setCaught] = useState<Job | null>(null);
+  const [caughtOccurrence, setCaughtOccurrence] = useState<string>();
   const caughtRef = useRef<Job | null>(null);
   caughtRef.current = caught;
   const [ring, setRing] = useState<CatchRing | null>(null);
@@ -382,6 +425,8 @@ export default function Stage() {
     at: string | null;
     jobs?: boolean;
     board?: boolean;
+    catchOccurrence?: string;
+    catchJob?: Job;
   }>({
     open: false,
     at: null,
@@ -509,7 +554,7 @@ export default function Stage() {
             const btn = dockBtnRefs.current[st.id];
             const p = spots.dockStations[st.id];
             if (!btn) continue;
-            if (p?.visible) {
+            if (p?.visible && (st.id !== 'haul' || haulReady)) {
               btn.hidden = false;
               const x = Math.max(44, Math.min(size.w - 44, p.x));
               const y = Math.max(60, Math.min(size.h - 72, p.y));
@@ -595,7 +640,7 @@ export default function Stage() {
         }
       }
     },
-    [size.w, size.h, openWater, testSail, dockMode],
+    [size.w, size.h, openWater, testSail, dockMode, haulReady],
   );
   const applyHudRef = useRef(applyHudSpots);
   applyHudRef.current = applyHudSpots;
@@ -719,7 +764,7 @@ export default function Stage() {
     buoys,
     bottles: bayBottles,
     tuning,
-    dockCounts: { fish: 0, kept: hold, open: all.length },
+    dockCounts: { fish: heldCount, kept: hold, open: all.length },
   });
   initRef.current = {
     lamp: lamp.glow,
@@ -733,7 +778,7 @@ export default function Stage() {
     buoys,
     bottles: bayBottles,
     tuning,
-    dockCounts: { fish: 0, kept: hold, open: all.length },
+    dockCounts: { fish: heldCount, kept: hold, open: all.length },
   };
 
   const startCatchRingFor = useCallback((b: BayBuoy) => {
@@ -1037,13 +1082,12 @@ export default function Stage() {
     sceneRef.current?.setDockLean(dockLean);
   }, [dockMode, dockLean]);
   useEffect(() => {
-    if (!dockMode) return;
     sceneRef.current?.setDockCounts({
-      fish: 0,
+      fish: heldCount,
       kept: hold,
       open: all.length,
     });
-  }, [dockMode, hold, all.length]);
+  }, [heldCount, hold, all.length]);
   useEffect(() => {
     if (!dockMode) return;
     const onKey = (e: KeyboardEvent) => {
@@ -1080,6 +1124,7 @@ export default function Stage() {
           sceneRef.current?.setCastLine(null);
           ringRef.current = null;
           setRing(null);
+          setCaughtOccurrence(undefined);
           setCaught(cur.job);
           return;
         }
@@ -1100,6 +1145,7 @@ export default function Stage() {
       if (still) {
         // Reduce Motion / assistive quick path: skip timed sweep and open WetNote directly.
         setFates((f) => ({ ...f, [b.id]: 'deck' }));
+        setCaughtOccurrence(undefined);
         setCaught(b.job);
         return;
       }
@@ -1193,12 +1239,14 @@ export default function Stage() {
     }
     sceneRef.current?.setCastLine(null);
     setCaught(null);
+    setCaughtOccurrence(undefined);
   }, [caught]);
 
   const onDecided = useCallback((job: Job, fate: 'hold' | 'back') => {
     setFates((f) => ({ ...f, [job.id]: fate }));
     sceneRef.current?.setCastLine(null);
     setCaught(null);
+    setCaughtOccurrence(undefined);
   }, []);
 
   // Wheel & trackpad pinch zoom (non-passive listener so preventDefault blocks page zoom/scroll).
@@ -1484,12 +1532,25 @@ export default function Stage() {
   );
 
   const onDockStationClick = useCallback(
-    (id: DockStationId) => {
+    (id: DockStationId, viaMenu = false) => {
       if (id === 'boat') {
         enterSea();
         return;
       }
-      if (id === 'haul') return;
+      if (id === 'haul') {
+        if (!haulReady || !firstHeld || !firstOccurrence) {
+          setCatchNotice('Could not load the haul. Try again.');
+          void catchBox.refetch();
+          if (firstHeldId && !fromList) void heldDetail.refetch();
+          return;
+        }
+        setCatchNotice(null);
+        dockReturnFocus.current = viaMenu ? null : (dockBtnRefs.current.haul ?? null);
+        setDockLean(id);
+        setCaughtOccurrence(firstOccurrence.occurrence);
+        setCaught(firstHeld);
+        return;
+      }
       dockReturnFocus.current = dockBtnRefs.current[id] ?? null;
       setDockLean(id);
       if (id === 'desk') {
@@ -1497,9 +1558,8 @@ export default function Stage() {
       } else if (id === 'board') {
         setLogbook({ open: true, at: null, board: true });
       }
-      // Haul is scenery until S9-24/25 provide actual stored catches.
     },
-    [enterSea],
+    [enterSea, haulReady, firstHeld, firstOccurrence, catchBox, firstHeldId, fromList, heldDetail],
   );
 
   const restoreDockFocus = () => {
@@ -1639,8 +1699,9 @@ export default function Stage() {
 
           {dockMode && (
             <>
-              {DOCK_STATIONS.filter((st) => st.id !== 'haul').map((st) => {
-                const count = st.id === 'desk' ? hold : st.id === 'board' ? all.length : 0;
+              {DOCK_STATIONS.filter((st) => st.id !== 'haul' || haulReady).map((st) => {
+                const count =
+                  st.id === 'desk' ? hold : st.id === 'board' ? all.length : st.id === 'haul' ? heldCount : 0;
                 const aria =
                   st.id === 'desk'
                     ? count > 0
@@ -1650,13 +1711,19 @@ export default function Stage() {
                       ? count > 0
                         ? `Board, ${count} postings`
                         : 'Board'
-                      : 'Cast off';
+                      : st.id === 'haul'
+                        ? `Haul, ${heldCount} ${heldCount === 1 ? 'catch' : 'catches'}`
+                        : 'Cast off';
                 return (
                   <button
                     key={st.id}
-                    ref={(el) => {
-                      dockBtnRefs.current[st.id] = el;
-                    }}
+                    ref={
+                      st.id === 'haul'
+                        ? haulBtnRef
+                        : (el) => {
+                            dockBtnRefs.current[st.id] = el;
+                          }
+                    }
                     type="button"
                     className="wl-dock-hit"
                     hidden
@@ -1821,6 +1888,18 @@ export default function Stage() {
                 }}
                 onChart={() => setChart(true)}
                 onInventory={openJobs}
+                onHaul={
+                  dockMode && heldCount > 0 && !catchBox.isError
+                    ? () => onDockStationClick('haul', true)
+                    : undefined
+                }
+                onRetryHaul={
+                  dockMode && catchEnabled && catchBox.isError
+                    ? () => {
+                        void catchBox.refetch();
+                      }
+                    : undefined
+                }
                 onWheelhouse={dockMode ? undefined : enterDock}
                 returning={returning}
                 onCastOff={dockMode ? enterSea : undefined}
@@ -2018,26 +2097,58 @@ export default function Stage() {
         }}
       />
 
+      {catchNotice && (
+        <p className="wl-stats" role="status">
+          {catchNotice}
+        </p>
+      )}
       <WetNote
         job={caught}
-        onDecided={onDecided}
-        onClose={releaseCatch}
-        onRead={(j) => {
+        canStow={catchEnabled && !dockMode && !caughtOccurrence}
+        catchOccurrence={caughtOccurrence}
+        onCatchConflict={() => setCatchNotice('Haul changed. Check it again.')}
+        onDecided={(j, fate) => {
+          onDecided(j, fate);
+          if (caughtOccurrence) {
+            setDockLean(null);
+            restoreDockFocus();
+          }
+        }}
+        onClose={() => {
           releaseCatch();
-          setLogbook({ open: true, at: j.id });
+          if (caughtOccurrence) {
+            setDockLean(null);
+            restoreDockFocus();
+          }
+        }}
+        onRead={(j) => {
+          const occurrence = caughtOccurrence;
+          releaseCatch();
+          setLogbook({
+            open: true,
+            at: j.id,
+            catchOccurrence: occurrence,
+            catchJob: occurrence ? j : undefined,
+          });
         }}
       />
 
       <Logbook
         open={logbook.open}
         at={logbook.at}
+        catchOccurrence={logbook.catchOccurrence}
+        onCatchConflict={() => setCatchNotice('Haul changed. Check it again.')}
         openings={logbook.jobs ? line.eligible : undefined}
         boardJobs={logbook.board ? all : undefined}
         emptyMessage={
           jobs.isPending ? 'Loading jobs…' : jobs.isError ? 'Could not load jobs.' : 'No openings right now.'
         }
         entries={entries}
-        jobs={all}
+        jobs={
+          logbook.catchJob && !all.some((j) => j.id === logbook.catchJob?.id)
+            ? [...all, logbook.catchJob]
+            : all
+        }
         onClose={() => {
           setLogbook({ open: false, at: null });
           setDockLean(null);

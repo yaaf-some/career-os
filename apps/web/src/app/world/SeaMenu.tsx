@@ -21,6 +21,8 @@ export function SeaMenu({
   returning,
   onCastOff,
   onBoard,
+  onHaul,
+  onRetryHaul,
 }: {
   kept?: number;
   onLogbook: () => void;
@@ -30,6 +32,8 @@ export function SeaMenu({
   returning?: boolean;
   onCastOff?: () => void;
   onBoard?: () => void;
+  onHaul?: () => void;
+  onRetryHaul?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -57,6 +61,8 @@ export function SeaMenu({
   const rows: { key: string; label: string; go: () => void }[] = [
     ...(onCastOff ? [{ key: 'castoff', label: 'Cast off', go: onCastOff }] : []),
     ...(onBoard ? [{ key: 'board', label: 'Board', go: onBoard }] : []),
+    ...(onHaul ? [{ key: 'haul', label: 'Haul', go: onHaul }] : []),
+    ...(onRetryHaul ? [{ key: 'retryhaul', label: 'Retry haul', go: onRetryHaul }] : []),
     ...(onWheelhouse
       ? [{ key: 'wheelhouse', label: returning ? 'Cancel return' : 'Wheelhouse', go: onWheelhouse }]
       : []),
@@ -100,9 +106,10 @@ export function SeaMenu({
                 data-entry={row.key}
                 onClick={pick(row.go)}
               >
-                {row.key !== 'castoff' && row.key !== 'board' && (
-                  <span className="w-seatag-art" aria-hidden="true" />
-                )}
+                {row.key !== 'castoff' &&
+                  row.key !== 'board' &&
+                  row.key !== 'haul' &&
+                  row.key !== 'retryhaul' && <span className="w-seatag-art" aria-hidden="true" />}
                 <b>{row.label}</b>
               </button>
             ))}

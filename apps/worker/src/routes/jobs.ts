@@ -4,6 +4,7 @@ import type { AppBindings } from '../env';
 import { invalidatePostingEvidence } from '../extract/invalidate';
 import { configFromRow, latestConfig } from '../extract/prefilter';
 import { auditStatement } from '../lib/audit';
+import { removeCatchStatement } from '../lib/catchBox';
 import { HttpError, intParam, jsonBody, newId, nowIso, parseBody, validate } from '../lib/http';
 import { hiddenByLocation, hiddenScoreSql } from '../lib/visibility';
 import { SCORE_ORDER } from '../scoring/run';
@@ -83,6 +84,7 @@ export function restoreStatements(
   via: 'undo' | 'scan' | 'add',
 ) {
   return [
+    removeCatchStatement(db, id, 'removed'),
     db
       .prepare('UPDATE jobs SET archived_at = NULL, removed_reason = NULL, updated_at = ? WHERE id = ?')
       .bind(nowIso(), id),
@@ -167,6 +169,7 @@ export const jobs = new Hono<AppBindings>()
 
     const next = TRIAGE_STATUS[action];
     const statements = [
+      ...(action === 'restore' ? [removeCatchStatement(db, id, 'notPending')] : []),
       db.prepare('UPDATE jobs SET triage_status = ?, updated_at = ? WHERE id = ?').bind(next, nowIso(), id),
       db
         .prepare('INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, ?, ?, ?)')
@@ -195,6 +198,7 @@ export const jobs = new Hono<AppBindings>()
           .bind(id),
       );
     }
+    if (action !== 'restore') statements.push(removeCatchStatement(db, id));
     await db.batch(statements);
     return c.json({ status: next });
   })
@@ -215,7 +219,10 @@ export const jobs = new Hono<AppBindings>()
       .bind(id)
       .first<{ removed_reason: string | null; tracked: number }>();
     if (!row) throw new HttpError(404, 'job not found', 'NOT_FOUND');
-    if (row.removed_reason !== null) return c.json({ removed: true, reason: row.removed_reason });
+    if (row.removed_reason !== null) {
+      await removeCatchStatement(db, id, 'removed').run();
+      return c.json({ removed: true, reason: row.removed_reason });
+    }
     if (row.tracked) {
       throw new HttpError(
         409,
@@ -224,15 +231,34 @@ export const jobs = new Hono<AppBindings>()
       );
     }
     const now = nowIso();
-    await db.batch([
+    const writes = await db.batch([
       db
-        .prepare("UPDATE jobs SET archived_at = ?, removed_reason = 'owner', updated_at = ? WHERE id = ?")
+        .prepare(`UPDATE jobs SET archived_at=?,removed_reason='owner',updated_at=? WHERE id=?
+        AND removed_reason IS NULL AND NOT EXISTS (SELECT 1 FROM applications WHERE job_id=jobs.id)`)
         .bind(now, now, id),
       db
-        .prepare('INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, ?, NULL, ?)')
-        .bind(newId(), id, 'removed', 'owner'),
-      auditStatement(db, c.get('user'), 'job.remove', id, { reason: 'owner' }),
+        .prepare(`INSERT INTO job_events (id,job_id,kind,from_value,to_value)
+        SELECT ?,?,'removed',NULL,'owner' WHERE changes()>0`)
+        .bind(newId(), id),
+      db
+        .prepare(`INSERT INTO audit_log (id,actor,action,target,detail_json)
+        SELECT ?,?,'job.remove',?,json_object('reason','owner') WHERE changes()>0`)
+        .bind(newId(), c.get('user'), id),
+      removeCatchStatement(db, id, 'removed'),
     ]);
+    if ((writes[0]?.meta.changes ?? 0) === 0) {
+      const actual = await db
+        .prepare('SELECT removed_reason FROM jobs WHERE id=?')
+        .bind(id)
+        .first<{ removed_reason: string | null }>();
+      if (actual?.removed_reason) return c.json({ removed: true, reason: actual.removed_reason });
+      if (!actual) throw new HttpError(404, 'job not found', 'NOT_FOUND');
+      throw new HttpError(
+        409,
+        'this job is being tracked; close it there instead of removing it',
+        'JOB_TRACKED',
+      );
+    }
     return c.json({ removed: true, reason: 'owner' });
   })
 
