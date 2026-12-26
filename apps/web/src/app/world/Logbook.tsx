@@ -93,6 +93,7 @@ export function Logbook({
   jobs,
   openings,
   boardJobs,
+  fromCatch = false,
   emptyMessage,
   onClose,
   onSealed,
@@ -104,6 +105,7 @@ export function Logbook({
   jobs: readonly Job[];
   openings?: readonly Job[];
   boardJobs?: readonly Job[];
+  fromCatch?: boolean;
   emptyMessage?: string;
   onClose: () => void;
   onSealed: () => void;
@@ -116,6 +118,7 @@ export function Logbook({
       jobs={jobs}
       openings={openings}
       boardJobs={boardJobs}
+      fromCatch={fromCatch}
       emptyMessage={emptyMessage}
       onClose={onClose}
       onSealed={onSealed}
@@ -154,6 +157,7 @@ function LogbookDialog({
   jobs,
   openings,
   boardJobs,
+  fromCatch = false,
   emptyMessage,
   onClose,
   onSealed,
@@ -163,6 +167,7 @@ function LogbookDialog({
   jobs: readonly Job[];
   openings?: readonly Job[];
   boardJobs?: readonly Job[];
+  fromCatch?: boolean;
   emptyMessage?: string;
   onClose: () => void;
   onSealed: () => void;
@@ -299,6 +304,7 @@ function LogbookDialog({
             key={view.jobId}
             job={job}
             app={app}
+            fromCatch={fromCatch}
             onBack={at ? onClose : () => setView({ at: 'index' })}
             backWord={
               at
@@ -433,12 +439,14 @@ interface Done {
 function JobPage({
   job,
   app,
+  fromCatch,
   onBack,
   backWord,
   onLetter,
 }: {
   job: Job | null;
   app: Application | null;
+  fromCatch: boolean;
   onBack: () => void;
   backWord: string;
   onLetter: () => void;
@@ -612,10 +620,14 @@ function JobPage({
                   className="w-page-act seal"
                   disabled={busy}
                   onClick={() =>
-                    void act(() => api.triage(job.id, 'shortlist'), {
-                      message: 'Kept in the logbook.',
-                      undo: () => api.triage(job.id, 'restore'),
-                    })
+                    void act(
+                      () =>
+                        fromCatch ? api.resolveCatch(job.id, 'shortlist') : api.triage(job.id, 'shortlist'),
+                      {
+                        message: 'Kept in the logbook.',
+                        undo: fromCatch ? null : () => api.triage(job.id, 'restore'),
+                      },
+                    )
                   }
                 >
                   Keep it in the logbook
@@ -627,10 +639,13 @@ function JobPage({
                   className="w-page-act"
                   disabled={busy}
                   onClick={() =>
-                    void act(() => api.triage(job.id, 'skip'), {
-                      message: 'Let go. It rests on the Seabed.',
-                      undo: () => api.triage(job.id, 'restore'),
-                    })
+                    void act(
+                      () => (fromCatch ? api.resolveCatch(job.id, 'skip') : api.triage(job.id, 'skip')),
+                      {
+                        message: 'Let go. It rests on the Seabed.',
+                        undo: fromCatch ? null : () => api.triage(job.id, 'restore'),
+                      },
+                    )
                   }
                 >
                   Let it go

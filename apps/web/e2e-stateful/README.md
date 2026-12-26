@@ -13,34 +13,35 @@ Run from the checkout with locked dependencies installed:
 
 ```sh
 pnpm --filter @career-os/web exec playwright test --config=playwright.stateful.config.ts --grep 'existing stateful flow' --retries=0
-pnpm --filter @career-os/web exec playwright test --config=playwright.stateful.config.ts --grep 'missing S9-24/25 contract' --retries=0
+pnpm --filter @career-os/web exec playwright test --config=playwright.stateful.config.ts --grep 'S9-24/25 persisted catch' --retries=0
 ```
 
-At b67e04d9, the first is green: reduced-motion catch, actual same-ID
+The first test preserves the baseline flow (green at b67e04d9): reduced-motion catch, actual same-ID
 keep in Worker tracker, deterministic cover draft with a citable synthetic fact,
 same role and draft after reload and in an independent browser context. A same-title second company cannot acquire the
 application or draft.
 
-The second is **intentionally red**, separate from normal CI: the boat returns and
-reloads, but the haul has no persisted catch. It reads and closes the report
-because the current game offers no stow action. It does not fabricate a stateful
-demo or assert that the current direct catch-to-keep path is the completed S9
-voyage.
+The second reproduces the previously red S9-24/25 contract as a working opt-in
+preview (`?catchBox=1`): stow two distinct real IDs, return, reload, open the
+first held note in another independent browser context, resolve the first in
+the haul, draft its letter, let the second go, and reread the first draft after
+reload. This is deliberately not the default stateless demo configuration.
 
-## S9-24/25 proposed contract (not implemented)
+## S9-24/25 contract
 
-The only existing settings write keys are home_location_area, travel_mode and
-hints_shown. Stage's caught/fates maps are ephemeral React state. Haul leans in
-without a report. No API stores a caught job ID, so an exact catch-return-keep
-acceptance cannot be green until production implements this contract.
-
-Use one internal settings row, for example `waterline_catch_box`, with a version
-and ordered job IDs (maximum four). Never accept a generic overwrite from a
+On b67e04d9 the second test was red: no stow action existed, and the haul was
+only a station even after return/reload. The new dedicated authenticated API
+stores IDs in the existing settings table. The older unbounded sea-chest history
+branch and migration 0022 are not reused because Inventory is not the bounded
+pending haul.
+One internal settings row, `waterline_catch_box`, stores ordered job IDs
+(maximum four). Never accept a generic overwrite from a
 client: that can lose another device's catch. A dedicated authenticated API
-should support:
+supports:
 
-- GET catch box: returns authoritative stored IDs with current role, employer
-  and permitted fit classification. IDs are references, not new fictional jobs.
+- GET catch box: returns authoritative stored job IDs; the UI resolves actual
+  roles and employers from the Worker job list or direct job read. IDs are
+  references, not new fictional jobs.
 - Stow a caught job ID: validate it is a current eligible, unkept job; insert
   idempotently and atomically subject to four distinct IDs. A fifth distinct
   catch must return a stable full-box result without changing stored state.
@@ -54,10 +55,9 @@ should support:
   from sea, reloading and using another browser. Haul opens **only** held IDs.
   Existing accessible Jobs/Inventory remains independent of the haul.
 
-Acceptance: four distinct IDs stowed, duplicate idempotent, fifth refused,
-separate browser sees the same ordered IDs after reload, no unrelated
-applications or drafts, same-ID haul report, keep one atomically, remaining
-three intact, letter sourced only from that job's factual requirements, return
-and reread after reload. Exercise simultaneous stows, retries, stale postings
-and injected DB failures. Add genuine local D1/Miniflare checks for conditional
-SQL and transaction semantics before claiming deployed D1 equivalence.
+Worker unit tests cover four distinct IDs, contending requests, the fifth refusal,
+duplicate retry, competing decisions, stale IDs and injected transaction failures.
+Browser tests cover two real held IDs across return/reload and a separate browser
+context, same-ID keep/draft, unrelated job isolation and let-go. Add genuine
+local D1/Miniflare checks for conditional SQL and transaction semantics before
+claiming deployed D1 equivalence.

@@ -106,5 +106,5 @@ export const catchBox = new Hono<AppBindings>()
     const ids = readIds(results.at(-1)?.results ?? []);
     if (current.status !== next || current.resolved !== 1)
       throw new HttpError(409, 'Catch is no longer on board', 'CATCH_NOT_HELD', { ids });
-    return c.json({ ids, status: next });
+    return c.json({ ids, status: next } as const);
   });

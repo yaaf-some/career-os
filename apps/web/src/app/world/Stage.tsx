@@ -11,8 +11,10 @@ import {
 } from 'react';
 import {
   type Job,
+  useCatchBox,
   useCvTemplates,
   useFacts,
+  useJob,
   useJobs,
   usePlace,
   usePolicy,
@@ -165,6 +167,8 @@ export default function Stage() {
   const params = new URLSearchParams(window.location.search);
   const forceWebGL = params.get('renderer') === 'webgl';
   const stats = params.has('stats');
+  // S9 preview only; default game remains the approved current direct catch path.
+  const catchBoxPreview = params.get('catchBox') === '1';
   const debug = params.has('debug');
   const measure = params.has('measure');
   const testSail = params.has('testsail');
@@ -194,6 +198,7 @@ export default function Stage() {
   const wakeWantedRef = useRef(false);
 
   const jobs = useJobs();
+  const catchBox = useCatchBox(catchBoxPreview);
   const tracker = useTracker();
   const place = usePlace();
   const sources = useSources();
@@ -205,6 +210,25 @@ export default function Stage() {
   const all = jobs.data?.jobs ?? [];
   const entries = tracker.data?.entries ?? [];
   const line = useMemo(() => lineJobs(all), [all]);
+  const heldIds = catchBox.data?.ids;
+  const firstHeldId = catchBoxPreview ? heldIds?.[0] : undefined;
+  const firstHeldFromList = all.find((j) => j.id === firstHeldId);
+  // A caught role can become hidden by a changed search area without becoming a phantom.
+  // Read that real job directly so it can still be resolved at the haul.
+  const heldDetail = useJob(firstHeldId && !firstHeldFromList ? firstHeldId : null);
+  const firstHeld =
+    firstHeldFromList ??
+    (heldDetail.data
+      ? {
+          ...heldDetail.data.job,
+          stage: heldDetail.data.application?.stage ?? null,
+          nextFollowUpAt: heldDetail.data.application?.nextFollowUpAt ?? null,
+        }
+      : undefined);
+  const fishingLine = useMemo(
+    () => (catchBoxPreview && heldIds ? lineJobs(all.filter((j) => !heldIds.includes(j.id))) : line),
+    [all, catchBoxPreview, heldIds, line],
+  );
   const hold = useMemo(() => holdCount(entries), [entries]);
   const sentCount = useMemo(
     () => entries.filter((e) => e.stage !== 'shortlisted' && e.stage !== 'closed').length,
@@ -329,8 +353,8 @@ export default function Stage() {
 
   const [fates, setFates] = useState<Record<string, Fate>>({});
   const visibleFloats = useMemo(
-    () => line.floats.filter((j) => fates[j.id] === undefined),
-    [line.floats, fates],
+    () => fishingLine.floats.filter((j) => fates[j.id] === undefined),
+    [fishingLine.floats, fates],
   );
   const buoys = useMemo(() => placeBuoys(visibleFloats), [visibleFloats]);
   const buoysRef = useRef(buoys);
@@ -364,6 +388,8 @@ export default function Stage() {
     at: string | null;
     jobs?: boolean;
     board?: boolean;
+    fromCatch?: boolean;
+    catchJob?: Job;
   }>({
     open: false,
     at: null,
@@ -669,7 +695,7 @@ export default function Stage() {
     buoys,
     bottles: bayBottles,
     tuning,
-    dockCounts: { fish: 0, kept: hold, open: all.length },
+    dockCounts: { fish: catchBoxPreview ? (heldIds?.length ?? 0) : 0, kept: hold, open: all.length },
   });
   initRef.current = {
     lamp: lamp.glow,
@@ -683,7 +709,7 @@ export default function Stage() {
     buoys,
     bottles: bayBottles,
     tuning,
-    dockCounts: { fish: 0, kept: hold, open: all.length },
+    dockCounts: { fish: catchBoxPreview ? (heldIds?.length ?? 0) : 0, kept: hold, open: all.length },
   };
 
   const startCatchRingFor = useCallback((b: BayBuoy) => {
@@ -883,11 +909,11 @@ export default function Stage() {
   useEffect(() => {
     if (!dockMode) return;
     sceneRef.current?.setDockCounts({
-      fish: 0,
+      fish: catchBoxPreview ? (heldIds?.length ?? 0) : 0,
       kept: hold,
       open: all.length,
     });
-  }, [dockMode, hold, all.length]);
+  }, [dockMode, hold, all.length, catchBoxPreview, heldIds]);
   useEffect(() => {
     if (!dockMode) return;
     const onKey = (e: KeyboardEvent) => {
@@ -1281,11 +1307,12 @@ export default function Stage() {
         setLogbook({ open: true, at: null });
       } else if (id === 'board') {
         setLogbook({ open: true, at: null, board: true });
+      } else if (id === 'haul' && catchBoxPreview) {
+        // Open only the oldest real held note. Decide it before the next note; no random openings.
+        if (firstHeld) setCaught(firstHeld);
       }
-      // The persistent catch box and table belong to S9-24/25. Until then the
-      // actual haul is only a station to lean into, never a random opening.
     },
-    [enterSea],
+    [enterSea, catchBoxPreview, firstHeld],
   );
 
   const uptime = useUptime(stats);
@@ -1410,14 +1437,23 @@ export default function Stage() {
           {dockMode && (
             <>
               {DOCK_STATIONS.map((st) => {
-                const count = st.id === 'desk' ? hold : st.id === 'board' ? all.length : 0;
+                const count =
+                  st.id === 'desk'
+                    ? hold
+                    : st.id === 'board'
+                      ? all.length
+                      : st.id === 'haul' && catchBoxPreview
+                        ? (heldIds?.length ?? 0)
+                        : 0;
                 const aria =
                   st.id === 'desk'
                     ? count > 0
                       ? `Logbook, ${count} kept`
                       : 'Logbook'
                     : st.id === 'haul'
-                      ? 'Haul'
+                      ? count > 0
+                        ? `Haul, ${count} ${count === 1 ? 'catch' : 'catches'}`
+                        : 'Haul'
                       : st.id === 'board'
                         ? count > 0
                           ? `Board, ${count} openings`
@@ -1770,24 +1806,36 @@ export default function Stage() {
 
       <WetNote
         job={caught}
+        stowOnly={catchBoxPreview && !dockMode}
+        resolveHeld={catchBoxPreview && dockMode}
         onDecided={onDecided}
         onClose={releaseCatch}
         onRead={(j) => {
           releaseCatch();
-          setLogbook({ open: true, at: j.id });
+          setLogbook({
+            open: true,
+            at: j.id,
+            fromCatch: catchBoxPreview && dockMode,
+            catchJob: catchBoxPreview && dockMode ? j : undefined,
+          });
         }}
       />
 
       <Logbook
         open={logbook.open}
         at={logbook.at}
+        fromCatch={logbook.fromCatch}
         openings={logbook.jobs ? line.eligible : undefined}
         boardJobs={logbook.board ? all : undefined}
         emptyMessage={
           jobs.isPending ? 'Loading jobs…' : jobs.isError ? 'Could not load jobs.' : 'No openings right now.'
         }
         entries={entries}
-        jobs={all}
+        jobs={
+          logbook.catchJob && !all.some((job) => job.id === logbook.catchJob?.id)
+            ? [...all, logbook.catchJob]
+            : all
+        }
         onClose={() => {
           setLogbook({ open: false, at: null });
           setDockLean(null);

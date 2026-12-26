@@ -91,3 +91,13 @@ pnpm lookdev:snap
 - `weatherOf(entries, now)` (`scene.ts`) computes calm vs overdue `swell` (`>= 3` follow-ups due or any `>= 7` days late) vs `starry` (not storm-due, application sent within `STARRY_SEND_HOURS = 48`), driving ocean chop, fog density, starfield visibility (`120` stars), and sky cloud drift speed (`shaders/skyAndBeams.ts`).
 - `Stage.tsx` advances the solar clock once per minute using `usePlace()` coarse location (`sunAt`) or device clock (`sunFromClock`), wires Chart's `Light` pin (`Your clock`, `Dawn`, `Day`, `Dusk`, `Night`) via `saveLight`, and syncs `data-time` + `data-weather` onto `main.wl`.
 - `boatScene.ts` and `archipelago.ts` dim cabin/lighthouse/dock lights to cool daytime slate glass at bright sun, warm twilight skies through dawn/dusk, arc the directional light + sun disc, and keep the surface-visible deep leviathan faintly patrolling (`leviathanPose` `-2.45` calm rising to `-1.65` under overdue swell).
+
+## S9 pending haul preview
+`?catchBox=1` keeps the current default UI unchanged while exercising the new
+stateful S9-24/25 contract. A genuine catch offers Stow aboard or Release; stow
+waits for its Worker receipt, and only returned stored job IDs count in the
+dock's Haul. It unfolds the oldest held note. Keep/let-go from it or its report
+uses the dedicated atomic catch resolution API. Board and Inventory remain
+separate; no new art or rendering path was introduced. The stateless demo never
+pretends to persist these catches. For local real-route, synthetic stateful
+browser verification see `apps/web/e2e-stateful/README.md`.

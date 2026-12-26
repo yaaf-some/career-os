@@ -33,27 +33,43 @@ const messageOf = (err: unknown) =>
  */
 export function WetNote({
   job,
+  stowOnly = false,
+  resolveHeld = false,
   onDecided,
   onClose,
   onRead,
 }: {
   job: Job | null;
+  stowOnly?: boolean;
+  resolveHeld?: boolean;
   onDecided: (job: Job, fate: 'hold' | 'back') => void;
   onClose: () => void;
   onRead: (job: Job) => void;
 }) {
   return job ? (
-    <NoteDialog key={job.id} job={job} onDecided={onDecided} onClose={onClose} onRead={onRead} />
+    <NoteDialog
+      key={job.id}
+      job={job}
+      stowOnly={stowOnly}
+      resolveHeld={resolveHeld}
+      onDecided={onDecided}
+      onClose={onClose}
+      onRead={onRead}
+    />
   ) : null;
 }
 
 function NoteDialog({
   job,
+  stowOnly = false,
+  resolveHeld = false,
   onDecided,
   onClose,
   onRead,
 }: {
   job: Job;
+  stowOnly?: boolean;
+  resolveHeld?: boolean;
   onDecided: (job: Job, fate: 'hold' | 'back') => void;
   onClose: () => void;
   onRead: (job: Job) => void;
@@ -73,7 +89,7 @@ function NoteDialog({
   const [still] = useState(
     () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
-  const hint = hints.ready && hints.show('note') && !ghosted;
+  const hint = !stowOnly && hints.ready && hints.show('note') && !ghosted;
 
   useEffect(() => {
     const el = dialog.current;
@@ -85,9 +101,11 @@ function NoteDialog({
   }, []);
 
   const decide = useMutation({
-    mutationFn: (action: 'shortlist' | 'skip') => api.triage(job.id, action),
+    mutationFn: (action: 'shortlist' | 'skip') =>
+      resolveHeld ? api.resolveCatch(job.id, action) : api.triage(job.id, action),
     onMutate: () => setError(null),
-    onSuccess: (_d, action) => {
+    onSuccess: (data, action) => {
+      if ('ids' in data) client.setQueryData(['catch-box'], { ids: data.ids });
       hints.done('note');
       onDecided(job, action === 'shortlist' ? 'hold' : 'back');
       for (const key of WRITE_KEYS) void client.invalidateQueries({ queryKey: [...key] });
@@ -95,6 +113,19 @@ function NoteDialog({
     onError: (err) => {
       setLeaving(null);
       setError(messageOf(err));
+    },
+  });
+
+  const stow = useMutation({
+    mutationFn: () => api.stowCatch(job.id),
+    onMutate: () => setError(null),
+    onSuccess: (data) => {
+      client.setQueryData(['catch-box'], data);
+      onClose();
+    },
+    onError: (err) => {
+      setError(messageOf(err));
+      void client.invalidateQueries({ queryKey: ['catch-box'] });
     },
   });
 
@@ -109,7 +140,7 @@ function NoteDialog({
     decide.mutate('skip');
   };
   const hangBack = () => {
-    if (decide.isPending) return;
+    if (decide.isPending || stow.isPending) return;
     hints.done('note');
     onClose();
   };
@@ -120,7 +151,7 @@ function NoteDialog({
     el.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${dx / 36}deg)`;
   };
   const down = (e: PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button') || decide.isPending) return;
+    if (stowOnly || (e.target as HTMLElement).closest('button') || decide.isPending) return;
     grab.current = { x: e.clientX, y: e.clientY };
     note.current?.setAttribute('data-drag', '');
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -197,20 +228,37 @@ function NoteDialog({
         <span className="w-drip a" aria-hidden="true" />
         <span className="w-drip b" aria-hidden="true" />
         <span className="w-drip c" aria-hidden="true" />
-        <button type="button" className="w-note-corner" onClick={() => onRead(job)}>
-          <span className="vh">Read the posting</span>
-        </button>
+        {!stowOnly && (
+          <button type="button" className="w-note-corner" onClick={() => onRead(job)}>
+            <span className="vh">Read the posting</span>
+          </button>
+        )}
         <h2 id={titleId} className="w-note-role" tabIndex={-1}>
           {job.title}
         </h2>
         <p className="w-note-org">{job.company}</p>
         <p className="w-note-fit">{fitLine(job.matchScore, fit.data)}</p>
-        {facts.length > 0 && (
+        {!stowOnly && facts.length > 0 && (
           <ul className="w-note-facts">
             {facts.map((f) => (
               <li key={f.skill}>{f.skill}</li>
             ))}
           </ul>
+        )}
+        {stowOnly && (
+          <div className="w-page-acts">
+            <button
+              type="button"
+              className="w-page-act seal"
+              disabled={stow.isPending}
+              onClick={() => stow.mutate()}
+            >
+              Stow aboard
+            </button>
+            <button type="button" className="w-page-act" disabled={stow.isPending} onClick={hangBack}>
+              Release
+            </button>
+          </div>
         )}
         {error && (
           <p className="w-note-err" role="alert">
@@ -218,17 +266,19 @@ function NoteDialog({
           </p>
         )}
       </div>
-      <div className="vh-row">
-        <button type="button" className="vh" onClick={keep} disabled={decide.isPending}>
-          Keep it in the logbook
-        </button>
-        <button type="button" className="vh" onClick={letGo} disabled={decide.isPending}>
-          Let it go
-        </button>
-        <button type="button" className="vh" onClick={hangBack} disabled={decide.isPending}>
-          Hang it back
-        </button>
-      </div>
+      {!stowOnly && (
+        <div className="vh-row">
+          <button type="button" className="vh" onClick={keep} disabled={decide.isPending}>
+            Keep it in the logbook
+          </button>
+          <button type="button" className="vh" onClick={letGo} disabled={decide.isPending}>
+            Let it go
+          </button>
+          <button type="button" className="vh" onClick={hangBack} disabled={decide.isPending}>
+            Hang it back
+          </button>
+        </div>
+      )}
     </dialog>
   );
 }

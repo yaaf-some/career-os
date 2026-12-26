@@ -182,30 +182,119 @@ test('existing stateful flow: cast, keep the same job ID, draft, reload', async 
   expect(errors).toEqual([]);
 });
 
-/** Deliberately red on b67e04d9: there is no stow/catch endpoint or durable haul yet. */
-test('missing S9-24/25 contract: an unkept catch survives returning and reload', async ({
+test('S9-24/25 persisted catch: stow, return, reload, haul, keep and draft', async ({
   page,
+  browser,
   baseURL,
-}) => {
-  const { worker, picked, errors } = await setup(page, new URL(baseURL ?? '').origin);
-  const report = await cast(page);
-  // Current app has no stow button. The nearest non-triage exit is to read and close the report.
-  await report.getByRole('button', { name: 'Close the logbook' }).press('Enter');
-  await expect(report).toBeHidden();
+}, testInfo) => {
+  const shot = async (name: string) => {
+    if (process.env.WL_STATEFUL_SHOTS !== '1') return;
+    await page.screenshot({
+      path: testInfo.outputPath(`${name}.png`),
+      scale: 'css',
+      animations: 'allow',
+      caret: 'initial',
+    });
+  };
+  const { worker, picked, other, calls, errors, attach } = await setup(page, new URL(baseURL ?? '').origin);
+  await page.goto('/?wheelhouse=sea&renderer=webgl&catchBox=1');
+  await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live', { timeout: 60_000 });
+  await page.getByRole('button', { name: 'Cast at ripples with fish' }).first().press('Enter');
+  let note = page.getByRole('dialog');
+  await expect(note.locator('.w-note-org')).toHaveText(EMPLOYER);
+  await shot('stow-note');
+  await note.getByRole('button', { name: 'Stow aboard' }).press('Enter');
+  await expect(note).toBeHidden();
+  await expect.poll(async () => (await worker.get('/api/catch-box')).json.ids).toEqual([picked]);
+
+  // The second catch is a different UUID despite same title. Neither is kept yet.
+  await page.locator('.wl-fish-spot:visible').first().press('Enter');
+  note = page.getByRole('dialog');
+  await expect(note.locator('.w-note-org')).toHaveText(OTHER_EMPLOYER);
+  await note.getByRole('button', { name: 'Stow aboard' }).press('Enter');
+  await expect(note).toBeHidden();
+  await expect.poll(async () => (await worker.get('/api/catch-box')).json.ids).toEqual([picked, other]);
+  expect((await worker.get('/api/tracker')).json.entries).toEqual([]);
+
   await page.getByRole('button', { name: 'Menu', exact: true }).press('Enter');
   await page
     .getByRole('dialog', { name: 'Menu' })
     .getByRole('button', { name: /^Wheelhouse/ })
     .press('Enter');
   await expect(page.locator('main.wl')).toHaveAttribute('data-dock', 'true');
-  expect((await worker.get(`/api/jobs/${picked}`)).json.application).toBeNull();
   await page.reload();
   await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live', { timeout: 60_000 });
   const haul = page.locator('button[data-station="haul"]');
+  await expect(haul).toHaveAttribute('aria-label', 'Haul, 2 catches');
   await expect(haul).toBeVisible({ timeout: 60_000 });
+
+  const second = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+    serviceWorkers: 'block',
+    isMobile: true,
+    hasTouch: true,
+    baseURL,
+  });
+  try {
+    await attach(second);
+    const fresh = await second.newPage();
+    fresh.on('pageerror', (e) => errors.push(e.message));
+    await fresh.goto('/?renderer=webgl&catchBox=1');
+    await expect(fresh.locator('main.wl')).toHaveAttribute('data-shown', 'live', { timeout: 60_000 });
+    const freshHaul = fresh.locator('button[data-station="haul"]');
+    await expect(freshHaul).toHaveAttribute('aria-label', 'Haul, 2 catches');
+    await freshHaul.press('Enter');
+    await expect(fresh.getByRole('dialog').locator('.w-note-org')).toHaveText(EMPLOYER);
+  } finally {
+    await second.close();
+  }
+
   await haul.press('Enter');
   await expect(haul).toHaveAttribute('data-active', 'true');
+  await expect(page.getByRole('dialog').locator('.w-note-org')).toHaveText(EMPLOYER);
+  await shot('haul-note');
+  await page.getByRole('button', { name: 'Read the posting' }).press('Enter');
+  const report = page.getByRole('dialog', { name: 'Your logbook' });
+  await expect(report.getByText(SOURCE, { exact: true })).toBeVisible();
+  await report.getByRole('button', { name: 'Keep it in the logbook' }).press('Enter');
+  await expect.poll(async () => (await worker.get('/api/catch-box')).json.ids).toEqual([other]);
+  expect((await worker.get('/api/tracker')).json.entries).toEqual([
+    expect.objectContaining({ jobId: picked, stage: 'shortlisted', company: EMPLOYER }),
+  ]);
+  await report.getByRole('button', { name: 'Write the letter' }).press('Enter');
+  await report.getByLabel('Why this company').fill(WHY);
+  await report.getByLabel('Closing').fill(CLOSING);
+  await report.getByRole('button', { name: 'Write the letter', exact: true }).press('Enter');
+  await expect(report.getByRole('region', { name: 'Cover letter' })).toContainText(FACT);
+  await report.getByRole('button', { name: 'Back to the page' }).press('Enter');
+  await report.getByRole('button', { name: 'Close the logbook' }).press('Enter');
+  await expect(report).toBeHidden();
+
+  // The remaining catch opens next, and letting it go does not create an application/draft.
+  await expect(haul).toHaveAttribute('aria-label', 'Haul, 1 catch');
+  await haul.press('Enter');
+  note = page.getByRole('dialog');
+  await expect(note.locator('.w-note-org')).toHaveText(OTHER_EMPLOYER);
+  await note.getByRole('button', { name: 'Let it go' }).press('Enter');
+  await expect(note).toBeHidden();
+  await expect.poll(async () => (await worker.get('/api/catch-box')).json.ids).toEqual([]);
+  expect((await worker.get(`/api/jobs/${other}`)).json).toMatchObject({
+    job: { triageStatus: 'skipped' },
+    application: null,
+  });
+  expect((await worker.get(`/api/jobs/${other}/draft`)).status).toBe(404);
+  expect(calls).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ method: 'POST', path: `/api/catch-box/${picked}/resolve`, status: 200 }),
+      expect.objectContaining({ method: 'POST', path: `/api/catch-box/${other}/resolve`, status: 200 }),
+    ]),
+  );
+
+  await page.reload();
+  const logbook = await openLogbook(page);
+  await expect(logbook.locator('.w-note-org')).toHaveText(`${TITLE} · ${EMPLOYER}`);
+  await expect(logbook.getByRole('region', { name: 'Cover letter' })).toContainText(WHY);
+  expect((await worker.get(`/api/jobs/${picked}/draft`)).json).toMatchObject({ jobId: picked });
   expect(errors).toEqual([]);
-  // Fails because the current haul is a station only, not a persisted catch list.
-  await expect(page.getByRole('dialog')).toContainText(EMPLOYER);
 });
