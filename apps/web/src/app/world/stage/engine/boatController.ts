@@ -99,6 +99,7 @@ export function stepBoat(
   tuning: BoatTuning = DEFAULT_WORLD_TUNING.boat,
   fields: readonly import('./collision').KitCollision[] = [],
   openSea = false,
+  precisionBrake = false,
 ): BoatState {
   const clampDt = Math.min(0.05, Math.max(0, dt));
   let wantVx = 0;
@@ -163,7 +164,7 @@ export function stepBoat(
     vx += (wantVx - vx) * accel;
     vz += (wantVz - vz) * accel;
   } else {
-    const drag = Math.exp(-clampDt * tuning.drag);
+    const drag = Math.exp(-clampDt * (precisionBrake ? Math.max(tuning.drag, 2.3) : tuning.drag));
     vx *= drag;
     vz *= drag;
     if (Math.hypot(vx, vz) < 0.025) vx = vz = 0;

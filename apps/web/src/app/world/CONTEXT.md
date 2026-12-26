@@ -1,5 +1,8 @@
 # WaterLine World (`apps/web/src/app/world/`)
 
+**Handling audition (#748, demo-only).** `?handlingPilot=1` in a fictional demo fixture tests elapsed-time fishing and contextual precision braking near casts/berths, with direct untimed access to the same role. Defaults remain unchanged. Reject events preceding the latest cast/retry/pause/resume boundary; route and hull/SDF behavior remain unchanged. Physical iPhone and owner gameplay-feel review remain necessary.
+
+
 Before WaterLine edits, read the [current roadmap](../../../../../docs/design/waterline-roadmap.md) and [art guide](../../../../../docs/design/art-style.md). The owner-approved private Field Notes and concept books govern visual direction. The world work in hand is roadmap stage S9; the physical-iPhone voyage (#547) is the last step and blocks no earlier work. The notes below describe runtime context, not accepted designs or permission to expand scope.
 
 ## Job

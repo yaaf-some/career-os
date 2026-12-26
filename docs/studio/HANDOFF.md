@@ -1,5 +1,10 @@
 # Handoff
 
+## 26 December · handling pilot (#748)
+
+Isolated demo-only candidate, separate from persistent catch-box and visual design. 13 focused deterministic and 12 Chrome/WebKit interaction checks, zero functional browser errors; typecheck passed. Full unit run 507/508 (sole existing collision simulation timed out under concurrent browser load and passed 14/14 on unchanged isolated retry). Independent reviewer verified stale input boundary for timed and untimed actions. Proposed exploration loop: learned optional routes, real human shelter, rare discoveries and tangible objects to inspect, not compulsory XP or restrictions on actual career work. No physical handset or art/feel approval. Preserve as a playtest candidate, not a new default.
+
+
 ## 26 December · golden voyage audit (#746)
 
 The owner authorized a concept-led technical and creative review. A standalone same-layout web rendering audition compared Three r188 and Babylon 9.40 on actual Mac Chrome in 12 portrait/desktop cases, both backends. Both delivered near-vsync frame pacing; Babylon’s standard loader fixture transferred approximately 3x compressed JS and required a diagnostic workerless Meshopt adjustment to load on desktop WebKit. Retain Three for the first slice; compare production-scale water and atmosphere later. Not real iPhone acceptance.

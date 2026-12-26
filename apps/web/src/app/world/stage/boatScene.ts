@@ -214,6 +214,7 @@ export type BoatScene = {
   setBottles: (bottles: readonly BayBottle[]) => void;
   setJoystick: (joy: JoystickInput) => void;
   setAutoTarget: (target: { x: number; z: number } | null) => void;
+  setPrecisionBrake: () => void;
   /** Moves the boat immediately (used by `?testsail` to jump between markers). */
   setBoatPosition: (x: number, z: number, yaw?: number) => void;
   /** Highlights the active `?testsail` marker buoy. */
@@ -286,6 +287,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const { renderer, backend, timer, drs } = booted;
 
   const bayWorld = createBayWorld();
+  let precisionBrake = false;
   const telemetryBridge = createTelemetryBridge((snap) => {
     opts.onTelemetry?.(snap);
   });
@@ -1218,7 +1220,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       const fields = arch ? [arch.collision, surfacedBody(lSegs, s, breach)] : [];
       while (accum >= FIXED_DT && steps < 3) {
         simTime += FIXED_DT;
-        boat = stepBayWorld(bayWorld, FIXED_DT, simTime, fields, testSail);
+        boat = stepBayWorld(bayWorld, FIXED_DT, simTime, fields, testSail, precisionBrake);
         accum -= FIXED_DT;
         steps++;
       }
@@ -1762,6 +1764,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       redraw();
     },
     setJoystick: (next) => {
+      if (next.active) precisionBrake = false;
       const cur = bayWorld.boatEntity.get(InputTrait);
       if (!cur) return;
       bayWorld.boatEntity.set(InputTrait, {
@@ -1771,6 +1774,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       });
     },
     setAutoTarget: (t) => {
+      if (t !== null) precisionBrake = false;
       const cur = bayWorld.boatEntity.get(InputTrait);
       if (!cur) return;
       bayWorld.boatEntity.set(InputTrait, { ...cur, autoTarget: t });
@@ -1865,6 +1869,12 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       redraw();
     },
     getZoom: () => activeCamDistScale,
+    setPrecisionBrake: () => {
+      const cur = bayWorld.boatEntity.get(InputTrait);
+      if (!cur) return;
+      precisionBrake = true;
+      bayWorld.boatEntity.set(InputTrait, { ...cur, joy: { active: false, dx: 0, dy: 0 }, autoTarget: null });
+    },
     setCastLine: (id) => {
       castBuoyId = id;
       redraw();

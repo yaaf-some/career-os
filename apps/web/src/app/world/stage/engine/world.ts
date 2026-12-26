@@ -120,6 +120,7 @@ export function stepBayWorld(
   elapsedSec: number,
   fields: readonly import('./collision').KitCollision[] = [],
   openSea = false,
+  precisionBrake = false,
 ): BoatState {
   const curBoat = bay.boatEntity.get(BoatTrait);
   const input = bay.boatEntity.get(InputTrait);
@@ -138,6 +139,7 @@ export function stepBayWorld(
     tuning.boat,
     fields,
     openSea,
+    precisionBrake,
   );
   bay.boatEntity.set(BoatTrait, nextBoat);
   bay.boatEntity.set(EnvironmentTrait, { ...env, timeSec: elapsedSec });

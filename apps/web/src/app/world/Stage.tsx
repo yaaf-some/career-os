@@ -89,6 +89,7 @@ import {
 } from './stage/bay';
 import type { Backend, BoatScene, HudScreenSpots, SceneTelemetry } from './stage/boatScene';
 import { DOCK_STATIONS, type DockStationId } from './stage/dockPose';
+import { FishingClock, fishingEventTime } from './stage/engine/fishingClock';
 import type { TestSailController } from './TestSailPanel';
 import './stage/stage.css';
 import './iron.css';
@@ -168,6 +169,7 @@ export default function Stage() {
   const debug = params.has('debug');
   const measure = params.has('measure');
   const testSail = params.has('testsail');
+  const handlingPilot = import.meta.env.VITE_DEMO_MODE === 'true' && params.get('handlingPilot') === '1';
   const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
   const [dockMode, setDockMode] = useState(() => params.get('wheelhouse') !== 'sea' && !lookdev && !testSail);
   const [dockLean, setDockLean] = useState<DockStationId | null>(null);
@@ -346,6 +348,8 @@ export default function Stage() {
   // The animation owns the live angle and countdown. React only paints the
   // transitions; renderer telemetry must not rewind the sweep or flash.
   const ringRef = useRef<CatchRing | null>(null);
+  const pilotClockRef = useRef<FishingClock | null>(null);
+  const [pilotPaused, setPilotPaused] = useState(false);
   const ringNeedleRef = useRef<SVGCircleElement>(null);
 
   const boatPosRef = useRef<BoatState>(createBoatState());
@@ -686,14 +690,21 @@ export default function Stage() {
     dockCounts: { fish: 0, kept: hold, open: all.length },
   };
 
-  const startCatchRingFor = useCallback((b: BayBuoy) => {
-    setFates((f) => ({ ...f, [b.id]: 'deck' }));
-    sceneRef.current?.setCastLine(b.id);
-    sceneRef.current?.triggerPulse(true);
-    const nextRing = createCatchRing(b.job, b.highFit);
-    ringRef.current = nextRing;
-    setRing(nextRing);
-  }, []);
+  const startCatchRingFor = useCallback(
+    (b: BayBuoy) => {
+      setFates((f) => ({ ...f, [b.id]: 'deck' }));
+      sceneRef.current?.setCastLine(b.id);
+      sceneRef.current?.triggerPulse(true);
+      const pilot = handlingPilot ? new FishingClock(b.job, b.highFit, performance.now()) : null;
+      pilotClockRef.current = pilot;
+      setPilotPaused(false);
+      if (handlingPilot) sceneRef.current?.setPrecisionBrake();
+      const nextRing = pilot?.read(performance.now()) ?? createCatchRing(b.job, b.highFit);
+      ringRef.current = nextRing;
+      setRing(nextRing);
+    },
+    [handlingPilot],
+  );
 
   // Boot lazy `three/webgpu` scene.
   useEffect(() => {
@@ -807,6 +818,7 @@ export default function Stage() {
               if (nextTown === bldTown) {
                 pendingBuildingRef.current = null;
                 scene.setAutoTarget(null);
+                if (handlingPilot) scene.setPrecisionBrake();
                 setActiveBuilding(pendingBld);
               }
             }
@@ -873,7 +885,7 @@ export default function Stage() {
       sceneRef.current = null;
       live?.dispose();
     };
-  }, [forceWebGL, still, lookdev, testSail, dockMode, startCatchRingFor, stats]);
+  }, [forceWebGL, still, lookdev, testSail, dockMode, startCatchRingFor, stats, handlingPilot]);
 
   // Sync dock lean-in camera target, live data counts & keyboard navigation in ?wheelhouse=dock mode.
   useEffect(() => {
@@ -911,7 +923,7 @@ export default function Stage() {
       last = nowT;
       const cur = ringRef.current;
       if (!cur) return;
-      const next = stepCatchRing(cur, dt);
+      const next = pilotClockRef.current?.read(nowT) ?? stepCatchRing(cur, dt);
       ringRef.current = next;
       const needle = ringNeedleRef.current;
       if (needle) {
@@ -922,6 +934,8 @@ export default function Stage() {
         if (cur.state === 'hit' && next.flashLeft === 0) {
           sceneRef.current?.setCastLine(null);
           ringRef.current = null;
+          pilotClockRef.current = null;
+          setPilotPaused(false);
           setRing(null);
           setCaught(cur.job);
           return;
@@ -974,7 +988,41 @@ export default function Stage() {
     [still],
   );
 
-  const strikeRing = useCallback(() => {
+  useEffect(() => {
+    if (!handlingPilot || !ringJobId) return;
+    const pause = () => {
+      const pilot = pilotClockRef.current;
+      if (!pilot) return;
+      const now = performance.now();
+      pilot.pause(now);
+      const frozen = pilot.read(now);
+      ringRef.current = frozen;
+      setRing(frozen);
+      setPilotPaused(true);
+    };
+    const onVisibility = () => {
+      if (document.hidden) pause();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('blur', pause);
+    if (document.hidden) pause();
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('blur', pause);
+    };
+  }, [handlingPilot, ringJobId]);
+
+  const strikeRing = useCallback((event?: { timeStamp: number }, untimed = false) => {
+    const pilot = pilotClockRef.current;
+    if (pilot) {
+      const now = performance.now();
+      const instant = event ? fishingEventTime(event.timeStamp, now) : now;
+      const next = pilot.act(instant, now, untimed);
+      setPilotPaused(pilot.paused);
+      ringRef.current = next;
+      setRing(next);
+      return;
+    }
     const cur = ringRef.current;
     if (!cur || cur.state !== 'active') return;
     if (isCatchSweetSpot(cur)) {
@@ -999,6 +1047,8 @@ export default function Stage() {
     }
     sceneRef.current?.setCastLine(null);
     ringRef.current = null;
+    pilotClockRef.current = null;
+    setPilotPaused(false);
     setRing(null);
   }, []);
 
@@ -1258,7 +1308,8 @@ export default function Stage() {
           ? isInSettingsTown(boatPosRef.current.x, boatPosRef.current.z)
           : isInContentTown(boatPosRef.current.x, boatPosRef.current.z);
       if (still || dockedHere || !sceneRef.current) {
-        sceneRef.current?.setAutoTarget({ x: anchor.x, z: anchor.z });
+        if (handlingPilot && dockedHere && !still) sceneRef.current?.setPrecisionBrake();
+        else sceneRef.current?.setAutoTarget({ x: anchor.x, z: anchor.z });
         setTownZone(bldTown);
         setActiveBuilding(id);
       } else {
@@ -1267,7 +1318,7 @@ export default function Stage() {
         sceneRef.current.triggerPulse(true);
       }
     },
-    [still],
+    [still, handlingPilot],
   );
 
   const onDockStationClick = useCallback(
@@ -1628,8 +1679,24 @@ export default function Stage() {
               />
             </svg>
             <button type="button" className="wl-ring-tap" onClick={strikeRing}>
-              {ring.state === 'hit' ? 'Caught!' : ring.state === 'miss' ? 'Try again' : 'Tap to catch'}
+              {pilotPaused
+                ? 'Resume'
+                : ring.state === 'hit'
+                  ? 'Caught!'
+                  : ring.state === 'miss'
+                    ? 'Try again'
+                    : 'Tap to catch'}
             </button>
+            {handlingPilot && (
+              <button
+                type="button"
+                className="wl-ring-cancel"
+                aria-label="Reel in without timing"
+                onClick={(event) => strikeRing(event, true)}
+              >
+                Reel in
+              </button>
+            )}
             <button type="button" className="wl-ring-cancel" onClick={openJobs}>
               Inventory
             </button>
