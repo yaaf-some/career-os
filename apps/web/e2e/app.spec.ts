@@ -408,7 +408,12 @@ test.describe('The Boat', () => {
       const stage = page.locator('main.wl');
       await expect(stage).toHaveAttribute('data-shown', 'fallback');
       if (view === 'dock') await expect(stage).toHaveAttribute('data-dock', 'true');
-      else await expect(stage).not.toHaveAttribute('data-dock', 'true');
+      else {
+        await expect(stage).not.toHaveAttribute('data-dock', 'true');
+        await expect(page.getByRole('button', { name: /Open your logbook/ })).toBeVisible();
+        await expect(page.locator('.wl-harbour-tag:visible')).toHaveCount(2);
+        await expect(page.getByRole('button', { name: 'Cast at ripples with fish' }).first()).toBeVisible();
+      }
       await expect(page.locator('.wl-stats')).toContainText('still picture');
 
       // Preserve the sea's pointer path and also verify the dock's accessible keyboard path.

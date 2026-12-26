@@ -478,9 +478,12 @@ export default function Stage() {
     const resolved = deconflictPills(visiblePills, size.w, size.h - HELM_CLEAR + 34, 144, 54, anchors);
     const resolvedMap = new Map(resolved.map((p) => [p.id, p]));
     return {
-      cabin: { x: cabinAnchor.x, y: cabinAnchor.y },
-      settingsTown: { x: settingsAnchor.x, y: settingsAnchor.y },
-      contentTown: { x: contentAnchor.x, y: contentAnchor.y },
+      // These are nonspatial navigation controls when no world can be drawn.
+      // Preserve their reachable fallback layout; only a live frame may hide
+      // a control based on actual camera visibility.
+      cabin: { x: cabinAnchor.x, y: cabinAnchor.y, visible: true },
+      settingsTown: { x: settingsAnchor.x, y: settingsAnchor.y, visible: townZone === null },
+      contentTown: { x: contentAnchor.x, y: contentAnchor.y, visible: townZone === null },
       buoys: Object.fromEntries(
         rawBuoyList.map((b) => {
           const placed = resolvedMap.get(b.id);
