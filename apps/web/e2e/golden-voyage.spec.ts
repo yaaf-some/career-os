@@ -252,6 +252,12 @@ test('a real dock WebGL context loss returns focused projected action to Menu', 
 
 test('abandoned held wharf loads abort before allocating a graphics context', async ({ page }) => {
   await page.addInitScript(() => {
+    // Exercise browsers without WebGPU even on a Mac that exposes it. The WebGL-only
+    // path must not create a throwaway capability-probe context before a held fetch.
+    for (let target: object | null = navigator; target; target = Object.getPrototypeOf(target)) {
+      if (Object.hasOwn(target, 'gpu')) Reflect.deleteProperty(target, 'gpu');
+    }
+    if ('gpu' in navigator) throw new Error('Could not simulate a WebGL-only browser');
     const stats = { started: 0, aborted: 0, contexts: 0 };
     Object.assign(window, { dockStartupProbe: stats });
     const realFetch = window.fetch;

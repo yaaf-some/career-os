@@ -117,14 +117,12 @@ function placeHarbour(button: HTMLButtonElement, shore: { x: number; y: number }
 type Shown = 'fallback' | 'live';
 type Fate = 'deck' | 'hold' | 'back';
 
-/** True when the browser offers WebGPU or WebGL 2; without either the fallback stays. */
+/** Check only API availability here. The real renderer negotiates the context after
+ * the dock blueprint loads, so a cancelled or invalid wharf never allocates a throwaway GPU context. */
 function canDraw(): boolean {
-  if (typeof navigator !== 'undefined' && 'gpu' in navigator) return true;
-  try {
-    return !!document.createElement('canvas').getContext('webgl2');
-  } catch {
-    return false;
-  }
+  return (
+    (typeof navigator !== 'undefined' && 'gpu' in navigator) || typeof WebGL2RenderingContext !== 'undefined'
+  );
 }
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
