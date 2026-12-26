@@ -184,7 +184,7 @@ test('real grounded career report, direct and caught identity, durable verified 
     ).toBeVisible();
     await p.getByLabel('Why this company').fill(WHY);
     await p.getByLabel('Closing').fill(CLOSING);
-    await p.getByRole('button', { name: 'Write the letter', exact: true }).press('Enter');
+    await p.getByRole('button', { name: 'Write the letter again', exact: true }).press('Enter');
     await expect(p.getByRole('alert')).toBeVisible();
     expect((await worker.get(`/api/jobs/${picked}/draft`)).json.id).toBe(saved.id);
   } finally {
