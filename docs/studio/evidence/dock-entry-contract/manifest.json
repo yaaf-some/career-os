@@ -1,0 +1,210 @@
+{
+  "runtimeCommit": "6fa63e37428add082ea2e9aed98a4f267be79db2",
+  "base": "25d2d36a306de66ff7c608c2c5d32bcabe21a5b6",
+  "scope": "Synthetic fictional demo. Dock access, boot readiness and focus only; not art approval or physical iPhone/berthing acceptance. Static reduced-motion screenshots; moving diagnostics separately sample animation callbacks on Mac. WebKit screenshot animation-sync stylesheet CSP warnings are capture-tool-only, excluded during screenshots; independent no-screenshot console check had zero errors. No live data.",
+  "frames": [
+    {
+      "file": "chromium-1440-auto-menu.jpg",
+      "sha256": "3c223a8bef9994dffb9795e1359e77d66478d563d6b2a7cffcc721819538bb03"
+    },
+    {
+      "file": "chromium-1440-webgl-boat-focus.jpg",
+      "sha256": "8c97b57d76766930dabb3795b394055f87a0969fda5dbc26ca42e53a175e0ce0"
+    },
+    {
+      "file": "chromium-1920-auto-boat-focus.jpg",
+      "sha256": "5c067474f4be28949964d825426b5025ec606f13fbeab76c22fe9a279bbc7ebd"
+    },
+    {
+      "file": "chromium-1920-webgl-menu.jpg",
+      "sha256": "5de018cb9a09054c20981a2dd68e25094e6dce507bb5cc67c47b46dfd56d7b98"
+    },
+    {
+      "file": "webkit-390-auto-boat-focus.jpg",
+      "sha256": "384d331b18436d81c97bef3829bf49d8ee10041bf61b50b99092587e23f6e47a"
+    },
+    {
+      "file": "webkit-390-webgl-menu.jpg",
+      "sha256": "71b64a1f731b24d047c45f0501092a8e1d30cb3f97ad509fe7856da156bc4bfb"
+    }
+  ],
+  "matrix": [
+    {
+      "tag": "webkit-390-webgl",
+      "backend": "webgl2",
+      "focused": true,
+      "pos": {
+        "x": 44.30000305175781,
+        "y": 472.5,
+        "width": 76,
+        "height": 76
+      },
+      "place": "Boat",
+      "errors": []
+    },
+    {
+      "tag": "webkit-390-auto",
+      "backend": "webgpu",
+      "focused": true,
+      "pos": {
+        "x": 44.30000305175781,
+        "y": 472.5,
+        "width": 76,
+        "height": 76
+      },
+      "place": "Boat",
+      "errors": []
+    },
+    {
+      "tag": "chromium-1440-webgl",
+      "backend": "webgl2",
+      "focused": true,
+      "pos": {
+        "x": 294.8999938964844,
+        "y": 487.20001220703125,
+        "width": 76,
+        "height": 76
+      },
+      "place": "Boat",
+      "errors": []
+    },
+    {
+      "tag": "chromium-1440-auto",
+      "backend": "webgpu",
+      "focused": true,
+      "pos": {
+        "x": 294.8999938964844,
+        "y": 487.20001220703125,
+        "width": 76,
+        "height": 76
+      },
+      "place": "Boat",
+      "errors": []
+    },
+    {
+      "tag": "chromium-1920-webgl",
+      "backend": "webgl2",
+      "focused": true,
+      "pos": {
+        "x": 457.5,
+        "y": 592.2999877929688,
+        "width": 76,
+        "height": 76
+      },
+      "place": "Boat",
+      "errors": []
+    },
+    {
+      "tag": "chromium-1920-auto",
+      "backend": "webgpu",
+      "focused": true,
+      "pos": {
+        "x": 457.5,
+        "y": 592.2999877929688,
+        "width": 76,
+        "height": 76
+      },
+      "place": "Boat",
+      "errors": []
+    }
+  ],
+  "movingDiagnostic": [
+    {
+      "name": "webkit-390-gl",
+      "boot": 1964,
+      "panel": "Backend\nwebgl2\nFPS / Frame\n60 (16.6 ms)\nDRS DPR\n2.00\u00d7\nDraws\n119",
+      "raf": {
+        "p50": 17,
+        "p95": 17,
+        "max": 19,
+        "above33": 0
+      },
+      "statsBefore": "WebGL 2 \u00b7 60 fps \u00b7 0:06 \u00b7 DPR 2.00",
+      "statsUnderInventory": "WebGL 2 \u00b7 57 fps \u00b7 0:07 \u00b7 DPR 2.00",
+      "errors": []
+    },
+    {
+      "name": "webkit-390-auto",
+      "boot": 1988,
+      "panel": "Backend\nwebgpu\nFPS / Frame\n60 (16.7 ms)\nDRS DPR\n2.00\u00d7\nDraws\n119",
+      "raf": {
+        "p50": 17,
+        "p95": 17,
+        "max": 19,
+        "above33": 0
+      },
+      "statsBefore": "WebGPU \u00b7 60 fps \u00b7 0:06 \u00b7 DPR 2.00",
+      "statsUnderInventory": "WebGPU \u00b7 56 fps \u00b7 0:07 \u00b7 DPR 2.00",
+      "errors": []
+    },
+    {
+      "name": "chromium-1440-auto",
+      "boot": 1874,
+      "panel": "Backend\nwebgpu\nFPS / Frame\n60 (16.7 ms)\nDRS DPR\n1.00\u00d7\nDraws\n144",
+      "raf": {
+        "p50": 16.699999999999818,
+        "p95": 16.799999999999272,
+        "max": 16.800000000000182,
+        "above33": 0
+      },
+      "statsBefore": "WebGPU \u00b7 60 fps \u00b7 0:06 \u00b7 DPR 1.00",
+      "statsUnderInventory": "WebGPU \u00b7 60 fps \u00b7 0:07 \u00b7 DPR 1.00",
+      "errors": []
+    },
+    {
+      "name": "chromium-1920-gl",
+      "boot": 2259,
+      "panel": "Backend\nwebgl2\nFPS / Frame\n60 (16.7 ms)\nDRS DPR\n1.00\u00d7\nDraws\n145",
+      "raf": {
+        "p50": 16.699999999999818,
+        "p95": 16.700000000000728,
+        "max": 16.800000000000182,
+        "above33": 0
+      },
+      "statsBefore": "WebGL 2 \u00b7 60 fps \u00b7 0:06 \u00b7 DPR 1.00",
+      "statsUnderInventory": "WebGL 2 \u00b7 60 fps \u00b7 0:08 \u00b7 DPR 1.00",
+      "errors": []
+    }
+  ],
+  "lookdev": {
+    "capturedAt": "2026-12-26T15:35:40.318Z",
+    "platform": "darwin",
+    "viewport": {
+      "width": 390,
+      "height": 844,
+      "dpr": 2
+    },
+    "landmarks": true,
+    "renderer": "webgl",
+    "timeSec": 12,
+    "results": [
+      {
+        "preset": "harbour",
+        "backend": "webgl2",
+        "drawCalls": 87,
+        "triangles": 324407,
+        "landmarkTris": 31680,
+        "file": "harbour.png",
+        "errors": []
+      },
+      {
+        "preset": "cove-day",
+        "backend": "webgl2",
+        "drawCalls": 113,
+        "triangles": 321765,
+        "landmarkTris": 31680,
+        "file": "cove-day.png",
+        "errors": []
+      }
+    ]
+  },
+  "checks": {
+    "web": "496 passed",
+    "worker": "713 passed, 1 unchanged skipped",
+    "assets": "65 passed",
+    "reviewRegressions": "12/12 across Mac WebKit and Chromium",
+    "previousTargetedMatrix": "22/22 before review amendments",
+    "productionBuild": "Local placeholder build and all budgets passed",
+    "standardCheck": "lint, types, tests, rails, studio, roadmap, no new suppressions/skips passed; unchanged ShellCheck 0.12 SC2337 .github/scripts/secret-envs.test.sh:83"
+  }
+}
