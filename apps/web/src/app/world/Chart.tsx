@@ -148,7 +148,10 @@ function ChartDialog({
                 data-place="wheelhouse"
                 style={{ left: '51%', top: '42.5%' }}
                 aria-current={here === 'wheelhouse' ? 'location' : undefined}
-                onClick={onWheelhouse ?? onClose}
+                onClick={() => {
+                  dialog.current?.close?.();
+                  (onWheelhouse ?? onClose)();
+                }}
               >
                 <span>Wheelhouse</span>
               </button>

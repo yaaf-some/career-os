@@ -133,7 +133,7 @@ pass, a new art approval, or a release. No stage marked done.
 
 ## Pending dock foundation work
 
-Access candidate keeps Cast off and Board reachable through Menu even when projected station targets are unavailable. Physical departure and return are deliberately a separate S9-30 task: the real wharf is absent from the sea scene; the current mode switch starts at BOAT_START rather than its berth. Integrate shared spatial anchors, clearance and collision before claiming a physical voyage. Calm weather and art remain separate unapproved redesign work.
+Access candidate keeps Cast off and Board reachable through Menu even when projected station targets are unavailable. Validate named wharf geometry and anchors before GPU boot; cancel held asset requests when leaving. Projected hits reject blocked anchors, cache idle visibility at 10Hz, and return focus to Menu after loss or the Chart return. Physical departure and return are deliberately a separate S9-30 task: the real wharf is absent from the sea scene; the current mode switch starts at BOAT_START rather than its berth. Integrate shared spatial anchors, clearance and collision before claiming a physical voyage. Calm weather and art remain separate unapproved redesign work.
 
 ## Queue, one at a time
 

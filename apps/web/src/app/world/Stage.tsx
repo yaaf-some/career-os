@@ -709,6 +709,7 @@ export default function Stage() {
     let unwatch: (() => void) | null = null;
     let gone = false;
     let retried = false;
+    const bootAbort = new AbortController();
 
     const begin = async () => {
       if (gone) return;
@@ -723,6 +724,7 @@ export default function Stage() {
           forceWebGL,
           testSail,
           dockMode,
+          signal: bootAbort.signal,
           lookdev,
           tuning: snap.tuning,
           lamp: snap.lamp,
@@ -839,7 +841,12 @@ export default function Stage() {
             setShown('fallback');
             setBackend('none');
             setBooting(false);
-            for (const button of Object.values(dockBtnRefs.current)) if (button) button.hidden = true;
+            for (const button of Object.values(dockBtnRefs.current)) {
+              if (!button) continue;
+              if (document.activeElement === button)
+                document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true });
+              button.hidden = true;
+            }
             setLosses((n) => n + 1);
             live?.dispose();
             live = null;
@@ -905,6 +912,7 @@ export default function Stage() {
     begin();
     return () => {
       gone = true;
+      bootAbort.abort();
       unwatch?.();
       sceneRef.current = null;
       live?.dispose();
@@ -1221,6 +1229,10 @@ export default function Stage() {
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.delete('wheelhouse');
     window.history.replaceState(null, '', nextUrl.toString());
+    requestAnimationFrame(() => {
+      if (!document.querySelector('dialog[open]'))
+        document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true });
+    });
   }, []);
 
   const goTown = useCallback(

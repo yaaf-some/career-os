@@ -125,7 +125,7 @@ import { createMeasureSwitches } from './measureSwitches';
 import { createArchipelago } from './shaders/archipelago';
 import { createTownBoats, type TownBoats } from './shaders/boatsGlb';
 import { createBoidsSystem } from './shaders/boidsCompute';
-import { createDockWharf, type DockWharfRig } from './shaders/dockWharf';
+import { createDockWharf, type DockWharfRig, loadDockBlueprint } from './shaders/dockWharf';
 import { buildDryHullMask } from './shaders/dryHullMask';
 import { loadFishGeometry } from './shaders/fishGlb';
 import { fitOut, loadFittings } from './shaders/fittingsGlb';
@@ -180,6 +180,7 @@ export type SceneOptions = {
   forceWebGL: boolean;
   testSail?: boolean;
   dockMode?: boolean;
+  signal?: AbortSignal;
   lookdev?: LookdevConfig | null;
   tuning?: WorldTuning;
   lamp?: readonly [number, number, number];
@@ -277,6 +278,10 @@ function buildBottleGeometry(): BufferGeometry {
 
 /** Starts the living 3D bay in `host`. Throws if neither WebGPU nor WebGL 2 can run cleanly. */
 export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Promise<BoatScene> {
+  // Validate the wharf before allocating a GPU context: leaving a stalled home
+  // must not strand a renderer waiting on an abandoned asset request.
+  const dockBlueprint = opts.dockMode ? await loadDockBlueprint(opts.signal) : null;
+  opts.signal?.throwIfAborted();
   let lost = false;
   const booted = await bootRenderer({
     forceWebGL: opts.forceWebGL,
@@ -285,6 +290,37 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       opts.onLost();
     },
   });
+  let bootDisposed = false;
+  const disposeBoot = () => {
+    if (!bootDisposed) {
+      bootDisposed = true;
+      booted.dispose();
+    }
+  };
+  const abortBoot = () => {
+    lost = true;
+    disposeBoot();
+  };
+  opts.signal?.addEventListener('abort', abortBoot, { once: true });
+  try {
+    opts.signal?.throwIfAborted();
+    return await finishBoatScene(host, opts, booted, dockBlueprint, () => lost, disposeBoot);
+  } catch (err) {
+    disposeBoot();
+    throw err;
+  } finally {
+    opts.signal?.removeEventListener('abort', abortBoot);
+  }
+}
+
+async function finishBoatScene(
+  host: HTMLElement,
+  opts: SceneOptions,
+  booted: Awaited<ReturnType<typeof bootRenderer>>,
+  dockBlueprint: Awaited<ReturnType<typeof loadDockBlueprint>> | null,
+  isLost: () => boolean,
+  disposeBoot: () => void,
+): Promise<BoatScene> {
   const { renderer, backend, timer, drs } = booted;
 
   const bayWorld = createBayWorld();
@@ -573,8 +609,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   mats.push(...trawler.mats);
   scene.add(boatGroup);
 
-  const dockWharf: DockWharfRig | null = dockMode
-    ? await createDockWharf({ uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex })
+  const dockWharf: DockWharfRig | null = dockBlueprint
+    ? createDockWharf({ uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex }, dockBlueprint)
     : null;
   if (dockWharf) {
     dockWharf.setStrange(dockStrangePreview);
@@ -601,10 +637,12 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       console.warn('sea props did not load', err);
     }
   }
+  opts.signal?.throwIfAborted();
   const seaLife = arch ? createSeaLife(scene) : null;
   // Bell Marsh: reeds and murky shallows at the cove edge, wisps after dark
   const marsh: Marsh | null = arch ? await createMarsh(scene, { uDay, uSunDir, uSkyHor, brushTex }) : null;
 
+  opts.signal?.throwIfAborted();
   // The skiff, dory and ferry lying at the two docks; the docks stay bare if the file fails.
   const townBoats: TownBoats | null = arch
     ? await createTownBoats(scene, {
@@ -618,6 +656,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       })
     : null;
 
+  opts.signal?.throwIfAborted();
   const testSailBuoys: TestSailBuoysRig | null = testSail ? createTestSailBuoys(scene) : null;
 
   const dryMask = buildDryHullMask();
@@ -681,6 +720,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   }
 
   // 320 Bioluminescent Fish / Anomaly Boids (1 draw call, zero CPU readback on WebGPU)
+  opts.signal?.throwIfAborted();
   const fishModel = testSail ? null : await loadFishGeometry(); // null keeps the octahedron fish
   const boids = createBoidsSystem(backend, fishModel);
   boids.mesh.visible = !testSail && !dockMode;
@@ -710,7 +750,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     opts.onSighting?.(kind);
   }
   // The kit pieces for the buoy lamps, bottle stoppers and notes, and the dock milestones.
+  opts.signal?.throwIfAborted();
   const fittings = testSail ? null : await loadFittings();
+  opts.signal?.throwIfAborted();
   if (fittings) for (const g of Object.values(fittings)) trackGeo(g);
   const corkMat = trackMat(new MeshStandardNodeMaterial({ color: 0xd8c8a2, roughness: 0.75 }));
   const fishMat = trackMat(new MeshStandardNodeMaterial({ color: 0x6baeb0, roughness: 0.6 }));
@@ -965,7 +1007,12 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
 
   // --- 6. Single-Pass MRT RenderPipeline + Half-Res Selective Bloom ---
   const renderPipe = createBayRenderPipeline(renderer, scene, camera, backend, drs.software);
-  const switches = createMeasureSwitches({ scene, sea: oceanRig.mesh, sun: sunLight, pipeline: renderPipe });
+  const switches = createMeasureSwitches({
+    scene,
+    sea: oceanRig.mesh,
+    sun: sunLight,
+    pipeline: renderPipe,
+  });
   let measuring: { off: MeasureSwitch | null; fullScale: boolean } | null = null;
 
   // --- Dynamic Simulation State ---
@@ -1125,8 +1172,28 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const dockDirection = new Vector3();
   const dockTarget = new Vector3();
   const dockSolids = (dockWharf?.group.children ?? []).filter(
-    (m) => m instanceof Mesh && m.name.startsWith('dock_'),
+    (m): m is Mesh => m instanceof Mesh && m.name.startsWith('dock_'),
   );
+  for (const solid of dockSolids) solid.geometry.computeBoundingBox();
+  const dockClickable = DOCK_STATIONS.filter((st) => st.id !== 'haul').map((st) => ({
+    ...st,
+    points: st.id === 'boat' ? dockBoatPoints : [st.anchor],
+    margin: st.id === 'desk' ? 59 : st.id === 'board' ? 54 : 44,
+    ownName: 'dock_station_' + st.id,
+  }));
+  type DockSpots = NonNullable<HudScreenSpots['dockStations']>;
+  let dockSpots: DockSpots = {};
+  // The moored hull bobs slowly. Re-test occlusion at 10 Hz, immediately on pan,
+  // station/resize change, and on material camera movement while leaning.
+  // Still mode has no advancing clock, so its camera changes must invalidate too.
+  let dockSample = {
+    time: -Infinity,
+    width: 0,
+    height: 0,
+    pan: NaN,
+    lean: -1,
+    station: null as DockStationId | null,
+  };
   const projectSpot = (wx: number, wy: number, wz: number) => {
     projVec.set(wx, wy, wz).project(camera);
     const x = (projVec.x * 0.5 + 0.5) * width;
@@ -1138,7 +1205,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   let cameraClear: CameraClear | null = null;
   let ghostLevel = 0;
   const draw = (s: number, dt: number) => {
-    if (lost) return;
+    if (isLost()) return;
     if (sizeStale) {
       sizeStale = false;
       renderer.setSize(width, height, true);
@@ -1540,22 +1607,39 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
           testSailSpots[m.id] = { x: sx, y: sy, inFront, onScreen, ndcX, ndcY };
         }
       }
-      let dockStationsOut:
-        | Partial<Record<DockStationId, { x: number; y: number; visible: boolean }>>
-        | undefined;
-      if (dockMode) {
-        dockStationsOut = {};
-        for (const st of DOCK_STATIONS) {
-          if (!dockWharf || st.id === 'haul') continue;
+      if (
+        dockMode &&
+        dockWharf &&
+        (s - dockSample.time >= 0.1 ||
+          width !== dockSample.width ||
+          height !== dockSample.height ||
+          dockPanYaw !== dockSample.pan ||
+          dockLeanStation !== dockSample.station ||
+          Math.abs(dockLeanMix - dockSample.lean) >= 0.08)
+      ) {
+        dockSample = {
+          time: s,
+          width,
+          height,
+          pan: dockPanYaw,
+          lean: dockLeanMix,
+          station: dockLeanStation,
+        };
+        dockSpots = {};
+        for (const st of dockClickable) {
           // The cabin anchor may sit behind a post. Try the visible hull ends as well,
           // but never shift a hit target to another object or clamp an off-screen anchor.
-          const points = st.id === 'boat' ? dockBoatPoints : [st.anchor];
-          const margin = st.id === 'desk' ? 59 : st.id === 'board' ? 54 : 44;
-          for (const point of points) {
+          for (const point of st.points) {
             dockTarget.set(point[0], point[1], point[2]);
             if (st.id === 'boat') boatGroup.localToWorld(dockTarget);
             const sp = projectSpot(dockTarget.x, dockTarget.y, dockTarget.z);
-            if (!sp.visible || sp.x < margin || sp.x > width - margin || sp.y < 60 || sp.y > height - 72)
+            if (
+              !sp.visible ||
+              sp.x < st.margin ||
+              sp.x > width - st.margin ||
+              sp.y < 60 ||
+              sp.y > height - 72
+            )
               continue;
             dockDirection.subVectors(dockTarget, camera.position);
             const distance = dockDirection.length();
@@ -1566,13 +1650,13 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
               .some(
                 ({ object }) =>
                   object.visible &&
-                  !object.name.startsWith('dock_station_' + st.id) &&
+                  !object.name.startsWith(st.ownName) &&
                   !(st.id === 'board' && object.name.startsWith('dock_slip_')) &&
                   !(st.id === 'desk' && object.name.startsWith('dock_stack_')),
               );
             dockHits.length = 0;
             if (!covered) {
-              dockStationsOut[st.id] = { x: sp.x, y: sp.y, visible: true };
+              dockSpots[st.id] = { x: sp.x, y: sp.y, visible: true };
               break;
             }
           }
@@ -1585,7 +1669,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         openWater: projectSpot(OPEN_WATER_ANCHOR.x, 0.25, OPEN_WATER_ANCHOR.z),
         buoys: buoysOut,
         bottles: bottlesOut,
-        ...(dockStationsOut ? { dockStations: dockStationsOut } : {}),
+        ...(dockMode ? { dockStations: dockSpots } : {}),
         ...(testSailSpots ? { testSail: testSailSpots } : {}),
       });
     }
@@ -1947,7 +2031,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       disposeBayWorld(bayWorld);
       envTarget.dispose();
       brushTex.dispose();
-      booted.dispose();
+      disposeBoot();
       seaProps?.dispose();
       seaLife?.dispose();
       marsh?.dispose();
