@@ -545,6 +545,77 @@ describe('fit routes', () => {
     expect(empty.brief.findings).toMatchObject({ evidenceState: 'empty', scoreState: 'unscored' });
   });
 
+  it('marks the previous score stale when re-extraction adds a must, even though all current quotes survive', async () => {
+    const c = await makeClient();
+    await seed(c.db);
+    await c.post('/api/score/run');
+    const before = (await c.get('/api/jobs/j1/fit')).json;
+    expect(before.brief.findings.scoreState).toBe('matching_inputs');
+    // Move beyond the score's creation timestamp so this is a genuine later extraction,
+    // then simulate the atomic extraction output with the old quote still present.
+    const later = new Date(Date.parse(before.fit.createdAt) + 1).toISOString();
+    await c.db.batch([
+      c.db.prepare('UPDATE jobs SET jd_text = ? WHERE id = ?').bind('Kubernetes. Python required.', 'j1'),
+      c.db
+        .prepare(`INSERT INTO job_requirements (id, job_id, engine_version, level, skill, years, quote, char_offset)
+         VALUES ('r-new-must', 'j1', ?, 'must', 'Python', NULL, 'Python required', 12)`)
+        .bind(EXTRACT_ENGINE_VERSION),
+      c.db
+        .prepare('UPDATE extraction_runs SET updated_at = ? WHERE job_id = ? AND engine_version = ?')
+        .bind(later, 'j1', EXTRACT_ENGINE_VERSION),
+    ]);
+    const stale = (await c.get('/api/jobs/j1/fit')).json;
+    expect(stale.brief.findings).toMatchObject({
+      scoreState: 'stale',
+      evidenceState: 'ready',
+      verifiedRequirements: 2,
+      staleRequirements: 0,
+    });
+    expect(stale.strip).toContainEqual(
+      expect.objectContaining({ skill: 'Python', level: 'must', coverage: 'missing' }),
+    );
+    expect(stale.fit.createdAt).toBe(before.fit.createdAt);
+    // Advance the actual SQLite clock past the millisecond timestamp we injected.
+    // Fit rows are append-only; equal timestamp ties choose by ID, not commit order.
+    await new Promise((r) => setTimeout(r, Math.max(2, Date.parse(later) - Date.now() + 2)));
+    // The scorer detects exactly the same stale input and replaces the score.
+    expect(await runScoring({ DB: c.db.asD1() }, { jobIds: ['j1'] })).toMatchObject({ scored: 1 });
+    const after = (await c.get('/api/jobs/j1/fit')).json;
+    expect(after.brief.findings.scoreState).toBe('matching_inputs');
+  });
+
+  it('marks both override transitions stale before the scorer catches up', async () => {
+    const c = await makeClient();
+    await seed(c.db);
+    await c.post('/api/score/run');
+    const before = (await c.get('/api/jobs/j2/fit')).json;
+    expect(before.brief.findings.scoreState).toBe('matching_inputs');
+    expect(before.fit.verdict).toBe('drop');
+    await c.db.prepare("INSERT INTO fit_overrides (job_id, rule) VALUES ('j2', 'level_title')").run();
+    const enabled = (await c.get('/api/jobs/j2/fit')).json;
+    expect(enabled.brief.findings.scoreState).toBe('stale');
+    expect(enabled.overriddenRule).toBe('level_title');
+    expect(enabled.fit.verdict).toBe('drop'); // historical only
+    await new Promise((r) => setTimeout(r, 2));
+    expect(await runScoring({ DB: c.db.asD1() }, { jobIds: ['j2'] })).toMatchObject({
+      scored: 1,
+      dropped: 0,
+    });
+    const rescored = (await c.get('/api/jobs/j2/fit')).json;
+    expect(rescored.brief.findings.scoreState).toBe('matching_inputs');
+    expect(rescored.fit.flags).toContain('gates_overridden');
+    await c.db.prepare("DELETE FROM fit_overrides WHERE job_id = 'j2'").run();
+    const disabled = (await c.get('/api/jobs/j2/fit')).json;
+    expect(disabled.brief.findings.scoreState).toBe('stale');
+    expect(disabled.fit.verdict).toBe('score'); // historical only
+    await new Promise((r) => setTimeout(r, 2));
+    expect(await runScoring({ DB: c.db.asD1() }, { jobIds: ['j2'] })).toMatchObject({
+      scored: 1,
+      dropped: 1,
+    });
+    expect((await c.get('/api/jobs/j2/fit')).json.brief.findings.scoreState).toBe('matching_inputs');
+  });
+
   it('says no profile is loaded rather than inventing a strip', async () => {
     const c = await makeClient();
     await seed(c.db, { facts: false });
