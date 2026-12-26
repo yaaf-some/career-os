@@ -92,6 +92,7 @@ export function Logbook({
   entries,
   jobs,
   openings,
+  boardJobs,
   emptyMessage,
   onClose,
   onSealed,
@@ -102,6 +103,7 @@ export function Logbook({
   entries: readonly Application[];
   jobs: readonly Job[];
   openings?: readonly Job[];
+  boardJobs?: readonly Job[];
   emptyMessage?: string;
   onClose: () => void;
   onSealed: () => void;
@@ -113,6 +115,7 @@ export function Logbook({
       entries={entries}
       jobs={jobs}
       openings={openings}
+      boardJobs={boardJobs}
       emptyMessage={emptyMessage}
       onClose={onClose}
       onSealed={onSealed}
@@ -150,6 +153,7 @@ function LogbookDialog({
   entries,
   jobs,
   openings,
+  boardJobs,
   emptyMessage,
   onClose,
   onSealed,
@@ -158,6 +162,7 @@ function LogbookDialog({
   entries: readonly Application[];
   jobs: readonly Job[];
   openings?: readonly Job[];
+  boardJobs?: readonly Job[];
   emptyMessage?: string;
   onClose: () => void;
   onSealed: () => void;
@@ -214,11 +219,13 @@ function LogbookDialog({
   const veilClass =
     view.at === 'job' && job
       ? 'w-note-veil w-report-veil'
-      : view.at === 'index' && openings
-        ? 'w-note-veil w-inventory-veil'
-        : view.at === 'index' || (view.at === 'letter' && job)
-          ? 'w-note-veil w-logbook-veil'
-          : 'w-note-veil';
+      : view.at === 'index' && boardJobs
+        ? 'w-note-veil w-logbook-veil w-board-veil'
+        : view.at === 'index' && openings
+          ? 'w-note-veil w-inventory-veil'
+          : view.at === 'index' || (view.at === 'letter' && job)
+            ? 'w-note-veil w-logbook-veil'
+            : 'w-note-veil';
   const pageClass =
     view.at === 'job' && job
       ? 'w-page w-report'
@@ -235,7 +242,7 @@ function LogbookDialog({
     <dialog
       ref={dialog}
       className={veilClass}
-      aria-label={openings ? 'Inventory' : 'Your logbook'}
+      aria-label={boardJobs ? 'Job board' : openings ? 'Inventory' : 'Your logbook'}
       onCancel={(e) => {
         e.preventDefault();
         if (view.at === 'letter') setView({ at: 'job', jobId: view.jobId });
@@ -271,7 +278,15 @@ function LogbookDialog({
             onClose={onClose}
           />
         )}
-        {view.at === 'index' && !openings && (
+        {view.at === 'index' && boardJobs && (
+          <BoardPage
+            jobs={boardJobs}
+            emptyMessage={emptyMessage}
+            onOpen={(jobId) => setView({ at: 'job', jobId })}
+            onClose={onClose}
+          />
+        )}
+        {view.at === 'index' && !openings && !boardJobs && (
           <IndexPage
             entries={entries}
             byJob={byJob}
@@ -285,7 +300,15 @@ function LogbookDialog({
             job={job}
             app={app}
             onBack={at ? onClose : () => setView({ at: 'index' })}
-            backWord={at ? 'Close the logbook' : openings ? 'Back to the inventory' : 'Back to the index'}
+            backWord={
+              at
+                ? 'Close the logbook'
+                : boardJobs
+                  ? 'Back to the board'
+                  : openings
+                    ? 'Back to the inventory'
+                    : 'Back to the index'
+            }
             onLetter={() => setView({ at: 'letter', jobId: view.jobId })}
           />
         )}
@@ -299,6 +322,46 @@ function LogbookDialog({
         )}
       </div>
     </dialog>
+  );
+}
+
+/** The Wheelhouse board holds jobs fetched by the API, not just those eligible to fish. */
+function BoardPage({
+  jobs,
+  emptyMessage,
+  onOpen,
+  onClose,
+}: {
+  jobs: readonly Job[];
+  emptyMessage?: string;
+  onOpen: (jobId: string) => void;
+  onClose: () => void;
+}) {
+  return (
+    <>
+      <button type="button" className="w-page-back" onClick={onClose}>
+        Close the board
+      </button>
+      <h2 className="w-page-title" tabIndex={-1}>
+        Job board
+      </h2>
+      {jobs.length === 0 ? (
+        <div className="w-scrap pin w-log-empty">
+          <p className="w-page-empty">{emptyMessage}</p>
+        </div>
+      ) : (
+        <ul className="w-board-slips">
+          {jobs.map((job) => (
+            <li key={job.id} className="w-scrap pin">
+              <button type="button" onClick={() => onOpen(job.id)}>
+                <span className="w-page-role">{job.title}</span>
+                <span className="w-page-org">{job.company}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 

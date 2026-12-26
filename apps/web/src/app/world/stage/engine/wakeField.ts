@@ -11,6 +11,16 @@ import type { SonarState } from './sonar';
 
 export const WAKE_WORLD_SIZE = 32;
 export const FALLBACK_WAKE_RES = 64;
+// Foam is a light, short-lived tracer of the hull's two diverging shoulders.
+// Keep the coarse CPU grid's diffusion in world units comparable to the GPU grid.
+export const WAKE_DECAY = 2.1;
+export const WAKE_CPU_DIFFUSION = 0.045;
+export const WAKE_GPU_DIFFUSION = 0.18;
+export const WAKE_STERN_RADIUS = 0.55;
+export const WAKE_STERN_STRENGTH = 0.13;
+export const WAKE_ARM_WIDTH = 0.32;
+export const WAKE_ARM_STRENGTH = 0.76;
+export const WAKE_ARM_START = 0.55;
 
 export class CpuWakeField {
   readonly size = FALLBACK_WAKE_RES;
@@ -40,7 +50,7 @@ export class CpuWakeField {
     this.prev = this.data as unknown as Uint8Array;
     (this as { data: Uint8Array }).data = tmp;
 
-    const decayR = Math.exp(-dt * 1.45);
+    const decayR = Math.exp(-dt * WAKE_DECAY);
     const decayG = Math.exp(-dt * 4.2);
 
     const cosY = boat.speed > 0 ? boat.vx / boat.speed : 0;
@@ -66,24 +76,24 @@ export class CpuWakeField {
         if (si >= 1 && si < N - 1 && sj >= 1 && sj < N - 1) {
           const sIdx = (sj * N + si) * 4;
           const lapR = (src[sIdx - 4] + src[sIdx + 4] + src[sIdx - N * 4] + src[sIdx + N * 4]) * 0.25;
-          r = (src[sIdx] * 0.65 + lapR * 0.35) * decayR;
+          r = (src[sIdx] * (1 - WAKE_CPU_DIFFUSION) + lapR * WAKE_CPU_DIFFUSION) * decayR;
           g = src[sIdx + 1] * decayG;
         }
 
         // Stamp stern prop wash + port/starboard V-wake lobes
         if (wakeAmp > 0.08) {
           const dStern = Math.hypot(wx - sternX, wz - sternZ);
-          if (dStern < 0.85) {
-            r = Math.max(r, (1 - dStern / 0.85) * 235 * wakeAmp);
+          if (dStern < WAKE_STERN_RADIUS) {
+            r = Math.max(r, (1 - dStern / WAKE_STERN_RADIUS) * 255 * WAKE_STERN_STRENGTH * wakeAmp);
           }
           const lx = wx - boat.x;
           const lz = wz - boat.z;
           const along = lx * cosY - lz * sinY;
           const side = Math.abs(lx * sinY + lz * cosY);
           if (along < 0.2 && along > -2.4) {
-            const vTarget = 0.32 + Math.abs(along) * 0.42;
-            const vBand = Math.max(0, 1 - Math.abs(side - vTarget) / 0.36);
-            r = Math.max(r, vBand * 210 * wakeAmp * (1 - Math.abs(along) / 2.6));
+            const vTarget = WAKE_ARM_START + Math.abs(along) * 0.42;
+            const vBand = Math.max(0, 1 - Math.abs(side - vTarget) / WAKE_ARM_WIDTH);
+            r = Math.max(r, vBand * 255 * WAKE_ARM_STRENGTH * wakeAmp * (1 - Math.abs(along) / 2.6));
           }
         }
 

@@ -144,7 +144,7 @@ export function fallMist(
 ): { mesh: InstancedMesh; material: MeshBasicNodeMaterial } {
   const geometry = new PlaneGeometry(1, 1).translate(0, 0.3, 0);
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
-  const centred = uv().sub(vec2(0.5, 0.4)).mul(vec2(1, 1.35));
+  const centred = uv().sub(vec2(0.5, 0.48)).mul(vec2(1, 1.25));
   const curl = texture(
     brushTex,
     uv()
@@ -152,14 +152,20 @@ export function fallMist(
       .add(vec2(positionWorld.x.mul(0.07), uTime.mul(-0.05))),
   ).x;
   material.colorNode = mix(vec3(0.12, 0.2, 0.25), vec3(0.62, 0.72, 0.75), uDay);
-  material.opacityNode = smoothstep(0.52, 0.05, length(centred)).mul(curl.mul(1.5).sub(0.2)).mul(0.75).max(0);
+  // Fade before the water intersects the card (otherwise a diagonal hard cut is visible
+  // during camera turns). The opaque rock shader already supplies contact spray.
+  const waterFade = smoothstep(0.18, 0.78, positionWorld.y);
+  material.opacityNode = smoothstep(0.48, 0.08, length(centred))
+    .mul(curl.mul(1.5).sub(0.2).max(0))
+    .mul(waterFade)
+    .mul(0.32);
   const puffs = FALLS.flatMap(([bearing, halfWidth], i) =>
     [-0.8, 0.1, 0.9].map((side, k) => ({
       bearing,
       side: side * halfWidth,
       // nearer puffs sit lower and wider, so the foot of the fall has depth
-      radius: COVE_WALL_RADIUS - 1.4 - hash(i * 3 + k) * 1.6,
-      width: halfWidth * (2.4 + hash(i + k * 5)),
+      radius: COVE_WALL_RADIUS - 0.55 - hash(i * 3 + k) * 0.65,
+      width: halfWidth * (1.15 + hash(i + k * 5) * 0.45),
     })),
   );
   const mesh = new InstancedMesh(geometry, material, puffs.length);
@@ -167,11 +173,11 @@ export function fallMist(
   puffs.forEach(({ bearing, side, radius, width }, i) => {
     dummy.position.set(
       Math.cos(bearing) * radius + Math.sin(bearing) * side,
-      0.15,
+      0.4,
       Math.sin(bearing) * radius - Math.cos(bearing) * side,
     );
-    dummy.lookAt(0, 0.15, 0);
-    dummy.scale.set(width, width * 0.7, 1);
+    dummy.lookAt(0, 0.4, 0);
+    dummy.scale.set(width, width * 0.58, 1);
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);
   });

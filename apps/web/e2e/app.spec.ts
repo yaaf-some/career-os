@@ -345,19 +345,38 @@ test.describe('The Boat', () => {
         return /webgl|webgpu/.test(id) ? null : Reflect.apply(getContext, this, [id, ...rest]);
       } as typeof getContext;
     });
-    const gaveUp = page.waitForEvent('console', {
-      predicate: (m) => m.text().includes('The Boat stays a still picture'),
-      timeout: SCENE_MS,
-    });
-    await page.goto('/?wheelhouse=sea&stats');
-    await gaveUp;
-    await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'fallback');
-    await expect(page.locator('.wl-stats')).toContainText('still picture');
+    // Both routes preserve the actual Inventory, independently of the in-world Job board.
+    for (const view of ['sea', 'dock']) {
+      const gaveUp = page.waitForEvent('console', {
+        predicate: (m) => m.text().includes('The Boat stays a still picture'),
+        timeout: SCENE_MS,
+      });
+      await page.goto(`/?wheelhouse=${view}&stats`);
+      await gaveUp;
+      const stage = page.locator('main.wl');
+      await expect(stage).toHaveAttribute('data-shown', 'fallback');
+      if (view === 'dock') await expect(stage).toHaveAttribute('data-dock', 'true');
+      else await expect(stage).not.toHaveAttribute('data-dock', 'true');
+      await expect(page.locator('.wl-stats')).toContainText('still picture');
 
-    await fromMenu(page, /^Inventory/);
-    const jobs = page.getByRole('dialog', { name: 'Inventory' });
-    await jobs.locator('.w-page-line').first().click();
-    await expect(jobs.getByRole('button', { name: 'Back to the inventory' })).toBeVisible();
+      // Preserve the sea's pointer path and also verify the dock's accessible keyboard path.
+      if (view === 'sea') await fromMenu(page, /^Inventory/);
+      else {
+        await page.getByRole('button', { name: 'Menu', exact: true }).press('Enter');
+        await page
+          .getByRole('dialog', { name: 'Menu' })
+          .getByRole('button', { name: /^Inventory/ })
+          .press('Enter');
+      }
+      const jobs = page.getByRole('dialog', { name: 'Inventory' });
+      await expect(jobs.getByRole('heading', { name: 'Sea chest' })).toBeVisible();
+      await expect(jobs.getByRole('heading', { name: 'Job board' })).toHaveCount(0);
+      const first = jobs.locator('.w-page-line').first();
+      if (view === 'sea') await first.click();
+      else await first.press('Enter');
+      await expect(jobs.getByRole('button', { name: 'Back to the inventory' })).toBeVisible();
+      await expect(jobs.getByRole('heading', { name: 'Platform Engineer' })).toBeVisible();
+    }
   });
 
   test('fishing spots carry zero job cards on the water and cast into the wet note, which turns straight into the logbook job page', async ({
@@ -1054,4 +1073,30 @@ test('landing opens on the calm 3D Wheelhouse dock with Menu, Cast off to sea, a
   await fromMenu(page, /^Wheelhouse/);
   await expect(stage).toHaveAttribute('data-dock', 'true', { timeout: SCENE_MS });
   expect(new URL(page.url()).searchParams.get('wheelhouse')).toBeNull();
+});
+
+test('Wheelhouse Board opens real job slips, not the inventory chest', async ({ page, hasTouch }) => {
+  await page.setViewportSize(hasTouch ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  await page.goto('/');
+  if (!(await settle(page))) return;
+  const boardHit = page.getByRole('button', { name: /^Board/ });
+  // On a portrait display the board starts to the right of the view: turn towards it
+  // using the game's keyboard pan, then interact with the actual projected station.
+  for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowRight');
+  await expect(boardHit).toBeVisible({ timeout: SCENE_MS });
+  if (hasTouch) await boardHit.tap();
+  else await boardHit.click();
+  const board = page.getByRole('dialog', { name: 'Job board' });
+  await expect(board.getByRole('heading', { name: 'Job board' })).toBeVisible();
+  await expect(board.locator('.w-inventory')).toHaveCount(0);
+  const slip = board.locator('.w-board-slips').getByRole('button').first();
+  await expect(slip).toBeVisible();
+  expect(await overflowX(page)).toBe(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await slip.click();
+  await board.getByRole('button', { name: 'Back to the board' }).click();
+  await board.getByRole('button', { name: 'Close the board' }).click();
+  await expect(board).toBeHidden();
+  await fromMenu(page, /^Inventory/);
+  await expect(page.getByRole('dialog', { name: 'Inventory' })).toBeVisible();
 });

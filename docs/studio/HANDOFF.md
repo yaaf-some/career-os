@@ -1,5 +1,14 @@
 # Handoff
 
+## 26 December · golden voyage audit (#746)
+
+The owner authorized a concept-led technical and creative review. A standalone same-layout web rendering audition compared Three r188 and Babylon 9.40 on actual Mac Chrome in 12 portrait/desktop cases, both backends. Both delivered near-vsync frame pacing; Babylon’s standard loader fixture transferred approximately 3x compressed JS and required a diagnostic workerless Meshopt adjustment to load on desktop WebKit. Retain Three for the first slice; compare production-scale water and atmosphere later. Not real iPhone acceptance.
+
+The isolated dock/wake/shore correction candidate is backed by five synthetic WebKit browser tests: baseline three pass and two fail for board opening Sea chest and fresh haul inventing a catch; corrected candidate passes five. A real Worker route test checks same-title roles at different employers remain individually shortlisted and drafted. The demo does not persist actual catches; a real stateful fictional voyage remains required. Full suite uncovered a pre-existing null WebGPU canvas configuration exception; the revised renderer preflight retains the still-picture fallback and independently tested sea/dock Inventory. No CI or physical phone acceptance claimed.
+
+The revised Bellwatch painted stilt module was accepted as an isolated technical audition (3,458 triangles; 280 KB optimized; zero floating parts; editable source). It is not a shipped or production-art-approved town. Next: a shared-atlas multi-module arrangement aligned with the deck datum and an isolated game material adapter. Follow #746; no production engine migration, protected-rule change or alternate route.
+
+
 The one page that lets a new session on any agent (Codex, Antigravity, Claude Code) carry on from
 where the work stands, with the same goals and the same quality bar. Read [AGENTS.md](../../AGENTS.md)
 first, then this. Update this page before reporting any task done or blocked: rewrite it in place,
@@ -96,6 +105,34 @@ All on 2026-12-23:
 | Action button, sea menu and inventory (S9-15) | #725 (`9d7a5d7d`), #729 (`7a89265a`), #730 (`feat/sea-chest-inventory`) | Merged `#725` and `#729` (three separate small worn parchment tabs above `Close` with transparent backdrop and zero subtitles). `#730` replaces `#729`'s pinned-notes Inventory with the owner-approved open ship's sea chest (`sea-chest.webp`, five finds per view, zero digits, `Back up` / `Dig deeper`). |
 | Cozy Dredge-inspired shader style | #733 (`feat/cozy-style-default`) | Single default style across the bay (fallback `?style=current`, `wearTexture.ts`, and `wornSurfaces.ts` removed). Release check across all 5 locations (day, night, Sunken Sun dusk), open water, HUD/Menu/Chart/Inventory/Logbook, and standalone Wheelhouse in `~/Code/career-os-native-tools/shots/style-test/release/`. |
 | Broken Coast test sail (S9-03) | `?testsail` on #716, `feat/s9-03-test-sail` | Six labelled marker buoys in empty water (`BROKEN_COAST_SCALE = 4`, ordinary 37–73 s, longest `Last Watch` ↔ `Bell Marsh` 1:58 at `3.6 u/s`). Checked in macOS WebKit (iPhone 17 Pro, `390×844` DPR 2) and Desktop Chrome Metal (`1440×900`, `1920×1080`) with zero errors; real iPhone run is S9-05 |
+
+## Wheelhouse board routing (S9-26, candidate)
+
+Normal dock Board opens a job board of the full API-visible list (including uncaught entries), not the
+sea chest. It shares the existing report/letter drilldown; Menu → Inventory is unchanged. There is no
+closing-date field on the current job list contract, so the board retains API order rather than
+misrepresenting follow-up dates as closing dates. Haul leans in without fabricated catch content or
+Inventory until S9-24/25 establish a persistent catch box. S9-26 is not complete until the remaining acceptance
+criteria and visual evidence are satisfied.
+
+## Sea and station defect correction (26 December, local candidate)
+
+The reported white wake blob was reproduced with a controlled accelerating/turning/stopping
+route. A stale CPU wake texture upload is regression-tested; both wake implementations now preserve
+a quieter center and fading arms, independent of the sonar channel. The continuous white shoreline
+and large foreground glare were isolated to the shore foam and sun specular masks. The angular fog
+wedge was isolated to the waterfall mist cards. The reduced candidate fixes these artifacts without
+changing collision geometry, and retains the current surface pattern rather than adopting a rejected
+experimental wave material. The larger cliff forms and camera-relative surface texture still need
+design work. The dock's Board and Haul no longer substitute the inventory or invent a catch; actual
+stored catches and closing dates remain separate roadmap dependencies.
+
+Local checks on the combined candidate: lint, types, 495 web unit tests and 712 Worker tests
+(one existing skip), rails, studio scripts, roadmap. Local ShellCheck 0.12 still warns on the
+unchanged secret-environments test, so the full gate is not green. Board touch and navigation pass
+Mac WebKit at 390 portrait. Mac Chrome captures at 390 portrait (WebGL2 and WebGPU), 1440 and 1920
+show no console errors. Wake motion was compared in both backends; this is not a physical iPhone
+pass, a new art approval, or a release. No stage marked done.
 
 ## Queue, one at a time
 

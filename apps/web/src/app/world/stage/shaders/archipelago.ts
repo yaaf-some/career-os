@@ -60,6 +60,7 @@ import {
 } from './marshCliffs';
 import { MARSH_ZONE } from './marshZone';
 import { loadPineGeometry } from './pinesGlb';
+import { smoothRockNormals } from './rockNormals';
 import { seeThroughFade } from './seeThrough';
 import { shedLight } from './shedLight';
 import { createStylizedMaterial } from './stylizedMaterial';
@@ -147,6 +148,7 @@ function createFacetedRockGeometry(tris: readonly (readonly [TriVert, TriVert, T
   geo.setAttribute('aAo', new BufferAttribute(aos, 1));
   geo.setAttribute('aMoss', new BufferAttribute(moss, 1));
   geo.computeVertexNormals();
+  smoothRockNormals(geo);
   return geo;
 }
 
@@ -721,7 +723,14 @@ export function createArchipelago(
     mix(vec3(0.04, 0.075, 0.028), vec3(0.105, 0.16, 0.052), dripTongue),
     bigDrip.mul(0.84),
   );
-  const rock = mix(drippedRock, vec3(0.018, 0.042, 0.068), wetBand.mul(0.82));
+  // Short chipped sediment bands cross triangle boundaries; patch interruption avoids a striped wall.
+  const stratumY = wy.add(grain.mul(0.7)).add(sin(x.mul(0.37).add(z.mul(0.29))).mul(0.48));
+  const seam = smoothstep(0.78, 0.97, sin(stratumY.mul(1.7).add(blockTone.mul(3.8))))
+    .mul(smoothstep(0.43, 0.7, blockTone))
+    .mul(verticalFace)
+    .mul(0.36);
+  const layeredRock = mix(drippedRock, drippedRock.mul(vec3(0.61, 0.66, 0.72)), seam);
+  const rock = mix(layeredRock, vec3(0.018, 0.042, 0.068), wetBand.mul(0.82));
 
   // Wind carries fine spray east. Both plumes and their broken ribbons live
   // in the opaque rock pass, bounded to the near side of the north ridge.

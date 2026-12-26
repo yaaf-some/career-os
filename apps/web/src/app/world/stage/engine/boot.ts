@@ -18,10 +18,13 @@ type MaybeGpuNavigator = Navigator & {
  * via `forceWebGL: true`.
  */
 export async function probeWebGpuAdapter(): Promise<boolean> {
-  if (typeof navigator === 'undefined') return false;
+  if (typeof navigator === 'undefined' || typeof document === 'undefined') return false;
   const gpu = (navigator as MaybeGpuNavigator).gpu;
   if (!gpu?.requestAdapter) return false;
   try {
+    // A real adapter does not guarantee this browser can supply a canvas. Three's WebGPU
+    // backend configures the context without a null check, so reject that path before bootstrap.
+    if (!document.createElement('canvas').getContext('webgpu')) return false;
     const adapter = await gpu.requestAdapter();
     if (!adapter) return false;
     if (adapter.info?.isFallbackAdapter === true) return false;
@@ -51,7 +54,21 @@ export async function bootRenderer(opts: BootOptions): Promise<BootedRenderer> {
   const hasHardwareWebGpu = opts.forceWebGL ? false : await probeWebGpuAdapter();
   const forceWebGL = opts.forceWebGL || !hasHardwareWebGpu;
 
+  // When selecting WebGL, ask for the actual surface first and give it to Three. A context
+  // denied by the browser is a normal still-picture fallback, not a renderer exception.
+  // These attributes mirror r188 WebGLBackend.init: canvas alpha is always true for
+  // performance; the renderer itself still controls opaque output with alpha:false.
+  const canvas = forceWebGL ? document.createElement('canvas') : undefined;
+  const context = canvas?.getContext('webgl2', {
+    antialias: false,
+    alpha: true,
+    depth: true,
+    stencil: true,
+  });
+  if (forceWebGL && !context) throw new Error('No WebGL 2 canvas context available');
+
   const renderer = new WebGPURenderer({
+    ...(canvas && context ? { canvas, context } : {}),
     antialias: false,
     alpha: false,
     stencil: true,

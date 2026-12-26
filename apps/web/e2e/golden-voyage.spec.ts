@@ -1,0 +1,129 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+
+/**
+ * Golden voyage identity on the shipping app, not the standalone studio hut.
+ * The demo build uses fixed, fictional jobs and cannot persist writes. This check
+ * exercises presentation and navigation, not D1 persistence or frame quality.
+ * Use Reduce Motion so the voyage proceeds without GPU-paced ring/boat animations.
+ */
+const role = 'Platform Engineer';
+const company = 'Example Cloud';
+
+async function dock(page: Page) {
+  await page.goto('/?renderer=webgl');
+  const stage = page.locator('main.wl');
+  await expect(stage).toHaveAttribute('data-dock', 'true');
+  await expect(page.locator('.w-place')).toHaveText('Wheelhouse');
+  // Wait for a real rendered scene; no success inferred from a fallback.
+  await expect(stage).toHaveAttribute('data-shown', 'live', { timeout: 60_000 });
+}
+
+async function station(page: Page, id: string) {
+  const target = page.locator(`button[data-station="${id}"]`);
+  // The portrait camera initially hides the board (to the right) and boat (to the left).
+  const turn = id === 'boat' ? 'ArrowLeft' : 'ArrowRight';
+  for (let i = 0; i < 7 && !(await target.isVisible()); i++) await page.keyboard.press(turn);
+  await expect(target).toBeVisible({ timeout: 60_000 });
+  // The projected world anchor moves; trigger the genuine accessible keyboard action.
+  await target.press('Enter');
+}
+
+async function report(page: Page) {
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: role, exact: true })).toBeVisible();
+  await expect(dialog.locator('.w-note-org')).toContainText(company);
+  await expect(dialog.getByText(/Example Cloud is hiring/)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Keep it in the logbook' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Write the letter' })).toHaveCount(0);
+}
+
+async function openLetter(page: Page, title: string, employer: string) {
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: title, exact: true })).toBeVisible();
+  await expect(dialog.locator('.w-note-org')).toContainText(employer);
+  await dialog.getByRole('button', { name: 'Write the letter' }).press('Enter');
+  await expect(dialog.getByRole('heading', { name: 'The letter' })).toBeVisible();
+  await expect(dialog.locator('.w-note-org')).toHaveText(`${title} · ${employer}`);
+  // Deliberately assert the honest missing-template state, not an invented generated letter.
+  await expect(dialog.getByText('The cover note needs a template.')).toBeVisible();
+  await expect(dialog.getByText('The tailored CV needs a CV template.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Back to the page' }).press('Enter');
+  await expect(dialog.getByRole('heading', { name: title, exact: true })).toBeVisible();
+}
+
+test('golden voyage: unkept role identity survives board to report', async ({ page }) => {
+  await dock(page);
+  await station(page, 'board');
+  const board = page.getByRole('dialog');
+  // Works for both the baseline chest and the candidate job board, without conflating their meaning.
+  await board.getByRole('button', { name: new RegExp(`^${role}.*${company}`) }).press('Enter');
+  await report(page);
+  await board.getByRole('button', { name: /^Back to the (board|inventory)$/ }).press('Enter');
+  await board.getByRole('button', { name: /^Close the (board|inventory)$/ }).press('Enter');
+  await expect(board).toBeHidden();
+});
+
+test('golden voyage: fishing preserves the role through its report and returns to the dock', async ({
+  page,
+}) => {
+  await dock(page);
+  // Use the shipping chart route, available without panning the dock's projected boat.
+  await page.getByRole('button', { name: 'Menu', exact: true }).press('Enter');
+  await page
+    .getByRole('dialog', { name: 'Menu' })
+    .getByRole('button', { name: /^Chart/ })
+    .press('Enter');
+  await page
+    .getByRole('dialog', { name: 'Your chart' })
+    .getByRole('button', { name: /^Boat$/ })
+    .press('Enter');
+  const stage = page.locator('main.wl');
+  await expect(stage).not.toHaveAttribute('data-dock', 'true');
+  await expect(page.locator('.w-place')).toHaveText('Boat');
+  await expect(stage).toHaveAttribute('data-shown', 'live', { timeout: 60_000 });
+  await page.getByRole('button', { name: 'Cast at ripples with fish' }).first().press('Enter');
+  await expect(page.getByRole('dialog').getByRole('heading', { name: role, exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog').locator('.w-note-org')).toHaveText(company);
+  await page.getByRole('button', { name: 'Read the posting' }).press('Enter');
+  await report(page);
+  await page.getByRole('button', { name: 'Close the logbook' }).press('Enter');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.getByRole('button', { name: 'Menu', exact: true }).press('Enter');
+  await page
+    .getByRole('dialog', { name: 'Menu' })
+    .getByRole('button', { name: /^Wheelhouse/ })
+    .press('Enter');
+  await expect(stage).toHaveAttribute('data-dock', 'true');
+  await expect(page.locator('.w-place')).toHaveText('Wheelhouse');
+  expect(new URL(page.url()).searchParams.has('wheelhouse')).toBe(false);
+});
+
+test('golden voyage: the logbook draft belongs to its existing kept role', async ({ page }) => {
+  await dock(page);
+  await station(page, 'desk');
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Associate SRE/ })
+    .press('Enter');
+  await openLetter(page, 'Associate SRE', 'Sample Systems');
+});
+
+/** The owner's explicit complaint: a board is not a sea chest. Red until fixed. */
+test('golden voyage: the Wheelhouse job board is not a sea chest', async ({ page }) => {
+  await dock(page);
+  await station(page, 'board');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Sea chest' })).toHaveCount(0);
+  await expect(dialog.getByRole('heading', { name: 'Job board' })).toBeVisible();
+});
+
+/** S9-24/25 are not implemented; a fresh haul must not pretend an opening was caught. */
+test('golden voyage: a fresh dock haul does not invent a catch', async ({ page }) => {
+  await dock(page);
+  await station(page, 'haul');
+  // Wait for the station's real React state update before checking that no catch was invented.
+  await expect(page.locator('button[data-station="haul"]')).toHaveAttribute('data-active', 'true');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
