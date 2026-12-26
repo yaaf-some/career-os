@@ -72,6 +72,7 @@ export type DockWharfUniforms = {
 
 export type DockWharfRig = {
   group: Group;
+  setMoored: (moored: boolean) => void;
   setHover: (station: DockStationId | null) => void;
   setCounts: (counts: DockCounts) => void;
   setStrange: (strange: boolean) => void;
@@ -89,6 +90,7 @@ export type DockWharfRig = {
     lightning?: number,
   ) => void;
   weatherDiagnostics: () => {
+    moored: boolean;
     rainVisible: boolean;
     rainStrength: number;
     rainNearZ: number;
@@ -728,6 +730,9 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
 
     return {
       group,
+      setMoored: (moored) => {
+        mooringRope.visible = moored;
+      },
       setHover: (station) => {
         hoverStation = station;
       },
@@ -740,6 +745,7 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
         applyVisibility();
       },
       weatherDiagnostics: () => ({
+        moored: mooringRope.visible,
         rainVisible: rainMesh.visible,
         rainStrength: uRainStrength.value,
         rainNearZ,
@@ -836,8 +842,10 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
         coatPivot.rotation.x = still ? 0 : Math.cos(seconds * 0.85) * 0.016;
 
         // Update catenary mooring line in-place (zero allocations!)
-        const ropeKey = `${bowX.toFixed(2)}:${bowY.toFixed(2)}:${bowZ.toFixed(2)}`;
-        if (ropeKey !== lastRopeKey) {
+        const ropeKey = mooringRope.visible
+          ? `${bowX.toFixed(2)}:${bowY.toFixed(2)}:${bowZ.toFixed(2)}`
+          : lastRopeKey;
+        if (mooringRope.visible && ropeKey !== lastRopeKey) {
           lastRopeKey = ropeKey;
           const span = Math.hypot(bowX - bollardTie[0], bowZ - bollardTie[2]);
           const sag = Math.max(0.08, 0.22 - (span - 2.4) * 0.08 - (boatY > 0.06 ? 0.04 : 0));

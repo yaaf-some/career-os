@@ -1,0 +1,514 @@
+{
+  "runtimeCommit": "60a5080af08af76dc36e901a6bd31de2f03d6500",
+  "base": "d0728ef4e7ac81ef2945745fff09cdee84098ab9",
+  "scope": "Synthetic demo, actual moving shared wharf and controller mode switch. Chart Day, unchanged provisional geometry. Screenshot diagnostics and stats deliberately retained; portrait exterior partially cropped but wharf edge and vessel visible. Physical iPhone, final art and thermal acceptance unverified. WebKit screenshot tool injects animation synchronization stylesheet blocked by CSP; its capture-only warnings recorded exactly, runtime browser E2E had zero page and console errors. Moving timing records below were captured before recovery-only corrections on same ordinary moving route and are not device benchmarks.",
+  "frames": [
+    {
+      "file": "chromium-1440-auto-dock.jpg",
+      "sha256": "bd8101e0f06aa277a8d1e0dc7a2c27a93c70764046e1d1030e68c4cd101e74e0"
+    },
+    {
+      "file": "chromium-1440-auto-sea.jpg",
+      "sha256": "7121dbe532878e4584ded2aaa0b400237f1d1ce3009001a9155b59b4b6bf646a"
+    },
+    {
+      "file": "chromium-1440-gl-dock.jpg",
+      "sha256": "ba35ec9cbbb08863eeba122f769f32a7d82f0be066c338122c268434b05c4518"
+    },
+    {
+      "file": "chromium-1440-gl-sea.jpg",
+      "sha256": "d732975a0ea8000017f1c0225bfda63ea3cf6bfc3582e3a08548c4bf0addda22"
+    },
+    {
+      "file": "chromium-1920-auto-dock.jpg",
+      "sha256": "b2b929abe840e60ef3eb6a869b4b2df46c7d199a7c07f8d06c5978270be29a37"
+    },
+    {
+      "file": "chromium-1920-auto-sea.jpg",
+      "sha256": "6b6c64a298a5e18aafdc85401bbe34bb39b5c83e9b9925a1b2c65b4a3b76f99d"
+    },
+    {
+      "file": "chromium-1920-gl-dock.jpg",
+      "sha256": "dbad58b0f4300002ee564280c7f62ad0f1a862ead6788aaf1a2ebf991c265550"
+    },
+    {
+      "file": "chromium-1920-gl-sea.jpg",
+      "sha256": "5704fcc96960624b02f5e915486e1e8a0f0d71a3df27e581de9d3adc92bc30df"
+    },
+    {
+      "file": "webkit-390-auto-dock.jpg",
+      "sha256": "e0dc818c47e3abe8f4aba06f9710cea6b190f035f04fcefc29609de6260bcff0"
+    },
+    {
+      "file": "webkit-390-auto-sea.jpg",
+      "sha256": "6b1a25590a37e784434dd865d811c786d2c47c8b204aa79b04ceaffae83b9e79"
+    },
+    {
+      "file": "webkit-390-gl-dock.jpg",
+      "sha256": "ad635122fc77571a5be123b47ce5b60ad6f9c60bd59ff7f85af7781a7a30dc6e"
+    },
+    {
+      "file": "webkit-390-gl-returned.jpg",
+      "sha256": "eb1c268430a95dff29d40d2bef6f786016adcee6fb9dbf14f510a9881f93af10"
+    },
+    {
+      "file": "webkit-390-gl-sea.jpg",
+      "sha256": "e5c997df9a4e2f9ad969bc3c6e292e6189e8110508e40199977a93976dee8976"
+    }
+  ],
+  "records": [
+    {
+      "name": "webkit-390-gl",
+      "width": 390,
+      "height": 844,
+      "backend": "webgl2",
+      "before": {
+        "time": 3.028,
+        "docked": true,
+        "returning": false,
+        "day": 0.9903442013616978,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1.0053106892510661,
+        "hullY": -0.024355439020818284,
+        "boatX": -2.62,
+        "boatZ": -5.05,
+        "yaw": 0,
+        "roll": -0.03838588919926551,
+        "pitch": 0.025347193471982096,
+        "sky": [0.3569584234289348, 0.6545444737693593, 0.873192661959997],
+        "moored": true,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "after": {
+        "time": 4.862,
+        "docked": false,
+        "returning": false,
+        "day": 0.9999517057009584,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1.0000265618644728,
+        "hullY": -0.003816061161815376,
+        "boatX": -2.62,
+        "boatZ": -5.05,
+        "yaw": 0,
+        "roll": 0.01971490248633723,
+        "pitch": -0.042543269891240305,
+        "sky": [0.35998478729580186, 0.6599727137210415, 0.8799659525191756],
+        "moored": false,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "returned": {
+        "time": 19.295,
+        "docked": true,
+        "returning": false,
+        "day": 0.9999999999999991,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1.0000000000000004,
+        "hullY": -0.1411167178737086,
+        "boatX": -2.616042191072864,
+        "boatZ": -5.05,
+        "yaw": -0.0011153160025417744,
+        "roll": -0.03171290506041385,
+        "pitch": 0.017868126091708413,
+        "sky": [0.3599999999999997, 0.6599999999999995, 0.8799999999999994],
+        "moored": true,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "errors": [
+        "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+        "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+        "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy."
+      ]
+    },
+    {
+      "name": "webkit-390-auto",
+      "width": 390,
+      "height": 844,
+      "backend": "webgpu",
+      "before": {
+        "time": 3.041,
+        "docked": true,
+        "returning": false,
+        "day": 0.9903422874308154,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1.0053117419130515,
+        "hullY": -0.02285716608717342,
+        "boatX": -2.62,
+        "boatZ": -5.05,
+        "yaw": 0,
+        "roll": -0.037794048435848354,
+        "pitch": 0.025085828508260473,
+        "sky": [0.35695782054070685, 0.6545433923984108, 0.873191312638725],
+        "moored": true,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "after": {
+        "time": 4.775,
+        "docked": false,
+        "returning": false,
+        "day": 0.9999495604543653,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1.0000277417500991,
+        "hullY": 0.0013167484936729007,
+        "boatX": -2.62,
+        "boatZ": -5.05,
+        "yaw": 0,
+        "roll": 0.018661562218162106,
+        "pitch": -0.0392435224009754,
+        "sky": [0.35998411154312504, 0.6599715016567165, 0.8799644401203277],
+        "moored": false,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "returned": null,
+      "errors": [
+        "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+        "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy."
+      ]
+    },
+    {
+      "name": "chromium-1440-gl",
+      "width": 1440,
+      "height": 900,
+      "backend": "webgl2",
+      "before": {
+        "time": 3.390099999988079,
+        "docked": true,
+        "returning": false,
+        "day": 0.9901116481095289,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1.005438593539759,
+        "hullY": 0.008152763714215722,
+        "boatX": -2.62,
+        "boatZ": -5.05,
+        "yaw": 0,
+        "roll": -0.021405499669560738,
+        "pitch": 0.016122286771674082,
+        "sky": [0.3568851691545016, 0.6544130811818839, 0.873028711917218],
+        "moored": true,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "after": {
+        "time": 5.173399999988079,
+        "docked": false,
+        "returning": false,
+        "day": 0.9999502269632434,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1.000027375170216,
+        "hullY": -0.027576968722007794,
+        "boatX": -2.62,
+        "boatZ": -5.05,
+        "yaw": 0,
+        "roll": 0.02324377644987507,
+        "pitch": -0.051831585365262604,
+        "sky": [0.3599843214934217, 0.6599718782342325, 0.8799649100090867],
+        "moored": false,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "returned": null,
+      "errors": []
+    },
+    {
+      "name": "chromium-1440-auto",
+      "width": 1440,
+      "height": 900,
+      "backend": "webgpu",
+      "before": {
+        "time": 2.642700000011921,
+        "docked": true,
+        "returning": false,
+        "day": 0.9901116550124069,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1.0054385897431763,
+        "hullY": -0.07897881111539296,
+        "boatX": -2.62,
+        "boatZ": -5.05,
+        "yaw": 0,
+        "roll": -0.05359558034619367,
+        "pitch": 0.030116913804205732,
+        "sky": [0.3568851713289082, 0.6544130850820099, 0.8730287167837469],
+        "moored": true,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "after": {
+        "time": 4.39250000001192,
+        "docked": false,
+        "returning": false,
+        "day": 0.9999550592913744,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1.000024717389744,
+        "hullY": 0.017445319189582684,
+        "boatX": -2.62,
+        "boatZ": -5.05,
+        "yaw": 0,
+        "roll": 0.012766633517992499,
+        "pitch": -0.023045180260470668,
+        "sky": [0.35998584367678294, 0.6599746084996265, 0.8799683168004191],
+        "moored": false,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "returned": null,
+      "errors": []
+    },
+    {
+      "name": "chromium-1920-gl",
+      "width": 1920,
+      "height": 1080,
+      "backend": "webgl2",
+      "before": {
+        "time": 3.3249000000119207,
+        "docked": true,
+        "returning": false,
+        "day": 0.9901085300758085,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1.0054403084583052,
+        "hullY": 0.0037033324127899586,
+        "boatX": -2.62,
+        "boatZ": -5.05,
+        "yaw": 0,
+        "roll": -0.024463247365337396,
+        "pitch": 0.01805494743839096,
+        "sky": [0.35688418697387964, 0.6544113194928318, 0.873026513703445],
+        "moored": true,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "after": {
+        "time": 5.10820000001192,
+        "docked": false,
+        "returning": false,
+        "day": 0.9999502112686186,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1.0000273838022598,
+        "hullY": -0.021851324843833134,
+        "boatX": -2.62,
+        "boatZ": -5.05,
+        "yaw": 0,
+        "roll": 0.022507134856454118,
+        "pitch": -0.050298112005657473,
+        "sky": [0.3599843165496148, 0.6599718693667695, 0.8799648989443762],
+        "moored": false,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "returned": null,
+      "errors": []
+    },
+    {
+      "name": "chromium-1920-auto",
+      "width": 1920,
+      "height": 1080,
+      "backend": "webgpu",
+      "before": {
+        "time": 2.4697999999761584,
+        "docked": true,
+        "returning": false,
+        "day": 0.9902207187397015,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1.0053786046931643,
+        "hullY": -0.10856065114607567,
+        "boatX": -2.62,
+        "boatZ": -5.05,
+        "yaw": 0,
+        "roll": -0.05811270303874051,
+        "pitch": 0.030094563327451102,
+        "sky": [0.35691952640300595, 0.6544747060879313, 0.8731056067114897],
+        "moored": true,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "after": {
+        "time": 4.1863999999761585,
+        "docked": false,
+        "returning": false,
+        "day": 0.9999507759753666,
+        "waterSwell": 0,
+        "sampleSwell": 0,
+        "sampleBoost": 1.0000270732135483,
+        "hullY": 0.02221199076186721,
+        "boatX": -2.62,
+        "boatZ": -5.05,
+        "yaw": 0,
+        "roll": 0.00820562238919331,
+        "pitch": -0.014040571279935696,
+        "sky": [0.35998449443224045, 0.6599721884260822, 0.8799652970626335],
+        "moored": false,
+        "rainVisible": false,
+        "rainStrength": 0,
+        "rainNearZ": -4.65,
+        "lightningVisible": false,
+        "haulWet": false
+      },
+      "returned": null,
+      "errors": []
+    }
+  ],
+  "matchedMovingSea": {
+    "route": "390x844 Mac WebKit: Chart Shoal then Bellwatch, real moving normal sea; not lookdev",
+    "records": [
+      {
+        "build": "base",
+        "backend": "webgl2",
+        "coords": [-3.9391, -13.7806, 0.19483663281755925],
+        "end": [-5.0305, -20.274, 1.2402918215861536],
+        "perf": {
+          "p50": 17,
+          "p95": 18,
+          "samples": 170,
+          "draws": [93, 92, 92, 93, 93, 92, 90, 89, 88, 88, 88, 88],
+          "dprs": [
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7"
+          ]
+        },
+        "errors": []
+      },
+      {
+        "build": "candidate",
+        "backend": "webgl2",
+        "coords": [-3.9646, -13.7704, 0.19785920786749978],
+        "end": [-5.029, -20.2522, 1.254852168126093],
+        "perf": {
+          "p50": 17,
+          "p95": 18,
+          "samples": 170,
+          "draws": [108, 107, 106, 106, 107, 103, 102, 101, 100, 97, 94, 93],
+          "dprs": [
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7"
+          ]
+        },
+        "errors": []
+      },
+      {
+        "build": "base",
+        "backend": "webgpu",
+        "coords": [-3.9383, -13.7774, 0.1975262908166106],
+        "end": [-5.0303, -20.273, 1.2410800616522462],
+        "perf": {
+          "p50": 17,
+          "p95": 18,
+          "samples": 170,
+          "draws": [93, 92, 92, 93, 93, 93, 90, 89, 88, 88, 88, 88],
+          "dprs": [
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7"
+          ]
+        },
+        "errors": []
+      },
+      {
+        "build": "candidate",
+        "backend": "webgpu",
+        "coords": [-3.9646, -13.7704, 0.19785920786749978],
+        "end": [-5.0323, -20.2721, 1.2414923064841867],
+        "perf": {
+          "p50": 17,
+          "p95": 18,
+          "samples": 170,
+          "draws": [108, 107, 106, 107, 107, 103, 102, 101, 100, 96, 94, 93],
+          "dprs": [
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7",
+            "2.00\u00d7"
+          ]
+        },
+        "errors": []
+      }
+    ]
+  }
+}

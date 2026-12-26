@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOAT_WATERLINE_OFFSET, dockBoatWaterPose } from '@/app/world/stage/engine/boatController';
-import { DOCK_RAIN_NEAR_Z, dockWeather } from '@/app/world/stage/engine/dockWeather';
+import { DOCK_RAIN_NEAR_Z, dockWeather, easeWeatherValue } from '@/app/world/stage/engine/dockWeather';
 import { dayWaveBoost, waveHeight } from '@/app/world/stage/engine/swells';
 
 describe('dock weather', () => {
@@ -40,4 +40,16 @@ describe('dock weather', () => {
     expect(dayWaveBoost(0.5)).toBeCloseTo(1.275);
     expect(waveHeight(boat.x, boat.z, time, 0.7)).toBe(waveHeight(boat.x, boat.z, time, 0.7, 1));
   });
+});
+
+it('visual rain reaches the same truthful swell at low frame rate as at 60 Hz', () => {
+  const reach = (frames: number) => {
+    let swell = 0;
+    for (let i = 0; i < frames; i++) swell = easeWeatherValue(swell, 1, 3 / frames, 2.5, false);
+    return dockWeather(swell, 1, 1, false, false).rain;
+  };
+  expect(reach(3)).toBeCloseTo(reach(180), 12);
+  expect(reach(3)).toBeGreaterThan(0.9);
+  expect(easeWeatherValue(0, 1, 0, 2.5, true)).toBe(1);
+  expect(easeWeatherValue(0, 1, -1, 2.5, false)).toBe(0);
 });

@@ -53,6 +53,7 @@ interface ChartProps {
   here: Place | 'wheelhouse';
   onGo: (p: Place) => void;
   onWheelhouse?: () => void;
+  returning?: boolean;
   accent?: AccentId;
   onAccent?: (id: AccentId) => void;
   light?: Light;
@@ -79,6 +80,7 @@ function ChartDialog({
   here,
   onGo,
   onWheelhouse,
+  returning,
   accent,
   onAccent,
   light,
@@ -153,7 +155,7 @@ function ChartDialog({
                   (onWheelhouse ?? onClose)();
                 }}
               >
-                <span>Wheelhouse</span>
+                <span>{returning ? 'Cancel return' : 'Wheelhouse'}</span>
               </button>
             )}
           </div>

@@ -176,9 +176,9 @@ export const HARBOUR_BUILDINGS = TOWN_BUILDINGS;
 
 /** Well-spaced mid-cove fishing anchors (`>= 3.2` world units apart, clear of both towns & sea stacks). */
 export const BUOY_SLOTS: readonly { x: number; z: number }[] = [
-  { x: -2.1, z: 3.0 },
+  { x: -4.4, z: -8.5 },
   { x: 4.8, z: 3.8 },
-  { x: -0.8, z: -4.6 },
+  { x: -0.8, z: -8.8 },
   { x: 5.6, z: -1.8 },
   { x: -6.2, z: 1.2 },
   { x: 0.6, z: 6.8 },

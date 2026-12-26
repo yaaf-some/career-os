@@ -130,9 +130,61 @@ test.describe('The Boat', () => {
     await stopPainting(page);
     // Jump once to a fixed virtual instant after boot, even on a slow software renderer.
     await page.clock.pauseAt(new Date('2026-06-01T13:00:00Z'));
-    const box = (await page.locator('.wl-bay-touch').boundingBox())!;
-    const x = box.x + box.width * 0.38;
-    const y = box.y + box.height * 0.79;
+    // Direct sea starts at the north fairway with the north-facing orbit.
+    // Screen-up thrust must move north into open water, not back into the wharf.
+    const launchBox = (await page.locator('.wl-bay-touch').boundingBox())!;
+    const launchX = launchBox.x + launchBox.width * 0.38;
+    const launchY = launchBox.y + launchBox.height * 0.79;
+    const launch = await stage.evaluate((el) => ({
+      x: Number(el.getAttribute('data-boat-x')),
+      z: Number(el.getAttribute('data-boat-z')),
+    }));
+    await page.mouse.move(launchX, launchY);
+    await page.mouse.down();
+    await page.mouse.move(launchX, launchY - 46);
+    for (let i = 0; i < 16; i++) await page.clock.fastForward(48);
+    await page.mouse.up();
+    const thrust = await stage.evaluate((el) => ({
+      x: Number(el.getAttribute('data-boat-x')),
+      z: Number(el.getAttribute('data-boat-z')),
+    }));
+    expect(launch.z - thrust.z).toBeGreaterThan(0.3);
+    expect(Math.abs(thrust.x - launch.x)).toBeLessThan(0.08);
+    // The normal launch is now beside a solid wharf. Sail into the fairway through
+    // the actual Chart controller before measuring unobstructed helm momentum.
+    await page.getByRole('button', { name: 'Menu', exact: true }).press('Enter');
+    await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Chart' }).press('Enter');
+    await page
+      .getByRole('dialog', { name: 'Your chart' })
+      .getByRole('button', { name: 'Sail to the shoal' })
+      .press('Enter');
+    let inFairway = false;
+    for (let i = 0; i < 600; i++) {
+      await page.clock.fastForward(48);
+      inFairway = await stage.evaluate(
+        (el) =>
+          Math.hypot(
+            Number(el.getAttribute('data-boat-x')) + 4,
+            Number(el.getAttribute('data-boat-z')) + 14,
+          ) < 0.3 && Number(el.getAttribute('data-speed')) === 0,
+      );
+      if (inFairway) break;
+    }
+    expect(inFairway).toBe(true);
+    // Find an unobstructed real water point in the lower control zone. The
+    // newly visible role cues can legitimately overlap the old fixed test point.
+    const helm = await page.locator('.wl-bay-touch').evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      for (const yFrac of [0.79, 0.83, 0.87])
+        for (const xFrac of [0.62, 0.5, 0.38, 0.72, 0.28]) {
+          const x = box.x + box.width * xFrac,
+            y = box.y + box.height * yFrac;
+          if (document.elementFromPoint(x, y) === el) return { x, y };
+        }
+      return null;
+    });
+    if (!helm) throw new Error('No unobstructed water helm control');
+    const { x, y } = helm;
     const sample = async (frames: number) => {
       for (let i = 0; i < frames; i++) await page.clock.fastForward(48);
       return stage.evaluate((el) => ({
@@ -356,7 +408,12 @@ test.describe('The Boat', () => {
       const stage = page.locator('main.wl');
       await expect(stage).toHaveAttribute('data-shown', 'fallback');
       if (view === 'dock') await expect(stage).toHaveAttribute('data-dock', 'true');
-      else await expect(stage).not.toHaveAttribute('data-dock', 'true');
+      else {
+        await expect(stage).not.toHaveAttribute('data-dock', 'true');
+        await expect(page.getByRole('button', { name: /Open your logbook/ })).toBeVisible();
+        await expect(page.locator('.wl-harbour-tag:visible')).toHaveCount(2);
+        await expect(page.getByRole('button', { name: 'Cast at ripples with fish' }).first()).toBeVisible();
+      }
       await expect(page.locator('.wl-stats')).toContainText('still picture');
 
       // Preserve the sea's pointer path and also verify the dock's accessible keyboard path.

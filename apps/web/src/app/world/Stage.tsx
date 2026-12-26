@@ -5,6 +5,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -88,7 +89,13 @@ import {
   waveHeight,
 } from './stage/bay';
 import type { Backend, BoatScene, HudScreenSpots, SceneTelemetry } from './stage/boatScene';
-import { DOCK_STATIONS, type DockStationId } from './stage/dockPose';
+import {
+  DOCK_APPROACH,
+  DOCK_BOAT_POSE,
+  DOCK_STATIONS,
+  type DockStationId,
+  FISHING_BOAT_POSE,
+} from './stage/dockPose';
 import type { TestSailController } from './TestSailPanel';
 import './stage/stage.css';
 import './iron.css';
@@ -169,6 +176,12 @@ export default function Stage() {
   const testSail = params.has('testsail');
   const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
   const [dockMode, setDockMode] = useState(() => params.get('wheelhouse') !== 'sea' && !lookdev && !testSail);
+  const dockModeRef = useRef(dockMode);
+  const [sceneGeneration, setSceneGeneration] = useState(0);
+  const skipWharfRef = useRef(false);
+  const recoverHomeRef = useRef(false);
+  const returnRef = useRef(false);
+  const [returning, setReturning] = useState(false);
   const [dockLean, setDockLean] = useState<DockStationId | null>(null);
   const dockReturnFocus = useRef<HTMLButtonElement | null>(null);
   const dockBtnRefs = useRef<Partial<Record<DockStationId, HTMLButtonElement | null>>>({});
@@ -350,7 +363,10 @@ export default function Stage() {
   const ringRef = useRef<CatchRing | null>(null);
   const ringNeedleRef = useRef<SVGCircleElement>(null);
 
-  const boatPosRef = useRef<BoatState>(createBoatState());
+  const boatPosRef = useRef<BoatState>({
+    ...createBoatState(),
+    ...(dockMode ? DOCK_BOAT_POSE : FISHING_BOAT_POSE),
+  });
   const pendingCastRef = useRef<BayBuoy | null>(null);
   const lastCancelledBuoyRef = useRef<string | null>(null);
   const pendingBottleRef = useRef<BayBottle | null>(null);
@@ -401,7 +417,7 @@ export default function Stage() {
             ? CONTENT_ANCHOR
             : openWater
               ? OPEN_WATER_ANCHOR
-              : boatPosRef.current
+              : { x: 0.3, z: 3.2 }
         : boatPosRef.current;
     const cam = computeCameraPose(
       sampleBoat.x,
@@ -462,9 +478,12 @@ export default function Stage() {
     const resolved = deconflictPills(visiblePills, size.w, size.h - HELM_CLEAR + 34, 144, 54, anchors);
     const resolvedMap = new Map(resolved.map((p) => [p.id, p]));
     return {
-      cabin: { x: cabinAnchor.x, y: cabinAnchor.y },
-      settingsTown: { x: settingsAnchor.x, y: settingsAnchor.y },
-      contentTown: { x: contentAnchor.x, y: contentAnchor.y },
+      // These are nonspatial navigation controls when no world can be drawn.
+      // Preserve their reachable fallback layout; only a live frame may hide
+      // a control based on actual camera visibility.
+      cabin: { x: cabinAnchor.x, y: cabinAnchor.y, visible: true },
+      settingsTown: { x: settingsAnchor.x, y: settingsAnchor.y, visible: townZone === null },
+      contentTown: { x: contentAnchor.x, y: contentAnchor.y, visible: townZone === null },
       buoys: Object.fromEntries(
         rawBuoyList.map((b) => {
           const placed = resolvedMap.get(b.id);
@@ -511,11 +530,12 @@ export default function Stage() {
       const anchors: ScreenPill[] = [];
       const cabinEl = cabinBtnRef.current;
       if (cabinEl && spots.cabin.visible) {
+        cabinEl.hidden = false;
         const cx = Math.max(36, Math.min(w - 36, spots.cabin.x));
         const cy = Math.max(104, Math.min(h - HELM_CLEAR, spots.cabin.y));
         cabinEl.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -50%)`;
         anchors.push({ id: 'cabin', x: cx, y: cy });
-      }
+      } else if (cabinEl) cabinEl.hidden = true;
       const townX = townLabelPositions(spots.settingsTown.x, spots.contentTown.x, w);
       const settingsEl = settingsBtnRef.current;
       if (settingsEl) {
@@ -542,6 +562,10 @@ export default function Stage() {
         }
       }
       const rawPills: ScreenPill[] = [];
+      for (const [id, button] of Object.entries(buoyBtnRefs.current))
+        if (button && !spots.buoys[id]) button.hidden = true;
+      for (const [id, button] of Object.entries(bottleBtnRefs.current))
+        if (button && !spots.bottles[id]) button.hidden = true;
       for (const [id, p] of Object.entries(spots.buoys)) {
         const btn = buoyBtnRefs.current[id];
         if (!btn) continue;
@@ -575,6 +599,28 @@ export default function Stage() {
   );
   const applyHudRef = useRef(applyHudSpots);
   applyHudRef.current = applyHudSpots;
+  const lastHudRef = useRef<{ spots: HudScreenSpots; dock: boolean; width: number; height: number } | null>(
+    null,
+  );
+  // React commits (first paint, dialogs, job changes) rewrite JSX's fallback
+  // styles. A frozen scene has no next animation frame to repair them.
+  useLayoutEffect(() => {
+    if (shown !== 'live') return;
+    const last = lastHudRef.current;
+    if (last && last.dock === dockMode && last.width === size.w && last.height === size.h) {
+      applyHudSpots(last.spots);
+    } else {
+      for (const el of [
+        settingsBtnRef.current,
+        contentBtnRef.current,
+        cabinBtnRef.current,
+        ...Object.values(buoyBtnRefs.current),
+        ...Object.values(bottleBtnRefs.current),
+        ...Object.values(dockBtnRefs.current),
+      ])
+        if (el) el.hidden = true;
+    }
+  });
 
   // Track viewport resize cleanly.
   useEffect(() => {
@@ -699,10 +745,30 @@ export default function Stage() {
     setRing(nextRing);
   }, []);
 
+  const completeDock = useCallback(() => {
+    returnRef.current = false;
+    setReturning(false);
+    setChart(false);
+    setActiveBuilding(null);
+    setDockLean(null);
+    setTownZone(null);
+    setOpenWater(false);
+    dockModeRef.current = true;
+    setDockMode(true);
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.delete('wheelhouse');
+    window.history.replaceState(null, '', nextUrl.toString());
+    requestAnimationFrame(() => {
+      if (!document.querySelector('dialog[open]'))
+        document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true });
+    });
+  }, []);
   // Boot lazy `three/webgpu` scene.
   useEffect(() => {
     const el = stageRef.current;
     if (!el || !canDraw()) return;
+    el.dataset.generation = String(sceneGeneration);
+    lastHudRef.current = null;
     let live: BoatScene | null = null;
     let unwatch: (() => void) | null = null;
     let gone = false;
@@ -712,6 +778,15 @@ export default function Stage() {
     const begin = async () => {
       if (gone) return;
       let lostDuringBoot = false;
+      const recoveringHome = recoverHomeRef.current;
+      let firstPaint = false;
+      let recoveryInstalled = false;
+      const markLive = () => {
+        if (!gone && firstPaint && (!recoveringHome || recoveryInstalled)) {
+          setShown('live');
+          setBooting(false);
+        }
+      };
       setBooting(true);
       try {
         const { startBoatScene } = await import('./stage/boatScene');
@@ -721,7 +796,18 @@ export default function Stage() {
           still: lookdev ? false : still,
           forceWebGL,
           testSail,
-          dockMode,
+          dockMode: dockModeRef.current && !recoveringHome,
+          recoverFromSea: recoveringHome,
+          skipWharf: skipWharfRef.current,
+          initialBoat: boatPosRef.current,
+          onReturnCancelled: () => {
+            if (gone) return;
+            returnRef.current = false;
+            setReturning(false);
+          },
+          onDocked: () => {
+            if (!gone && returnRef.current) completeDock();
+          },
           signal: bootAbort.signal,
           lookdev,
           tuning: snap.tuning,
@@ -740,8 +826,8 @@ export default function Stage() {
           },
           onShown: () => {
             if (gone) return;
-            setShown('live');
-            setBooting(false);
+            firstPaint = true;
+            markLive();
           },
           onFps: (next) => {
             if (!gone) setFps(next);
@@ -750,7 +836,10 @@ export default function Stage() {
             if (!gone) setTelemetry(next);
           },
           onHudUpdate: (spots) => {
-            if (!gone) applyHudRef.current(spots);
+            if (gone) return;
+            const dock = spots.dockStations !== undefined;
+            lastHudRef.current = { spots, dock, width: el.clientWidth, height: el.clientHeight };
+            if (dock === dockModeRef.current) applyHudRef.current(spots);
           },
           onBoatUpdate: (bState) => {
             if (gone) return;
@@ -761,6 +850,7 @@ export default function Stage() {
               stageRef.current.dataset.boatX = bState.x.toFixed(4);
               stageRef.current.dataset.boatZ = bState.z.toFixed(4);
             }
+            if (dockModeRef.current) return;
             if (testSail) {
               testSailCtrlRef.current?.onBoat(bState.x, bState.z);
               return;
@@ -783,6 +873,7 @@ export default function Stage() {
               }
             }
             setBesideId((prev) => (prev === nearest ? prev : nearest));
+            if (returnRef.current) return;
             const pending = pendingCastRef.current;
             if (pending && Math.hypot(bState.x - pending.x, bState.z - pending.z) <= CAST_RANGE) {
               pendingCastRef.current = null;
@@ -836,6 +927,14 @@ export default function Stage() {
           onLost: () => {
             if (gone) return;
             lostDuringBoot = !live;
+            lastHudRef.current = null;
+            recoverHomeRef.current = recoveringHome && !live;
+            returnRef.current = false;
+            setReturning(false);
+            pendingDestination.current = null;
+            pendingCastRef.current = null;
+            pendingBottleRef.current = null;
+            pendingBuildingRef.current = null;
             setShown('fallback');
             setBackend('none');
             setBooting(false);
@@ -859,7 +958,7 @@ export default function Stage() {
           scene.dispose();
           return;
         }
-        if (dockMode && !scene.dockAvailable) {
+        if (dockModeRef.current && !scene.dockAvailable) {
           scene.dispose();
           setBooting(false);
           return;
@@ -888,8 +987,23 @@ export default function Stage() {
         if (cur.harbourLit !== snap.harbourLit) scene.setHarbourState(cur.harbourLit);
         if (cur.buoys !== snap.buoys) scene.setBuoys(cur.buoys);
         if (cur.bottles !== snap.bottles) scene.setBottles(cur.bottles);
-        if (dockMode) {
-          scene.setDockCounts(cur.dockCounts);
+        scene.setDockCounts(cur.dockCounts);
+        if (recoveringHome) {
+          // A reappearing model restores the saved sea pose, not a new moored boat.
+          recoverHomeRef.current = false;
+          dockModeRef.current = false;
+          setDockMode(false);
+          const url = new URL(window.location.href);
+          url.searchParams.set('wheelhouse', 'sea');
+          window.history.replaceState(null, '', url.toString());
+          returnRef.current = true;
+          setReturning(true);
+          if (!scene.returnHome()) {
+            returnRef.current = false;
+            setReturning(false);
+          }
+          recoveryInstalled = true;
+          markLive();
         }
         if (pendingDestination.current) {
           const destination = pendingDestination.current;
@@ -915,7 +1029,7 @@ export default function Stage() {
       sceneRef.current = null;
       live?.dispose();
     };
-  }, [forceWebGL, still, lookdev, testSail, dockMode, startCatchRingFor, stats]);
+  }, [forceWebGL, still, lookdev, testSail, sceneGeneration, startCatchRingFor, stats, completeDock]);
 
   // Sync dock lean-in camera target, live data counts & keyboard navigation in ?wheelhouse=dock mode.
   useEffect(() => {
@@ -979,6 +1093,9 @@ export default function Stage() {
 
   const onBuoyClick = useCallback(
     (b: BayBuoy) => {
+      sceneRef.current?.setAutoTarget(null);
+      pendingCastRef.current = null;
+      pendingBuildingRef.current = null;
       pendingBottleRef.current = null;
       if (still) {
         // Reduce Motion / assistive quick path: skip timed sweep and open WetNote directly.
@@ -999,6 +1116,9 @@ export default function Stage() {
 
   const onBottleClick = useCallback(
     (b: BayBottle) => {
+      sceneRef.current?.setAutoTarget(null);
+      pendingBottleRef.current = null;
+      pendingBuildingRef.current = null;
       pendingCastRef.current = null;
       if (still) {
         sceneRef.current?.setAutoTarget({ x: b.x, z: b.z });
@@ -1045,7 +1165,14 @@ export default function Stage() {
     setRing(null);
   }, []);
 
+  const cancelHomeRecovery = () => {
+    if (!recoverHomeRef.current) return;
+    recoverHomeRef.current = false;
+    skipWharfRef.current = true;
+    setSceneGeneration((n) => n + 1);
+  };
   function openJobs() {
+    cancelHomeRecovery();
     pendingCastRef.current = null;
     pendingBottleRef.current = null;
     pendingBuildingRef.current = null;
@@ -1121,6 +1248,7 @@ export default function Stage() {
       pendingCastRef.current = null;
       pendingBottleRef.current = null;
       pendingBuildingRef.current = null;
+      sceneRef.current?.setAutoTarget(null);
       gestureRef.current = { kind: 'joy', id: e.pointerId, ox: e.clientX, oy: e.clientY };
       setJoyVisual({ x: e.clientX - rect.left, y: yRel, dx: 0, dy: 0 });
     } else {
@@ -1203,10 +1331,17 @@ export default function Stage() {
   };
 
   const enterSea = useCallback(() => {
+    recoverHomeRef.current = false;
     setDockLean(null);
-    setShown('fallback');
-    setBackend('none');
+    dockModeRef.current = false;
     setDockMode(false);
+    if (sceneRef.current?.dockAvailable) sceneRef.current.castOff();
+    else {
+      skipWharfRef.current = true;
+      setShown('fallback');
+      setBackend('none');
+      setSceneGeneration((n) => n + 1);
+    }
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.set('wheelhouse', 'sea');
     window.history.replaceState(null, '', nextUrl.toString());
@@ -1214,46 +1349,63 @@ export default function Stage() {
       document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true }),
     );
   }, []);
-
   const enterDock = useCallback(() => {
     setChart(false);
     setActiveBuilding(null);
-    setDockLean(null);
+    pendingCastRef.current = null;
+    pendingBottleRef.current = null;
+    pendingBuildingRef.current = null;
+    pendingDestination.current = null;
+    const scene = sceneRef.current;
+    if (returnRef.current) {
+      scene?.setAutoTarget(null);
+      returnRef.current = false;
+      setReturning(false);
+      return;
+    }
+    if (scene?.dockAvailable) {
+      returnRef.current = true;
+      setReturning(true);
+      if (!scene.returnHome()) {
+        returnRef.current = false;
+        setReturning(false);
+      }
+      return;
+    }
+    // Nonspatial home access while requesting a fresh validated wharf. The actual
+    // boat pose remains at sea; a successful retry resumes the return from there.
     setShown('fallback');
     setBackend('none');
+    skipWharfRef.current = false;
+    recoverHomeRef.current = true;
+    dockModeRef.current = true;
+    setDockMode(true);
+    setDockLean(null);
     setTownZone(null);
     setOpenWater(false);
-    setDockMode(true);
-    const nextUrl = new URL(window.location.href);
-    nextUrl.searchParams.delete('wheelhouse');
-    window.history.replaceState(null, '', nextUrl.toString());
-    requestAnimationFrame(() => {
-      if (!document.querySelector('dialog[open]'))
-        document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true });
-    });
+    setSceneGeneration((n) => n + 1);
   }, []);
-
   const goTown = useCallback(
     (town: 'settings' | 'content') => {
       pendingCastRef.current = null;
       pendingBottleRef.current = null;
       pendingBuildingRef.current = null;
       const anchor = town === 'settings' ? SETTINGS_ANCHOR : CONTENT_ANCHOR;
-      xfade(() => {
-        setOpenWater(false);
-        setTownZone(town);
-      });
+      if (!sceneRef.current)
+        xfade(() => {
+          setOpenWater(false);
+          setTownZone(town);
+        });
       if (dockMode) {
-        pendingDestination.current = anchor;
-        boatPosRef.current = { ...boatPosRef.current, x: anchor.x, z: anchor.z };
         enterSea();
+        if (sceneRef.current?.dockAvailable) sceneRef.current.setAutoTarget(anchor);
+        else pendingDestination.current = anchor;
       } else if (sceneRef.current) {
         sceneRef.current.faceDirection(false);
         sceneRef.current.setAutoTarget({ x: anchor.x, z: anchor.z });
         sceneRef.current.triggerPulse(true);
       } else {
         pendingDestination.current = anchor;
-        boatPosRef.current = { ...boatPosRef.current, x: anchor.x, z: anchor.z };
       }
     },
     [xfade, dockMode, enterSea],
@@ -1263,20 +1415,20 @@ export default function Stage() {
     pendingCastRef.current = null;
     pendingBottleRef.current = null;
     pendingBuildingRef.current = null;
-    xfade(() => {
-      setTownZone(null);
-      setOpenWater(true);
-    });
+    if (!sceneRef.current)
+      xfade(() => {
+        setTownZone(null);
+        setOpenWater(true);
+      });
     if (dockMode) {
-      pendingDestination.current = OPEN_WATER_ANCHOR;
-      boatPosRef.current = { ...boatPosRef.current, x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z };
       enterSea();
+      if (sceneRef.current?.dockAvailable) sceneRef.current.setAutoTarget(OPEN_WATER_ANCHOR);
+      else pendingDestination.current = OPEN_WATER_ANCHOR;
     } else if (sceneRef.current) {
       sceneRef.current.setAutoTarget({ x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z });
       sceneRef.current.triggerPulse(true);
     } else {
       pendingDestination.current = OPEN_WATER_ANCHOR;
-      boatPosRef.current = { ...boatPosRef.current, x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z };
     }
   }, [xfade, dockMode, enterSea]);
 
@@ -1285,19 +1437,22 @@ export default function Stage() {
       pendingCastRef.current = null;
       pendingBottleRef.current = null;
       pendingBuildingRef.current = null;
-      xfade(() => {
-        setTownZone(null);
-        setOpenWater(seaZone);
-      });
+      if (!sceneRef.current)
+        xfade(() => {
+          setTownZone(null);
+          setOpenWater(seaZone);
+        });
       if (dockMode) {
-        pendingDestination.current = target;
-        boatPosRef.current = { ...boatPosRef.current, x: target.x, z: target.z };
         enterSea();
+        if (sceneRef.current?.dockAvailable) {
+          if (target === DOCK_APPROACH) sceneRef.current.faceDirection(false);
+          sceneRef.current.setAutoTarget(target);
+        } else pendingDestination.current = target;
       } else if (sceneRef.current) {
+        if (target === DOCK_APPROACH) sceneRef.current.faceDirection(false);
         sceneRef.current.setAutoTarget(target);
       } else {
         pendingDestination.current = target;
-        boatPosRef.current = { ...boatPosRef.current, x: target.x, z: target.z };
       }
     },
     [xfade, dockMode, enterSea],
@@ -1305,6 +1460,8 @@ export default function Stage() {
 
   const onBuildingClick = useCallback(
     (id: TownBuildingId) => {
+      sceneRef.current?.setAutoTarget(null);
+      pendingBuildingRef.current = null;
       pendingCastRef.current = null;
       pendingBottleRef.current = null;
       const bldTown = TOWN_BUILDINGS.find((b) => b.id === id)?.town ?? 'settings';
@@ -1421,7 +1578,7 @@ export default function Stage() {
             <button
               type="button"
               aria-current={!dockMode && townZone === null && !openWater ? 'location' : undefined}
-              onClick={() => goSurfaceSpot({ x: 0.3, z: 1.5 }, false)}
+              onClick={() => goSurfaceSpot(DOCK_APPROACH, false)}
             >
               Boat{!dockMode && townZone === null && !openWater ? ', you are here' : ''}
               {waiting.surface ? `, ${waiting.surface}` : ''}
@@ -1441,7 +1598,7 @@ export default function Stage() {
       </nav>
 
       <div className="wl-xfade">
-        <div key={dockMode ? 'dock' : 'sea'} className="wl-stage" ref={stageRef} aria-hidden="true" />
+        <div className="wl-stage" ref={stageRef} aria-hidden="true" />
 
         {/* Full-screen split touch controller (bottom 1/3 floating joystick, upper 2/3 camera orbit, 2-finger pinch zoom). */}
         <div
@@ -1527,6 +1684,7 @@ export default function Stage() {
                 ref={settingsBtnRef}
                 type="button"
                 className="wl-harbour-tag"
+                hidden={shown === 'live' || !fallbackSpots.settingsTown.visible}
                 style={{
                   transform: `translate3d(${fallbackSpots.settingsTown.x.toFixed(1)}px, ${fallbackSpots.settingsTown.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
                 }}
@@ -1538,6 +1696,7 @@ export default function Stage() {
                 ref={contentBtnRef}
                 type="button"
                 className="wl-harbour-tag"
+                hidden={shown === 'live' || !fallbackSpots.contentTown.visible}
                 style={{
                   transform: `translate3d(${fallbackSpots.contentTown.x.toFixed(1)}px, ${fallbackSpots.contentTown.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
                 }}
@@ -1573,6 +1732,7 @@ export default function Stage() {
               ref={cabinBtnRef}
               type="button"
               className="wl-cabin"
+              hidden={shown === 'live' || !fallbackSpots.cabin.visible}
               style={{
                 transform: `translate3d(${fallbackSpots.cabin.x.toFixed(1)}px, ${fallbackSpots.cabin.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
               }}
@@ -1599,6 +1759,7 @@ export default function Stage() {
                   }}
                   type="button"
                   className="wl-fish-spot"
+                  data-slot={b.slotIndex}
                   data-hot={b.highFit ? 'true' : undefined}
                   aria-label={b.highFit ? 'Cast at ripples with fish' : 'Cast at fishing float'}
                   hidden={!fb.visible}
@@ -1653,16 +1814,20 @@ export default function Stage() {
               <SeaMenu
                 kept={hold}
                 onLogbook={() => {
+                  cancelHomeRecovery();
+                  sceneRef.current?.setAutoTarget(null);
                   dockReturnFocus.current = null;
                   setLogbook({ open: true, at: null });
                 }}
                 onChart={() => setChart(true)}
                 onInventory={openJobs}
                 onWheelhouse={dockMode ? undefined : enterDock}
+                returning={returning}
                 onCastOff={dockMode ? enterSea : undefined}
                 onBoard={
                   dockMode
                     ? () => {
+                        cancelHomeRecovery();
                         dockReturnFocus.current = null;
                         setLogbook({ open: true, at: null, board: true });
                       }
@@ -1756,7 +1921,9 @@ export default function Stage() {
             onDayOverride={setDayOverride}
             onSwellOverride={setSwellOverride}
             onTuningChange={setTuning}
-            onApplyPreset={(presetId) => sceneRef.current?.applyLookdevPreset(presetId)}
+            onApplyPreset={
+              dockMode ? undefined : (presetId) => sceneRef.current?.applyLookdevPreset(presetId)
+            }
             onPulse={() => sceneRef.current?.triggerPulse(false)}
           />
         </Suspense>
@@ -1800,10 +1967,11 @@ export default function Stage() {
           } else if (to === 'sea' || to === 'horizon') {
             goOpenWater();
           } else {
-            goSurfaceSpot({ x: 0.3, z: 1.5 }, false);
+            goSurfaceSpot(DOCK_APPROACH, false);
           }
         }}
         onWheelhouse={dockMode ? undefined : enterDock}
+        returning={returning}
         onAdd={() => {
           setChart(false);
           setAdding(true);

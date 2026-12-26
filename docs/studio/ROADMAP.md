@@ -181,7 +181,7 @@ What those words change:
   the safety net when 3D can't load and for VoiceOver.
 - **The notes and menus are open again.** Field Notes stays the source of mood, not the
   final design. The new design is the owner's pick in S9-11.
-- **Current direction (26 December):** the merged #739 sea-level 3D foreman’s wharf is a provisional foundation. The previously approved tall painted Wheelhouse study is paused, not discarded. Audit and rebuild failing parts of the actual dock before any expansion. Historical S9-17 to S9-23 tall-house layout/painting rows remain recorded but are paused. S9-24/25 still require real persistent catches. S9-30 remains pending: ship the safe access contract first, then a separate shared-world berth, collision and camera-continuity implementation.
+- **Current direction (26 December):** the merged #739 sea-level 3D foreman’s wharf is a provisional foundation. The previously approved tall painted Wheelhouse study is paused, not discarded. Audit and rebuild failing parts of the actual dock before any expansion. Historical S9-17 to S9-23 tall-house layout/painting rows remain recorded but are paused. S9-24/25 still require real persistent catches. The safe access (#751) and weather (#752) contracts have merged. S9-30 is the shared-world berth, collision and camera-continuity candidate; merge and physical device verification, not a redesigned or approved hut, remain the gate.
 - **Upgrades change how the boat looks and feels, not what it can do.** Its speed stays as
   it is. The first is a new coat of paint: the hull is the biggest thing the normal camera
   shows, by day and night, so the change is plain on every trip.

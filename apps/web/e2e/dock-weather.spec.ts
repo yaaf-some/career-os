@@ -124,3 +124,21 @@ test('still dock respects Chart hour and storm input without motion or preview f
   await page.waitForTimeout(250);
   expect(await frame(page)).toEqual(stillStorm);
 });
+
+test('actual weather reaches full swell even with one visual frame per second', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install();
+  await boot(page);
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  const start = await frame(page);
+  const swell = page.getByRole('slider', { name: /^Swell/ });
+  await swell.fill('100');
+  // fastForward runs due animation callbacks once, simulating sparse GPU
+  // frames without changing the actual scene, shader or fixed physics clamp.
+  for (let i = 0; i < 3; i++) await page.clock.fastForward(1000);
+  const storm = await frame(page);
+  expect(storm.time - start.time).toBeGreaterThanOrEqual(2.8);
+  expect(storm.rainStrength).toBeGreaterThan(0.9);
+  expect(storm.rainVisible).toBe(true);
+  expect(storm.lightningVisible).toBe(false);
+});

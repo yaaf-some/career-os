@@ -76,3 +76,54 @@ it('ignores a superseded dock boot when Cast off starts a new scene', async () =
   act(() => boot.start.mock.calls[1][1].onShown());
   expect(stage.getAttribute('data-shown')).toBe('live');
 });
+
+it.each([false, true])(
+  'a recovered wharf waits for both first frame and installed route (earlyPaint=%s)',
+  async (earlyPaint) => {
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { gpu: {} }));
+    boot.start.mockClear();
+    const methods = (dockAvailable: boolean) =>
+      new Proxy(
+        { backend: 'webgl2', dockAvailable, returnHome: vi.fn(() => true) } as Record<string, unknown>,
+        {
+          get(target, key: string) {
+            if (key === 'then') return undefined;
+            target[key] ??= vi.fn();
+            return target[key];
+          },
+        },
+      );
+    const first = methods(false);
+    const second = methods(true);
+    let finish = (_: unknown) => {};
+    boot.start.mockImplementationOnce(async (_host, opts) => {
+      opts.onShown();
+      return first;
+    });
+    boot.start.mockImplementationOnce((_host, opts) => {
+      if (earlyPaint) opts.onShown();
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    });
+    await openApp('/?wheelhouse=sea', { jobs: { jobs: [], total: 0 } });
+    await waitFor(() => expect(boot.start).toHaveBeenCalledTimes(1));
+    const stage = document.querySelector('main.wl')!;
+    await waitFor(() => expect(stage.getAttribute('data-shown')).toBe('live'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Wheelhouse' }),
+    );
+    await waitFor(() => expect(boot.start).toHaveBeenCalledTimes(2));
+    expect(boot.start.mock.calls[1][1]).toMatchObject({ dockMode: false, recoverFromSea: true });
+    expect(stage.getAttribute('data-shown')).toBe('fallback');
+    await act(async () => finish(second));
+    await waitFor(() => expect(second.returnHome).toHaveBeenCalledTimes(1));
+    if (!earlyPaint) {
+      expect(stage.getAttribute('data-shown')).toBe('fallback');
+      act(() => boot.start.mock.calls[1][1].onShown());
+    }
+    await waitFor(() => expect(stage.getAttribute('data-shown')).toBe('live'));
+    expect(stage.getAttribute('data-dock')).toBeNull();
+  },
+);
