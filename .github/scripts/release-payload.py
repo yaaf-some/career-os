@@ -37,6 +37,7 @@ def regular(path):
 
 def limits(names_sizes):
     names = set()
+    exact_names = set()
     total = 0
     for name, size in names_sizes:
         check_name(name)
@@ -45,10 +46,11 @@ def limits(names_sizes):
         if folded in names or not 0 < size <= MAX_FILE:
             raise ValueError("duplicate or invalid payload size")
         names.add(folded)
+        exact_names.add(name)
         total += size
         if len(names) > MAX_FILES or total > MAX_TOTAL:
             raise ValueError("payload exceeds aggregate budget")
-    if not REQUIRED <= names:
+    if not REQUIRED <= exact_names:
         raise ValueError("required payload files missing")
     if any("/".join(name.split("/")[:i]) in names for name in names
            for i in range(1, len(name.split("/")))):

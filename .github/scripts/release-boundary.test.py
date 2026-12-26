@@ -218,6 +218,8 @@ class PayloadTests(Fixture):
         info.external_attr = (stat.S_IFLNK | 0o777) << 16
         self.refused(self.unpack(self.valid() + [(info, b"fixture")], "symlink"))
         self.refused(self.unpack([("bundle/index.js", b"x")], "missing"))
+        self.refused(self.unpack([("bundle/index.js", b"x"), ("assets/Index.html", b"x")], "required-case"))
+        self.refused(self.unpack(self.valid() + [("assets/Index.html", b"x")], "folded-duplicate"))
         self.refused(self.unpack(self.valid() + [(f"assets/{i}.txt", b"x") for i in range(512)], "count"))
         self.refused(self.unpack([("bundle/index.js", b"export default {};\n//# sourceMappingURL=fixture.map"),
                                   ("assets/index.html", b"x")], "source-map-reference"))
