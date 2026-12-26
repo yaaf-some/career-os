@@ -35,6 +35,8 @@ export const DOCK_BOAT_POSE = {
 
 /** Safe Chart Boat waypoint seaward of the berth. */
 export const DOCK_APPROACH = { x: DOCK_BOAT_POSE.x, z: -8.1 } as const;
+/** Direct sea starts in the open fairway rather than implicitly casting off. */
+export const FISHING_BOAT_POSE = { ...DOCK_APPROACH, yaw: Math.PI / 2 } as const;
 
 /** Fallback bollard tie position (overridden by GLB `bollard_tie` anchor when loaded). */
 export const DOCK_BOLLARD_TIE = [-2.08, DOCK_DECK_Y + 0.34, -3.56] as const;

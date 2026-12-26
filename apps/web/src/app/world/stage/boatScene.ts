@@ -110,7 +110,7 @@ import {
   CORAL_SKY,
   coralReach,
 } from './engine/coral';
-import { dockWeather } from './engine/dockWeather';
+import { dockWeather, easeWeatherValue } from './engine/dockWeather';
 import { registerSkyline } from './engine/kitCollisionMesh';
 import { createSonarState } from './engine/sonar';
 import { wharfClear, wharfRoute } from './engine/wharfNavigation';
@@ -1044,7 +1044,7 @@ async function finishBoatScene(
   // --- Dynamic Simulation State ---
   let width = 1;
   let height = 1;
-  let orbitYaw: number = lookdev ? lookdev.preset.orbitYaw : dockWharf ? -Math.PI / 2 : DEFAULT_ORBIT.yaw;
+  let orbitYaw: number = lookdev ? lookdev.preset.orbitYaw : dockMode ? -Math.PI / 2 : DEFAULT_ORBIT.yaw;
   let orbitPitch: number = lookdev ? lookdev.preset.orbitPitch : DEFAULT_ORBIT.pitch;
   let dockPanYaw = 0;
   let dockLeanStation: DockStationId | null = null;
@@ -1103,6 +1103,7 @@ async function finishBoatScene(
   // any user orbit gesture (normal sea entry and recovered sea included).
   const initialInput = bayWorld.boatEntity.get(InputTrait);
   if (initialInput) bayWorld.boatEntity.set(InputTrait, { ...initialInput, camYaw: orbitYaw });
+  let dockArrivalPending = false;
   let route: {
     waypoints: { x: number; z: number }[];
     index: number;
@@ -1120,7 +1121,11 @@ async function finishBoatScene(
       });
   };
   const cancelRoute = () => {
-    if (route?.home) opts.onReturnCancelled?.();
+    if (route?.home || dockArrivalPending) opts.onReturnCancelled?.();
+    if (dockArrivalPending) {
+      dockArrivalPending = false;
+      setMode(false);
+    }
     route = null;
     toward(null);
   };
@@ -1194,8 +1199,8 @@ async function finishBoatScene(
     if (berth) {
       const stopped = { ...boat, vx: 0, vz: 0, speed: 0, bank: 0 };
       bayWorld.boatEntity.set(BoatTrait, stopped);
+      dockArrivalPending = true;
       setMode(true);
-      opts.onDocked?.();
     }
     return true;
   };
@@ -1369,6 +1374,7 @@ async function finishBoatScene(
 
   let cameraClear: CameraClear | null = null;
   let ghostLevel = 0;
+  let lastVisualTime = 0;
   const draw = (s: number, dt: number) => {
     if (isLost()) return;
     if (sizeStale) {
@@ -1380,8 +1386,10 @@ async function finishBoatScene(
 
     const targetDayMix = overrideDayMix ?? baseDayMix;
     const targetSwell = overrideSwell ?? baseSwell;
-    dayMix += (targetDayMix - dayMix) * (dt > 0 ? Math.min(1, dt * 3) : 1);
-    swell += (targetSwell - swell) * (dt > 0 ? Math.min(1, dt * 2.5) : 1);
+    const visualDt = Math.max(0, s - lastVisualTime);
+    lastVisualTime = s;
+    dayMix = easeWeatherValue(dayMix, targetDayMix, visualDt, 3, dt <= 0);
+    swell = easeWeatherValue(swell, targetSwell, visualDt, 2.5, dt <= 0);
 
     const curEnv = bayWorld.boatEntity.get(EnvironmentTrait);
     if (curEnv) {
@@ -1732,6 +1740,10 @@ async function finishBoatScene(
     skyRig.stars.position.set(pose.targetX, 0, pose.targetZ);
 
     renderPipe.render();
+    if (dockArrivalPending) {
+      dockArrivalPending = false;
+      opts.onDocked?.();
+    }
 
     const drawCalls = renderer.info?.render?.drawCalls ?? 0;
     // Look-dev captures read this to compare draw calls between builds (lookdev-snap.mjs).
@@ -1844,6 +1856,16 @@ async function finishBoatScene(
           }
         }
       }
+      if (dockWeatherDebug)
+        host.dataset.fishingProjection = JSON.stringify({
+          width,
+          height,
+          spots: buoyPool.flatMap((slot) =>
+            slot.data && buoysOut[slot.data.id]
+              ? [{ slot: slot.data.slotIndex, ...buoysOut[slot.data.id] }]
+              : [],
+          ),
+        });
       opts.onHudUpdate({
         cabin: projectSpot(boat.x, boatY + 0.5, boat.z),
         settingsTown: projectSpot(SETTINGS_TOWN.x + 1.8, 1.5, SETTINGS_TOWN.z + 1.5),

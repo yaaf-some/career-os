@@ -1,5 +1,16 @@
 import { dayWaveBoost } from './swells';
 
+/** Visual transitions follow elapsed time even when physics is deliberately clamped. */
+export function easeWeatherValue(
+  current: number,
+  target: number,
+  elapsed: number,
+  rate: number,
+  still: boolean,
+): number {
+  return still ? target : current + (target - current) * (1 - Math.exp(-rate * Math.max(0, elapsed)));
+}
+
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 
 // Front of the current roof projects to about -4.44; its deck ends at -3.85.

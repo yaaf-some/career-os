@@ -144,6 +144,9 @@ test('reduced motion uses a validated route and keeps direct jobs', async ({ pag
   await expect.poll(async () => (await frame(page)).boatZ).toBeLessThan(-7.8);
   await menu(page, 'Wheelhouse');
   await expect(page.locator('main.wl')).toHaveAttribute('data-dock', 'true');
+  await expect
+    .poll(async () => ({ docked: (await frame(page)).docked, moored: (await frame(page)).moored }))
+    .toEqual({ docked: true, moored: true });
   const f = await frame(page);
   expect(f.time).toBe(0);
   expect(Math.hypot(f.boatX - DOCK_BOAT_POSE.x, f.boatZ - DOCK_BOAT_POSE.z)).toBeLessThan(0.005);

@@ -5,6 +5,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -88,7 +89,13 @@ import {
   waveHeight,
 } from './stage/bay';
 import type { Backend, BoatScene, HudScreenSpots, SceneTelemetry } from './stage/boatScene';
-import { DOCK_APPROACH, DOCK_BOAT_POSE, DOCK_STATIONS, type DockStationId } from './stage/dockPose';
+import {
+  DOCK_APPROACH,
+  DOCK_BOAT_POSE,
+  DOCK_STATIONS,
+  type DockStationId,
+  FISHING_BOAT_POSE,
+} from './stage/dockPose';
 import type { TestSailController } from './TestSailPanel';
 import './stage/stage.css';
 import './iron.css';
@@ -356,7 +363,10 @@ export default function Stage() {
   const ringRef = useRef<CatchRing | null>(null);
   const ringNeedleRef = useRef<SVGCircleElement>(null);
 
-  const boatPosRef = useRef<BoatState>({ ...createBoatState(), ...DOCK_BOAT_POSE });
+  const boatPosRef = useRef<BoatState>({
+    ...createBoatState(),
+    ...(dockMode ? DOCK_BOAT_POSE : FISHING_BOAT_POSE),
+  });
   const pendingCastRef = useRef<BayBuoy | null>(null);
   const lastCancelledBuoyRef = useRef<string | null>(null);
   const pendingBottleRef = useRef<BayBottle | null>(null);
@@ -517,11 +527,12 @@ export default function Stage() {
       const anchors: ScreenPill[] = [];
       const cabinEl = cabinBtnRef.current;
       if (cabinEl && spots.cabin.visible) {
+        cabinEl.hidden = false;
         const cx = Math.max(36, Math.min(w - 36, spots.cabin.x));
         const cy = Math.max(104, Math.min(h - HELM_CLEAR, spots.cabin.y));
         cabinEl.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -50%)`;
         anchors.push({ id: 'cabin', x: cx, y: cy });
-      }
+      } else if (cabinEl) cabinEl.hidden = true;
       const townX = townLabelPositions(spots.settingsTown.x, spots.contentTown.x, w);
       const settingsEl = settingsBtnRef.current;
       if (settingsEl) {
@@ -548,6 +559,10 @@ export default function Stage() {
         }
       }
       const rawPills: ScreenPill[] = [];
+      for (const [id, button] of Object.entries(buoyBtnRefs.current))
+        if (button && !spots.buoys[id]) button.hidden = true;
+      for (const [id, button] of Object.entries(bottleBtnRefs.current))
+        if (button && !spots.bottles[id]) button.hidden = true;
       for (const [id, p] of Object.entries(spots.buoys)) {
         const btn = buoyBtnRefs.current[id];
         if (!btn) continue;
@@ -581,6 +596,28 @@ export default function Stage() {
   );
   const applyHudRef = useRef(applyHudSpots);
   applyHudRef.current = applyHudSpots;
+  const lastHudRef = useRef<{ spots: HudScreenSpots; dock: boolean; width: number; height: number } | null>(
+    null,
+  );
+  // React commits (first paint, dialogs, job changes) rewrite JSX's fallback
+  // styles. A frozen scene has no next animation frame to repair them.
+  useLayoutEffect(() => {
+    if (shown !== 'live') return;
+    const last = lastHudRef.current;
+    if (last && last.dock === dockMode && last.width === size.w && last.height === size.h) {
+      applyHudSpots(last.spots);
+    } else {
+      for (const el of [
+        settingsBtnRef.current,
+        contentBtnRef.current,
+        cabinBtnRef.current,
+        ...Object.values(buoyBtnRefs.current),
+        ...Object.values(bottleBtnRefs.current),
+        ...Object.values(dockBtnRefs.current),
+      ])
+        if (el) el.hidden = true;
+    }
+  });
 
   // Track viewport resize cleanly.
   useEffect(() => {
@@ -728,6 +765,7 @@ export default function Stage() {
     const el = stageRef.current;
     if (!el || !canDraw()) return;
     el.dataset.generation = String(sceneGeneration);
+    lastHudRef.current = null;
     let live: BoatScene | null = null;
     let unwatch: (() => void) | null = null;
     let gone = false;
@@ -795,7 +833,10 @@ export default function Stage() {
             if (!gone) setTelemetry(next);
           },
           onHudUpdate: (spots) => {
-            if (!gone) applyHudRef.current(spots);
+            if (gone) return;
+            const dock = spots.dockStations !== undefined;
+            lastHudRef.current = { spots, dock, width: el.clientWidth, height: el.clientHeight };
+            if (dock === dockModeRef.current) applyHudRef.current(spots);
           },
           onBoatUpdate: (bState) => {
             if (gone) return;
@@ -883,6 +924,7 @@ export default function Stage() {
           onLost: () => {
             if (gone) return;
             lostDuringBoot = !live;
+            lastHudRef.current = null;
             recoverHomeRef.current = recoveringHome && !live;
             returnRef.current = false;
             setReturning(false);
@@ -1399,9 +1441,12 @@ export default function Stage() {
         });
       if (dockMode) {
         enterSea();
-        if (sceneRef.current?.dockAvailable) sceneRef.current.setAutoTarget(target);
-        else pendingDestination.current = target;
+        if (sceneRef.current?.dockAvailable) {
+          if (target === DOCK_APPROACH) sceneRef.current.faceDirection(false);
+          sceneRef.current.setAutoTarget(target);
+        } else pendingDestination.current = target;
       } else if (sceneRef.current) {
+        if (target === DOCK_APPROACH) sceneRef.current.faceDirection(false);
         sceneRef.current.setAutoTarget(target);
       } else {
         pendingDestination.current = target;
@@ -1636,6 +1681,7 @@ export default function Stage() {
                 ref={settingsBtnRef}
                 type="button"
                 className="wl-harbour-tag"
+                hidden={shown === 'live' || !fallbackSpots.settingsTown.visible}
                 style={{
                   transform: `translate3d(${fallbackSpots.settingsTown.x.toFixed(1)}px, ${fallbackSpots.settingsTown.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
                 }}
@@ -1647,6 +1693,7 @@ export default function Stage() {
                 ref={contentBtnRef}
                 type="button"
                 className="wl-harbour-tag"
+                hidden={shown === 'live' || !fallbackSpots.contentTown.visible}
                 style={{
                   transform: `translate3d(${fallbackSpots.contentTown.x.toFixed(1)}px, ${fallbackSpots.contentTown.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
                 }}
@@ -1682,6 +1729,7 @@ export default function Stage() {
               ref={cabinBtnRef}
               type="button"
               className="wl-cabin"
+              hidden={shown === 'live' || !fallbackSpots.cabin.visible}
               style={{
                 transform: `translate3d(${fallbackSpots.cabin.x.toFixed(1)}px, ${fallbackSpots.cabin.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
               }}
@@ -1708,6 +1756,7 @@ export default function Stage() {
                   }}
                   type="button"
                   className="wl-fish-spot"
+                  data-slot={b.slotIndex}
                   data-hot={b.highFit ? 'true' : undefined}
                   aria-label={b.highFit ? 'Cast at ripples with fish' : 'Cast at fishing float'}
                   hidden={!fb.visible}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DOCK_APPROACH, DOCK_BOAT_POSE } from '../dockPose';
+import { BUOY_SLOTS } from '../bay';
+import { DOCK_APPROACH, DOCK_BOAT_POSE, FISHING_BOAT_POSE } from '../dockPose';
 import { type BoatState, createBoatState, HULL_ENDS, HULL_RADIUS, stepBoat } from './boatController';
 import {
   slideWharf,
@@ -63,60 +64,55 @@ describe('filled wharf collision', () => {
 });
 
 describe('wharf route controller', () => {
-  it.each([
-    [-2.1, 3],
-    [4.8, 3.8],
-    [-0.8, -8.8],
-    [5.6, -1.8],
-    [-6.2, 1.2],
-    [0.6, 6.8],
-    [-5.3, -21.9],
-    [5.3, -21.9],
-    [14.5, 10.5],
-  ])('sails from berth to %d,%d and back with alignment', (x, z) => {
-    let boat: BoatState = { ...createBoatState(), ...DOCK_BOAT_POSE };
-    const run = (target: { x: number; z: number }, yaw?: number) => {
-      const route = wharfRoute(boat, target);
-      expect(route).not.toBeNull();
-      for (const waypoint of route ?? []) {
-        const final = waypoint === target;
-        const alignment = final ? yaw : undefined;
-        let arrived = false;
-        for (let i = 0; i < 7200; i++) {
-          const previous = boat;
-          boat = stepBoat(
-            boat,
-            { active: false, dx: 0, dy: 0 },
-            waypoint,
-            0,
-            1 / 60,
-            i / 60,
-            0,
-            undefined,
-            [],
-            false,
-            true,
-            alignment,
-          );
-          expect(wharfSegmentClear(previous, boat)).toBe(true);
-          if (
-            Math.hypot(boat.x - waypoint.x, boat.z - waypoint.z) < (alignment === undefined ? 0.18 : 0.004) &&
-            (alignment === undefined ||
-              (boat.speed < 0.025 &&
-                Math.abs(Math.atan2(Math.sin(boat.yaw - alignment), Math.cos(boat.yaw - alignment))) < 0.004))
-          ) {
-            arrived = true;
-            break;
+  it.each([...BUOY_SLOTS.map(({ x, z }) => [x, z]), [-5.3, -21.9], [5.3, -21.9], [14.5, 10.5]])(
+    'sails from berth to %d,%d and back with alignment',
+    (x, z) => {
+      let boat: BoatState = { ...createBoatState(), ...DOCK_BOAT_POSE };
+      const run = (target: { x: number; z: number }, yaw?: number) => {
+        const route = wharfRoute(boat, target);
+        expect(route).not.toBeNull();
+        for (const waypoint of route ?? []) {
+          const final = waypoint === target;
+          const alignment = final ? yaw : undefined;
+          let arrived = false;
+          for (let i = 0; i < 7200; i++) {
+            const previous = boat;
+            boat = stepBoat(
+              boat,
+              { active: false, dx: 0, dy: 0 },
+              waypoint,
+              0,
+              1 / 60,
+              i / 60,
+              0,
+              undefined,
+              [],
+              false,
+              true,
+              alignment,
+            );
+            expect(wharfSegmentClear(previous, boat)).toBe(true);
+            if (
+              Math.hypot(boat.x - waypoint.x, boat.z - waypoint.z) <
+                (alignment === undefined ? 0.18 : 0.004) &&
+              (alignment === undefined ||
+                (boat.speed < 0.025 &&
+                  Math.abs(Math.atan2(Math.sin(boat.yaw - alignment), Math.cos(boat.yaw - alignment))) <
+                    0.004))
+            ) {
+              arrived = true;
+              break;
+            }
           }
+          expect(arrived, JSON.stringify({ boat, waypoint })).toBe(true);
         }
-        expect(arrived, JSON.stringify({ boat, waypoint })).toBe(true);
-      }
-    };
-    run({ x, z });
-    run(DOCK_APPROACH);
-    run(DOCK_BOAT_POSE, DOCK_BOAT_POSE.yaw);
-    expect(Math.hypot(boat.x - DOCK_BOAT_POSE.x, boat.z - DOCK_BOAT_POSE.z)).toBeLessThan(0.004);
-  });
+      };
+      run({ x, z });
+      run(DOCK_APPROACH);
+      run(DOCK_BOAT_POSE, DOCK_BOAT_POSE.yaw);
+      expect(Math.hypot(boat.x - DOCK_BOAT_POSE.x, boat.z - DOCK_BOAT_POSE.z)).toBeLessThan(0.004);
+    },
+  );
 });
 
 it('contains the published wharf geometry in the boat clearance band', async () => {
@@ -186,5 +182,15 @@ it('does not tunnel at the maximum supported eight-unit helm speed', () => {
     );
     expect(wharfClear(boat)).toBe(true);
     expect(wharfSegmentClear(prev, boat)).toBe(true);
+  }
+});
+
+it('keeps the fishing fairway and all role slots safely separated from the solid wharf', () => {
+  expect(wharfClear(FISHING_BOAT_POSE)).toBe(true);
+  for (const [i, slot] of BUOY_SLOTS.entries()) {
+    expect(wharfClear(slot)).toBe(true);
+    expect(Math.hypot(slot.x - DOCK_BOAT_POSE.x, slot.z - DOCK_BOAT_POSE.z)).toBeGreaterThan(3.2);
+    for (const other of BUOY_SLOTS.slice(i + 1))
+      expect(Math.hypot(slot.x - other.x, slot.z - other.z)).toBeGreaterThanOrEqual(3.2);
   }
 });
