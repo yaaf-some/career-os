@@ -712,8 +712,14 @@ test('physical folio long genuine fixture evidence stays in paper and reduced-mo
     read = await note.getByRole('button', { name: 'Read the posting' }).boundingBox();
   expect(paper && read && read.y + read.height <= paper.y + paper.height + 2).toBeTruthy();
   const ink = note.getByRole('region', { name: 'Verified evidence' });
-  await ink.focus();
-  await expect(ink).toBeFocused();
+  const readControl = note.getByRole('button', { name: 'Read the posting' });
+  await readControl.focus();
+  await expect(readControl).toBeFocused();
+  const overflowing = await ink.evaluate((el) => el.scrollHeight > el.clientHeight);
+  if (overflowing) {
+    await page.keyboard.press('PageDown');
+    await expect.poll(() => ink.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  }
   await page.screenshot({ path: info.outputPath('haul-native-long-evidence.png'), scale: 'css' });
   await note.getByRole('button', { name: 'Put back' }).press('Enter');
   await expect(note).toBeHidden();

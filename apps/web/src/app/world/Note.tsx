@@ -113,6 +113,7 @@ function NoteDialog({
 
   const dialog = useRef<HTMLDialogElement>(null);
   const note = useRef<HTMLDivElement>(null);
+  const inkRegion = useRef<HTMLElement>(null);
   const keepAnchor = useRef<HTMLButtonElement>(null),
     releaseAnchor = useRef<HTMLButtonElement>(null),
     returnAnchor = useRef<HTMLButtonElement>(null);
@@ -310,6 +311,23 @@ function NoteDialog({
         ref={dialog}
         className="w-note-veil w-folio-veil"
         aria-labelledby={titleId}
+        onKeyDown={(event) => {
+          const region = inkRegion.current;
+          if (!region || region.scrollHeight <= region.clientHeight) return;
+          const distance =
+            event.key === 'PageDown'
+              ? region.clientHeight * 0.8
+              : event.key === 'PageUp'
+                ? -region.clientHeight * 0.8
+                : event.key === 'ArrowDown'
+                  ? 42
+                  : event.key === 'ArrowUp'
+                    ? -42
+                    : 0;
+          if (!distance) return;
+          event.preventDefault();
+          region.scrollTop += distance;
+        }}
         onCancel={(e) => {
           e.preventDefault();
           hangBack();
@@ -332,8 +350,7 @@ function NoteDialog({
               {findingsStatus(currentFit.brief.findings)}
             </p>
           )}
-          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Scrollable physical evidence must be independently keyboard-scrollable. */}
-          <section className="w-folio-ink" aria-label="Verified evidence" tabIndex={0}>
+          <section ref={inkRegion} className="w-folio-ink" aria-label="Verified evidence">
             <FolioFindings report={currentFit?.brief?.findings} jobId={job.id} />
             {currentFit?.brief?.findings?.jobId === job.id && (
               <p className="w-folio-angle">{folioAngle(currentFit.brief)}</p>
