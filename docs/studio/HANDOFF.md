@@ -313,3 +313,11 @@ default cove remain unchanged. All 36 exact timing voyages are ordinary unit tes
 and a shared offline replay. Tangency/land/boundary and malformed inventory reject.
 No expanded scene, map switch, dynamic mesh/foam/storm proof, or art approval.
 Next: composite actual geometry, velocity-aware edge recovery and authored water/terrain.
+
+### S12-08 finite sky background ordering
+
+The analytic sky dome now draws before opaque geometry, with depth test/write off.
+A far instanced object that sorted before the old finite dome was erased despite
+being visible. Native WebKit GL2/WebGPU direct and MRT fixtures reject the old and
+missing-order variants while retaining near depth, transparency and bloom. This
+is not a celestial-depth, cloud/water horizon or expanded-world art fix.

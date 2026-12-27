@@ -122,6 +122,8 @@ export function createSkyAndBeam(
   const skyDomeGeo = trackGeo(new SphereGeometry(108, 32, 20));
   const skyDomeMat = trackMat(new MeshBasicNodeMaterial());
   skyDomeMat.side = BackSide;
+  // The finite dome is a background, not an occluder for distant instanced scenery.
+  skyDomeMat.depthTest = false;
   skyDomeMat.depthWrite = false;
   skyDomeMat.fog = false;
 
@@ -170,6 +172,7 @@ export function createSkyAndBeam(
   );
 
   const skyDome = new Mesh(skyDomeGeo, skyDomeMat);
+  skyDome.renderOrder = -1;
   scene.add(skyDome);
 
   // Starfield (120 crisp stars brightening on clear post-send nights)
