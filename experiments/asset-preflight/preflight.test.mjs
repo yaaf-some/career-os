@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { inspect, loader, run } from './calibrate.mjs';
+import { decodeTriangles, inspect, loader, run } from './calibrate.mjs';
 import { createScene, verifyScene } from './spatial.mjs';
 
 const project = process.env.CALIBRATION_PROJECT ?? join(dirname(fileURLToPath(import.meta.url)), '../..');
 const req = createRequire(join(project, 'packages/assets/package.json'));
 const { Document } = await import(pathToFileURL(req.resolve('@gltf-transform/core')).href);
+const { EXTMeshGPUInstancing } = await import(pathToFileURL(req.resolve('@gltf-transform/extensions')).href);
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const spec = {
   file: 'wall.glb',
@@ -31,6 +32,13 @@ async function model({
   clip = 'Cycle',
   duration = 1,
   offset = 0,
+  outputType = 'VEC4',
+  outputValues = [0, 0, 0, 1, 0, 1, 0, 0],
+  interpolation = 'LINEAR',
+  path = 'rotation',
+  positionType = 'VEC3',
+  indexValues = new Uint16Array([0, 1, 2, 0, 2, 3]),
+  instanced = false,
 } = {}) {
   const { io } = await loader(project),
     d = new Document(),
@@ -40,19 +48,27 @@ async function model({
     .createPrimitive()
     .setAttribute(
       'POSITION',
-      acc('VEC3', new Float32Array([offset, -1, -1, offset, 1, -1, offset, 1, 1, offset, -1, 1])),
+      acc(positionType, new Float32Array([offset, -1, -1, offset, 1, -1, offset, 1, 1, offset, -1, 1])),
     )
-    .setIndices(acc('SCALAR', new Uint16Array([0, 1, 2, 0, 2, 3])));
+    .setIndices(acc('SCALAR', indexValues));
   const root = d.createNode(role).setScale([scale, scale, scale]).setMesh(d.createMesh().addPrimitive(p));
   root.addChild(d.createNode('anchor').setTranslation([anchor, 0.2, 0]));
   d.createScene().addChild(root);
+  if (instanced) {
+    const ext = d.createExtension(EXTMeshGPUInstancing).setRequired(true);
+    root.setExtension(
+      'EXT_mesh_gpu_instancing',
+      ext.createInstancedMesh().setAttribute('TRANSLATION', acc('VEC3', new Float32Array([-5, 0, 0]))),
+    );
+  }
   const an = d.createAnimation(clip),
     sampler = d
       .createAnimationSampler()
       .setInput(acc('SCALAR', new Float32Array([0, duration])))
-      .setOutput(acc('VEC4', new Float32Array([0, 0, 0, 1, 0, 1, 0, 0])));
+      .setOutput(acc(outputType, new Float32Array(outputValues)))
+      .setInterpolation(interpolation);
   an.addSampler(sampler).addChannel(
-    d.createAnimationChannel().setTargetNode(root).setTargetPath('rotation').setSampler(sampler),
+    d.createAnimationChannel().setTargetNode(root).setTargetPath(path).setSampler(sampler),
   );
   return Buffer.from(await io.writeBinary(d));
 }
@@ -272,6 +288,112 @@ test('invalid exclusion fails closed', () => {
 test('direct decoder rejects a genuine renamed clip', async () => {
   const { io } = await loader(project);
   await assert.rejects(inspect(io, await model({ clip: 'other' }), spec), /named clip set/);
+});
+test('malformed VEC3 rotation output is refused rather than calibrated', async () => {
+  const { io } = await loader(project);
+  await assert.rejects(
+    inspect(io, await model({ outputType: 'VEC3', outputValues: [0, 0, 0, 0, 1, 0] }), spec),
+    /invalid animation output type/,
+  );
+});
+test('zero quaternion and wrong scale shape rejected', async () => {
+  const { io } = await loader(project);
+  await assert.rejects(
+    inspect(io, await model({ outputValues: [0, 0, 0, 0, 0, 1, 0, 0] }), spec),
+    /nonunit rotation key/,
+  );
+  await assert.rejects(inspect(io, await model({ path: 'scale' }), spec), /invalid animation output type/);
+});
+test('unsupported weights and interpolation rejected', async () => {
+  const { io } = await loader(project);
+  await assert.rejects(inspect(io, await model({ path: 'weights' }), spec), /unsupported animation path/);
+  const raw = await model();
+  await assert.rejects(
+    inspect(
+      io,
+      mutateGlb(raw, (j) => {
+        j.animations[0].samplers[0].interpolation = 'SPLINE';
+      }),
+      spec,
+    ),
+    /unsupported animation interpolation/,
+  );
+});
+const cubicValues = [0, 0, 0, 0, 0, 0, 0, 1, 3, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, -2, 0, 0, 0];
+test('real valid cubic rotation records values not arbitrary nonunit tangents', async () => {
+  const { io } = await loader(project);
+  const r = await inspect(io, await model({ interpolation: 'CUBICSPLINE', outputValues: cubicValues }), spec);
+  const t = r.animations[0].tracks[0];
+  assert.equal(t.keys, 2);
+  assert.equal(t.interpolation, 'CUBICSPLINE');
+  assert.deepEqual(t.first, [0, 0, 0, 1]);
+  assert.deepEqual(t.last, [0, 1, 0, 0]);
+});
+test('cubic zero key and invalid triplet count rejected', async () => {
+  const { io } = await loader(project),
+    v = [...cubicValues];
+  v[7] = 0;
+  await assert.rejects(
+    inspect(io, await model({ interpolation: 'CUBICSPLINE', outputValues: v }), spec),
+    /nonunit rotation key/,
+  );
+  await assert.rejects(
+    inspect(io, await model({ interpolation: 'CUBICSPLINE', outputValues: cubicValues.slice(0, -4) }), spec),
+    /invalid animation output/,
+  );
+});
+test('invalid position and index accessor semantics rejected', async () => {
+  const { io } = await loader(project);
+  await assert.rejects(inspect(io, await model({ positionType: 'VEC2' }), spec), /invalid POSITION type/);
+  await assert.rejects(
+    inspect(io, await model({ indexValues: new Float32Array([0, 1, 2, 0, 2, 3]) }), spec),
+    /invalid index type/,
+  );
+});
+function mutateGlb(buffer, modify) {
+  const n = buffer.readUInt32LE(12),
+    j = JSON.parse(buffer.subarray(20, 20 + n));
+  modify(j);
+  let data = Buffer.from(JSON.stringify(j));
+  data = Buffer.concat([data, Buffer.alloc((4 - (data.length % 4)) % 4, 32)]);
+  const head = Buffer.from(buffer.subarray(0, 20));
+  head.writeUInt32LE(20 + data.length + buffer.length - 20 - n, 8);
+  head.writeUInt32LE(data.length, 12);
+  return Buffer.concat([head, data, buffer.subarray(20 + n)]);
+}
+test('actual valid GPU instancing geometry rejected before reader, including undeclared extension', async () => {
+  const raw = await model({ offset: 5, instanced: true });
+  const never = {
+    readBinary() {
+      throw Error('decoder must not execute');
+    },
+  };
+  await assert.rejects(inspect(never, raw, spec), /unsupported extension EXT_mesh_gpu_instancing/);
+  await assert.rejects(decodeTriangles(never, raw), /unsupported extension EXT_mesh_gpu_instancing/);
+  const undeclared = mutateGlb(raw, (j) => {
+    delete j.extensionsUsed;
+    delete j.extensionsRequired;
+  });
+  await assert.rejects(inspect(never, undeclared, spec), /unsupported extension EXT_mesh_gpu_instancing/);
+});
+test('tiny meshopt count mismatch and invalid mode rejected before decoder allocation', async () => {
+  const original = readFileSync(join(project, 'packages/assets/exports/trawler/trawler.22df4db0b15f.glb')),
+    never = {
+      readBinary() {
+        throw Error('decoder must not execute');
+      },
+    };
+  const get = (j) =>
+    j.bufferViews.find((x) => x.extensions?.EXT_meshopt_compression).extensions.EXT_meshopt_compression;
+  const bad = mutateGlb(original, (j) => {
+    get(j).count += 1;
+  });
+  await assert.rejects(inspect(never, bad, spec), /meshopt decoded length mismatch/);
+  await assert.rejects(decodeTriangles(never, bad), /meshopt decoded length mismatch/);
+  const mode = mutateGlb(original, (j) => {
+    get(j).mode = 'UNKNOWN';
+  });
+  await assert.rejects(inspect(never, mode, spec), /meshopt mode\/filter/);
 });
 
 test('seeded independent analytic wall distances at positive/negative grid boundaries', () => {

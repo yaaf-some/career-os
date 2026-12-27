@@ -36,6 +36,102 @@ function read(path, max) {
 function json(path) {
   return JSON.parse(read(path, 1 << 20));
 }
+const supportedExtensions = new Set([
+  'EXT_meshopt_compression',
+  'KHR_mesh_quantization',
+  'EXT_texture_webp',
+  'KHR_texture_transform',
+  'KHR_materials_emissive_strength',
+  'KHR_materials_unlit',
+  'KHR_materials_clearcoat',
+  'KHR_materials_ior',
+  'KHR_materials_specular',
+  'KHR_materials_transmission',
+  'KHR_materials_volume',
+  'KHR_materials_sheen',
+  'KHR_materials_iridescence',
+  'KHR_materials_anisotropy',
+]);
+const safeInt = (n) => Number.isSafeInteger(n) && n >= 0;
+function checkExtensions(d) {
+  for (const name of [...(d.extensionsUsed ?? []), ...(d.extensionsRequired ?? [])])
+    insist(supportedExtensions.has(name), `unsupported extension ${name}`);
+  // A malformed file can carry an undeclared extension on a node. Reject it before NodeIO.
+  function walk(v) {
+    if (!v || typeof v !== 'object') return;
+    for (const [k, x] of Object.entries(v)) {
+      if (k === 'extras') continue;
+      if (k === 'extensions') {
+        insist(x && typeof x === 'object' && !Array.isArray(x), 'invalid extension object');
+        for (const name of Object.keys(x))
+          insist(supportedExtensions.has(name), `unsupported extension ${name}`);
+      } else walk(x);
+    }
+  }
+  walk(d);
+}
+function checkViews(d, binLength) {
+  insist(
+    safeInt(d.buffers[0].byteLength) &&
+      d.buffers[0].byteLength <= binLength &&
+      binLength - d.buffers[0].byteLength < 4,
+    'invalid GLB buffer length',
+  );
+  for (const b of d.buffers)
+    insist(safeInt(b.byteLength) && b.byteLength <= 64 * 1024 * 1024, 'declared buffer budget');
+  let decoded = 0;
+  for (const view of d.bufferViews ?? []) {
+    const len = view.byteLength,
+      offset = view.byteOffset ?? 0,
+      buffer = d.buffers[view.buffer];
+    insist(
+      safeInt(len) && len > 0 && safeInt(offset) && buffer && offset + len <= buffer.byteLength,
+      'invalid view range',
+    );
+    decoded += len;
+    insist(decoded <= 64 * 1024 * 1024, 'decoded view budget');
+    const m = view.extensions?.EXT_meshopt_compression;
+    if (!m) continue;
+    const stride = m.byteStride,
+      count = m.count,
+      filter = m.filter ?? 'NONE';
+    // The installed reader allocates count*stride, NOT the declared view.byteLength.
+    insist(
+      Number.isSafeInteger(count) &&
+        count > 0 &&
+        Number.isSafeInteger(stride) &&
+        stride > 0 &&
+        stride <= 256 &&
+        Number.isSafeInteger(count * stride) &&
+        count * stride === len,
+      'meshopt decoded length mismatch',
+    );
+    insist(
+      m.buffer === 0 &&
+        safeInt(m.byteOffset ?? 0) &&
+        safeInt(m.byteLength) &&
+        m.byteLength > 0 &&
+        (m.byteOffset ?? 0) + m.byteLength <= d.buffers[0].byteLength,
+      'meshopt encoded range',
+    );
+    if (m.mode === 'ATTRIBUTES') {
+      insist(
+        stride % 4 === 0 && ['NONE', 'OCTAHEDRAL', 'QUATERNION', 'EXPONENTIAL', 'COLOR'].includes(filter),
+        'meshopt mode/filter',
+      );
+      if (filter === 'OCTAHEDRAL' || filter === 'COLOR')
+        insist([4, 8].includes(stride), 'meshopt filter stride');
+      if (filter === 'QUATERNION') insist(stride === 8, 'meshopt filter stride');
+    } else
+      insist(
+        ['TRIANGLES', 'INDICES'].includes(m.mode) &&
+          [2, 4].includes(stride) &&
+          filter === 'NONE' &&
+          (m.mode !== 'TRIANGLES' || count % 3 === 0),
+        'meshopt mode/filter',
+      );
+  }
+}
 function header(bytes) {
   insist(
     bytes.length >= 20 &&
@@ -62,16 +158,37 @@ function header(bytes) {
     !d.skins?.length && !(d.meshes ?? []).some((m) => m.primitives.some((p) => p.targets?.length)),
     'skin/morph unsupported',
   );
+  checkExtensions(d);
+  const bin = 20 + n;
   insist(
-    (d.bufferViews ?? []).reduce((s, v) => s + v.byteLength, 0) <= 64 * 1024 * 1024,
-    'decoded view budget',
+    bin + 8 <= bytes.length &&
+      bytes.readUInt32LE(bin + 4) === 0x004e4942 &&
+      bin + 8 + bytes.readUInt32LE(bin) === bytes.length,
+    'invalid GLB BIN chunk',
   );
+  checkViews(d, bytes.readUInt32LE(bin));
   insist(
     (d.accessors ?? []).every((a) => Number.isSafeInteger(a.count) && a.count > 0 && a.count <= 500000),
     'accessor count limit',
   );
   insist((d.accessors ?? []).reduce((s, a) => s + a.count, 0) <= 2_000_000, 'aggregate accessor budget');
   return d;
+}
+function primitiveGeometry(p, quantized) {
+  const pa = p.getAttribute('POSITION'),
+    ia = p.getIndices();
+  insist(pa && ia && p.getMode() === 4 && ia.getCount() % 3 === 0, 'indexed triangle mesh required');
+  insist(
+    pa.getType() === 'VEC3' &&
+      ((pa.getComponentType() === 5126 && !pa.getNormalized()) ||
+        (quantized && [5120, 5121, 5122, 5123].includes(pa.getComponentType()))),
+    'invalid POSITION type',
+  );
+  insist(
+    ia.getType() === 'SCALAR' && [5121, 5123, 5125].includes(ia.getComponentType()) && !ia.getNormalized(),
+    'invalid index type',
+  );
+  return { pa, indices: ia.getArray() };
 }
 export async function loader(project) {
   const req = createRequire(join(realpathSync(project), 'packages/assets/package.json'));
@@ -117,24 +234,19 @@ function recordNode(node) {
     rotation: vec(node.getRotation()),
   };
 }
-function bounds(roots) {
+function bounds(roots, quantized) {
   const min = [Infinity, Infinity, Infinity],
     max = [-Infinity, -Infinity, -Infinity];
   let vertices = 0,
     triangles = 0;
   function visit(n) {
     for (const p of n.getMesh()?.listPrimitives() ?? []) {
-      const positionAccessor = p.getAttribute('POSITION'),
-        indices = p.getIndices()?.getArray();
-      insist(
-        positionAccessor && indices && p.getMode() === 4 && indices.length % 3 === 0,
-        'indexed triangle mesh required',
-      );
+      const { pa: positionAccessor, indices } = primitiveGeometry(p, quantized);
       const count = positionAccessor.getCount();
       vertices += count;
       triangles += indices.length / 3;
       insist(vertices <= 500000 && triangles <= 500000, 'geometry budget');
-      for (const i of indices) insist(i < count, 'decoded index range');
+      for (const i of indices) insist(Number.isInteger(i) && i >= 0 && i < count, 'decoded index range');
       const m = n.getWorldMatrix();
       const point = [];
       for (let i = 0; i < count; i++)
@@ -160,23 +272,56 @@ function clips(root) {
           const sampler = channel.getSampler(),
             input = sampler?.getInput(),
             output = sampler?.getOutput();
-          insist(input && output && input.getType() === 'SCALAR', 'animation sampler missing');
+          insist(
+            input &&
+              output &&
+              input.getType() === 'SCALAR' &&
+              input.getComponentType() === 5126 &&
+              !input.getNormalized(),
+            'invalid animation input accessor',
+          );
           const times = Array.from(input.getArray());
           insist(
             times.length > 1 &&
               times.length < 10000 &&
-              times.every((x, i) => Number.isFinite(x) && (!i || x > times[i - 1])),
+              times.every((x, i) => Number.isFinite(x) && x >= 0 && (!i || x > times[i - 1])),
             'invalid decoded animation time',
           );
           const target = channel.getTargetNode()?.getName();
           insist(target, 'animation target missing');
           const interpolation = sampler.getInterpolation(),
             path = channel.getTargetPath();
+          insist(
+            ['LINEAR', 'STEP', 'CUBICSPLINE'].includes(interpolation),
+            'unsupported animation interpolation',
+          );
+          insist(['translation', 'rotation', 'scale'].includes(path), 'unsupported animation path');
+          const rotation = path === 'rotation',
+            cubic = interpolation === 'CUBICSPLINE',
+            ctype = output.getComponentType();
+          insist(
+            output.getType() === (rotation ? 'VEC4' : 'VEC3') &&
+              ((ctype === 5126 && !output.getNormalized()) ||
+                (rotation && [5120, 5121, 5122, 5123].includes(ctype) && output.getNormalized())),
+            'invalid animation output type',
+          );
+          insist(!cubic || ctype === 5126, 'cubic animation output must be float');
           const expected = times.length * (interpolation === 'CUBICSPLINE' ? 3 : 1);
           insist(
             output.getCount() === expected && Array.from(output.getArray()).every(Number.isFinite),
             'invalid animation output',
           );
+          // Cubic spline layout is [in-tangent, value, out-tangent] for every key;
+          // only the rotation values are unit quaternions, tangents are derivatives.
+          const keyIndex = (i) => (cubic ? 3 * i + 1 : i);
+          if (rotation) {
+            const tolerance = ctype === 5126 ? 1e-4 : [5120, 5121].includes(ctype) ? 0.012 : 0.0001;
+            for (let i = 0; i < times.length; i++)
+              insist(
+                Math.abs(Math.hypot(...output.getElement(keyIndex(i), [])) - 1) <= tolerance,
+                'nonunit rotation key',
+              );
+          }
           return {
             target,
             path,
@@ -184,8 +329,8 @@ function clips(root) {
             start: num(times[0]),
             end: num(times.at(-1)),
             keys: times.length,
-            first: vec(output.getElement(0, [])),
-            last: vec(output.getElement(output.getCount() - 1, [])),
+            first: vec(output.getElement(keyIndex(0), [])),
+            last: vec(output.getElement(keyIndex(times.length - 1), [])),
             decodedTrackSha256: sha(stable([times, Array.from(output.getArray())])),
           };
         })
@@ -201,6 +346,7 @@ function clips(root) {
 }
 export async function inspect(io, bytes, spec) {
   const source = header(bytes);
+  const quantized = source.extensionsUsed?.includes('KHR_mesh_quantization') ?? false;
   const root = (await io.readBinary(bytes)).getRoot();
   const nodes = root.listNodes();
   const names = new Map();
@@ -242,7 +388,7 @@ export async function inspect(io, bytes, spec) {
     const item = recordNode(node);
     if (spec.roleParents?.[role] !== undefined)
       insist(item.parent === spec.roleParents[role], 'semantic parent ' + role);
-    roles[role] = { ...item, bounds: bounds([node]) };
+    roles[role] = { ...item, bounds: bounds([node], quantized) };
   }
   const anchors = {};
   for (const [role, [name, parent]] of Object.entries(spec.anchors)) {
@@ -261,7 +407,7 @@ export async function inspect(io, bytes, spec) {
       'clip tracks ' + clip.name,
     );
   }
-  const allBounds = bounds(sceneRoots);
+  const allBounds = bounds(sceneRoots, quantized);
   const support = spec.support.anchor ? anchors[spec.support.anchor]?.worldTranslation : spec.support.point;
   insist(support?.length === 3, 'support datum missing');
   insist(spec.facing.length === 3 && Math.abs(Math.hypot(...spec.facing) - 1) < 1e-5, 'invalid facing');
@@ -295,15 +441,14 @@ export async function inspect(io, bytes, spec) {
 // Export exact decoded static surface triangles, with node name for explicit exclusions.
 // No transformed output is cached or written to source assets.
 export async function decodeTriangles(io, bytes) {
-  header(bytes);
+  const source = header(bytes),
+    quantized = source.extensionsUsed?.includes('KHR_mesh_quantization') ?? false;
   const root = (await io.readBinary(bytes)).getRoot(),
     out = [];
   let vertices = 0;
   for (const [nodeIndex, node] of root.listNodes().entries())
     for (const p of node.getMesh()?.listPrimitives() ?? []) {
-      const pa = p.getAttribute('POSITION'),
-        ia = p.getIndices()?.getArray();
-      insist(pa && ia && p.getMode() === 4 && ia.length % 3 === 0, 'indexed triangles required');
+      const { pa, indices: ia } = primitiveGeometry(p, quantized);
       vertices += pa.getCount();
       insist(vertices <= 500000 && out.length + ia.length / 3 <= 500000, 'mesh geometry budget');
       const m = node.getWorldMatrix(),
