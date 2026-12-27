@@ -1,5 +1,15 @@
 # Handoff
 
+## S12-06 · Scene source leases and location lifetime (first slice)
+
+Late authored kit readers share bounded, verified source bytes; distinct native component generations
+own attach, warm disable and release. The same native catalogue now builds Sunken Sun and Last Watch.
+Actual fixed-time Mac WebKit captures at 390/1440/1920 on both renderers were pixel-identical; model
+requests fell from 23 to 15, with unchanged draws and triangles. The existing physical catch/haul
+voyage passed. Source digest and stale-generation mutants fail. Current collision/skyline remains
+scene-lifetime static: no dynamic solid unloading or expanded map activation. This is not an art
+approval or physical-phone performance result.
+
 ## S12-07 · Fishing session authority
 
 The first slice centralizes local ring/note ownership and epochs without changing timing, physical motion or durable Worker semantics. Exact prior Stage opens a competing ring during the hit-to-note React commit gap; mounted regression and stale-frame/stale-note mutants reject these races. Independent review also reproduced hidden-projection auto-recast after cancel/release and a stale phase callback starting a second RAF loop; anchored suppression and effect cleanup now reject both. Five existing real-WebKit haul voyages pass, six matched fixed-clock Mac GPU frames are byte-identical, and local Miniflare D1 rollback/occurrence checks pass. No new art, physical-iPhone gate or whole-S12-07 completion; report/haul presentation and remaining session boundaries still need their own review.

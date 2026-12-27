@@ -16,6 +16,22 @@ Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r188 (`WebGPU`
 
 `fishingSession.ts` owns one active timing ring or wet note, with a fresh epoch per transition. The RAF callback advances only its own live ring; the hit transfers ownership to the note before any subsequent telemetry or React update. Cancellation, note release/decision and held-note reopening require the exact session epoch. The note retains the Worker-provided occurrence for the existing durable decisions; local fates and assist suppression are transient. Cancel/release retains the actual cast anchor while projected floats are hidden or re-slotted; only physical departure rearms it. RAF cleanup rejects callbacks already selected from the previous phase. Stage projects the UI and schedules frames, while Note, Logbook and Worker retain requests, report evidence and durable receipts. Do not restore independent ring/note authority in React refs.
 
+## Scene source and location lifetime (S12-06, first slice)
+
+The scene's late authored landmark, landscape, outpost and POI readers share `SceneAssetPool`:
+one bounded manifest-sized, SHA-256-verified source per asset ID, coalesced overlapping leases,
+retry after failure, and cancellation on release/scene teardown. This is source-byte ownership,
+not shared GPU geometry; readers receive separate verified byte copies. Secure contexts are required for the
+digest check. Existing boat and wharf loaders are separate and unchanged.
+
+`detailLocations.ts` is the existing Sunken Sun/Last Watch catalogue; `buildDetailLocation` and
+`detailLocationView.ts` instantiate authored kit plans, transforms, native near/far meshes and
+beacon anchors. `SceneRegistry` owns one attached generation per stable ID, warm disable/re-enable,
+and abort/dispose on release. Default locations/visuals stay unchanged; a third-location fixture
+exercises the same native builder and raycaster. Static collision/skyline registration still belongs
+to the current archipelago lifetime. Do not expose live solid unload/reuse until those registrations
+have removable ownership. This slice does not activate Broken Coast or introduce new career state.
+
 ## Bay projection and sailing (#549, #558)
 
 The fixed sailing step resolves the island SDF and hull contact against the loaded kits. Towns, piers, rock props and island dressing register their near geometry once, clipped to the hull's vertical clearance. The leviathan uses the rendered breach pose for contact. Open water between piles and both chart landing approaches remain navigable.

@@ -1,9 +1,15 @@
+import { webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import manifest from '@career-os/assets/manifest.json';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import village from '@/app/world/stage/models/sunken-layout.json';
-import { BELLWATCH_LAYOUT, buildLandmarks, MILLHAVEN_LAYOUT } from '@/app/world/stage/shaders/landmarks';
+import {
+  BELLWATCH_LAYOUT,
+  buildLandmarks,
+  loadLandmarks,
+  MILLHAVEN_LAYOUT,
+} from '@/app/world/stage/shaders/landmarks';
 
 // The painted Bellwatch and Millhaven models (docs/design/model-style.md).
 const MODELS = resolve(__dirname, '../../public/models');
@@ -11,6 +17,28 @@ const glb = (id: 'bellwatch' | 'millhaven') =>
   new Uint8Array(readFileSync(resolve(MODELS, manifest.assets[id].export.file.split('/').pop() as string)));
 
 describe('landmark models', () => {
+  it('rejects a valid same-length landmark asset whose bytes do not match its manifest binding', async () => {
+    const bw = glb('bellwatch');
+    // Alter ignored generator metadata, not the envelope or geometry. The old loader still builds it.
+    const marker = new TextEncoder().encode('career-os assets');
+    const at = bw.findIndex((_, i) => marker.every((byte, j) => bw[i + j] === byte));
+    expect(at).toBeGreaterThan(20);
+    bw[at] = 'C'.charCodeAt(0);
+    vi.stubGlobal('crypto', webcrypto);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async (url: string) =>
+          new Response(Uint8Array.from(url.includes('bellwatch') ? bw : glb('millhaven')).buffer),
+      ),
+    );
+    try {
+      await expect(loadLandmarks()).rejects.toThrow(/digest mismatch/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('builds both towns from the exports the asset manifest names', async () => {
     const m = await buildLandmarks(glb('bellwatch'), glb('millhaven'));
 

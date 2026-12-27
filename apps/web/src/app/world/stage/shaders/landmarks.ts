@@ -2,13 +2,13 @@
 // Millhaven kit, built in Blender (packages/assets) from the approved Field Notes plates.
 // Loaded on demand so the default game never downloads them; createArchipelago swaps them in for
 // the procedural towns once both files are in. Look rules: docs/design/model-style.md.
-import manifest from '@career-os/assets/manifest.json';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { BufferAttribute, BufferGeometry } from 'three/webgpu';
+import { type DetailLocation, type DetailPlacement, WATCH_LOCATION } from '../engine/detailLocations';
 import { type KitPart, type KitPiece, type KitPlacement, readKit } from '../engine/glbKit';
 import { checkKitBudget, planKitWorld, TOWN_BUDGET } from '../engine/kitWorld';
+import { type SceneAssetPool, withSceneAssets } from '../engine/sceneAssetPool';
 import bellwatchLayout from '../models/bellwatch-layout.json';
-import watchLayout from '../models/lastwatch-layout.json';
 import layout from '../models/millhaven-layout.json';
 
 export const MILLHAVEN_LAYOUT: readonly KitPlacement[] = layout.pieces;
@@ -42,21 +42,9 @@ export type LandmarkModels = {
   problems: string[];
 };
 
-const url = (file: string) => `/models/${file.split('/').pop()}`;
-
-async function fetchGlb(file: string): Promise<Uint8Array> {
-  const res = await fetch(url(file));
-  if (!res.ok) throw new Error(`landmarks: ${res.status} for ${url(file)}`);
-  return new Uint8Array(await res.arrayBuffer());
-}
-
-/** Fetches both exports named in the asset manifest and builds the preview geometry. */
-export async function loadLandmarks(): Promise<LandmarkModels> {
-  const [bw, mh] = await Promise.all([
-    fetchGlb(manifest.assets.bellwatch.export.file),
-    fetchGlb(manifest.assets.millhaven.export.file),
-  ]);
-  return buildLandmarks(bw, mh);
+/** Fetches exact manifest exports once per scene and builds the preview geometry. */
+export async function loadLandmarks(pool?: SceneAssetPool): Promise<LandmarkModels> {
+  return withSceneAssets(['bellwatch', 'millhaven'], ([bw, mh]) => buildLandmarks(bw, mh), pool);
 }
 
 /** Bellwatch as one model; Millhaven placed from its layout, merged to one mesh per material. */
@@ -71,14 +59,6 @@ export async function buildLandmarks(bw: Uint8Array, mh: Uint8Array): Promise<La
   if (bwOver.length) console.warn('bellwatch kit is over budget:', bwOver.join('; '));
   const bwParts = bwPlan.chunks[0]?.parts ?? {};
   if (!bwParts.paint) throw new Error('landmarks: bellwatch.glb has no paint mesh');
-  const bellwatch = {
-    paint: kitGeometry(bwParts.paint),
-    glow: bwParts.glow ? kitGeometry(bwParts.glow) : null,
-    // 'bell_tower:beacon' is named 'beacon' for the game, 'house_turret:chimney_0' 'chimney_0'
-    anchors: bwPlan.anchors.map((a) => ({ key: a.key.split(':').pop() as string, at: a.at })),
-    triangles: bwPlan.triangles,
-  };
-
   const kit = readKit(mh, MeshoptDecoder);
   const plan = planKitWorld(kit, { instanceFrom: Infinity, pieces: MILLHAVEN_LAYOUT, skip: ['wheel'] });
   const merged = { parts: plan.chunks[0]?.parts ?? {}, anchors: plan.anchors, triangles: plan.triangles };
@@ -92,7 +72,13 @@ export async function buildLandmarks(bw: Uint8Array, mh: Uint8Array): Promise<La
   const over = checkKitBudget({ ...plan, triangles });
   if (over.length) console.warn('millhaven kit is over budget:', over.join('; '));
   return {
-    bellwatch,
+    bellwatch: {
+      paint: kitGeometry(bwParts.paint),
+      glow: bwParts.glow ? kitGeometry(bwParts.glow) : null,
+      // 'bell_tower:beacon' is named 'beacon' for the game, 'house_turret:chimney_0' 'chimney_0'
+      anchors: bwPlan.anchors.map((a) => ({ key: a.key.split(':').pop() as string, at: a.at })),
+      triangles: bwPlan.triangles,
+    },
     millhaven: {
       paint: kitGeometry(merged.parts.paint),
       glow: merged.parts.glow ? kitGeometry(merged.parts.glow) : null,
@@ -105,8 +91,6 @@ export async function buildLandmarks(bw: Uint8Array, mh: Uint8Array): Promise<La
     problems: [...bwOver.map((p) => `bellwatch: ${p}`), ...over.map((p) => `millhaven: ${p}`)],
   };
 }
-
-type DetailPlacement = KitPlacement & { far: string | null };
 
 export function planLandmark(kit: Map<string, KitPiece>, layout: readonly DetailPlacement[], limit: number) {
   // Select detail per placement before merging. Never allocate or re-merge during sailing.
@@ -138,11 +122,16 @@ export function planLandmark(kit: Map<string, KitPiece>, layout: readonly Detail
 
 export type LandmarkKit = ReturnType<typeof planLandmark>;
 
-export async function loadLastWatch() {
-  return buildLastWatch(await fetchGlb(manifest.assets.lastwatch.export.file));
-}
-
-export async function buildLastWatch(bytes: Uint8Array) {
+export async function buildDetailLocation(bytes: Uint8Array, location: DetailLocation) {
   await MeshoptDecoder.ready;
-  return planLandmark(readKit(bytes, MeshoptDecoder), watchLayout.pieces, 8000);
+  return planLandmark(readKit(bytes, MeshoptDecoder), location.pieces, location.triangleBudget);
+}
+export function loadDetailLocation(location: DetailLocation, pool?: SceneAssetPool, signal?: AbortSignal) {
+  return withSceneAssets([location.asset], ([bytes]) => buildDetailLocation(bytes, location), pool, signal);
+}
+export function loadLastWatch(pool?: SceneAssetPool) {
+  return loadDetailLocation(WATCH_LOCATION, pool);
+}
+export function buildLastWatch(bytes: Uint8Array) {
+  return buildDetailLocation(bytes, WATCH_LOCATION);
 }

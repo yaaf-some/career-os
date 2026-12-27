@@ -113,6 +113,7 @@ import {
 } from './engine/coral';
 import { dockWeather, easeWeatherValue } from './engine/dockWeather';
 import { registerSkyline } from './engine/kitCollisionMesh';
+import { cleanupAll } from './engine/sceneRegistry';
 import { createSonarState } from './engine/sonar';
 import { wharfClear, wharfRoute } from './engine/wharfNavigation';
 import {
@@ -311,10 +312,21 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     throw new Error('Recovered wharf occupies current boat position; continue in nonspatial fallback');
   }
   let lost = false;
+  let bootArchCleanup: (() => void) | undefined;
+  function cleanupArchBoot() {
+    const cleanup = bootArchCleanup;
+    bootArchCleanup = undefined;
+    try {
+      cleanup?.();
+    } catch (error) {
+      console.warn('Scene startup cleanup failed', error);
+    }
+  }
   const booted = await bootRenderer({
     forceWebGL: opts.forceWebGL,
     onLost: () => {
       lost = true;
+      cleanupArchBoot();
       opts.onLost();
     },
   });
@@ -327,13 +339,28 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   };
   const abortBoot = () => {
     lost = true;
+    cleanupArchBoot();
     disposeBoot();
   };
   opts.signal?.addEventListener('abort', abortBoot, { once: true });
   try {
     opts.signal?.throwIfAborted();
-    return await finishBoatScene(host, opts, booted, dockBlueprint, () => lost, disposeBoot);
+    const live = await finishBoatScene(
+      host,
+      opts,
+      booted,
+      dockBlueprint,
+      () => lost,
+      disposeBoot,
+      (cleanup) => {
+        bootArchCleanup = cleanup;
+        if (lost || opts.signal?.aborted) cleanupArchBoot();
+      },
+    );
+    bootArchCleanup = undefined; // the returned scene now owns this lifetime
+    return live;
   } catch (err) {
+    cleanupArchBoot();
     disposeBoot();
     throw err;
   } finally {
@@ -348,6 +375,7 @@ async function finishBoatScene(
   dockBlueprint: Awaited<ReturnType<typeof loadDockBlueprint>> | null,
   isLost: () => boolean,
   disposeBoot: () => void,
+  ownBootArch: (cleanup: () => void) => void,
 ): Promise<BoatScene> {
   const { renderer, backend, timer, drs } = booted;
 
@@ -570,6 +598,7 @@ async function finishBoatScene(
           redraw();
         },
       );
+  if (arch) ownBootArch(arch.disposeLandmarks);
   const windowMats = new Set(arch?.windowMats ?? []);
   function relight() {
     document.documentElement.dataset.lampColumns = lamps.rebuild(scene, windowMats).join(',');
@@ -2263,29 +2292,36 @@ async function finishBoatScene(
       `${renderPipe.pipeline ? 'postprocessing' : 'direct'} · MSAA ${renderPipe.samples} · ${booted.webGpuProbe}`,
     dispose: () => {
       sceneDisposed = true;
-      switches.dispose();
       drawReady = false;
       if (pendingFrame !== null) cancelAnimationFrame(pendingFrame);
-      unsubVis();
-      telemetryBridge.reset();
-      school.dispose();
-      renderPipe.dispose();
-      oceanRig.dispose();
-      wakeSonar.dispose();
-      boids.dispose();
-      disposeBayWorld(bayWorld);
-      envTarget.dispose();
-      brushTex.dispose();
-      disposeBoot();
-      seaProps?.dispose();
-      seaLife?.dispose();
-      marsh?.dispose();
-      townBoats?.dispose();
-      dockWharf?.dispose();
-      testSailBuoys?.dispose();
-      arch?.disposeLandmarks();
-      for (const g of geos) g.dispose();
-      for (const m of mats) m.dispose();
+      try {
+        cleanupAll([
+          () => switches.dispose(),
+          () => unsubVis(),
+          () => telemetryBridge.reset(),
+          () => school.dispose(),
+          () => renderPipe.dispose(),
+          () => oceanRig.dispose(),
+          () => wakeSonar.dispose(),
+          () => boids.dispose(),
+          () => disposeBayWorld(bayWorld),
+          () => envTarget.dispose(),
+          () => brushTex.dispose(),
+          () => disposeBoot(),
+          () => seaProps?.dispose(),
+          () => seaLife?.dispose(),
+          () => marsh?.dispose(),
+          () => townBoats?.dispose(),
+          () => dockWharf?.dispose(),
+          () => testSailBuoys?.dispose(),
+          () => arch?.disposeLandmarks(),
+          ...geos.map((g) => () => g.dispose()),
+          ...mats.map((m) => () => m.dispose()),
+        ]);
+      } catch (error) {
+        // All resources were attempted; do not prevent Stage from recovering another renderer.
+        console.warn('Scene teardown failed', error);
+      }
     },
   };
 }
