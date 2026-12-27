@@ -1,5 +1,9 @@
 # Handoff
 
+## Backend intake integrity
+
+An isolated correction preserves pasted posting text when another Add or scan wins the same canonical-key insert. Real local D1 verifies the unique-key rollback returns the same job, fills only missing text, and leaves a winner’s existing description and single creation audit intact. An unrelated D1 write rejection remains a failure, not a successful duplicate. No new inference, migration or production data.
+
 ## Release boundary
 
 PR #757 merged with green CI; the subsequent Release workflow skipped Deploy as intended. Deploy tooling, config and migrations now come from reviewed source, not the build artifact. The independent release controller remains an offline prototype. See [deploy runbook](../runbooks/deploy.md).

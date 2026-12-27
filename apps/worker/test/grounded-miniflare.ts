@@ -13,9 +13,14 @@ import { CLOSING, FACT, SOURCE, seedGrounded, WHY } from './grounded-fixture';
 
 // Tag prepared statements only to locate a precise write boundary. Every
 // statement sent to D1 is the original binding's statement, unchanged.
-function draftWriteBarrier(real: D1Database) {
+function writeBarrier(real: D1Database) {
   const tags = new WeakMap<D1PreparedStatement, { sql: string; raw: D1PreparedStatement }>();
-  let nextPause: { reached: () => void; wait: Promise<void> } | null = null;
+  let nextPause: {
+    sql: string;
+    reached: () => void;
+    wait: Promise<void>;
+    failed: (error: unknown) => void;
+  } | null = null;
   function tagged(sql: string, raw: D1PreparedStatement): D1PreparedStatement {
     const wrapped = new Proxy(raw, {
       get(target, key) {
@@ -37,11 +42,17 @@ function draftWriteBarrier(real: D1Database) {
             assert(entry, 'unexpected untagged D1 statement');
             return entry;
           });
-          if (nextPause && batch[0]?.sql.includes('INSERT INTO tailor_drafts')) {
+          if (nextPause && batch[0]?.sql.includes(nextPause.sql)) {
             const pause = nextPause;
             nextPause = null;
             pause.reached();
             await pause.wait;
+            try {
+              return await target.batch(batch.map(({ raw }) => raw));
+            } catch (error) {
+              pause.failed(error);
+              throw error;
+            }
           }
           return target.batch(batch.map(({ raw }) => raw));
         };
@@ -49,7 +60,7 @@ function draftWriteBarrier(real: D1Database) {
       return typeof value === 'function' ? value.bind(target) : value;
     },
   });
-  function pauseNextDraftWrite() {
+  function pauseNextWrite(sql: string) {
     assert.equal(nextPause, null);
     let reached!: () => void;
     let release!: () => void;
@@ -59,10 +70,11 @@ function draftWriteBarrier(real: D1Database) {
     const wait = new Promise<void>((resolve) => {
       release = resolve;
     });
-    nextPause = { reached, wait };
-    return { entered, release };
+    let failure: unknown;
+    nextPause = { sql, reached, wait, failed: (error) => (failure = error) };
+    return { entered, release, failure: () => failure };
   }
-  return { database, pauseNextDraftWrite };
+  return { database, pauseNextWrite };
 }
 
 const pluginRequire = createRequire(
@@ -108,7 +120,7 @@ try {
     .all() as { sql: string }[];
   await db.batch(schema.map(({ sql }) => db.prepare(sql)));
 
-  const { database, pauseNextDraftWrite } = draftWriteBarrier(db);
+  const { database, pauseNextWrite } = writeBarrier(db);
   const { worker, picked, other } = await seedGrounded(database);
   const get = () => worker.get(`/api/jobs/${picked}/fit`);
   const first = await get();
@@ -158,7 +170,7 @@ try {
   assert.equal(beforeDrafts.length, 1);
   assert.equal(beforeReceipts.length, 1);
 
-  const pause = pauseNextDraftWrite();
+  const pause = pauseNextWrite('INSERT INTO tailor_drafts');
   const pending = compose();
   let watchdog: ReturnType<typeof setTimeout> | undefined;
   let refused: Awaited<ReturnType<typeof compose>>;
@@ -251,6 +263,91 @@ try {
   console.log(
     'Actual local D1: verified source offsets, versioned fact, same-ID draft and edited source retaining all old quotes invalidates analysis; refusal retains saved draft.',
   );
+
+  // A second real Add can win the canonical-key race after the first Add has
+  // completed duplicate lookup. The losing batch rolls back; handle that
+  // same job exactly like an ordinary duplicate without losing pasted text.
+  async function raceIntake(url: string, supplied: string, existing?: string, unrelatedFailure = false) {
+    const pause = pauseNextWrite('INSERT INTO jobs');
+    const pending = worker.post('/api/jobs', { url, description: supplied });
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    let winner: Awaited<typeof pending>;
+    let duplicate: Awaited<typeof pending>;
+    try {
+      await Promise.race([
+        pause.entered,
+        pending.then(() => {
+          throw new Error('intake returned before its insert batch');
+        }),
+        new Promise<never>((_, reject) => {
+          watchdog = setTimeout(() => reject(new Error('intake did not reach insert boundary')), 15000);
+        }),
+      ]);
+      winner = await worker.post('/api/jobs', { url, ...(existing ? { description: existing } : {}) });
+      assert.equal(winner.status, 201);
+      assert.equal(winner.json.job.description, existing ?? null);
+      if (unrelatedFailure) {
+        // A different genuine D1 constraint failure must not be reported as
+        // a successful duplicate merely because the canonical row now exists.
+        await db
+          .prepare(`CREATE TRIGGER fixture_intake_abort BEFORE INSERT ON jobs
+          WHEN NEW.url = 'https://example.com/jobs/race-other-error'
+          BEGIN SELECT RAISE(ABORT, 'fixture unrelated insert failure'); END`)
+          .run();
+      }
+    } finally {
+      if (watchdog) clearTimeout(watchdog);
+      pause.release();
+      duplicate = await pending;
+    }
+    const id = winner.json.job.id;
+    if (unrelatedFailure) {
+      await db.prepare('DROP TRIGGER fixture_intake_abort').run();
+      assert.match(String(pause.failure()), /fixture unrelated insert failure/);
+      assert.equal(duplicate.status, 500);
+      assert.equal((await worker.get(`/api/jobs/${id}`)).json.job.description, existing ?? null);
+      console.log('Actual D1 unrelated insert failure propagated; winning row unchanged.');
+      return;
+    }
+    assert.match(String(pause.failure()), /UNIQUE constraint failed: jobs\.canonical_key/);
+    console.log('Real D1 canonical-key constraint:', String(pause.failure()));
+    const rows = (await db.prepare('SELECT id, jd_text FROM jobs WHERE url=?').bind(url).all()).results;
+    const events = await db
+      .prepare("SELECT count(*) AS n FROM job_events WHERE job_id=? AND kind='created'")
+      .bind(id)
+      .first<{ n: number }>();
+    const receipts = await db
+      .prepare("SELECT count(*) AS n FROM audit_log WHERE target=? AND action='job.create'")
+      .bind(id)
+      .first<{ n: number }>();
+    console.log(
+      'Actual D1 duplicate intake race:',
+      JSON.stringify({
+        status: duplicate.status,
+        descriptionResult: duplicate.json.descriptionResult,
+        sameId: duplicate.json.job.id === id,
+        descriptionPreserved: duplicate.json.job.description === (existing ?? supplied),
+        jobs: rows.length,
+        createdEvents: events?.n,
+        createReceipts: receipts?.n,
+      }),
+    );
+    assert.equal(duplicate.status, 200);
+    assert.equal(duplicate.json.duplicate, true);
+    assert.equal(duplicate.json.job.id, id);
+    assert.equal(duplicate.json.descriptionResult, existing ? 'kept_existing' : 'saved');
+    assert.equal(duplicate.json.job.description, existing ?? supplied);
+    assert.deepEqual(rows, [{ id, jd_text: existing ?? supplied }]);
+    assert.equal(events?.n, 1);
+    assert.equal(receipts?.n, 1);
+  }
+  await raceIntake('https://example.com/jobs/race-empty', 'Synthetic pasted posting text');
+  await raceIntake(
+    'https://example.com/jobs/race-existing',
+    'Synthetic losing posting text',
+    'Synthetic original posting text',
+  );
+  await raceIntake('https://example.com/jobs/race-other-error', 'Synthetic losing text', undefined, true);
 } finally {
   await mf.dispose();
 }
