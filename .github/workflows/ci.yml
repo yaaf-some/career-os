@@ -201,7 +201,13 @@ jobs:
       - uses: ./.github/actions/setup-workspace
       - run: pnpm --filter @career-os/web exec playwright install webkit
       - name: Miss, retry, catch, stow, return and resolve the same occurrence
-        run: pnpm --filter @career-os/web exec playwright test --config=playwright.catch.config.ts --project="iPhone CI 402" --grep "moving physical voyage" --workers=1 --retries=0 --trace off
+        run: |
+          set -euo pipefail
+          receipt="$(mktemp "$RUNNER_TEMP/stateful-voyage.XXXXXX")"
+          trap 'rm -f "$receipt"' EXIT
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$receipt"
+          pnpm --filter @career-os/web exec playwright test --config=playwright.catch.config.ts --project="iPhone CI 402" --grep "moving physical voyage" --workers=1 --retries=0 --trace off --reporter=list,json
+          node .github/scripts/stateful-receipt.mjs "$receipt"
 
   assets:
     name: Assets (manifest, exports, loaders)
