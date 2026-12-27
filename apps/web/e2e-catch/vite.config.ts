@@ -10,6 +10,7 @@ export default defineConfig({
   define: {
     'import.meta.env.VITE_DEMO_MODE': JSON.stringify('false'),
     'import.meta.env.VITE_HAUL_TEST': JSON.stringify('true'),
+    'import.meta.env.VITE_HAUL_ART': JSON.stringify('true'),
   },
   resolve: { alias: { '@': fileURLToPath(new URL('../src', import.meta.url)) } },
   preview: { headers: { 'Content-Security-Policy': CSP } },

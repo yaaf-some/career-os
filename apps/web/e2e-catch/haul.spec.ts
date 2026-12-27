@@ -319,6 +319,52 @@ test('a full haul never blocks Jobs; stale open hold cannot decide a later re-st
   expect(f.errors).toEqual([]);
 });
 
+test('authored receiving mesh four actual score bands share one calibrated dock', async ({
+  page,
+  baseURL,
+}, info) => {
+  const f = await setup(page, new URL(baseURL ?? '').origin);
+  const ids: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    const id = await f.seed(401 + i, 90);
+    ids.push(id);
+    expect(
+      (
+        await f.worker.post(`/api/catch-box/${id}`, {
+          request: crypto.randomUUID(),
+          generation: (await f.worker.get(`/api/catch-box/${id}/intent`)).json.generation,
+        })
+      ).status,
+    ).toBe(200);
+    // Scores re-evaluated after stow; the model must use current Worker truth.
+    await f.db
+      .prepare('UPDATE jobs SET fit_score=? WHERE id=?')
+      .bind(60 + i * 10, id)
+      .run();
+  }
+  const rows = (await f.box()).catches;
+  expect(rows.map((row) => row.jobId)).toEqual(ids);
+  await boot(page, info.project.name.startsWith('Desktop') ? 'auto' : 'webgl');
+  await menu(page, 'Haul');
+  await expect
+    .poll(async () => {
+      const points = JSON.parse((await page.locator('.wl-stage').getAttribute('data-haul-points')) ?? '[]');
+      return points.map((p: { slot: number; authored: boolean; grade: string }) => [
+        p.slot,
+        p.authored,
+        p.grade,
+      ]);
+    })
+    .toEqual([
+      [0, true, 'haul_grade_60'],
+      [1, true, 'haul_grade_70'],
+      [2, true, 'haul_grade_80'],
+      [3, true, 'haul_grade_90'],
+    ]);
+  await page.screenshot({ path: info.outputPath('hauls-four-bands.png'), scale: 'css' });
+  expect(f.errors).toEqual([]);
+});
+
 test('receiving table native mesh selects the second same-title occurrence and resolves only it', async ({
   page,
   baseURL,
@@ -358,6 +404,8 @@ test('receiving table native mesh selects the second same-title occurrence and r
       x: number;
       y: number;
       lift: number;
+      root: number[];
+      authored: boolean;
     }[];
   await expect.poll(async () => (await points()).map((p) => p.slot).sort()).toEqual([0, 1]);
   const nativePick = async (slot: number) => {
@@ -373,7 +421,10 @@ test('receiving table native mesh selects the second same-title occurrence and r
   await expect(note.locator('.w-note-role')).toHaveText(TITLE);
   await expect(note.locator('.w-note-org')).toHaveText(OTHER_EMPLOYER);
   await expect(note.getByRole('list', { name: 'Posting evidence' })).toContainText(OTHER_FACT);
-  await expect.poll(async () => (await points()).find((p) => p.slot === 1)?.lift).toBeGreaterThan(0.08);
+  await expect.poll(async () => (await points()).find((p) => p.slot === 1)?.authored).toBe(true);
+  await expect
+    .poll(async () => (await points()).find((p) => p.slot === 1)?.root.map((v) => Math.round(v * 1000)))
+    .toEqual([780, 1186, -2145]);
   const noteBounds = await note.locator('.w-note').boundingBox();
   const selectedPoint = (await points()).find((p) => p.slot === 1);
   expect(noteBounds && selectedPoint && selectedPoint.y < noteBounds.y).toBeTruthy();

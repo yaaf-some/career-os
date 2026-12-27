@@ -36,6 +36,7 @@ import {
 import { DOCK_BOLLARD_TIE, DOCK_DECK_Y, type DockStationId } from '../dockPose';
 import { DOCK_RAIN_NEAR_Z } from '../engine/dockWeather';
 import { type KitPart, type KitPiece, readKitPieces } from '../pipelineGlb';
+import { createAuthoredHaul, type HaulPresentation, loadAuthoredHaul } from './haulAuthored';
 import { createStylizedMaterial } from './stylizedMaterial';
 
 /**
@@ -75,7 +76,11 @@ export type DockWharfRig = {
   setMoored: (moored: boolean) => void;
   setHover: (station: DockStationId | null) => void;
   setCounts: (counts: DockCounts) => void;
-  setHaulSlots: (slots: readonly boolean[], selected: number | null) => void;
+  setHaulSlots: (
+    slots: readonly boolean[],
+    selected: number | null,
+    presentation?: readonly (HaulPresentation | null)[],
+  ) => void;
   setStrange: (strange: boolean) => void;
   update: (
     seconds: number,
@@ -194,7 +199,11 @@ function createDynamicRope(radialSegs: number, tubularSegs: number) {
   return { geo, update };
 }
 
-type DockBlueprint = { pieces: Map<string, KitPiece>; anchors: Map<string, [number, number, number]> };
+type DockBlueprint = {
+  pieces: Map<string, KitPiece>;
+  anchors: Map<string, [number, number, number]>;
+  authored?: Awaited<ReturnType<typeof loadAuthoredHaul>>;
+};
 
 export async function loadDockBlueprint(signal?: AbortSignal): Promise<DockBlueprint> {
   try {
@@ -221,7 +230,8 @@ export async function loadDockBlueprint(signal?: AbortSignal): Promise<DockBluep
     ]) {
       if (!anchors.get(name)?.every(Number.isFinite)) throw new Error('Missing wharf anchor: ' + name);
     }
-    return { pieces, anchors };
+    const authored = import.meta.env.VITE_HAUL_ART === 'true' ? await loadAuthoredHaul(signal) : undefined;
+    return { pieces, anchors, authored };
   } catch (err) {
     if (!signal?.aborted) console.warn('wheelhouse dock GLB did not load', err);
     throw err;
@@ -389,13 +399,14 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
 
     const pickMat = (name: string) => {
       if (name === 'dock_station_desk' || name.startsWith('dock_stack_')) return deskMat;
-      if (name === 'dock_station_haul' || name.startsWith('dock_fish_')) return haulMat;
+      if (name === 'dock_station_haul' || /^dock_fish_[1-4]$/.test(name)) return haulMat;
       if (name === 'dock_station_board' || name.startsWith('dock_slip_')) return boardMat;
       if (name === 'dock_tentacle') return tentacleMat;
       return staticMat;
     };
 
     for (const [name, piece] of pieces.entries()) {
+      if (blueprint.authored && (name === 'dock_station_haul' || /^dock_fish_[1-4]$/.test(name))) continue;
       const paint = piece.parts.paint;
       if (paint) {
         const g = toGeo(paint);
@@ -478,6 +489,8 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
       rimStrength: 0.3,
     });
     mats.push(ropeMat);
+    const authored = blueprint.authored ? createAuthoredHaul(u, blueprint.authored, group) : null;
+    if (authored) fishMeshes.push(...authored.fishMeshes);
     const rope = createDynamicRope(6, 12);
     geos.push(rope.geo);
     const mooringRope = new Mesh(rope.geo, ropeMat);
@@ -744,7 +757,8 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
         lastCounts = counts;
         applyVisibility();
       },
-      setHaulSlots: (slots, selected) => {
+      setHaulSlots: (slots, selected, presentation) => {
+        authored?.setSlots(slots, selected, presentation);
         physicalSlots = slots;
         liftedSlot = selected;
         applyVisibility();
@@ -762,12 +776,14 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
         haulWet: dripSpot.visible || droplet.visible || dripRipple.visible,
       }),
       update: (seconds, dt, bowX, bowY, bowZ, boatY, dayMix, lampPower, still, rain, lightning = 0) => {
-        for (let i = 0; i < fishMeshes.length; i++) {
-          const fish = fishMeshes[i];
-          if (!fish) continue;
-          const target = i === liftedSlot ? 0.11 : 0;
-          fish.position.y += (target - fish.position.y) * (still || dt <= 0 ? 1 : Math.min(1, dt * 12));
-        }
+        authored?.update(dt, still);
+        if (!authored)
+          for (let i = 0; i < fishMeshes.length; i++) {
+            const fish = fishMeshes[i];
+            if (!fish) continue;
+            const target = i === liftedSlot ? 0.11 : 0;
+            fish.position.y += (target - fish.position.y) * (still || dt <= 0 ? 1 : Math.min(1, dt * 12));
+          }
         const nightGlow = Math.max(0.36, 1 - dayMix * 0.52);
         const flick = still ? 1 : 0.94 + 0.04 * Math.sin(seconds * 6.3) + 0.02 * Math.sin(seconds * 15.1);
         deskLight.color.copy(u.uLampColor.value);
@@ -922,6 +938,7 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
         }
       },
       dispose: () => {
+        authored?.dispose();
         for (const g of geos) g.dispose();
         for (const m of mats) m.dispose();
       },

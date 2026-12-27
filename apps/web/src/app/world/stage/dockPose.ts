@@ -65,9 +65,9 @@ export const DOCK_STATIONS: readonly DockStationDef[] = [
   {
     id: 'haul',
     label: 'Haul',
-    anchor: [0.62, 1.12, -2.44],
-    leanEye: [0.54, 1.72, -1.42],
-    leanTarget: [0.58, 0.84, -2.44],
+    anchor: import.meta.env.VITE_HAUL_ART === 'true' ? [0.72, 1.14, -2.44] : [0.62, 1.12, -2.44],
+    leanEye: import.meta.env.VITE_HAUL_ART === 'true' ? [0.72, 2.05, -0.93] : [0.54, 1.72, -1.42],
+    leanTarget: import.meta.env.VITE_HAUL_ART === 'true' ? [0.72, 0.77, -2.37] : [0.58, 0.84, -2.44],
     leanFov: 44,
   },
   {
@@ -145,7 +145,12 @@ export function computeDockCameraPose(
       targetY = lerp(baseTargetY, def.leanTarget[1], t);
       targetZ = lerp(baseTargetZ, def.leanTarget[2], t);
       // The receiving table must fit all four real meshes above the inspection note in portrait.
-      fov = lerp(baseFov, def.leanFov + (leanStation === 'haul' ? 16 * portrait : 0), t);
+      fov = lerp(
+        baseFov,
+        def.leanFov +
+          (leanStation === 'haul' ? (import.meta.env.VITE_HAUL_ART === 'true' ? 28 : 16) * portrait : 0),
+        t,
+      );
     }
   }
 

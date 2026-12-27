@@ -30,7 +30,12 @@ describe('dockPose', () => {
       const leaned = computeDockCameraPose(0, 390 / 844, st.id, 1);
       expect(leaned.eyeZ).toBeCloseTo(st.leanEye[2], 3);
       expect(leaned.targetX).toBeCloseTo(st.leanTarget[0], 3);
-      expect(leaned.fov).toBeCloseTo(st.leanFov, 3);
+      // Haul is intentionally wider on portrait to keep all physical slots visible.
+      expect(leaned.fov).toBeCloseTo(
+        st.leanFov + (st.id === 'haul' ? (import.meta.env.VITE_HAUL_ART === 'true' ? 28 : 16) : 0),
+        2,
+      );
+      expect(computeDockCameraPose(0, 1440 / 900, st.id, 1).fov).toBeCloseTo(st.leanFov, 3);
       expect(leaned.eyeZ).not.toBeCloseTo(rest.eyeZ, 2);
     }
   });

@@ -98,6 +98,7 @@ import {
   type DockStationId,
   FISHING_BOAT_POSE,
 } from './stage/dockPose';
+import type { HaulPresentation } from './stage/shaders/haulAuthored';
 import type { TestSailController } from './TestSailPanel';
 import './stage/stage.css';
 import './iron.css';
@@ -252,6 +253,20 @@ export default function Stage() {
     () =>
       catchEnabled && catchBox.data ? lineJobs(all.filter((j) => !catchBox.data?.ids.includes(j.id))) : line,
     [all, catchEnabled, catchBox.data, line],
+  );
+  const haulPresentation = useMemo<readonly (HaulPresentation | null)[]>(
+    () =>
+      haulView.slots.map((row) => {
+        const job = row
+          ? (all.find((j) => j.id === row.jobId) ?? (selectedJob?.id === row.jobId ? selectedJob : undefined))
+          : undefined;
+        if (!job) return null;
+        const score = job.matchScore;
+        const band =
+          score === null || score < 60 ? null : score >= 90 ? 90 : score >= 80 ? 80 : score >= 70 ? 70 : 60;
+        return { band, title: job.title, company: job.company };
+      }),
+    [haulView.slots, all, selectedJob],
   );
   const haulReady = heldCount > 0 && !catchBox.isError;
   const [catchNotice, setCatchNotice] = useState<string | null>(null);
@@ -772,6 +787,7 @@ export default function Stage() {
     dockCounts: { fish: heldCount, kept: hold, open: all.length },
     haulView,
     haulEnabled: catchEnabled,
+    haulPresentation,
   });
   initRef.current = {
     lamp: lamp.glow,
@@ -788,6 +804,7 @@ export default function Stage() {
     dockCounts: { fish: heldCount, kept: hold, open: all.length },
     haulView,
     haulEnabled: catchEnabled,
+    haulPresentation,
   };
 
   const startCatchRingFor = useCallback(
@@ -1092,8 +1109,9 @@ export default function Stage() {
       haulView.revision,
       haulView.selection?.slot ?? null,
       haulView.open,
+      haulPresentation,
     );
-  }, [haulView, catchEnabled]);
+  }, [haulView, catchEnabled, haulPresentation]);
   useLayoutEffect(() => {
     const selected = haul.snapshot().selection;
     if (shown !== 'live' && selected?.phase === 'lift' && haul.putBack()) syncHaul();

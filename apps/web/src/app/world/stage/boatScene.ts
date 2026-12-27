@@ -138,6 +138,7 @@ import { createDockWharf, type DockWharfRig, loadDockBlueprint } from './shaders
 import { buildDryHullMask } from './shaders/dryHullMask';
 import { loadFishGeometry } from './shaders/fishGlb';
 import { fitOut, loadFittings } from './shaders/fittingsGlb';
+import type { HaulPresentation } from './shaders/haulAuthored';
 import { createLampReflections } from './shaders/lampReflections';
 import { loadLeviathanParts } from './shaders/leviathanGlb';
 import { createMarsh, type Marsh } from './shaders/marsh';
@@ -248,6 +249,7 @@ export type BoatScene = {
     revision: number,
     selected: number | null,
     active: boolean,
+    presentation?: readonly (HaulPresentation | null)[],
   ) => void;
   pickHaul: (x: number, y: number) => { slot: number; revision: number } | null;
   setZoom: (camDistScale: number) => void;
@@ -1962,7 +1964,21 @@ async function finishBoatScene(
             for (const dy of [0, -8, 8, -16, 16]) {
               const x = point.x + dx,
                 y = point.y + dy;
-              if (pickHaul(x, y)?.slot === slot) return [{ slot, x, y, lift: m.position.y }];
+              if (pickHaul(x, y)?.slot === slot)
+                return [
+                  {
+                    slot,
+                    x,
+                    y,
+                    lift:
+                      import.meta.env.VITE_HAUL_ART === 'true'
+                        ? Math.max(0, (m.parent?.position.y ?? 0) - 1.1315)
+                        : m.position.y,
+                    root: m.parent?.position.toArray(),
+                    authored: m.parent?.name.startsWith('dock_haul_slot_'),
+                    grade: m.geometry.name,
+                  },
+                ];
             }
           return [];
         });
@@ -2300,12 +2316,12 @@ async function finishBoatScene(
       dockWharf?.setCounts(counts);
       redraw();
     },
-    setDockHaul: (slots, revision, selected, active) => {
+    setDockHaul: (slots, revision, selected, active, presentation) => {
       haulSlots = slots;
       haulRevision = revision;
       haulActive = active;
       nextHaulProbe = -Infinity;
-      dockWharf?.setHaulSlots(slots, selected);
+      dockWharf?.setHaulSlots(slots, selected, presentation);
       redraw();
     },
     pickHaul,
