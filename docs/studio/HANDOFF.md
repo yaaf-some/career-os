@@ -2,7 +2,7 @@
 
 ## S12-07 · Fishing session authority
 
-The first slice centralizes local ring/note ownership and epochs without changing timing, physical motion or durable Worker semantics. Exact prior Stage opens a competing ring during the hit-to-note React commit gap; mounted regression and stale-frame/stale-note mutants reject these races. Five existing real-WebKit haul voyages pass, six matched fixed-clock Mac GPU frames are byte-identical, and local Miniflare D1 rollback/occurrence checks pass. No new art, physical-iPhone gate or whole-S12-07 completion; report/haul presentation and remaining session boundaries still need their own review.
+The first slice centralizes local ring/note ownership and epochs without changing timing, physical motion or durable Worker semantics. Exact prior Stage opens a competing ring during the hit-to-note React commit gap; mounted regression and stale-frame/stale-note mutants reject these races. Independent review also reproduced hidden-projection auto-recast after cancel/release and a stale phase callback starting a second RAF loop; anchored suppression and effect cleanup now reject both. Five existing real-WebKit haul voyages pass, six matched fixed-clock Mac GPU frames are byte-identical, and local Miniflare D1 rollback/occurrence checks pass. No new art, physical-iPhone gate or whole-S12-07 completion; report/haul presentation and remaining session boundaries still need their own review.
 
 ## S12-02 · Linked Blender Projects
 
@@ -12,7 +12,6 @@ anchor fail. One library vertex edit propagates without changing either shot or 
 Wharf donor/stock normalization preserves nine stock dynamic roots and seven anchors; private
 repeat export 341,792 bytes, 18,360 triangles. No shipped assets or default optimizer changed.
 See packages/assets/README.md. Art remains held; compare with approved concepts before promotion.
-
 
 ## S12-01 · Deferred approach ownership (#769)
 

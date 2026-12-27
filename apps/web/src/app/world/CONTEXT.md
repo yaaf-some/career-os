@@ -14,7 +14,7 @@ Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r188 (`WebGPU`
 
 ## Fishing session ownership (S12-07)
 
-`fishingSession.ts` owns one active timing ring or wet note, with a fresh epoch per transition. The RAF callback advances only its own live ring; the hit transfers ownership to the note before any subsequent telemetry or React update. Cancellation, note release/decision and held-note reopening require the exact session epoch. The note retains the Worker-provided occurrence for the existing durable decisions; local fates and assist suppression are transient. Stage projects the UI and schedules frames, while Note, Logbook and Worker retain requests, report evidence and durable receipts. Do not restore independent ring/note authority in React refs.
+`fishingSession.ts` owns one active timing ring or wet note, with a fresh epoch per transition. The RAF callback advances only its own live ring; the hit transfers ownership to the note before any subsequent telemetry or React update. Cancellation, note release/decision and held-note reopening require the exact session epoch. The note retains the Worker-provided occurrence for the existing durable decisions; local fates and assist suppression are transient. Cancel/release retains the actual cast anchor while projected floats are hidden or re-slotted; only physical departure rearms it. RAF cleanup rejects callbacks already selected from the previous phase. Stage projects the UI and schedules frames, while Note, Logbook and Worker retain requests, report evidence and durable receipts. Do not restore independent ring/note authority in React refs.
 
 ## Bay projection and sailing (#549, #558)
 
