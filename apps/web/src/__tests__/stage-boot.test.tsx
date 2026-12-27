@@ -170,13 +170,14 @@ async function deferredFishingApproach() {
   if (!buoys || buoys.length !== 2 || !options.onBoatUpdate || !options.initialBoat)
     throw Error('scene fixture incomplete');
   const pose = options.initialBoat;
-  const move = (target: { x: number; z: number }) =>
-    act(() => options.onBoatUpdate?.({ ...pose, x: target.x, z: target.z }));
+  const moveRaw = (target: { x: number; z: number }) =>
+    options.onBoatUpdate?.({ ...pose, x: target.x, z: target.z });
+  const move = (target: { x: number; z: number }) => act(() => moveRaw(target));
   move({ x: 0, z: 10 });
   const first = document.querySelector('.wl-fish-spot[data-slot="0"]');
   const second = document.querySelector('.wl-fish-spot[data-slot="1"]');
   if (!first || !second) throw Error('missing projected floats');
-  return { scene, buoys, move, first, second };
+  return { scene, buoys, move, moveRaw, first, second };
 }
 
 it('commits only the latest deferred fishing approach, and never reopens it on late position updates', async () => {
@@ -215,4 +216,101 @@ it('direct Logbook cancels a deferred cast before residual movement reaches the 
   expect(document.querySelector('.wl-ring-veil')).toBeNull();
   expect(scene.setCastLine).not.toHaveBeenCalledWith('first');
   expect(screen.getByRole('dialog', { name: 'Your logbook' })).toBeTruthy();
+});
+
+it('does not let renderer assist start another cast between the hit frame and the wet-note commit', async () => {
+  const { scene, buoys, move, moveRaw, first } = await deferredFishingApproach();
+  fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+  fireEvent.click(
+    within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Chart' }),
+  );
+  const chart = screen.getByRole('dialog', { name: 'Your chart' });
+  fireEvent.click(within(chart).getByRole('button', { name: /Auto-cast near fishing spots/ }));
+  fireEvent.click(within(chart).getByRole('button', { name: 'Close the chart' }));
+
+  const scheduled = new Map<number, FrameRequestCallback>();
+  let next = 0,
+    now = performance.now();
+  const request = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((fn) => {
+    scheduled.set(++next, fn);
+    return next;
+  });
+  const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+    scheduled.delete(id);
+  });
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+  const frame = (after?: () => void) => {
+    now += 48;
+    const batch = [...scheduled.values()];
+    scheduled.clear();
+    act(() => {
+      for (const cb of batch) cb(now);
+      after?.();
+    });
+  };
+  try {
+    fireEvent.click(first);
+    move(buoys[0]);
+    const ring = screen.getByRole('dialog', { name: 'Fishing line' });
+    const slots = vi.mocked(scene.setBuoys as (buoys: NonNullable<SceneOptions['buoys']>) => void);
+    const other = slots.mock.lastCall?.[0].find((b) => b.id === 'second');
+    if (!other) throw Error('competing projected float missing');
+    // 20 real Stage RAF steps at 48 ms reach the existing high-fit sweet spot.
+    for (let i = 0; i < 20; i++) frame();
+    fireEvent.click(within(ring).getByRole('button', { name: 'Tap to catch' }));
+    expect(within(ring).getByRole('button', { name: 'Caught!' })).toBeTruthy();
+    // The renderer can publish another position during the same JavaScript batch
+    // as the hit callback, before React commits the landed wet note.
+    for (let i = 0; i < 6; i++) frame(() => moveRaw(other));
+    expect(document.querySelector('.wl-ring-veil')).toBeNull();
+    expect(scene.setCastLine).not.toHaveBeenCalledWith('second');
+    expect(screen.getByRole('button', { name: 'Hang it back' })).toBeTruthy();
+  } finally {
+    request.mockRestore();
+    cancel.mockRestore();
+    clock.mockRestore();
+  }
+});
+
+it('a queued frame from an abandoned cast cannot advance a new cast of the same role', async () => {
+  const { buoys, move, first } = await deferredFishingApproach();
+  const queued = new Map<number, FrameRequestCallback>();
+  let next = 0;
+  let now = performance.now();
+  const request = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+    queued.set(++next, cb);
+    return next;
+  });
+  const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+    queued.delete(id);
+  });
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+  try {
+    fireEvent.click(first);
+    move(buoys[0]);
+    const old = [...queued.values()];
+    expect(old.length).toBeGreaterThan(0);
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Fishing line' })).getByRole('button', { name: 'Hang back' }),
+    );
+    const fresh = document.querySelector('.wl-fish-spot[data-slot="0"]');
+    if (!fresh) throw Error('cancelled float not restored');
+    fireEvent.click(fresh);
+    const ring = screen.getByRole('dialog', { name: 'Fishing line' });
+    const needle = ring.querySelector('.wl-ring-needle');
+    expect(needle?.getAttribute('cx')).toBe('95');
+    expect(needle?.getAttribute('cy')).toBe('55');
+    now += 48;
+    // Cancellation cannot un-run a callback already selected by the browser.
+    act(() => {
+      for (const cb of old) cb(now);
+    });
+    expect(needle?.getAttribute('cx')).toBe('95');
+    expect(needle?.getAttribute('cy')).toBe('55');
+    expect(within(ring).getByRole('button', { name: 'Tap to catch' })).toBeTruthy();
+  } finally {
+    request.mockRestore();
+    cancel.mockRestore();
+    clock.mockRestore();
+  }
 });
