@@ -127,3 +127,63 @@ it.each([false, true])(
     expect(stage.getAttribute('data-dock')).toBeNull();
   },
 );
+
+it('commits only the latest deferred fishing approach, and never reopens it on late position updates', async () => {
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { gpu: {} }));
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  boot.start.mockClear();
+  const scene = new Proxy({ backend: 'webgl2' } as Record<string, unknown>, {
+    get(target, key: string) {
+      if (key === 'then') return undefined;
+      target[key] ??= vi.fn();
+      return target[key];
+    },
+  });
+  boot.start.mockImplementation(async (_host, opts) => {
+    opts.onShown();
+    return scene;
+  });
+  const roles = [job({ id: 'first', matchScore: 92 }), job({ id: 'second', matchScore: 76 })];
+  await openApp('/?wheelhouse=sea', { jobs: { jobs: roles, total: roles.length } });
+  await waitFor(() =>
+    expect(scene.setBuoys).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'first' }),
+        expect.objectContaining({ id: 'second' }),
+      ]),
+    ),
+  );
+  const options = boot.start.mock.calls[0][1];
+  const buoys = vi.mocked(scene.setBuoys as (buoys: NonNullable<SceneOptions['buoys']>) => void).mock
+    .lastCall?.[0];
+  if (!buoys || buoys.length !== 2 || !options.onBoatUpdate || !options.initialBoat)
+    throw Error('scene fixture incomplete');
+  const pose = options.initialBoat;
+  const move = (target: { x: number; z: number }) =>
+    act(() => options.onBoatUpdate?.({ ...pose, x: target.x, z: target.z }));
+  move({ x: 0, z: 10 });
+  const first = document.querySelector('.wl-fish-spot[data-slot="0"]');
+  const second = document.querySelector('.wl-fish-spot[data-slot="1"]');
+  if (!first || !second) throw Error('missing projected floats');
+  fireEvent.click(first);
+  expect(scene.setAutoTarget).toHaveBeenLastCalledWith({ x: buoys[0].x, z: buoys[0].z });
+  fireEvent.click(second);
+  expect(scene.setAutoTarget).toHaveBeenLastCalledWith({ x: buoys[1].x, z: buoys[1].z });
+  move(buoys[0]);
+  expect(screen.queryByRole('dialog', { name: 'Fishing line' })).toBeNull();
+  move(buoys[1]);
+  const ring = await screen.findByRole('dialog', { name: 'Fishing line' });
+  expect(scene.setCastLine).toHaveBeenLastCalledWith('second');
+  move(buoys[1]);
+  expect(
+    vi.mocked(scene.setCastLine as (id: string | null) => void).mock.calls.filter(([id]) => id === 'second'),
+  ).toHaveLength(1);
+  fireEvent.click(within(ring).getByRole('button', { name: 'Hang back' }));
+  move(buoys[1]);
+  expect(screen.queryByRole('dialog', { name: 'Fishing line' })).toBeNull();
+});

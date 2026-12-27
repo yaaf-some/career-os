@@ -29,6 +29,7 @@ import { AddJobSheet } from '../AddJob';
 import { lampOf } from '../accents';
 import { useShell } from '../context';
 import { stepUpLanded } from '../stepUp';
+import { createApproachIntent } from './approachIntent';
 import { Chart } from './Chart';
 import { usePlaceCrossfade } from './crossfade';
 import { HarbourSheet } from './HarbourSheets';
@@ -419,10 +420,8 @@ export default function Stage() {
     ...createBoatState(),
     ...(dockMode ? DOCK_BOAT_POSE : FISHING_BOAT_POSE),
   });
-  const pendingCastRef = useRef<BayBuoy | null>(null);
+  const approachRef = useRef(createApproachIntent());
   const lastCancelledBuoyRef = useRef<string | null>(null);
-  const pendingBottleRef = useRef<BayBottle | null>(null);
-  const pendingBuildingRef = useRef<TownBuildingId | null>(null);
   const cabinBtnRef = useRef<HTMLButtonElement>(null);
   const settingsBtnRef = useRef<HTMLButtonElement>(null);
   const contentBtnRef = useRef<HTMLButtonElement>(null);
@@ -930,19 +929,19 @@ export default function Stage() {
             }
             setBesideId((prev) => (prev === nearest ? prev : nearest));
             if (returnRef.current) return;
-            const pending = pendingCastRef.current;
-            if (pending && Math.hypot(bState.x - pending.x, bState.z - pending.z) <= CAST_RANGE) {
-              pendingCastRef.current = null;
+            const arrived = approachRef.current.takeReached(bState, nextTown);
+            if (arrived) {
               scene.setAutoTarget(null);
-              startCatchRingFor(pending);
+              if (arrived.kind === 'cast') startCatchRingFor(arrived.buoy);
+              else if (arrived.kind === 'bottle')
+                setLogbook({ open: true, at: arrived.bottle.drift.app.jobId });
+              else setActiveBuilding(arrived.id);
             } else if (
               assistRef.current &&
               nextTown === null &&
               !ringRef.current &&
               !caughtRef.current &&
-              !pending &&
-              !pendingBottleRef.current &&
-              !pendingBuildingRef.current &&
+              !approachRef.current.pending() &&
               !document.hidden
             ) {
               const lastCancelled = lastCancelledBuoyRef.current;
@@ -961,24 +960,6 @@ export default function Stage() {
                 startCatchRingFor(nearSpot);
               }
             }
-            const pendingBottle = pendingBottleRef.current;
-            if (
-              pendingBottle &&
-              Math.hypot(bState.x - pendingBottle.x, bState.z - pendingBottle.z) <= CAST_RANGE + 0.8
-            ) {
-              pendingBottleRef.current = null;
-              scene.setAutoTarget(null);
-              setLogbook({ open: true, at: pendingBottle.drift.app.jobId });
-            }
-            const pendingBld = pendingBuildingRef.current;
-            if (pendingBld) {
-              const bldTown = TOWN_BUILDINGS.find((b) => b.id === pendingBld)?.town;
-              if (nextTown === bldTown) {
-                pendingBuildingRef.current = null;
-                scene.setAutoTarget(null);
-                setActiveBuilding(pendingBld);
-              }
-            }
           },
           onLost: () => {
             if (gone) return;
@@ -988,9 +969,7 @@ export default function Stage() {
             returnRef.current = false;
             setReturning(false);
             pendingDestination.current = null;
-            pendingCastRef.current = null;
-            pendingBottleRef.current = null;
-            pendingBuildingRef.current = null;
+            approachRef.current.cancel();
             setShown('fallback');
             setBackend('none');
             setBooting(false);
@@ -1151,9 +1130,7 @@ export default function Stage() {
     (b: BayBuoy) => {
       if (ringRef.current || caughtRef.current) return;
       sceneRef.current?.setAutoTarget(null);
-      pendingCastRef.current = null;
-      pendingBuildingRef.current = null;
-      pendingBottleRef.current = null;
+      approachRef.current.cancel();
       if (still) {
         // Reduce Motion / assistive quick path: skip timed sweep and open WetNote directly.
         setFates((f) => ({ ...f, [b.id]: 'deck' }));
@@ -1165,7 +1142,7 @@ export default function Stage() {
       if (dist <= CAST_RANGE || !sceneRef.current) {
         startCatchRingFor(b);
       } else {
-        pendingCastRef.current = b;
+        approachRef.current.request({ kind: 'cast', buoy: b });
         sceneRef.current.setAutoTarget({ x: b.x, z: b.z });
       }
     },
@@ -1175,9 +1152,7 @@ export default function Stage() {
   const onBottleClick = useCallback(
     (b: BayBottle) => {
       sceneRef.current?.setAutoTarget(null);
-      pendingBottleRef.current = null;
-      pendingBuildingRef.current = null;
-      pendingCastRef.current = null;
+      approachRef.current.cancel();
       if (still) {
         sceneRef.current?.setAutoTarget({ x: b.x, z: b.z });
         setLogbook({ open: true, at: b.drift.app.jobId });
@@ -1187,7 +1162,7 @@ export default function Stage() {
       if (dist <= CAST_RANGE + 0.8 || !sceneRef.current) {
         setLogbook({ open: true, at: b.drift.app.jobId });
       } else {
-        pendingBottleRef.current = b;
+        approachRef.current.request({ kind: 'bottle', bottle: b });
         sceneRef.current.setAutoTarget({ x: b.x, z: b.z });
         sceneRef.current.triggerPulse(true);
       }
@@ -1235,9 +1210,7 @@ export default function Stage() {
   };
   function openJobs() {
     cancelHomeRecovery();
-    pendingCastRef.current = null;
-    pendingBottleRef.current = null;
-    pendingBuildingRef.current = null;
+    approachRef.current.cancel();
     sceneRef.current?.setAutoTarget(null);
     if (ringRef.current) cancelRing();
     setLogbook({ open: true, at: null, jobs: true });
@@ -1309,9 +1282,7 @@ export default function Stage() {
       return;
     }
     if (yRel >= rect.height * 0.66) {
-      pendingCastRef.current = null;
-      pendingBottleRef.current = null;
-      pendingBuildingRef.current = null;
+      approachRef.current.cancel();
       sceneRef.current?.setAutoTarget(null);
       gestureRef.current = { kind: 'joy', id: e.pointerId, ox: e.clientX, oy: e.clientY };
       setJoyVisual({ x: e.clientX - rect.left, y: yRel, dx: 0, dy: 0 });
@@ -1416,9 +1387,7 @@ export default function Stage() {
   const enterDock = useCallback(() => {
     setChart(false);
     setActiveBuilding(null);
-    pendingCastRef.current = null;
-    pendingBottleRef.current = null;
-    pendingBuildingRef.current = null;
+    approachRef.current.cancel();
     pendingDestination.current = null;
     const scene = sceneRef.current;
     if (returnRef.current) {
@@ -1451,9 +1420,7 @@ export default function Stage() {
   }, []);
   const goTown = useCallback(
     (town: 'settings' | 'content') => {
-      pendingCastRef.current = null;
-      pendingBottleRef.current = null;
-      pendingBuildingRef.current = null;
+      approachRef.current.cancel();
       const anchor = town === 'settings' ? SETTINGS_ANCHOR : CONTENT_ANCHOR;
       if (!sceneRef.current)
         xfade(() => {
@@ -1476,9 +1443,7 @@ export default function Stage() {
   );
 
   const goOpenWater = useCallback(() => {
-    pendingCastRef.current = null;
-    pendingBottleRef.current = null;
-    pendingBuildingRef.current = null;
+    approachRef.current.cancel();
     if (!sceneRef.current)
       xfade(() => {
         setTownZone(null);
@@ -1498,9 +1463,7 @@ export default function Stage() {
 
   const goSurfaceSpot = useCallback(
     (target: { x: number; z: number }, seaZone: boolean) => {
-      pendingCastRef.current = null;
-      pendingBottleRef.current = null;
-      pendingBuildingRef.current = null;
+      approachRef.current.cancel();
       if (!sceneRef.current)
         xfade(() => {
           setTownZone(null);
@@ -1525,9 +1488,7 @@ export default function Stage() {
   const onBuildingClick = useCallback(
     (id: TownBuildingId) => {
       sceneRef.current?.setAutoTarget(null);
-      pendingBuildingRef.current = null;
-      pendingCastRef.current = null;
-      pendingBottleRef.current = null;
+      approachRef.current.cancel();
       const bldTown = TOWN_BUILDINGS.find((b) => b.id === id)?.town ?? 'settings';
       const anchor = bldTown === 'settings' ? SETTINGS_ANCHOR : CONTENT_ANCHOR;
       const dockedHere =
@@ -1539,7 +1500,7 @@ export default function Stage() {
         setTownZone(bldTown);
         setActiveBuilding(id);
       } else {
-        pendingBuildingRef.current = id;
+        approachRef.current.request({ kind: 'building', id, town: bldTown });
         sceneRef.current.setAutoTarget({ x: anchor.x, z: anchor.z });
         sceneRef.current.triggerPulse(true);
       }
