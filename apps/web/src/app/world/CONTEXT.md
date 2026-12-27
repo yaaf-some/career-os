@@ -8,6 +8,10 @@ The normal home is the provisional sea-level 3D foreman's hut (#739), not the pa
 ## Job
 Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r188 (`WebGPU` with WebGL 2 fallback). Renderer boot checks that the WebGPU canvas context exists before requesting an adapter, and hands the selected WebGL2 canvas/context to Three with the original backend attributes. Denied contexts follow the still-picture fallback, not a thrown Three initialization error. The legacy 2D SVG world and the `Below`/`Seabed` underwater dive were retired in WaterLine v2 Phase 1 (`#535`, `ADR-050`), leaving the 3D open bay (`Bellwatch`, `Millhaven`, `Boat`, `Open water`).
 
+## Deferred interaction boundary (#769)
+
+`approachIntent.ts` owns one pending cast, bottle or town-building approach. A new request replaces the previous one; arrival consumes it before Stage opens the exact catch/report/building. Manual steering, navigation, home return, Inventory and renderer loss cancel it. Stage retains UI/Worker state; the scene retains physical motion. Existing cast/bottle ranges and town-zone checks, reduced-motion fallback and assist are unchanged. Do not add parallel pending interaction refs or renderer-owned career state.
+
 ## Bay projection and sailing (#549, #558)
 
 The fixed sailing step resolves the island SDF and hull contact against the loaded kits. Towns, piers, rock props and island dressing register their near geometry once, clipped to the hull's vertical clearance. The leviathan uses the rendered breach pose for contact. Open water between piles and both chart landing approaches remain navigable.
