@@ -313,12 +313,16 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const crestLocal = abs(fragXZ.sub(uOceanOrigin));
   const crestGrid = float(1).sub(smoothstep(48, 54, max(crestLocal.x, crestLocal.y)));
   const crestDistanceFade = float(1).sub(smoothstep(22, 42, length(cameraPosition.xz.sub(fragXZ))));
+  // Reuse the existing fine world-space noise fetch; separate channel from wake breakup.
+  // The broad patch groups ridges, but fine gaps prevent a continuous bright rope at t24.
+  const wakeGrain = texture(seaNoise, fragXZ.mul(0.46).add(vec2(nA.x.mul(0.17), nB.y.mul(0.19))));
   const stormCrest = crestGeometry
     .mul(crestOffshore)
     .mul(crestBreakerClear)
     .mul(crestGrid)
     .mul(crestDistanceFade)
     .mul(smoothstep(STORM_CREST.breakupLow, STORM_CREST.breakupHigh, nB.z))
+    .mul(smoothstep(STORM_CREST.fineBreakupLow, STORM_CREST.fineBreakupHigh, wakeGrain.z))
     .mul(STORM_CREST.maxStrength);
 
   // View vector & tight rippled sun/moon specular glint terms
@@ -475,7 +479,6 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   // Foam follows the advected wake field, not a solid thresholded white footprint.
   // World-space noise breaks the two shoulders while preserving a quieter center.
   // Sample a finer scale than the broad sea swells so the small wake has broken crests.
-  const wakeGrain = texture(seaNoise, fragXZ.mul(0.46).add(vec2(nA.x.mul(0.17), nB.y.mul(0.19))));
   const wakeBreak = smoothstep(float(0.32), float(0.72), wakeGrain.y);
   const cleanWake = smoothstep(float(0.1), float(0.66), wakeRaw)
     .mul(float(0.25).add(wakeBreak.mul(0.75)))

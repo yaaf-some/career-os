@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildCoveSdfLutData, SDF_LUT_MAX, sampleCoveSdfLutCpu } from '../shaders/oceanLuts';
 import {
@@ -98,6 +100,15 @@ describe('physical storm crest ribbons', () => {
       }
     }
     expect(active).toBeGreaterThan(50);
+  });
+
+  it('uses one shared fine-noise sample with separate crest/wake channels', () => {
+    const source = readFileSync(resolve('src/app/world/stage/shaders/oceanMaterial.ts'), 'utf8');
+    expect(source.match(/const wakeGrain = texture\(/g)).toHaveLength(1);
+    expect(source).toContain(
+      'smoothstep(STORM_CREST.fineBreakupLow, STORM_CREST.fineBreakupHigh, wakeGrain.z)',
+    );
+    expect(source).toContain('smoothstep(float(0.32), float(0.72), wakeGrain.y)');
   });
 
   it('retains nonzero storm crests without turning a large fraction of the water into foam', () => {

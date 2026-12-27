@@ -14,6 +14,8 @@ export const STORM_CREST = {
   anisotropyHigh: 0.05,
   breakupLow: 0.36,
   breakupHigh: 0.66,
+  fineBreakupLow: 0.42,
+  fineBreakupHigh: 0.58,
   maxStrength: 0.8,
   offshoreLow: 9.3,
   offshoreHigh: 10.4,
