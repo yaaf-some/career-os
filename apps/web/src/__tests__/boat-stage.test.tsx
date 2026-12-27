@@ -805,3 +805,30 @@ describe('the brief on a job page', () => {
     expect(pins.filter((pin) => pin.getAttribute('aria-current') === 'location')).toHaveLength(1);
   });
 });
+
+it('does not replace a live cast when a competing event reaches the scene', async () => {
+  vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: false,
+    media: q,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  window.history.replaceState(null, '', '/?wheelhouse=sea');
+  const roles = [
+    job({ id: 'first', title: 'First role', matchScore: 92 }),
+    job({ id: 'second', title: 'Second role', matchScore: 76 }),
+  ];
+  await openApp('/?wheelhouse=sea', { jobs: { jobs: roles, total: roles.length } });
+  const first = await screen.findByRole('button', { name: 'Cast at ripples with fish' });
+  fireEvent.click(first);
+  const ring = await screen.findByRole('dialog', { name: 'Fishing line' });
+  expect(document.querySelectorAll('.wl-fish-spot')).toHaveLength(1);
+  // Model a competing event already queued before the modal acquired focus.
+  const competing = document.querySelector('.wl-fish-spot');
+  if (!competing) throw new Error('Second float unavailable');
+  fireEvent.click(competing);
+  expect(document.querySelectorAll('.wl-fish-spot')).toHaveLength(1);
+  fireEvent.click(within(ring).getByRole('button', { name: 'Hang back' }));
+  expect(screen.queryByRole('dialog', { name: 'Fishing line' })).toBeNull();
+  expect(document.querySelectorAll('.wl-fish-spot')).toHaveLength(2);
+});

@@ -361,6 +361,24 @@ test('moving physical voyage: real cast-off, miss/retry/catch, durable stow and 
   await first.press('Enter');
   const ring = page.getByRole('dialog', { name: 'Fishing line' });
   await expect(ring).toBeVisible({ timeout: 90000 });
+  // The mandatory voyage also proves native modal containment: a queued cast
+  // guard alone cannot stop keyboard navigation or camera input behind the ring.
+  await expect(ring.locator('button.wl-ring-tap')).toBeFocused();
+  expect(await ring.evaluate((el) => el.matches(':modal'))).toBe(true);
+  await page
+    .locator('nav[aria-label="Places"] button')
+    .first()
+    .evaluate((el) => el.focus());
+  expect(await ring.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  await ring.getByRole('button', { name: 'Hang back' }).focus();
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab');
+    expect(
+      await ring.evaluate(
+        (el) => el.contains(document.activeElement) || document.activeElement === document.body,
+      ),
+    ).toBe(true);
+  }
   // The boat has physically reached the float. Control game time only
   // during the real ring; the live scene continues drawing and sending telemetry.
   const STEP_MS = 48;
@@ -523,5 +541,119 @@ test('an offline old Wet Note cannot stow a later restored role', async ({ page,
   expect(f.requests[1]).toEqual(old);
   expect((await f.box()).ids).toEqual([]);
   expect((await f.worker.get(`/api/jobs/${f.picked}`)).json.job.triageStatus).toBe('pending_triage');
+  expect(f.errors).toEqual([]);
+});
+
+// The active cast is exclusive: keyboard users cannot start a competing cast behind it.
+test('fishing ring prevents a competing keyboard cast from losing a live float', async ({
+  page,
+  baseURL,
+}, info) => {
+  test.setTimeout(180000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const f = await setup(page, new URL(baseURL ?? '').origin);
+  await f.seed(99, 80);
+  const desktop = info.project.name.startsWith('Desktop');
+  await page.goto('/?debug=1&stats=1&renderer=' + (desktop ? 'auto' : 'webgl'));
+  await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live', { timeout: 60000 });
+  await expect(page.locator('main.wl')).toHaveAttribute('data-dock', 'true');
+  if (await page.getByRole('button', { name: 'Hide diagnostics' }).isVisible())
+    await page.getByRole('button', { name: 'Hide diagnostics' }).click();
+  const stage = page.locator('.wl-stage');
+  const canvas = await stage.locator('canvas').elementHandle();
+  await menu(page, 'Cast off');
+  const floats = page.locator('.wl-fish-spot');
+  const first = floats.first();
+  await expect(first).toBeVisible({ timeout: 60000 });
+  const before = await floats.count();
+  expect(before).toBeGreaterThanOrEqual(2);
+  await first.press('Enter');
+  const ring = page.getByRole('dialog', { name: 'Fishing line' });
+  await expect(ring).toBeVisible({ timeout: 90000 });
+  await expect(floats).toHaveCount(before - 1);
+  const wasModal = await ring.evaluate((el) => el.matches(':modal'));
+  await expect(stage).toHaveAttribute('data-speed', '0');
+  const pose = () =>
+    stage.evaluate((el) => ({
+      x: Number(el.getAttribute('data-boat-x')),
+      z: Number(el.getAttribute('data-boat-z')),
+      yaw: Number(el.getAttribute('data-heading')),
+    }));
+  const beforePose = await pose();
+  if (desktop) {
+    // A backdrop drag is intercepted by the modal, not the real camera controller.
+    const harbour = page.locator('.wl-harbour-tag').first();
+    const project = () =>
+      harbour.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x, y: r.y };
+      });
+    const p = await project();
+    await page.mouse.move(20, 60);
+    await page.mouse.down();
+    await page.mouse.move(290, 60, { steps: 8 });
+    await page.mouse.up();
+    const q = await project();
+    expect(Math.hypot(q.x - p.x, q.y - p.y)).toBeLessThan(15);
+  }
+  await page.screenshot({ path: info.outputPath('fishing-ring-modal.png'), scale: 'css' });
+  // Traverse the actual keyboard order from the last control in the ring.
+  // On the broken build a now-repositioned remaining buoy can be activated.
+  await ring.getByRole('button', { name: 'Hang back' }).focus();
+  let leaked = false;
+  const focusTrace: string[] = [];
+  for (let i = 0; i < 24; i++) {
+    await page.keyboard.press('Tab');
+    const focused = await page.evaluate(() => ({
+      className: document.activeElement?.getAttribute('class') ?? '',
+      label:
+        document.activeElement?.getAttribute('aria-label') ??
+        document.activeElement?.textContent?.slice(0, 35) ??
+        '',
+    }));
+    focusTrace.push(`${focused.className}:${focused.label}`);
+    if (focused.className.includes('wl-fish-spot')) {
+      leaked = true;
+      await page.keyboard.press('Enter');
+      // The competing float should never disappear while the first cast is active.
+      await expect(floats).toHaveCount(before - 2);
+      break;
+    }
+  }
+  const hang = ring.getByRole('button', { name: 'Hang back' });
+  if (desktop) await hang.click();
+  else await hang.tap();
+  await expect(ring).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeFocused();
+  expect(await pose()).toEqual(beforePose);
+  expect(await canvas?.evaluate((el) => el === document.querySelector('.wl-stage canvas'))).toBe(true);
+  console.log(
+    'Cast exclusivity receipt:',
+    JSON.stringify({ before, after: await floats.count(), leaked, wasModal, focusTrace }),
+  );
+  await expect(floats).toHaveCount(before);
+  expect(leaked).toBe(false);
+  expect(wasModal).toBe(true);
+  // Recast after cancellation; Escape is the same non-writing cancel path.
+  await expect(floats.first()).toBeVisible();
+  await floats.first().press('Enter');
+  await expect(ring).toBeVisible({ timeout: 90000 });
+  await page.keyboard.press('Escape');
+  await expect(ring).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeFocused();
+  await expect(floats).toHaveCount(before);
+  // Inventory remains one action away from the ring, without losing its float.
+  await expect(floats.first()).toBeVisible();
+  await floats.first().press('Enter');
+  await expect(ring).toBeVisible({ timeout: 90000 });
+  await ring.getByRole('button', { name: 'Inventory' }).press('Enter');
+  await expect(ring).toBeHidden();
+  const inventory = page.getByRole('dialog', { name: 'Inventory' });
+  await expect(inventory).toBeVisible();
+  await inventory.getByRole('button', { name: 'Close the inventory' }).press('Enter');
+  await expect(floats).toHaveCount(before);
+  expect((await f.box()).catches).toEqual([]);
+  expect(f.requests).toEqual([]);
+  expect((await f.worker.get('/api/tracker')).json.entries).toEqual([]);
   expect(f.errors).toEqual([]);
 });

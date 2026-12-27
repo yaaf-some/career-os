@@ -405,6 +405,15 @@ export default function Stage() {
   // transitions; renderer telemetry must not rewind the sweep or flash.
   const ringRef = useRef<CatchRing | null>(null);
   const ringNeedleRef = useRef<SVGCircleElement>(null);
+  const ringDialogRef = useRef<HTMLDialogElement>(null);
+  const ringOpen = ring !== null;
+  useLayoutEffect(() => {
+    const dialog = ringDialogRef.current;
+    if (!ringOpen || !dialog || dialog.open) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+    dialog.querySelector<HTMLButtonElement>('.wl-ring-tap')?.focus({ preventScroll: true });
+  }, [ringOpen]);
 
   const boatPosRef = useRef<BoatState>({
     ...createBoatState(),
@@ -782,6 +791,8 @@ export default function Stage() {
   };
 
   const startCatchRingFor = useCallback((b: BayBuoy) => {
+    // A second cast must not strand the first float in its local deck fate.
+    if (ringRef.current || caughtRef.current) return;
     setFates((f) => ({ ...f, [b.id]: 'deck' }));
     sceneRef.current?.setCastLine(b.id);
     sceneRef.current?.triggerPulse(true);
@@ -1138,6 +1149,7 @@ export default function Stage() {
 
   const onBuoyClick = useCallback(
     (b: BayBuoy) => {
+      if (ringRef.current || caughtRef.current) return;
       sceneRef.current?.setAutoTarget(null);
       pendingCastRef.current = null;
       pendingBuildingRef.current = null;
@@ -1209,6 +1221,10 @@ export default function Stage() {
     sceneRef.current?.setCastLine(null);
     ringRef.current = null;
     setRing(null);
+    requestAnimationFrame(() => {
+      if (!document.querySelector('dialog[open]'))
+        document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true });
+    });
   }, []);
 
   const cancelHomeRecovery = () => {
@@ -1933,7 +1949,15 @@ export default function Stage() {
 
       {/* Non-punishing ~1.5s Dredge catch timing ring */}
       {ring && (
-        <div className="wl-ring-veil" role="dialog" aria-label="Fishing line">
+        <dialog
+          ref={ringDialogRef}
+          className="wl-ring-veil"
+          aria-label="Fishing line"
+          onCancel={(e) => {
+            e.preventDefault();
+            cancelRing();
+          }}
+        >
           <div className="wl-ring-box">
             <svg className="wl-ring-svg" viewBox="0 0 110 110" width="132" height="132" aria-hidden="true">
               <circle cx={55} cy={55} r={40} className="wl-ring-track" />
@@ -1960,7 +1984,7 @@ export default function Stage() {
               Hang back
             </button>
           </div>
-        </div>
+        </dialog>
       )}
 
       {stats && (
