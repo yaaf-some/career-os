@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import type * as Fixture from '../../worker/test/grounded-fixture';
 
@@ -719,6 +720,100 @@ test('physical folio long genuine fixture evidence stays in paper and reduced-mo
   expect((await f.box()).catches).toEqual(initial);
   await expect(page.locator('[data-haul-slot="0"]')).toBeFocused();
   expect(await page.locator('.wl-stage').getAttribute('data-haul-outcome')).toBeNull();
+  expect(f.errors).toEqual([]);
+});
+
+test('wrong-valid physical folio asset fails closed before renderer boot and exact retry recovers', async ({
+  page,
+  baseURL,
+}, info) => {
+  const f = await setup(page, new URL(baseURL ?? '').origin);
+  const bytes = readFileSync('public/models/receiving-folio.b00de95da3a1.glb');
+  const bad = Buffer.from(bytes);
+  const marker = bad.indexOf('folio_keep');
+  expect(marker).toBeGreaterThan(0);
+  bad[marker + 6] = 0x6c;
+  expect(bad.length).toBe(bytes.length);
+  expect(bad.equals(bytes)).toBe(false);
+  let reject = true,
+    requests = 0;
+  const diagnostics: string[] = [];
+  page.on('console', (message) => diagnostics.push(message.text()));
+  await page.route('**/models/receiving-folio.b00de95da3a1.glb', async (route) => {
+    requests++;
+    if (reject) await route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bad });
+    else await route.continue();
+  });
+  await page.goto('/?renderer=webgl&debug=1');
+  await expect.poll(() => requests).toBeGreaterThan(0);
+  await expect.poll(() => diagnostics.some((m) => m.includes('digest mismatch'))).toBe(true);
+  await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'fallback');
+  // No live GPU canvas from the same-size digest mismatch.
+  await expect(page.locator('.wl-stage canvas')).toHaveCount(0);
+  reject = false;
+  await page.reload();
+  await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live', { timeout: 60000 });
+  await expect(page.locator('.wl-stage')).toHaveAttribute('data-wharf', 'shared');
+  await expect(page.locator('.wl-stage canvas')).toHaveCount(1);
+  expect(requests).toBeGreaterThan(1);
+  expect(f.errors).toEqual([]);
+});
+
+test('native delayed folio Bitmap is closed exactly once when leaving dock boot', async ({
+  page,
+  baseURL,
+}, info) => {
+  const f = await setup(page, new URL(baseURL ?? '').origin);
+  await page.addInitScript(() => {
+    const state = { created: 0, closed: 0, release: () => {} };
+    (window as unknown as { __folioBitmapProbe: typeof state }).__folioBitmapProbe = state;
+    const original = window.createImageBitmap;
+    const close = ImageBitmap.prototype.close;
+    const held = new WeakSet<ImageBitmap>();
+    ImageBitmap.prototype.close = function () {
+      if (held.has(this)) state.closed++;
+      close.call(this);
+    };
+    window.createImageBitmap = (async (...args: Parameters<typeof createImageBitmap>) => {
+      const image = (await Reflect.apply(original, window, args)) as ImageBitmap;
+      const source = args[0];
+      // Actual exact candidate folio GLB's 5024-byte WebP, distinct from receiving atlas.
+      if (source instanceof Blob && source.size === 5024 && state.created === 0) {
+        held.add(image);
+        state.created++;
+        await new Promise<void>((resolve) => {
+          state.release = resolve;
+        });
+      }
+      return image;
+    }) as typeof createImageBitmap;
+  });
+  await page.goto('/?renderer=webgl&debug=1');
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () => (window as unknown as { __folioBitmapProbe: { created: number } }).__folioBitmapProbe.created,
+      ),
+    )
+    .toBe(1);
+  await menu(page, 'Chart');
+  await page
+    .getByRole('dialog', { name: 'Your chart' })
+    .getByRole('button', { name: 'Boat', exact: true })
+    .press('Enter');
+  await expect(page.locator('main.wl')).not.toHaveAttribute('data-dock', 'true');
+  await page.evaluate(() =>
+    (window as unknown as { __folioBitmapProbe: { release: () => void } }).__folioBitmapProbe.release(),
+  );
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () => (window as unknown as { __folioBitmapProbe: { closed: number } }).__folioBitmapProbe.closed,
+      ),
+    )
+    .toBe(1);
+  await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live', { timeout: 60000 });
+  await expect(page.locator('.wl-stage canvas')).toHaveCount(1);
   expect(f.errors).toEqual([]);
 });
 
