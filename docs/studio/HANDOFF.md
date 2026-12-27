@@ -2,7 +2,13 @@
 
 ## Release boundary
 
-The isolated release-workflow candidate separates reviewed deploy tooling/config/migrations from data-only build output and skips docs/test-only pushes. It requires the normal protected-path owner review and CI; no deployment or independent signed controller is claimed. See [deploy runbook](../runbooks/deploy.md).
+PR #757 merged with green CI; the subsequent Release workflow skipped Deploy as intended. Deploy tooling, config and migrations now come from reviewed source, not the build artifact. The independent release controller remains an offline prototype. See [deploy runbook](../runbooks/deploy.md).
+
+## 27 December · deterministic regression checks
+
+- Real local D1: retire a fact between composition and the guarded write. Expect 409, no new draft/receipt, prior draft unchanged; removing the guard must fail.
+- Stateful fishing: actual moving cast, miss, retry, timed hit, stow, return and resolve the same occurrence. The miss-only timer-reset mutant must fail. Mac WebKit and Chromium passed; physical iPhone not checked.
+- These are targeted acceptance checks, not yet default CI gates. Preserve the deliberate breakage controls when adding them to CI.
 
 ## 26 December · golden voyage audit (#746)
 

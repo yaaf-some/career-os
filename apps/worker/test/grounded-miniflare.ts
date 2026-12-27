@@ -12,6 +12,60 @@ import { pathToFileURL, URL } from 'node:url';
 import { FakeD1 } from './d1';
 import { CLOSING, FACT, SOURCE, seedGrounded, WHY } from './grounded-fixture';
 
+// Tag prepared statements only to locate a precise write boundary. Every
+// statement sent to D1 is the original binding's statement, unchanged.
+function draftWriteBarrier(real: D1Database) {
+  const tags = new WeakMap<D1PreparedStatement, { sql: string; raw: D1PreparedStatement }>();
+  let nextPause: { reached: () => void; wait: Promise<void> } | null = null;
+  function tagged(sql: string, raw: D1PreparedStatement): D1PreparedStatement {
+    const wrapped = new Proxy(raw, {
+      get(target, key) {
+        if (key === 'bind') return (...values: unknown[]) => tagged(sql, target.bind(...values));
+        const value = Reflect.get(target, key, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    tags.set(wrapped, { sql, raw });
+    return wrapped;
+  }
+  const database = new Proxy(real, {
+    get(target, key) {
+      if (key === 'prepare') return (sql: string) => tagged(sql, target.prepare(sql));
+      if (key === 'batch')
+        return async (statements: D1PreparedStatement[]) => {
+          const batch = statements.map((statement) => {
+            const entry = tags.get(statement);
+            assert(entry, 'unexpected untagged D1 statement');
+            return entry;
+          });
+          if (nextPause && batch[0]?.sql.includes('INSERT INTO tailor_drafts')) {
+            const pause = nextPause;
+            nextPause = null;
+            pause.reached();
+            await pause.wait;
+          }
+          return target.batch(batch.map(({ raw }) => raw));
+        };
+      const value = Reflect.get(target, key, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  function pauseNextDraftWrite() {
+    assert.equal(nextPause, null);
+    let reached!: () => void;
+    let release!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    const wait = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    nextPause = { reached, wait };
+    return { entered, release };
+  }
+  return { database, pauseNextDraftWrite };
+}
+
 const pluginRequire = createRequire(
   realpathSync(new URL('../../web/node_modules/@cloudflare/vite-plugin/package.json', import.meta.url)),
 );
@@ -55,7 +109,8 @@ try {
     .all() as { sql: string }[];
   await db.batch(schema.map(({ sql }) => db.prepare(sql)));
 
-  const { worker, picked, other } = await seedGrounded(db);
+  const { database, pauseNextDraftWrite } = draftWriteBarrier(db);
+  const { worker, picked, other } = await seedGrounded(database);
   const get = () => worker.get(`/api/jobs/${picked}/fit`);
   const first = await get();
   assert.equal(first.status, 200);
@@ -76,7 +131,114 @@ try {
   assert.equal(saved.status, 200);
   assert(saved.json.text.includes(FACT));
   assert.equal(saved.json.bullets[0].versionId, findings.angle.versionId);
-  const edited = SOURCE + ' Must operate Go services.';
+
+  // Unlike the completed-edit check below, a fresh compose has already read
+  // and checked its evidence here. Pause precisely before its D1 write. Retire
+  // the cited fact through the authenticated production route, then release
+  // the unchanged real D1 batch. No wall time or mock DB determines ordering.
+  const draftRows = async () =>
+    (
+      await db
+        .prepare(
+          'SELECT id, status, superseded, text, record_json FROM tailor_drafts WHERE job_id=? ORDER BY rowid',
+        )
+        .bind(picked)
+        .all()
+    ).results;
+  const composeReceipts = async () =>
+    (
+      await db
+        .prepare(
+          "SELECT id, detail_json FROM audit_log WHERE target=? AND action='tailor.compose' ORDER BY rowid",
+        )
+        .bind(picked)
+        .all()
+    ).results;
+  const beforeDrafts = await draftRows();
+  const beforeReceipts = await composeReceipts();
+  assert.equal(beforeDrafts.length, 1);
+  assert.equal(beforeReceipts.length, 1);
+
+  const pause = pauseNextDraftWrite();
+  const pending = compose();
+  let watchdog: ReturnType<typeof setTimeout> | undefined;
+  let refused: Awaited<ReturnType<typeof compose>>;
+  try {
+    // Timeout is only a watchdog for a broken test; the promises enforce the interleaving.
+    await Promise.race([
+      pause.entered,
+      pending.then(() => {
+        throw new Error('composition returned before the guarded batch');
+      }),
+      new Promise<never>((_, reject) => {
+        watchdog = setTimeout(() => reject(new Error('composition did not reach the write boundary')), 15000);
+      }),
+    ]);
+    assert.deepEqual(await draftRows(), beforeDrafts);
+    assert.deepEqual(await composeReceipts(), beforeReceipts);
+    const retired = await worker.post('/api/facts/fixture-linux/retire', {
+      reason: 'Synthetic interleaved fact retirement',
+    });
+    assert.equal(retired.status, 200);
+    assert.equal(retired.json.version, 2);
+    assert.equal(retired.json.retired, true);
+    assert.deepEqual(
+      await db
+        .prepare('SELECT version, retired FROM facts_current WHERE fact_id=?')
+        .bind('fixture-linux')
+        .first(),
+      { version: 2, retired: 1 },
+    );
+  } finally {
+    if (watchdog) clearTimeout(watchdog);
+    pause.release();
+    refused = await pending;
+  }
+
+  const afterDrafts = await draftRows();
+  const afterReceipts = await composeReceipts();
+  const current = await worker.get(`/api/jobs/${picked}/draft`);
+  console.log(
+    'Actual D1 retirement during guarded compose:',
+    JSON.stringify({
+      status: refused.status,
+      code: refused.json.code ?? null,
+      draftRowsBefore: beforeDrafts.length,
+      draftRowsAfter: afterDrafts.length,
+      receiptsBefore: beforeReceipts.length,
+      receiptsAfter: afterReceipts.length,
+      previousDraftStillCurrent: current.json.id === saved.json.id,
+    }),
+  );
+  assert.equal(refused.status, 409);
+  assert.equal(refused.json.code, 'POSTING_CHANGED');
+  assert.deepEqual(afterDrafts, beforeDrafts);
+  assert.deepEqual(afterReceipts, beforeReceipts);
+  assert.deepEqual(current.json, saved.json);
+
+  // A newly computed draft can use the surviving supported fact. Only this
+  // guarded insertion may supersede the old document and append its receipt.
+  const fresh = await compose();
+  assert.equal(fresh.status, 200);
+  assert.notEqual(fresh.json.id, saved.json.id);
+  assert(!fresh.json.text.includes(FACT));
+  assert.deepEqual(
+    fresh.json.bullets.map((bullet: { versionId: string }) => bullet.versionId),
+    ['fixture-tf-v1'],
+  );
+  assert.equal((await draftRows()).length, 2);
+  assert.equal((await composeReceipts()).length, 2);
+  assert.equal(
+    (await db.prepare('SELECT superseded FROM tailor_drafts WHERE id=?').bind(saved.json.id).first())
+      ?.superseded,
+    1,
+  );
+  console.log('Actual D1 fresh compose: surviving fixture-tf-v1 only; one new draft and compose receipt.');
+  // Restore a matching-input score before demonstrating that an edit makes
+  // it stale; otherwise the retirement above would already explain staleness.
+  assert.equal((await worker.post('/api/score/run')).status, 200);
+  assert.equal((await get()).json.brief.findings.scoreState, 'matching_inputs');
+  const edited = `${SOURCE} Must operate Go services.`;
   assert.equal((await worker.put(`/api/jobs/${picked}/description`, { text: edited })).status, 200);
   const stale = (await get()).json.brief.findings;
   assert.equal(stale.evidenceState, 'stale');
@@ -85,7 +247,7 @@ try {
   assert.equal(stale.angle, null);
   assert.equal(stale.gap, null);
   assert.equal((await compose()).status, 409);
-  assert.equal((await worker.get(`/api/jobs/${picked}/draft`)).json.id, saved.json.id);
+  assert.equal((await worker.get(`/api/jobs/${picked}/draft`)).json.id, fresh.json.id);
   assert.equal((await worker.get(`/api/jobs/${other}/draft`)).status, 404);
   console.log(
     'Actual local D1: verified source offsets, versioned fact, same-ID draft and edited source retaining all old quotes invalidates analysis; refusal retains saved draft.',
