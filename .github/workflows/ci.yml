@@ -4,7 +4,8 @@ name: CI
 #   rules   every PR: secrets and workflow audit, agent rails, roadmap, no new skipped tests
 #   lint    anything Biome reads
 #   web     the game's code: typecheck, unit tests, build; e2e adds WebKit and phone sizes
-#   worker  the API and Cloudflare bundle; assets the 3D asset manifest
+#   worker  the API, actual local D1 acceptance and Cloudflare bundle; assets the 3D asset manifest
+#   stateful  one non-demo fishing voyage on WebKit for web or Worker changes
 # "Detect changed domains" picks the lanes from the PR's paths (Markdown never starts a code
 # lane); a skipped lane counts as passed. merge_group and workflow_dispatch run every lane.
 # Native engine experiments (godot/) build only on their own branches or by hand
@@ -37,6 +38,7 @@ jobs:
       e2e: ${{ steps.filter.outputs.e2e }}
       assets: ${{ steps.filter.outputs.assets }}
       e2e_mode: ${{ steps.filter.outputs.e2e_mode }}
+      stateful: ${{ steps.filter.outputs.stateful }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -102,6 +104,20 @@ jobs:
       - run: pnpm audit --prod --audit-level=high
       - run: pnpm --filter @career-os/worker typecheck
       - run: pnpm --filter @career-os/worker test
+      - name: Actual local D1 guarded-write acceptance
+        id: d1_acceptance
+        working-directory: apps/worker
+        run: |
+          set -euo pipefail
+          ../web/node_modules/.bin/vite build --ssr test/grounded-miniflare.ts --outDir dist --emptyOutDir=false
+          node dist/grounded-miniflare.js
+      - name: Require real D1 acceptance result
+        if: always()
+        env:
+          D1_RESULT: ${{ steps.d1_acceptance.outcome }}
+        run: |
+          set -euo pipefail
+          [ "$D1_RESULT" = "success" ] || { echo "FAIL D1 acceptance result=$D1_RESULT"; exit 1; }
       # The Worker ships inside the web build (ADR-042): build it, then check it the way
       # Deploy would upload it. No credentials; the dry run talks to nothing.
       - name: Build, then bundle dry run (cf, no credentials)
@@ -165,6 +181,27 @@ jobs:
           SHARD: ${{ matrix.shard }}
         # exec, not "e2e --": pnpm passes the "--" on, and Playwright would then ignore --shard.
         run: pnpm --filter @career-os/web exec playwright test --trace off --shard="$SHARD/3"
+
+  stateful:
+    name: Stateful fishing (iPhone WebKit, synthetic Worker)
+    needs: changes
+    if: needs.changes.outputs.stateful == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-resolute@sha256:b12142793c89073ba625e38174cb5b5b3229b67ab03748cba8e304acf352029b
+      options: --ipc=host
+    env:
+      HOME: /root
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm --filter @career-os/web exec playwright install webkit
+      - name: Miss, retry, catch, stow, return and resolve the same occurrence
+        run: pnpm --filter @career-os/web exec playwright test --config=playwright.catch.config.ts --project="iPhone CI 402" --grep "moving physical voyage" --workers=1 --retries=0 --trace off
 
   assets:
     name: Assets (manifest, exports, loaders)
@@ -231,7 +268,7 @@ jobs:
 
   ci-gate:
     name: CI Gate
-    needs: [changes, lint, worker, web, e2e, e2e_smoke, assets, security, check]
+    needs: [changes, lint, worker, web, e2e, e2e_smoke, stateful, assets, security, check]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -247,12 +284,14 @@ jobs:
           EXP_E2E: ${{ needs.changes.outputs.e2e }}
           E2E_MODE: ${{ needs.changes.outputs.e2e_mode }}
           EXP_ASSETS: ${{ needs.changes.outputs.assets }}
+          EXP_STATEFUL: ${{ needs.changes.outputs.stateful }}
           R_LINT: ${{ needs.lint.result }}
           R_WEB: ${{ needs.web.result }}
           R_WORKER: ${{ needs.worker.result }}
           R_E2E: ${{ needs.e2e.result }}
           R_E2E_SMOKE: ${{ needs.e2e_smoke.result }}
           R_ASSETS: ${{ needs.assets.result }}
+          R_STATEFUL: ${{ needs.stateful.result }}
         run: |
           set -euo pipefail
           echo "changes=$CHANGES_RESULT security=$SECURITY_RESULT check=$CHECK_RESULT e2e_mode=$E2E_MODE"
@@ -276,6 +315,7 @@ jobs:
           check_lane web "$EXP_WEB" "$R_WEB"
           check_lane worker "$EXP_WORKER" "$R_WORKER"
           check_lane assets "$EXP_ASSETS" "$R_ASSETS"
+          check_lane stateful "$EXP_STATEFUL" "$R_STATEFUL"
           case "$EXP_E2E:$E2E_MODE" in
             false:skip)
               [ "$R_E2E" = "skipped" ] && [ "$R_E2E_SMOKE" = "skipped" ] || { echo "FAIL e2e expected skip (full=$R_E2E smoke=$R_E2E_SMOKE)"; exit 1; }

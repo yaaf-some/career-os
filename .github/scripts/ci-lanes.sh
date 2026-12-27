@@ -5,6 +5,7 @@
 #   worker=<true|false>
 #   e2e=<true|false>
 #   assets=<true|false>
+#   stateful=<true|false> (web or worker changes)
 #   e2e_mode=<skip|smoke|full>
 # ready for $GITHUB_OUTPUT. Security and rules lanes always run, so they aren't printed.
 #
@@ -27,6 +28,7 @@ all_lanes() {
   echo "worker=true"
   echo "e2e=true"
   echo "assets=true"
+  echo "stateful=true"
   echo "e2e_mode=full"
 }
 
@@ -129,4 +131,9 @@ echo "web=$web"
 echo "worker=$worker"
 echo "e2e=$e2e"
 echo "assets=$assets"
+if [ "$web" = true ] || [ "$worker" = true ]; then
+  echo "stateful=true"
+else
+  echo "stateful=false"
+fi
 echo "e2e_mode=$e2e_mode"

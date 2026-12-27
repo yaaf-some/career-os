@@ -1,9 +1,8 @@
 /**
- * Optional, real local D1 runtime acceptance. Uses the Miniflare version pinned
+ * Real local D1 runtime acceptance (required in Worker CI). Uses the Miniflare version pinned
  * by this repo's existing web Cloudflare Vite plugin; no new dependencies,
  * credentials, remote bindings, production access, or AI.
- * pnpm --filter @career-os/worker exec vite build --ssr test/grounded-miniflare.ts --outDir dist --emptyOutDir=false
- * node apps/worker/dist/grounded-miniflare.js
+ * (cd apps/worker && ../web/node_modules/.bin/vite build --ssr test/grounded-miniflare.ts --outDir dist --emptyOutDir=false && node dist/grounded-miniflare.js)
  */
 import assert from 'node:assert/strict';
 import { realpathSync } from 'node:fs';
