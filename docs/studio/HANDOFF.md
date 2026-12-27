@@ -233,3 +233,12 @@ separately on the unchanged runtime. Linux cold/warm actual rules passed on impl
 `f1345bb0` with matching identities; the exact #766 base failed only SC2337. Subsequent commits
 are docs-only; host OS and base utilities are not attested.
 No gameplay, permissions, secrets, release or deployment changes.
+
+## Optional native toolchain doctor (2026-12-27)
+
+The [offline preflight](../runbooks/toolchains.md) checks reviewed Rust and Blood
+capabilities before optional experiments. The exact official Mac Rust profile
+verified native, freestanding Wasm and std-using Wasm; Homebrew is native-only,
+and the current Linux profile is explicitly blocked until reviewed host tools
+are enrolled. Synthetic tests exercise failure policy. No installs, required
+CI changes, production dependency or runtime adoption.

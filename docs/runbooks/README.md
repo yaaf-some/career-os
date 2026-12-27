@@ -11,6 +11,7 @@
 | Locked out, 401/403/503 | [access-troubleshooting.md](access-troubleshooting.md) |
 | Open, check and merge PRs and read CI from a cloud session | [cloud-sessions.md](cloud-sessions.md) |
 | Run the same pinned rules checks as CI on Mac or Linux | [rules-toolchain.md](rules-toolchain.md) |
+| Verify optional native language toolchains before experiments | [toolchains.md](toolchains.md) |
 | Measure extraction quality on the golden set (a model or prompt change) | [golden-set.md](golden-set.md) |
 | Stay inside the free plan: the usage meter, paused scans, refused AI calls, the plan check | [free-plan.md](free-plan.md) |
 | Put the Today briefing on the phone's home or lock screen (Scriptable) | [widget.md](widget.md) |

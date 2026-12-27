@@ -1,0 +1,1249 @@
+{
+  "profiles": {
+    "linux-x86_64-cloud": {
+      "capabilities": {
+        "blood-native": {
+          "blocked_reason": "no-verified-current-cloud-native-linker",
+          "groups": [],
+          "kind": "blocked",
+          "target": "x86_64-unknown-linux-gnu",
+          "tools": []
+        },
+        "blood-vm": {
+          "blocked_reason": "prior-archive-verified-but-current-binary-unconfirmed",
+          "groups": [],
+          "kind": "blocked",
+          "target": "blood-vm",
+          "tools": []
+        },
+        "blood-wasm": {
+          "blocked_reason": "no-verified-Blood-Wasm-target-and-runtime",
+          "groups": [],
+          "kind": "blocked",
+          "target": "wasm32-unknown-unknown",
+          "tools": []
+        },
+        "rust-native": {
+          "blocked_reason": "no-verified-Linux-Rust-toolchain-in-current-cloud",
+          "groups": [],
+          "kind": "blocked",
+          "target": "x86_64-unknown-linux-gnu",
+          "tools": []
+        },
+        "rust-wasm": {
+          "blocked_reason": "no-verified-Linux-Rust-toolchain-or-target",
+          "groups": [],
+          "kind": "blocked",
+          "target": "wasm32-unknown-unknown",
+          "tools": []
+        },
+        "rust-wasm-std": {
+          "blocked_reason": "no-verified-Linux-Rust-toolchain-or-target",
+          "groups": [],
+          "kind": "blocked",
+          "target": "wasm32-unknown-unknown",
+          "tools": []
+        }
+      },
+      "dynamic_llvm": null,
+      "groups": {},
+      "host": {
+        "arch": "x86_64",
+        "os": "Linux"
+      },
+      "provenance": {
+        "blood_archive_sha256": "e17a873659d8efbc8b772a50fdfda5d4caa34918f03d69b7bbc519028aceda94",
+        "kind": "cloud-observed-no-pinned-rust"
+      },
+      "target_host": "x86_64-unknown-linux-gnu",
+      "tools": {}
+    },
+    "macos-arm64-rust-homebrew-native": {
+      "capabilities": {
+        "blood-native": {
+          "blocked_reason": "no-verified-mac-blood-toolchain",
+          "groups": [],
+          "kind": "blocked",
+          "target": "aarch64-apple-darwin",
+          "tools": []
+        },
+        "blood-vm": {
+          "blocked_reason": "no-verified-mac-blood-toolchain",
+          "groups": [],
+          "kind": "blocked",
+          "target": "blood-vm",
+          "tools": []
+        },
+        "blood-wasm": {
+          "blocked_reason": "no-verified-mac-blood-toolchain",
+          "groups": [],
+          "kind": "blocked",
+          "target": "wasm32-unknown-unknown",
+          "tools": []
+        },
+        "rust-native": {
+          "blocked_reason": null,
+          "groups": ["rust-compiler", "rust-host-std", "native-linker", "mac-sdk", "homebrew-llvm"],
+          "kind": "rust-native",
+          "target": "aarch64-apple-darwin",
+          "tools": ["rustc", "clang", "ld"]
+        },
+        "rust-wasm": {
+          "blocked_reason": "no-matching-homebrew-wasm-target-component; official-rlib-incompatible",
+          "groups": [],
+          "kind": "blocked",
+          "target": "wasm32-unknown-unknown",
+          "tools": []
+        },
+        "rust-wasm-std": {
+          "blocked_reason": "no-matching-homebrew-wasm-target-component",
+          "groups": [],
+          "kind": "blocked",
+          "target": "wasm32-unknown-unknown",
+          "tools": []
+        }
+      },
+      "dynamic_llvm": {
+        "driver": "lib/librustc_driver-05c63b0f6712cc7c.dylib",
+        "file": "libLLVM.23.1.dylib",
+        "group": "homebrew-llvm"
+      },
+      "groups": {
+        "homebrew-llvm": {
+          "artifacts": [
+            {
+              "bytes": 169371616,
+              "file": "libLLVM.23.1.dylib",
+              "sha256": "b8814ed68509518c8e15f5b1dee41d91b016bf5ff2f083e644f9f5ab4c8d122e"
+            }
+          ],
+          "root": "llvm"
+        },
+        "mac-sdk": {
+          "artifacts": [
+            {
+              "bytes": 8067,
+              "file": "SDKSettings.json",
+              "sha256": "b57cfc491bdb4fd38c1c044fa558b2578fb560d630219a82f76b9b181f45789c"
+            }
+          ],
+          "root": "sdk"
+        },
+        "native-linker": {
+          "artifacts": [
+            {
+              "bytes": 127819376,
+              "file": "clang",
+              "sha256": "47329d4bda4a5d8b231eafd906eb54d319e430157cd435bd89b7809cdbba70af"
+            },
+            {
+              "bytes": 2750064,
+              "file": "ld",
+              "sha256": "3db20114ada65fb60ef3be5e40ed53d76c8bd6d3cf58a9ac00abfcdaccdb0e10"
+            }
+          ],
+          "root": "linker"
+        },
+        "rust-compiler": {
+          "artifacts": [
+            {
+              "bytes": 323008,
+              "file": "bin/rustc",
+              "sha256": "99d6f1e1b485700c5fa2e62ad4237541f1a4b6edfe56e2064f873b74cd986f0d"
+            },
+            {
+              "bytes": 88100400,
+              "file": "lib/librustc_driver-05c63b0f6712cc7c.dylib",
+              "sha256": "f572f7d78d1f696a30ac3a09fac16dde6d5520839ba11f8f40b1e1d2522172ab"
+            }
+          ],
+          "root": "rust"
+        },
+        "rust-host-std": {
+          "artifacts": [
+            {
+              "bytes": 27408,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libaddr2line-b45cd9dcacffcbcd.rlib",
+              "sha256": "6894960626f0d7ed249ec4ab9dce9fe5bf4fab7201d22b2131ecda9d56b21795"
+            },
+            {
+              "bytes": 474099,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libaddr2line-b45cd9dcacffcbcd.rmeta",
+              "sha256": "5fe99ee49646743052ee561481f18c79c9c3360928033c949e60405f2cc83399"
+            },
+            {
+              "bytes": 9232,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libadler2-7e6bd15fb288c220.rlib",
+              "sha256": "5ef4bbc46c22eb34cdfe6d0903e08275be9560430d972b1c1591b81c47a78bd1"
+            },
+            {
+              "bytes": 20653,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libadler2-7e6bd15fb288c220.rmeta",
+              "sha256": "e0834552d0a6539bc4d90eefd3e663c0901ae07d36daf4044058eef0364b64ef"
+            },
+            {
+              "bytes": 269856,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/liballoc-40fe1b886944dae3.rlib",
+              "sha256": "14e7676fb89212f364129f283127e243a8fb73b49dfa4d76a3e66bb183120ece"
+            },
+            {
+              "bytes": 8803235,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/liballoc-40fe1b886944dae3.rmeta",
+              "sha256": "c4bf5bb95081c631e8a7ffb4318bdfe7554ce81f989673ad163d00466b699dcc"
+            },
+            {
+              "bytes": 4320,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libcfg_if-6d718efc277ae0c5.rlib",
+              "sha256": "34c0f589fa50ff2560114d5547b33fe8920266b13d82dd9e40991f3e8b26130e"
+            },
+            {
+              "bytes": 5551,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libcfg_if-6d718efc277ae0c5.rmeta",
+              "sha256": "d555ca58068a5566d6e565ff95267db31332f8ed846c85e79a98ec8cfc890a84"
+            },
+            {
+              "bytes": 1569080,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libcompiler_builtins-1c24136fe637990a.rlib",
+              "sha256": "a4456ff367bb35d02674376557396e5c8583dace721afb3e6dd89f9881a38ec9"
+            },
+            {
+              "bytes": 1891698,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libcompiler_builtins-1c24136fe637990a.rmeta",
+              "sha256": "a5896b2bfba404905c467d6476ccdf81e84f102885e52bf34c9666fb61fe604e"
+            },
+            {
+              "bytes": 1179856,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libcore-4f6d02eb950013d7.rlib",
+              "sha256": "e28453247c0347ea69955bfab6825e89cdcafb87db9a1ad228a73d858636f359"
+            },
+            {
+              "bytes": 67778270,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libcore-4f6d02eb950013d7.rmeta",
+              "sha256": "dd64922f6128bb585370e22e19568ee801120de91e9ec3130a74f00eea316b99"
+            },
+            {
+              "bytes": 171480,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libgetopts-43cf20b95be31faa.rlib",
+              "sha256": "41b84106f07fbfa55f5da4cbe9458ab2562042e925ef4f2ccac548fdfa3d169d"
+            },
+            {
+              "bytes": 213871,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libgetopts-43cf20b95be31faa.rmeta",
+              "sha256": "772ddb93a19bb20bf4e6cb859163d2fd9d65e29a2b7d0aa577395652a2bb4895"
+            },
+            {
+              "bytes": 883328,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libgimli-e1afffb1f53c0c0c.rlib",
+              "sha256": "417cac9b859ac2ffdddec4d2e861e06cc321c638ce072a4bdf510b80fae74e9d"
+            },
+            {
+              "bytes": 5940229,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libgimli-e1afffb1f53c0c0c.rmeta",
+              "sha256": "444b3496115efbf86ea49f7438ddc37d2031c903ad75f08514448e703234cb47"
+            },
+            {
+              "bytes": 20960,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libhashbrown-989bdf9d1ffd07a3.rlib",
+              "sha256": "c6ab8c771d89630a6af3e25626521ab9248682c73f6de0a917211b3c1cd13d8b"
+            },
+            {
+              "bytes": 1740715,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libhashbrown-989bdf9d1ffd07a3.rmeta",
+              "sha256": "252476fc7a6e06cff2ec64f4e5cba2b46e1f1fea3a11e40c8f9672ae83190b99"
+            },
+            {
+              "bytes": 12816,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/liblibc-f48e661fb742ae2b.rlib",
+              "sha256": "4ee284ec06ee27c4d20dd3ae3c8d26570235fca93e02db4c9bdd0e61fee92e7d"
+            },
+            {
+              "bytes": 2614293,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/liblibc-f48e661fb742ae2b.rmeta",
+              "sha256": "844af01a3ee2d7ba53f9fe89ae767cc14c6f28086772bf03e3ec23e345de4419"
+            },
+            {
+              "bytes": 72968,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libmemchr-4df3047cc55a7ec5.rlib",
+              "sha256": "a52dbef7e2976112f9ca51abdc4b21265e8a0c21a14959349df5f90f4c811ba8"
+            },
+            {
+              "bytes": 1361805,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libmemchr-4df3047cc55a7ec5.rmeta",
+              "sha256": "176a6798ee1c163bf3c46ee667a9529c260a195534404d56cc48c1c0a549b4fe"
+            },
+            {
+              "bytes": 98264,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libminiz_oxide-06c7b87eec20686f.rlib",
+              "sha256": "9965ae0ab91a7a188ccd259c1cbefd1f0c4eca9974b3ce1d1e54c563e7c9815e"
+            },
+            {
+              "bytes": 128964,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libminiz_oxide-06c7b87eec20686f.rmeta",
+              "sha256": "73ece149f5ceedd8f39dbf5f0b978fa8d1b487c3c28988ce6140ed59aa4defa4"
+            },
+            {
+              "bytes": 272568,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libobject-bd83c5ecdee27a8e.rlib",
+              "sha256": "f95bf77806e51f7c23fdce3e440948612318e6d53f183a24ac02cf8272a5fccf"
+            },
+            {
+              "bytes": 8967684,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libobject-bd83c5ecdee27a8e.rmeta",
+              "sha256": "cf95a380bce3ec260d672996a928fb35a30eeb1329beb05c94e2ff6457150222"
+            },
+            {
+              "bytes": 7480,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libpanic_abort-65f4c026b04bbc33.rlib",
+              "sha256": "9955a15f8c9f4752e82b009c099bc4cac8c59c4e1e1fb04cab4b5a072aa56f4b"
+            },
+            {
+              "bytes": 3003,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libpanic_abort-65f4c026b04bbc33.rmeta",
+              "sha256": "8143826c1a840f4027665749c41886aba7c45a08c216532296d5cd76039e28c3"
+            },
+            {
+              "bytes": 13368,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libpanic_unwind-83a58199d4cb4828.rlib",
+              "sha256": "e00015616efa91060cb70233391ce68870d9b90a7007de0828d7700ca4cd6bdc"
+            },
+            {
+              "bytes": 8069,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libpanic_unwind-83a58199d4cb4828.rmeta",
+              "sha256": "4d4f7bbe51341f23fd36397968fbf7e4e607b4cc2644352b9f4eeb294eead50b"
+            },
+            {
+              "bytes": 1157800,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libproc_macro-d1be57c0b78f70bf.rlib",
+              "sha256": "86198d5c8f67c8d5e3fb73a4c622ef13a479204b0526f84103a988a9f069eae9"
+            },
+            {
+              "bytes": 1134576,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libproc_macro-d1be57c0b78f70bf.rmeta",
+              "sha256": "85e458979dd04ead8fdef1e997affe3173d58ae0d1be73551b4c101fce47363c"
+            },
+            {
+              "bytes": 116160,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libprofiler_builtins-472e34bc6967e143.rlib",
+              "sha256": "a281fa061a98ae8834518f1ee99d085c4de94464cbac16f1a410a5c629bfacd0"
+            },
+            {
+              "bytes": 1381,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libprofiler_builtins-472e34bc6967e143.rmeta",
+              "sha256": "79a2be2b86e432a265043f615de3483b5fe89d70fbc11acc3bc53a0b6d0c8524"
+            },
+            {
+              "bytes": 218680,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_demangle-c9a55891aa600bf7.rlib",
+              "sha256": "c183c2a224b2c9ef0f5634bac66146bd95fdbd83e71d110669444ea0fdf43095"
+            },
+            {
+              "bytes": 90219,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_demangle-c9a55891aa600bf7.rmeta",
+              "sha256": "9d83991cbf3e95f381780ff081e82f4c2a60a8aaab9780689c69b843fd7565d7"
+            },
+            {
+              "bytes": 4416,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_literal_escaper-d7482f97d08a9c48.rlib",
+              "sha256": "15524a881095094fae7186a6ec9f1caff9706963ff2136449c0d9806a1ffc640"
+            },
+            {
+              "bytes": 123483,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_literal_escaper-d7482f97d08a9c48.rmeta",
+              "sha256": "ffb69d7108c36d1bc607d1b5933ca41640a9ea12ae294747cfca03b22a681fc9"
+            },
+            {
+              "bytes": 4456,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_std_workspace_alloc-5afbb1faacde2afc.rlib",
+              "sha256": "736dfe1a353f5a14802cbe644d626d2b811207597690228bc9aefcf0a64071cd"
+            },
+            {
+              "bytes": 2271,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_std_workspace_alloc-5afbb1faacde2afc.rmeta",
+              "sha256": "ab73fd74bdaaf5db04f7d961c71cb07fe66f125afc8eb396300ba81f9673ed9e"
+            },
+            {
+              "bytes": 4456,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_std_workspace_core-c95af651affba14c.rlib",
+              "sha256": "7dca84ff7cf8ca5c2c8874cac1c9c170a6ce91863eaf99ec2e1e8ccec8c6ec17"
+            },
+            {
+              "bytes": 6379,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_std_workspace_core-c95af651affba14c.rmeta",
+              "sha256": "d6b386aeb1623b649fcf67c6ca2d71d0d988afdcbc784f4cda07a75c3635470a"
+            },
+            {
+              "bytes": 4448,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_std_workspace_std-ac580236b6bd7b35.rlib",
+              "sha256": "936bc62bda8b3a175786b13386cb203ce9b06b89a27444217d14019b99a17db1"
+            },
+            {
+              "bytes": 8132,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_std_workspace_std-ac580236b6bd7b35.rmeta",
+              "sha256": "bd6fdebe652c53f6b00a224d4209b34827e65cdcf323fb4ffdf4660a28383cae"
+            },
+            {
+              "bytes": 1373952,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libstd-59bb8a66eb79e1d4.dylib",
+              "sha256": "9da53fa65404011015d17110030603c2c48638359302d1f7db675950f4a926b6"
+            },
+            {
+              "bytes": 3338896,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libstd-59bb8a66eb79e1d4.rlib",
+              "sha256": "539c374ec9ea6fe242551a8e308fff44dc283bdc591078c49c4313cd2da48928"
+            },
+            {
+              "bytes": 7565853,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libstd-59bb8a66eb79e1d4.rmeta",
+              "sha256": "54a254acc7944d8b6f6732983cca122337f256e997f34f9bd4f2dded3edf6bb2"
+            },
+            {
+              "bytes": 55520,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libstd_detect-3a79d476addaf54c.rlib",
+              "sha256": "30abc9aecfa94be9e5cc26369d499d905dedb64f5380692ab7c21d3791dedc4a"
+            },
+            {
+              "bytes": 282580,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libstd_detect-3a79d476addaf54c.rmeta",
+              "sha256": "48784c529ac24959ceeca638aca20919653c8d43f815a867c0eef7ca6cd0cb58"
+            },
+            {
+              "bytes": 4336,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libsysroot-d8a2572bc2336cf3.rlib",
+              "sha256": "fffb73cdc9c052de79912b87128eb5bb204535ba517f6e2139257160d6107b03"
+            },
+            {
+              "bytes": 2271,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libsysroot-d8a2572bc2336cf3.rmeta",
+              "sha256": "4ab4b8eccb5850df1075f9fcdae6d8bbe70298f19f730fb1f69c0ac0b7d1d2ef"
+            },
+            {
+              "bytes": 2182232,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libtest-59dfd6c2e9baacf0.rlib",
+              "sha256": "e154a1908504954a4d4c28edb1e3ead93692a4c0ef85dde9c046483435e5bf55"
+            },
+            {
+              "bytes": 1020859,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libtest-59dfd6c2e9baacf0.rmeta",
+              "sha256": "8c705176a933e82cd0362c87937fe1a71d5fa67c7173c9724398a412e38af6b2"
+            },
+            {
+              "bytes": 4320,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libunwind-0f7814fbd613a7f4.rlib",
+              "sha256": "6695cc41f496f97894054bc61109b5a7fb29baf2e9afafbdea6d4ce8d3971a20"
+            },
+            {
+              "bytes": 21652,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libunwind-0f7814fbd613a7f4.rmeta",
+              "sha256": "b66b499d461ed0a2bfeb24cf0a13b64e6f430cc8d68f2d0cf4a5818548f49dd3"
+            }
+          ],
+          "root": "rust"
+        }
+      },
+      "host": {
+        "arch": "arm64",
+        "os": "Darwin"
+      },
+      "provenance": {
+        "kind": "observed-local-homebrew-installation",
+        "note": "not claimed interchangeable with official sysroot; local host target inventory only",
+        "release": "1.100.1"
+      },
+      "target_host": "aarch64-apple-darwin",
+      "tools": {
+        "clang": {
+          "expected": {
+            "banner": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+            "target": "Target: arm64-apple-darwin27.4.0"
+          },
+          "file": "clang",
+          "group": "native-linker",
+          "identity_kind": "clang"
+        },
+        "ld": {
+          "expected": {
+            "banner": "@(#)PROGRAM:ld PROJECT:ld-27200",
+            "build": "BUILD 20:06:39 Nov 10 2026"
+          },
+          "file": "ld",
+          "group": "native-linker",
+          "identity_kind": "ld"
+        },
+        "rustc": {
+          "expected": {
+            "LLVM version": "23.1.7",
+            "banner": "rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)",
+            "commit-date": "2026-11-25",
+            "commit-hash": "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf",
+            "host": "aarch64-apple-darwin",
+            "release": "1.100.1"
+          },
+          "file": "bin/rustc",
+          "group": "rust-compiler",
+          "identity_kind": "rust"
+        }
+      }
+    },
+    "macos-arm64-rust-official": {
+      "capabilities": {
+        "blood-native": {
+          "blocked_reason": "no-verified-mac-blood-toolchain",
+          "groups": [],
+          "kind": "blocked",
+          "target": "aarch64-apple-darwin",
+          "tools": []
+        },
+        "blood-vm": {
+          "blocked_reason": "no-verified-mac-blood-toolchain",
+          "groups": [],
+          "kind": "blocked",
+          "target": "blood-vm",
+          "tools": []
+        },
+        "blood-wasm": {
+          "blocked_reason": "no-verified-mac-blood-toolchain",
+          "groups": [],
+          "kind": "blocked",
+          "target": "wasm32-unknown-unknown",
+          "tools": []
+        },
+        "rust-native": {
+          "blocked_reason": null,
+          "groups": ["rust-compiler", "rust-host-std", "native-linker", "mac-sdk"],
+          "kind": "rust-native",
+          "target": "aarch64-apple-darwin",
+          "tools": ["rustc", "clang", "ld"]
+        },
+        "rust-wasm": {
+          "blocked_reason": null,
+          "groups": ["rust-compiler", "rust-wasm-std", "wasm-linker", "wasm-engine"],
+          "kind": "rust-wasm",
+          "target": "wasm32-unknown-unknown",
+          "tools": ["rustc", "rust-lld", "node"]
+        },
+        "rust-wasm-std": {
+          "blocked_reason": null,
+          "groups": ["rust-compiler", "rust-wasm-std", "wasm-linker", "wasm-engine"],
+          "kind": "rust-wasm-std",
+          "target": "wasm32-unknown-unknown",
+          "tools": ["rustc", "rust-lld", "node"]
+        }
+      },
+      "dynamic_llvm": null,
+      "groups": {
+        "mac-sdk": {
+          "artifacts": [
+            {
+              "bytes": 8067,
+              "file": "SDKSettings.json",
+              "sha256": "b57cfc491bdb4fd38c1c044fa558b2578fb560d630219a82f76b9b181f45789c"
+            }
+          ],
+          "root": "sdk"
+        },
+        "native-linker": {
+          "artifacts": [
+            {
+              "bytes": 127819376,
+              "file": "clang",
+              "sha256": "47329d4bda4a5d8b231eafd906eb54d319e430157cd435bd89b7809cdbba70af"
+            },
+            {
+              "bytes": 2750064,
+              "file": "ld",
+              "sha256": "3db20114ada65fb60ef3be5e40ed53d76c8bd6d3cf58a9ac00abfcdaccdb0e10"
+            }
+          ],
+          "root": "linker"
+        },
+        "rust-compiler": {
+          "artifacts": [
+            {
+              "bytes": 89385384,
+              "file": "lib/librustc_driver-97877d6cb8c2c408.dylib",
+              "sha256": "0921190812a701e4c9fe074c39771790869f6ba7560f955aac169282d3169d18"
+            },
+            {
+              "bytes": 143678400,
+              "file": "lib/libLLVM.dylib",
+              "sha256": "c3f41a97c17c618aa66177a9b475b87d9ffa2963b306b7476c5c0714de5ec3e5"
+            },
+            {
+              "bytes": 409960,
+              "file": "bin/rustc",
+              "sha256": "e0dcbc50f9763a8e66cc16316bf6d70193897fa7059573f6fbedc5d4fad47359"
+            }
+          ],
+          "root": "rust"
+        },
+        "rust-host-std": {
+          "artifacts": [
+            {
+              "bytes": 5942228,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libgimli-70915ec665de4210.rmeta",
+              "sha256": "22d300483fdb51cd543cc1a2f8f1af413d6c67d21ad3eec4ff63cea605ff30ca"
+            },
+            {
+              "bytes": 1363243,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libmemchr-925849927dd568b0.rmeta",
+              "sha256": "bdb987e924899f54d993d0e8463d7cbea14904327de547282de1521181b2c1bd"
+            },
+            {
+              "bytes": 1741775,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libhashbrown-21ac44d49e472a93.rmeta",
+              "sha256": "256488b3f425c27267f84944a9ff7a944018b1b64ee3bfd9610019b6e95a5488"
+            },
+            {
+              "bytes": 2992,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libpanic_abort-897eab35058696e3.rmeta",
+              "sha256": "6e191dea0c1695db3375ea0c0b1769eaa46ed49dd554ec8ac5140d9ec5f3ab74"
+            },
+            {
+              "bytes": 8058,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libpanic_unwind-e983150536004514.rmeta",
+              "sha256": "80a476af13e798ab26b5681bcba46bcebc2d8facd9f866031067df9e70ca7c93"
+            },
+            {
+              "bytes": 7565842,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libstd-3bb7ccccee13ac74.rmeta",
+              "sha256": "dd05100d5f5bb18cf170acec081560dfaf0e27a52480fd1655ae5ab63128b13d"
+            },
+            {
+              "bytes": 129268,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libminiz_oxide-adb338f0713f5ea4.rmeta",
+              "sha256": "424cae7c809b77952ae14fe63c3099af211a3535d0be656702724f2cccf95aad"
+            },
+            {
+              "bytes": 21641,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libunwind-4408af4fe84af0f4.rmeta",
+              "sha256": "e5c31d3d5e902f07961c27389799bbbf47cb50f0e135a82f0ddc543c48b873d9"
+            },
+            {
+              "bytes": 90397,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_demangle-e0f543d666da7f25.rmeta",
+              "sha256": "fa2fef2d4c988ef6153bfba6d467173541ee8d4a46e7a1f2e2e423ccbc470933"
+            },
+            {
+              "bytes": 1891683,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libcompiler_builtins-7d3c5a9ad01e4f35.rmeta",
+              "sha256": "d1922c36d57e341580208e2f1fbdc88036f168843c6ca3ae0b0a8c5400073b43"
+            },
+            {
+              "bytes": 123535,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_literal_escaper-b5e7b90a4ccde8f5.rmeta",
+              "sha256": "b490b47159e4e1b85b3a10929f63c1924dc89bc2c202a55be54edb363d2d6819"
+            },
+            {
+              "bytes": 8803220,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/liballoc-bc8ce9c1c0b83126.rmeta",
+              "sha256": "a69246632cbab2a165625ea5567fd9fcdfda3c9f7546947f042f2e095c45627c"
+            },
+            {
+              "bytes": 5603,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libcfg_if-f1c677317d5b2456.rmeta",
+              "sha256": "850d0dfa684c0bd72eb4fa17700c99f86dfd76707672d785fa668e0e8e288b79"
+            },
+            {
+              "bytes": 1134565,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libproc_macro-2922493a1400b197.rmeta",
+              "sha256": "04995cddb65177b915aa3eecf9a1a943657556dc4f6a2217f19b98d5a475c92e"
+            },
+            {
+              "bytes": 67778229,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libcore-81b60a446afee569.rmeta",
+              "sha256": "815450eedea676048fa28449d4f5b7d35f647b0e680149a29ee2dd9e0d6053d6"
+            },
+            {
+              "bytes": 20768,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libadler2-575b9285f485d3d9.rmeta",
+              "sha256": "fc8a4e11e4088e34ec461ff21ecdb9377c9b0e9ed214a7349f832bbc597f267e"
+            },
+            {
+              "bytes": 6367,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_std_workspace_core-4b0714c56eea4fd9.rmeta",
+              "sha256": "341f4d02c45a481adf7ec5c5623959b63638288e37e4bd68eb36783a820b6a5f"
+            },
+            {
+              "bytes": 8121,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_std_workspace_std-b710344e617a9cea.rmeta",
+              "sha256": "791cb1f295b8872a602a2b4980a3d1ce17ff6d6092d45c50cf488d513d929d3f"
+            },
+            {
+              "bytes": 8971768,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libobject-f26ce6e2a0f5577b.rmeta",
+              "sha256": "7566aadc5cd5da302128e68c5f2461e44973f8ee059b8d1afb9c4ed561338a13"
+            },
+            {
+              "bytes": 474466,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libaddr2line-e28209b8a8ba3cfb.rmeta",
+              "sha256": "d160fb50bc3f660c4103f5e709c1125b588ea948b1f962ead57c77339afa91e2"
+            },
+            {
+              "bytes": 1020848,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libtest-8a659bd7ce308d7c.rmeta",
+              "sha256": "411b2826c48eb13e405f48a1d73601b283166d11ce545584249da2a63ef83f74"
+            },
+            {
+              "bytes": 2259,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_std_workspace_alloc-3ddfc72648a7b0ec.rmeta",
+              "sha256": "e29c91ab0a638f0985b722c10ffda59d15de23ced8d74a5438ff8ecefeaf5985"
+            },
+            {
+              "bytes": 213923,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libgetopts-c1e47806e916790d.rmeta",
+              "sha256": "038dd2b8c316e602094cb85affa715aa1900c38a6d5ff523f8ed94b7e404682a"
+            },
+            {
+              "bytes": 2260,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libsysroot-ac3b340ac8681b1e.rmeta",
+              "sha256": "b9291e878b374db885f4f632b69326262ae466cf13cbd1fce0f00be4228340af"
+            },
+            {
+              "bytes": 282569,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libstd_detect-56e1ebc84b6b91be.rmeta",
+              "sha256": "eff0d36e2caf96493825e4e9fdce6ea862526c80721b62a34a7560a1c215e4e1"
+            },
+            {
+              "bytes": 2617115,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/liblibc-60a524a13f0a3ace.rmeta",
+              "sha256": "efbf664acd755ee80e051212edf0109d715ef611048710d0cc78302acb024643"
+            },
+            {
+              "bytes": 1370,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libprofiler_builtins-dd392e2ce6fb410f.rmeta",
+              "sha256": "34f6f1aa6666a1c982fd480803f2dfd1d0b8e6956a6993a3dfe555f850038824"
+            },
+            {
+              "bytes": 883544,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libgimli-70915ec665de4210.rlib",
+              "sha256": "9424400c160a1f227f62c3ec51eb88dd13e06af2010b1257c7483e649a26cea0"
+            },
+            {
+              "bytes": 196648,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libmemchr-925849927dd568b0.rlib",
+              "sha256": "1cd97bcdc718fe502eb9a997a828d95623e0716288475e1dab123602b7457118"
+            },
+            {
+              "bytes": 40128,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libhashbrown-21ac44d49e472a93.rlib",
+              "sha256": "87406d35410733a40cdc682fef39e2ea1e5c2b816cd4bd4a74cea6657e401eea"
+            },
+            {
+              "bytes": 10136,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libpanic_abort-897eab35058696e3.rlib",
+              "sha256": "1658a29ef7882a23b9d02ce56113baa2545b9daae517934da2ff29e22cdb50d7"
+            },
+            {
+              "bytes": 30232,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libpanic_unwind-e983150536004514.rlib",
+              "sha256": "5c031a1b29feca53530689da746fa81ec749c97e01d5d4eb176a9b4e070129b6"
+            },
+            {
+              "bytes": 9819896,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libstd-3bb7ccccee13ac74.rlib",
+              "sha256": "de6f2b5b32aeb853e1fd09018925833b23100395a9e23201e917ca1cfbc577ce"
+            },
+            {
+              "bytes": 98104,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libminiz_oxide-adb338f0713f5ea4.rlib",
+              "sha256": "75ff90618ab35bc8293b26a78b19d65d0844280fa02d817e4a23da9f0d846177"
+            },
+            {
+              "bytes": 5192,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libunwind-4408af4fe84af0f4.rlib",
+              "sha256": "6ccd2110c931eb209124bd49b4eea4fdd74d5fa9e5ba0d9aaf0879b14aa00e44"
+            },
+            {
+              "bytes": 218864,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_demangle-e0f543d666da7f25.rlib",
+              "sha256": "aad905260b4042e66daa0d76d3a5e8a35e47d94bea9d4c02a1ec0644bc5461e6"
+            },
+            {
+              "bytes": 3917280,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libcompiler_builtins-7d3c5a9ad01e4f35.rlib",
+              "sha256": "ef80168cdf3e421eaee8588da926a441bcba36758c8d7c1257e91a14d800730e"
+            },
+            {
+              "bytes": 5328,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_literal_escaper-b5e7b90a4ccde8f5.rlib",
+              "sha256": "c13087de4e4399610d902ea7432664165fc0d12dae80f5911f028dacb93c2502"
+            },
+            {
+              "bytes": 786872,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/liballoc-bc8ce9c1c0b83126.rlib",
+              "sha256": "80a5273166bd71fb17e20c612951fd15df741d2bebe450a4b6e6bb6eca8966de"
+            },
+            {
+              "bytes": 5168,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libcfg_if-f1c677317d5b2456.rlib",
+              "sha256": "a285db134e6081c1638d55bae67a3156e5b24e0ffdf03f1894eec7a1642fce5d"
+            },
+            {
+              "bytes": 3797336,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libproc_macro-2922493a1400b197.rlib",
+              "sha256": "f2ea08c3a7ae36503ba0b1e4527d4c340bb28c3951c15164b30ddceb99977462"
+            },
+            {
+              "bytes": 2557664,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libcore-81b60a446afee569.rlib",
+              "sha256": "7ba71619ea77fa5a4a342e06b8cc0539af1b5be9a9e2504e717847449ece7a92"
+            },
+            {
+              "bytes": 9320,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libadler2-575b9285f485d3d9.rlib",
+              "sha256": "603d34fc5ceaaf4206b573460538b39a4357562604909b5e98b461dba6ab08f3"
+            },
+            {
+              "bytes": 5360,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_std_workspace_core-4b0714c56eea4fd9.rlib",
+              "sha256": "e50b3e9238a1244e871238792649567d491dee77f4d78f8c7827b3f8a53e393d"
+            },
+            {
+              "bytes": 5352,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_std_workspace_std-b710344e617a9cea.rlib",
+              "sha256": "19cf17c8283a7e639e7eeff3aaa5e7e452caa6ce11b40431347d721209c87bfb"
+            },
+            {
+              "bytes": 272640,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libobject-f26ce6e2a0f5577b.rlib",
+              "sha256": "48db1188c84c9175abf1c8ddc377f8e964db97d499ea88f5be93fd4a19a3549e"
+            },
+            {
+              "bytes": 27520,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libaddr2line-e28209b8a8ba3cfb.rlib",
+              "sha256": "222f9f783760e74afc4eccfd6eab10b870bc2aee30bfc5fb6b05d0ae217ddeb5"
+            },
+            {
+              "bytes": 6171616,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libtest-8a659bd7ce308d7c.rlib",
+              "sha256": "6f6d97290759679b75a1ad4a9c04459f65a91deaeca7ce05656a1fd2ebc84398"
+            },
+            {
+              "bytes": 5360,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc_std_workspace_alloc-3ddfc72648a7b0ec.rlib",
+              "sha256": "de5a093a39acd45ab3148c3d020f32b4a088a723e3002c22b47c670b5dc4623e"
+            },
+            {
+              "bytes": 622264,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libgetopts-c1e47806e916790d.rlib",
+              "sha256": "9c6f734b739987ab02a51416e3ccd5e63f855d578c7b1699528cddea142130e6"
+            },
+            {
+              "bytes": 5208,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libsysroot-ac3b340ac8681b1e.rlib",
+              "sha256": "91370d8d0c7ad267198c88bf6dbd33235be8425add780b38ad87f5c33d0d5939"
+            },
+            {
+              "bytes": 74432,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libstd_detect-56e1ebc84b6b91be.rlib",
+              "sha256": "ae9732d855dcbcac60def067994371cb83f8e03485f5196c5d901310e2ef755e"
+            },
+            {
+              "bytes": 17728,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/liblibc-60a524a13f0a3ace.rlib",
+              "sha256": "b292c6429fb41ac34126fdef63d9803d73c258389a615e0f77b3940296b06a8c"
+            },
+            {
+              "bytes": 302744,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libprofiler_builtins-dd392e2ce6fb410f.rlib",
+              "sha256": "04b33c42e0791b1c880ca7d20236f82279b2e1989331e8c734e7cf982958b67e"
+            },
+            {
+              "bytes": 1499472,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/libstd-3bb7ccccee13ac74.dylib",
+              "sha256": "4488860383ab364aa50ebeaa77b489dcd91065900ba571d3ba02271f5128102a"
+            },
+            {
+              "bytes": 4431648,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc-stable_rt.asan.dylib",
+              "sha256": "4080c139aa843afe57f3433e1cc629827e2f8fdea0a6f08e9f8ee71dcfd04713"
+            },
+            {
+              "bytes": 1842416,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc-stable_rt.lsan.dylib",
+              "sha256": "17a9d747de8a4106dc5d54cf46a9bb127763a41987b5816d7e0be350def63348"
+            },
+            {
+              "bytes": 3828208,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc-stable_rt.tsan.dylib",
+              "sha256": "a8326aee696b63c7c6e8ed72992131253ee987d7c08ec6d9d804edd72cdec065"
+            },
+            {
+              "bytes": 1523664,
+              "file": "lib/rustlib/aarch64-apple-darwin/lib/librustc-stable_rt.rtsan.dylib",
+              "sha256": "c7deafefdb7c18a9f9e6d183587222441fdfccff554f9bd558d35090fbfe27db"
+            }
+          ],
+          "root": "rust"
+        },
+        "rust-wasm-std": {
+          "artifacts": [
+            {
+              "bytes": 7983,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/librustc_std_workspace_std-2806be0e50b40c10.rmeta",
+              "sha256": "08dd22e97d16f02927e0e074030382c05c6c729daf801d0c53d94ae16d2a5cf0"
+            },
+            {
+              "bytes": 2994,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libpanic_abort-24b51c2f9cc04d01.rmeta",
+              "sha256": "05bdd4edb51b489ded315187f3da477b4ebe4ba6e3cccc1baa29fa0a9aaa25d5"
+            },
+            {
+              "bytes": 220674,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libgetopts-2066b0d03d958231.rmeta",
+              "sha256": "ac95df1d457aa26e358dfcf71d2171307e671f554472837060d2e6fb09d36b0b"
+            },
+            {
+              "bytes": 1773695,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libhashbrown-cbfdca6ecd43ffc1.rmeta",
+              "sha256": "1e72bbd32147d52af892e37a1cb7265050990c93f6c4664c0392fb9086ce8519"
+            },
+            {
+              "bytes": 9013465,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libobject-94e76982b5f27103.rmeta",
+              "sha256": "7d0f2b6d43dc472dab74022e6f85979e802311123f765302813d972595280d3a"
+            },
+            {
+              "bytes": 5606,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libcfg_if-f7fa1b95e2d39513.rmeta",
+              "sha256": "b6dafc19e50c8ccbead64296ad44d368875cf801e3620226a8be7fd583827a32"
+            },
+            {
+              "bytes": 1014240,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libtest-3703f5533d9ad5e3.rmeta",
+              "sha256": "1de68e808c2ec991f7533c03399825ccda9f37b0eea4a626cd2181ba5f3486ec"
+            },
+            {
+              "bytes": 492555,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libaddr2line-e4217e59e0e4bd74.rmeta",
+              "sha256": "8ffb91ad3afef55a4f7efe163991df575e969183b643814018733cb2eb838721"
+            },
+            {
+              "bytes": 38510,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/liblibc-c511779b3de00994.rmeta",
+              "sha256": "4d7850109ad2c5fd1e92b9d3449669ab4f79dfa29bee9594f990ee83a0f120c6"
+            },
+            {
+              "bytes": 222275,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libstd_detect-1374c783c83aff15.rmeta",
+              "sha256": "5caafb0559d4a069a29791fd047136816df4829759bfd0b79d7dd2b1122eafb8"
+            },
+            {
+              "bytes": 5949476,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libgimli-d3f4f4cc73bbb345.rmeta",
+              "sha256": "271f9a67cc6f10556e1dfc2721a915ce0d0611ccf6f189424a7f1d78d69f7036"
+            },
+            {
+              "bytes": 2122,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libsysroot-0fe57e97e70a5155.rmeta",
+              "sha256": "5c5e0ea7fc997ce4414bfe264d74a5e7997472d63e564e3b235f4e5ee56d929c"
+            },
+            {
+              "bytes": 5971484,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libstd-e5a9b5a5cd6401c5.rmeta",
+              "sha256": "90f12e51eb1bab93471f46acb414215acd5a99576981572c5a93e46371d45c5b"
+            },
+            {
+              "bytes": 16479,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libunwind-518f794afca415d5.rmeta",
+              "sha256": "147475de165990e741f33d4e2f1f59968be1749fc835de5f72e20f2d3854b219"
+            },
+            {
+              "bytes": 1145189,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libproc_macro-b50cc4eb48ce2746.rmeta",
+              "sha256": "10e5a6b633c0764be12065c11d618021f2ec482be69a9d27750cd169e1b1f9d2"
+            },
+            {
+              "bytes": 123559,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/librustc_literal_escaper-b12dd1caff6a98d6.rmeta",
+              "sha256": "129b1033ef678a359fa5af2a44f8ffafd321fa425b0d9387f991054f90b4eb11"
+            },
+            {
+              "bytes": 45990645,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libcore-6be462b58aeca308.rmeta",
+              "sha256": "4a3b665e53722722cc1d4b3fee021c6ab4488091f640753dd40e07f1c4ef83fa"
+            },
+            {
+              "bytes": 20748,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libadler2-a85ae6956a56037a.rmeta",
+              "sha256": "97002f12bc0f79421bdf26eb7d38b3ad231b3544f77f1c02f1996c56e04d0809"
+            },
+            {
+              "bytes": 1953006,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libcompiler_builtins-6f232df4797f588d.rmeta",
+              "sha256": "bf795215259b5beadc1b503ec542689825ff8956892d5c3a4d09e090a5f4d4b8"
+            },
+            {
+              "bytes": 8066,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libpanic_unwind-c491f0e1dc22a12e.rmeta",
+              "sha256": "691d71ffbc83b45f9462f7faa6ba08d9430ccf386ace9ff2af8eefd137487395"
+            },
+            {
+              "bytes": 2262,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/librustc_std_workspace_alloc-09df755e48ae293e.rmeta",
+              "sha256": "7bda722f45a7e5b54c9f4d37d68ba8dbd81569cf634f9c040d23c5cfdc0c8918"
+            },
+            {
+              "bytes": 6369,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/librustc_std_workspace_core-c39432f55a6d3a6e.rmeta",
+              "sha256": "34c8a1af644321e1aea1d4817872403c557948ef6f18685352b9c200db3866bd"
+            },
+            {
+              "bytes": 90220,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/librustc_demangle-e5401dbfa5445d6e.rmeta",
+              "sha256": "6c937a48e007185403a2556996182c616c40028dc3c1370b65ad9977b8bdde83"
+            },
+            {
+              "bytes": 614472,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libmemchr-9a2c72ded06768ce.rmeta",
+              "sha256": "2df4cd1d7aa414b0f9eaee32c3b47c4c900236395cedc01b3cc24ba196c9de29"
+            },
+            {
+              "bytes": 128572,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libminiz_oxide-0ccc9f84fb39935f.rmeta",
+              "sha256": "a9f2316ce2f290d5b8cb8666c9589dc8938848b0f16d55b33322720316ce5f96"
+            },
+            {
+              "bytes": 504557,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libdlmalloc-4cb5ad2d58a0838f.rmeta",
+              "sha256": "49b2cf741e3af0f9cda835ed427e2037c97eda16543c4e4eedf0341b5c78c148"
+            },
+            {
+              "bytes": 8796095,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/liballoc-d3dfc6345ad531ff.rmeta",
+              "sha256": "edf5a4b0a1a6c9b632d3a2cc88334a7b732ecb2a7c294774b186db6c81831fd3"
+            },
+            {
+              "bytes": 3910,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/librustc_std_workspace_std-2806be0e50b40c10.rlib",
+              "sha256": "33da5fca071c2c430a6f3b4b554a5ff10a86b698218ffb7ab47243a64edd4dfc"
+            },
+            {
+              "bytes": 7704,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libpanic_abort-24b51c2f9cc04d01.rlib",
+              "sha256": "763ab52a1e560dacd068e73763919b4afa3acead859f1ec3d33c47d3124d95bf"
+            },
+            {
+              "bytes": 520604,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libgetopts-2066b0d03d958231.rlib",
+              "sha256": "199502432a2a1a146bc02a49a4e939b088223178a454a94a371b3f11ce31c3c2"
+            },
+            {
+              "bytes": 20074,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libhashbrown-cbfdca6ecd43ffc1.rlib",
+              "sha256": "842834ce2b52ec0876c18d5830dfdb06d2412dd0881ec83c1fca8091269e9873"
+            },
+            {
+              "bytes": 238560,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libobject-94e76982b5f27103.rlib",
+              "sha256": "1f32b463b67ff6a77b0b1c0703ee4f361cbe8e1c0a5d0fc69849cd095cdfc1cc"
+            },
+            {
+              "bytes": 3744,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libcfg_if-f7fa1b95e2d39513.rlib",
+              "sha256": "8213b13f7dbdf55c5f0162da106155e7f209cef2bcdd548542ff8f72eb1ee2fa"
+            },
+            {
+              "bytes": 3759682,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libtest-3703f5533d9ad5e3.rlib",
+              "sha256": "be2f4fa2fc34851a2be0c617d088009910d0e3b1cb080aa559504584f209a39d"
+            },
+            {
+              "bytes": 22082,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libaddr2line-e4217e59e0e4bd74.rlib",
+              "sha256": "f3770a9b7a68cdc3776e30cfa22569ede97505cfac9309816dca42feee11201a"
+            },
+            {
+              "bytes": 3714,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/liblibc-c511779b3de00994.rlib",
+              "sha256": "e88bee8488eefc15bc01e8451d78727ac6b29315ddbd690902e38c9ea614d8d8"
+            },
+            {
+              "bytes": 3796,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libstd_detect-1374c783c83aff15.rlib",
+              "sha256": "f759574254655f3016443f4897fe6b192c26dd689a24648be31a724821c121cb"
+            },
+            {
+              "bytes": 908846,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libgimli-d3f4f4cc73bbb345.rlib",
+              "sha256": "c72d2cf7672ac5ae1715ddcdeead563443393f7d66f8c0f5b9e67c4fda98e659"
+            },
+            {
+              "bytes": 3770,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libsysroot-0fe57e97e70a5155.rlib",
+              "sha256": "e1f8cddd861bfba5e477360b2acb5a58933f269fea978a27584623c3a391b5cc"
+            },
+            {
+              "bytes": 2844292,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libstd-e5a9b5a5cd6401c5.rlib",
+              "sha256": "b728f9f39fb6d57399f1668f18641a6fbf81c084febaf27e7924b45105c94dd5"
+            },
+            {
+              "bytes": 5446,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libunwind-518f794afca415d5.rlib",
+              "sha256": "b6f035e163623e14f669bccf3ae4b3c70c7cbafedad5f49655d0ed83d129e98c"
+            },
+            {
+              "bytes": 3330118,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libproc_macro-b50cc4eb48ce2746.rlib",
+              "sha256": "f4b37d049c46959f2ed1a12537a714ee24ae210a042176b99c2bfec68aa8e594"
+            },
+            {
+              "bytes": 3888,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/librustc_literal_escaper-b12dd1caff6a98d6.rlib",
+              "sha256": "de524d7ba324c03804a15e90b221cc233998458663eb93f927b389c840716ec8"
+            },
+            {
+              "bytes": 2507672,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libcore-6be462b58aeca308.rlib",
+              "sha256": "f0a0865fdee7a29539fc7d2284d1656a98a3c3f1edd992a7177a30bf5f2d6c5d"
+            },
+            {
+              "bytes": 7616,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libadler2-a85ae6956a56037a.rlib",
+              "sha256": "094e5df5e1d05fbaaeadbeabe36a02952e68ce181b6c52e6c7b7ec8643661ecf"
+            },
+            {
+              "bytes": 4644960,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libcompiler_builtins-6f232df4797f588d.rlib",
+              "sha256": "328554da19fd0f1a463656e5eb06848f6a27e17b509e5a9c5691061585325168"
+            },
+            {
+              "bytes": 23510,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libpanic_unwind-c491f0e1dc22a12e.rlib",
+              "sha256": "32ef339ad68fac836ae26c3e3ecd09eeaf4ef74182674677fa80a2ef8436a03d"
+            },
+            {
+              "bytes": 3928,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/librustc_std_workspace_alloc-09df755e48ae293e.rlib",
+              "sha256": "014311bc42e084653ab6804ef248130ace7603f217181b106acb218975ef6e95"
+            },
+            {
+              "bytes": 3914,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/librustc_std_workspace_core-c39432f55a6d3a6e.rlib",
+              "sha256": "61e7af8e4e43e013ca85370ef19abc262eacb4caeb2fcff891855de3014cb206"
+            },
+            {
+              "bytes": 202062,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/librustc_demangle-e5401dbfa5445d6e.rlib",
+              "sha256": "617fd920a753458cf58d9881fe3a0db24a2593e992c47706177827203d40d02a"
+            },
+            {
+              "bytes": 124084,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libmemchr-9a2c72ded06768ce.rlib",
+              "sha256": "c447cbdf09bd457a3fbe260c98ccab442d09ff4aad81e517c5ca328022eefbf7"
+            },
+            {
+              "bytes": 85438,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libminiz_oxide-0ccc9f84fb39935f.rlib",
+              "sha256": "5d86d3d0e683814acc9563ae0d7d8c12ad703cc274c9fca102adfacbe63efac9"
+            },
+            {
+              "bytes": 9352,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/libdlmalloc-4cb5ad2d58a0838f.rlib",
+              "sha256": "6a8d2c637e1923ff813d7c1595550e3324e0399e6928b7d4581cc2e900599dd7"
+            },
+            {
+              "bytes": 713624,
+              "file": "lib/rustlib/wasm32-unknown-unknown/lib/liballoc-d3dfc6345ad531ff.rlib",
+              "sha256": "99e26bf5f0aa615eb9feb53c2444ca60ea443084604f8c3f657051e16a3c1917"
+            }
+          ],
+          "root": "rust"
+        },
+        "wasm-engine": {
+          "artifacts": [
+            {
+              "bytes": 33640,
+              "file": "bin/node",
+              "sha256": "d43ee9b814f9cfa96b87fb42325cedeecd7f16d4e3883f823dcf3f4073241cc9"
+            },
+            {
+              "bytes": 60823376,
+              "file": "lib/libnode.147.dylib",
+              "sha256": "f0809e2c2e18b6713609b5a5810e3600b36c96f099d24619370f4565c48659e3"
+            }
+          ],
+          "root": "node"
+        },
+        "wasm-linker": {
+          "artifacts": [
+            {
+              "bytes": 377552,
+              "file": "lib/rustlib/aarch64-apple-darwin/bin/gcc-ld/wasm-ld",
+              "sha256": "ee71ee849251934ddb5e6fca1532d5c7522802ab42a6381d75aaa1bf9b1c6043"
+            },
+            {
+              "bytes": 5716896,
+              "file": "lib/rustlib/aarch64-apple-darwin/bin/rust-lld",
+              "sha256": "46bde9e42657f742f3d7fae9f261057ad0bfd2b3055ba37ae02089a80c2200fc"
+            }
+          ],
+          "root": "rust"
+        }
+      },
+      "host": {
+        "arch": "arm64",
+        "os": "Darwin"
+      },
+      "provenance": {
+        "channel_manifest_sha256": "5b7037aed7436905b9c8ebc5af92554df9e045408a294a8f08f216ff7687d273",
+        "host_linker_sdk_engine": "explicit local observed hashes; not a complete vendor or OS attestation",
+        "host_std_archive_sha256": "8095a1b29a4ea8cc9233515a47aacc7708c2ff79a5b9b914242ce4dff1627b84",
+        "kind": "official-isolated-archive",
+        "release": "1.100.1",
+        "rustc_archive_sha256": "48a4996564c1abca4cc127fb6c4a074fa3f30a5a4e28541352410507dd994201",
+        "wasm_std_archive_sha256": "8021de8ffd8f11cd1f745fc9ea3cb3f48f6f4de453684aea7fd6e6d75c37a1f1"
+      },
+      "target_host": "aarch64-apple-darwin",
+      "tools": {
+        "clang": {
+          "expected": {
+            "banner": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+            "target": "Target: arm64-apple-darwin27.4.0"
+          },
+          "file": "clang",
+          "group": "native-linker",
+          "identity_kind": "clang"
+        },
+        "ld": {
+          "expected": {
+            "banner": "@(#)PROGRAM:ld PROJECT:ld-27200",
+            "build": "BUILD 20:06:39 Nov 10 2026"
+          },
+          "file": "ld",
+          "group": "native-linker",
+          "identity_kind": "ld"
+        },
+        "node": {
+          "expected": {
+            "banner": "v26.14.0"
+          },
+          "file": "bin/node",
+          "group": "wasm-engine",
+          "identity_kind": "node"
+        },
+        "rust-lld": {
+          "expected": {},
+          "file": "lib/rustlib/aarch64-apple-darwin/bin/rust-lld",
+          "group": "wasm-linker",
+          "identity_kind": "hash-only"
+        },
+        "rustc": {
+          "expected": {
+            "LLVM version": "23.1.5",
+            "banner": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+            "commit-date": "2026-11-25",
+            "commit-hash": "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf",
+            "host": "aarch64-apple-darwin",
+            "release": "1.100.1"
+          },
+          "file": "bin/rustc",
+          "group": "rust-compiler",
+          "identity_kind": "rust"
+        }
+      }
+    }
+  },
+  "schema": 2
+}
