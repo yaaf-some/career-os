@@ -1,0 +1,131 @@
+{
+  "libraries": {
+    "interaction": {
+      "anchors": {
+        "LineGuide": {
+          "parent": "ReelAssembly",
+          "world": [-0.5299999713897705, 0.18000000715255737, 0.23999999463558197]
+        },
+        "ReelAssembly": {
+          "parent": null,
+          "world": [-0.5299999713897705, 0.18000000715255737, 0.23999999463558197]
+        },
+        "ReelCrank": {
+          "parent": "ReelAssembly",
+          "world": [-0.5299999713897705, 0.3245599848651892, 0.23999999463558197]
+        },
+        "ReelMount": {
+          "parent": "ReelAssembly",
+          "world": [-0.5299999713897705, 0.18000000715255737, 0.23999999463558197]
+        },
+        "ReelRotor": {
+          "parent": "ReelAssembly",
+          "world": [-0.5299999713897705, 0.3245599848651892, 0.23999999463558197]
+        },
+        "camera_hint": {
+          "parent": "ReelAssembly",
+          "world": [-0.19199996519088813, 0.6480000395774823, 0.8276000325918176]
+        },
+        "grip_anchor": {
+          "parent": "ReelCrank",
+          "world": [-0.550799950790406, 0.4400000131130213, 0.041359986796379644]
+        },
+        "line_exit": {
+          "parent": "ReelAssembly",
+          "world": [-0.5221999791145322, 0.3188399967288973, 0.12299999427795427]
+        },
+        "mount_anchor": {
+          "parent": "ReelAssembly",
+          "world": [-0.5299999713897705, 0.18000000715255737, 0.23999999463558197]
+        }
+      },
+      "clips": [
+        {
+          "duration": 1,
+          "name": "ReelCycle",
+          "sourceFps": 24,
+          "tracks": [
+            {
+              "action": "ReelCrank_ReelCycle",
+              "frames": [1, 25],
+              "node": "ReelCrank"
+            },
+            {
+              "action": "ReelRotor_ReelCycle",
+              "frames": [1, 25],
+              "node": "ReelRotor"
+            }
+          ]
+        }
+      ],
+      "pieces": []
+    },
+    "location": {
+      "anchors": {},
+      "clips": [],
+      "pieces": ["landing"]
+    },
+    "rig": {
+      "anchors": {},
+      "clips": [],
+      "pieces": []
+    },
+    "trawler": {
+      "anchors": {
+        "lantern": {
+          "parent": null,
+          "world": [1, 0.800000011920929, 0]
+        },
+        "line_tip": {
+          "parent": "trawler",
+          "world": [-0.8199999928474426, 0.7200000286102295, 0]
+        },
+        "pennant": {
+          "parent": "trawler",
+          "world": [-0.12999999523162842, 1.440000057220459, 0]
+        },
+        "smoke": {
+          "parent": "trawler",
+          "world": [0.11999999731779099, 1.0099999904632568, 0]
+        }
+      },
+      "clips": [],
+      "pieces": []
+    },
+    "wharf": {
+      "anchors": {
+        "bollard_tie": {
+          "parent": "dock_shell",
+          "world": [-2.0799999237060547, 0.8999999761581421, -3.559999942779541]
+        },
+        "coat_hook": {
+          "parent": "dock_shell",
+          "world": [2.4200000762939453, 2.1600000858306885, -3.380000114440918]
+        },
+        "drip_origin": {
+          "parent": "dock_station_haul",
+          "world": [0.7362291216850281, 0.8663610816001892, -2.108879327774048]
+        },
+        "lamp_desk": {
+          "parent": "dock_station_desk",
+          "world": [-0.7400000095367432, 1.5174999237060547, -2.759999990463257]
+        },
+        "lamp_wharf": {
+          "parent": "dock_shell",
+          "world": [-2.5199999809265137, 2.4068000316619873, -3.4800000190734863]
+        },
+        "mug_steam": {
+          "parent": "dock_station_desk",
+          "world": [-0.019999999552965164, 1.3880000114440918, -2.5299999713897705]
+        },
+        "specimen_jar": {
+          "parent": "dock_station_desk",
+          "world": [0.019999999552965164, 1.4270000457763672, -2.8499999046325684]
+        }
+      },
+      "clips": [],
+      "pieces": []
+    }
+  },
+  "schema": 1
+}

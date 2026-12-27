@@ -127,3 +127,68 @@ Each stage uses the best free or open-source tool we found in the December 2026 
 The `assets` job runs `verify` and the tests when this package or `apps/web/public/models/` changes. It
 needs no secrets: masters are never in git, so only the machine that built them can upload them. If an
 export or the app copy drifts from the manifest, CI names the file and the command that fixes it.
+
+## Linked Blender Projects pilot (S12-02, #770)
+
+This is an opt-in authoring path, not a replacement for the game manifest or a
+promotion of the provisional harbor models. Keep editable masters and approved
+concept plates outside Git. One author owns each library file (vessel, wharf,
+interaction, location, lighting); shots link immutable, reviewed versions.
+Blender Projects does not merge binary files or approve textures, art, or physics.
+
+A private root contains `.blender_project/project.toml`, `assets/`,
+`shots/`, `color/`, optional `references/` and `dependencies/`, and optional
+`harbor.json`. `dependencies/asset-semantics.json` pins asset-local anchors,
+piece names and source animation track/frame metadata; review it against the
+actual library version (see `studio/projects/semantics.example.json`). The owner
+supplies the declaration, listing library IDs, owner roles, source-relative
+files and collection names; each shot lists its expected
+linked collections. See `studio/projects/declaration.example.json`. Seal then
+review the lock digest; opening a changed lock is not prior approval.
+
+```sh
+P=packages/assets/studio/projects
+node "$P/project-lock.mjs" seal "$PROJECT_ROOT" "$DECLARATION"
+node "$P/project-lock.mjs" verify "$PROJECT_ROOT" "$REVIEWED_LOCK_SHA256"
+```
+
+Use the pinned Blender 5.3.1 build with a new private home/temp/user-resources
+directory; never use author-provided scripts or automatic execution. Run from
+the repository root against the same trusted, quiescent snapshot:
+
+```sh
+env -i PATH=/usr/bin:/bin HOME="$PRIVATE_HOME" TMPDIR="$PRIVATE_TMP" \
+  BLENDER_USER_RESOURCES="$PRIVATE_BLENDER" "$BLENDER" -b --factory-startup \
+  --disable-autoexec --offline-mode --python-exit-code 1 \
+  --python "$P/project-inspect.py" -- inspect "$PROJECT_ROOT" "$REVIEWED_LOCK_SHA256" berth
+```
+
+This checks relative library links and actual instances, packed texture
+dependencies, asset-local anchors, linked animation source tracks,
+project-owned OCIO and rooted output. Animation export/runtime validation
+remains a separate gate. Source numerics follow
+the existing game-unit Z-up/+X-forward convention (not literal metres).
+The lock likewise covers concept references and complete OCIO tree bytes.
+It rejects missing, extra, unowned, changed and symlinked source files.
+Repeat for each shot. Record exact lock/toolchain and receipts; the lock is
+not a sandbox or signature, and assumes no concurrent mutation.
+
+The wharf has a fixed donor/stock export recipe: use the same Blender command
+with `-- wharf-donor "$PROJECT_ROOT" "$REVIEWED_LOCK_SHA256" wharf "$RAW_GLB"`.
+Then run:
+
+```sh
+node "$P/normalize-wharf-cli.mjs" "$RAW_GLB" "$REVIEWED_DONOR_SHA256" "$PRIVATE_CANDIDATE_GLB"
+```
+
+This retains the nine existing dynamic state roots from the exact committed
+stock, replaces only the fourteen authored roots, verifies seven anchors and
+decoded dynamic geometry, strips only the erroneous diffuse-as-normal alias,
+and uses an explicit high-compression 768px atlas profile. The existing
+350,000-byte model budget is enforced and default optimizer behavior is unchanged.
+Outputs are fresh private files outside the repository. The old direct Blender
+roundtrip altered dynamic geometry and exceeded budget; it is not an accepted
+alternative. Neither this recipe nor a passing decoder check approves the
+candidate for publication. Art, collision, animation, texture, native-renderer
+and device checks remain separate. Additional authored export recipes require
+the same deterministic and deliberate-breakage evidence.

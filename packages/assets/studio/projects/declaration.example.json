@@ -1,0 +1,59 @@
+{
+  "semantics": "dependencies/asset-semantics.json",
+  "libraries": [
+    {
+      "id": "trawler",
+      "owner": "vessels",
+      "file": "assets/trawler.blend",
+      "collections": ["WaterLine_trawler"]
+    },
+    {
+      "id": "wharf",
+      "owner": "hub",
+      "file": "assets/wharf.blend",
+      "collections": ["WaterLine_wharf", "WaterLine_wharf_states"]
+    },
+    {
+      "id": "interaction",
+      "owner": "interaction",
+      "file": "assets/interaction.blend",
+      "collections": ["WaterLine_interaction"]
+    },
+    {
+      "id": "location",
+      "owner": "harbors",
+      "file": "assets/location.blend",
+      "collections": ["WaterLine_location"]
+    },
+    {
+      "id": "rig",
+      "owner": "lighting",
+      "file": "assets/rig.blend",
+      "collections": ["WaterLine_rig"]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "berth",
+      "file": "shots/berth.blend",
+      "links": [
+        { "library": "trawler", "collection": "WaterLine_trawler" },
+        { "library": "wharf", "collection": "WaterLine_wharf" },
+        { "library": "interaction", "collection": "WaterLine_interaction" },
+        { "library": "location", "collection": "WaterLine_location" },
+        { "library": "rig", "collection": "WaterLine_rig" }
+      ]
+    },
+    {
+      "id": "approach",
+      "file": "shots/approach.blend",
+      "links": [
+        { "library": "trawler", "collection": "WaterLine_trawler" },
+        { "library": "wharf", "collection": "WaterLine_wharf" },
+        { "library": "interaction", "collection": "WaterLine_interaction" },
+        { "library": "location", "collection": "WaterLine_location" },
+        { "library": "rig", "collection": "WaterLine_rig" }
+      ]
+    }
+  ]
+}
