@@ -1,5 +1,9 @@
 # Handoff
 
+## Canvas presentation
+
+Atomic logical size/DPR correction reduces redundant backing writes in matched Mac WebKit trials (GPU 28→2, GL2 30→2; changed writes unchanged). The owner reported both renderer test sails completed on the combined private sizing/watchdog build at ~60 fps in 43–44 s, without reporting flashes. This is not an exact sizing-only physical test, recorded presentation proof, or confirmed black-frame cure. Keep the separate benchmark watchdog candidate for its own review.
+
 ## Backend intake integrity
 
 An isolated correction preserves pasted posting text when another Add or scan wins the same canonical-key insert. Real local D1 verifies the unique-key rollback returns the same job, fills only missing text, and leaves a winner’s existing description and single creation audit intact. An unrelated D1 write rejection remains a failure, not a successful duplicate. No new inference, migration or production data.
