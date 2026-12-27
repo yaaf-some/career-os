@@ -1,18 +1,18 @@
 // Kit-built points of interest placed in empty parts of the archipelago via planKitWorld.
 // Mixes pieces from the kit GLBs (the cannery adds a small kit of its own) and keeps one merged chunk per place so off-screen
 // places cull cleanly and visible ones cost at most 2 draws (paint + glow).
-import manifest from '@career-os/assets/manifest.json';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { type KitPiece, readKit } from '../engine/glbKit';
 import { checkKitBudget, type KitLayout, type KitPlan, planKitWorld } from '../engine/kitWorld';
 import { POI_LANDMARKS, type PoiId, type PoiLandmark } from '../engine/pois';
+import { type SceneAssetId, type SceneAssetPool, withSceneAssets } from '../engine/sceneAssetPool';
 import cindercliffLayout from '../models/cindercliff-hamlet-layout.json';
 import galewatchLayout from '../models/galewatch-wreck-layout.json';
 import saltworksLayout from '../models/saltworks-cannery-layout.json';
 
 export type PoiKitPrefix = 'bw' | 'mh' | 'lw' | 'ss' | 'ls' | 'cn';
 
-export const POI_KITS: Record<PoiKitPrefix, keyof typeof manifest.assets> = {
+export const POI_KITS: Record<PoiKitPrefix, SceneAssetId> = {
   bw: 'bellwatch',
   mh: 'millhaven',
   lw: 'lastwatch',
@@ -31,13 +31,6 @@ export type BuiltPoi = {
   landmark: PoiLandmark;
   plan: KitPlan;
   problems: string[];
-};
-
-const fetchKit = async (id: keyof typeof manifest.assets) => {
-  const file = manifest.assets[id].export.file.split('/').pop();
-  const res = await fetch(`/models/${file}`);
-  if (!res.ok) throw new Error(`pois: ${res.status} for ${file}`);
-  return new Uint8Array(await res.arrayBuffer());
 };
 
 /** Plans one POI against a decoded kit cache. Pure once bytes are passed. */
@@ -63,16 +56,21 @@ export async function buildPoi(
 }
 
 /** Loads every kit once and plans all kit-built POIs in the archipelago. */
-export async function loadPois(): Promise<BuiltPoi[]> {
+export async function loadPois(pool?: SceneAssetPool): Promise<BuiltPoi[]> {
   const needed = new Set<PoiKitPrefix>();
   for (const p of POI_LANDMARKS) for (const k of p.kits) needed.add(k);
   const prefixes = [...needed];
-  const loaded = await Promise.all(prefixes.map((k) => fetchKit(POI_KITS[k])));
-  const bytes: Partial<Record<PoiKitPrefix, Uint8Array>> = {};
-  prefixes.forEach((k, i) => {
-    bytes[k] = loaded[i];
-  });
-  return Promise.all(POI_LANDMARKS.map((p) => buildPoi(p.id, bytes)));
+  return withSceneAssets(
+    prefixes.map((key) => POI_KITS[key]),
+    (loaded) => {
+      const bytes: Partial<Record<PoiKitPrefix, Uint8Array>> = {};
+      prefixes.forEach((k, i) => {
+        bytes[k] = loaded[i];
+      });
+      return Promise.all(POI_LANDMARKS.map((p) => buildPoi(p.id, bytes)));
+    },
+    pool,
+  );
 }
 
 /** Where the hall's lantern hangs, in the hall's own axes (cannery.studio.mjs). */

@@ -49,6 +49,7 @@ import {
   SETTINGS_TOWN,
 } from '../engine/sdf';
 import millhavenLayout from '../models/millhaven-layout.json';
+import { createDetailLocationView } from './detailLocationView';
 import {
   fallMist,
   type Lip,
@@ -580,7 +581,10 @@ function buildDockGeometry(): BufferGeometry {
 }
 
 import { KitCollision } from '../engine/collision';
+import type { DetailLocation } from '../engine/detailLocations';
 import { registerKitMesh, registerSkyline } from '../engine/kitCollisionMesh';
+import { SceneAssetPool } from '../engine/sceneAssetPool';
+import { type SceneComponent, SceneRegistry } from '../engine/sceneRegistry';
 import { Skyline } from '../engine/skyline';
 
 export type ArchipelagoRig = {
@@ -1261,8 +1265,10 @@ export function createArchipelago(
   });
   late.mats.push(landPaint);
   let gone = false;
+  const assetPool = new SceneAssetPool();
+  const locations = new SceneRegistry();
   void import('./landmarks')
-    .then(({ loadLandmarks }) => loadLandmarks())
+    .then(({ loadLandmarks }) => loadLandmarks(assetPool))
     .then((models) => {
       if (gone) {
         for (const g of [
@@ -1421,155 +1427,181 @@ export function createArchipelago(
       );
     })
     .catch((err: unknown) => {
+      if (gone) return;
       document.documentElement.dataset.landmarks = 'failed';
       console.error(err);
     });
   const detailUpdates: ((x: number, y: number, z: number) => void)[] = [];
-  function addSite(
+  function createSite(
     model: import('./landmarks').LandmarkKit,
     site: { x: number; height: number; z: number },
-    sunken = false,
-    yaw = 0,
-    scale = 1,
-    lit = false,
-  ) {
+    location: DetailLocation,
+  ): SceneComponent {
     const { far } = model;
-    const geometries = [model.paint, model.glow, far.paint, far.glow];
-    if (gone) {
-      for (const g of geometries) g.dispose();
-      return;
-    }
-    const group = new Group();
-    group.position.set(site.x, site.height, site.z);
-    group.rotation.y = yaw;
-    group.scale.setScalar(scale);
+    const sunken = location.appearance === 'coral';
+    const lit = location.appearance === 'lit';
     let mat = townPaint;
-    if (lit) {
-      // Lamp and window light caught on the walls and roofs around them, plus a little cool fill, so
-      // the dark houses keep their shapes on a small screen. Baked per vertex: no lights, no draws.
-      bakeSpill(model.paint, model.glow);
-      bakeSpill(far.paint, far.glow);
-      mat = createStylizedMaterial({
-        ...stylizedOpts,
-        baseColor: attribute('aPaint', 'vec3'),
-        brushStrength: 0.56,
-        roughness: 0.8,
-        useVertexAo: true,
-        boards: true,
-      });
-      const night = float(1).sub(smoothstep(float(0.35), float(0.9), uDay).mul(0.85));
-      const warm = vec3(1.0, 0.64, 0.26).mul(attribute('aSpill', 'float')).mul(night).mul(0.44);
-      if (model.beacon) {
-        // Big intentional wear shapes on Last Watch (weathered lighthouse base + rain run-off
-        // stain + subtle broad chalk/wall wear — zero fine grain, zero wear.png).
-        const bx = site.x + model.beacon[0];
-        const bz = site.z + model.beacon[2];
-        const baseY = site.height + (model.beacon[1] - 2.85);
-        const relXZ = positionWorld.xz.sub(vec2(bx, bz));
-        const towerDist = length(relXZ);
-        const towerY = positionWorld.y.sub(baseY);
-        const onTower = smoothstep(float(0.76), float(0.56), towerDist)
-          .mul(smoothstep(float(-0.2), float(0.05), towerY))
-          .mul(smoothstep(float(2.75), float(2.5), towerY));
-        const wearShape = texture(
-          brushTex,
-          vec2(relXZ.x.mul(0.95).add(relXZ.y.mul(0.7)), towerY.mul(0.38)),
-        ).x;
-        // Big uneven damp slate-olive base skirt rising ~0.9–1.35 units up the lighthouse shaft
-        const baseEdge = float(1.18)
-          .add(wearShape.sub(0.5).mul(0.82))
-          .add(sin(relXZ.x.mul(4.5)).mul(0.22));
-        const towerBaseWear = onTower.mul(smoothstep(baseEdge.add(0.16), baseEdge.sub(0.1), towerY));
-        // One bold vertical rain/salt stain on the left-facing upper shaft under the gallery rail
-        const stainSide = smoothstep(float(0.12), float(-0.2), relXZ.x).mul(
-          smoothstep(float(-0.12), float(0.28), relXZ.y),
-        );
-        const towerStreak = onTower
-          .mul(stainSide)
-          .mul(smoothstep(float(0.85), float(2.05), towerY))
-          .mul(smoothstep(float(0.35), float(0.58), wearShape));
-        // Subtle aged warm-ivory chalk tone + broad wall blotch on cottages & darker lower terrace slate
-        const baseCol = mat.colorNode as Node<'vec3'>;
-        const agedCol = mix(baseCol, baseCol.mul(vec3(0.86, 0.83, 0.76)), onTower.mul(0.65));
-        const lowerRock = float(1)
-          .sub(onTower)
-          .mul(smoothstep(float(5.2), float(3.4), positionWorld.y));
-        const cottageWear = float(1)
-          .sub(onTower)
-          .mul(smoothstep(float(0.52), float(0.74), texture(brushTex, positionWorld.xz.mul(0.24)).x))
-          .mul(0.28);
-        const wornSite = agedCol
-          .mul(float(1).sub(cottageWear))
-          .mul(mix(vec3(1, 1, 1), vec3(0.58, 0.62, 0.66), lowerRock.mul(0.55)));
-        const wornTower = mix(wornSite, agedCol.mul(vec3(0.24, 0.27, 0.26)), towerBaseWear.mul(0.88));
-        mat.colorNode = mix(wornTower, agedCol.mul(vec3(0.46, 0.44, 0.4)), towerStreak.mul(0.72));
+    try {
+      if (lit) {
+        // Lamp and window light caught on the walls and roofs around them, plus a little cool fill, so
+        // the dark houses keep their shapes on a small screen. Baked per vertex: no lights, no draws.
+        bakeSpill(model.paint, model.glow);
+        bakeSpill(far.paint, far.glow);
+        mat = createStylizedMaterial({
+          ...stylizedOpts,
+          baseColor: attribute('aPaint', 'vec3'),
+          brushStrength: 0.56,
+          roughness: 0.8,
+          useVertexAo: true,
+          boards: true,
+        });
+        const night = float(1).sub(smoothstep(float(0.35), float(0.9), uDay).mul(0.85));
+        const warm = vec3(1.0, 0.64, 0.26).mul(attribute('aSpill', 'float')).mul(night).mul(0.44);
+        if (model.beacon) {
+          // Big intentional wear shapes on Last Watch (weathered lighthouse base + rain run-off
+          // stain + subtle broad chalk/wall wear — zero fine grain, zero wear.png).
+          const bx = site.x + model.beacon[0];
+          const bz = site.z + model.beacon[2];
+          const baseY = site.height + (model.beacon[1] - 2.85);
+          const relXZ = positionWorld.xz.sub(vec2(bx, bz));
+          const towerDist = length(relXZ);
+          const towerY = positionWorld.y.sub(baseY);
+          const onTower = smoothstep(float(0.76), float(0.56), towerDist)
+            .mul(smoothstep(float(-0.2), float(0.05), towerY))
+            .mul(smoothstep(float(2.75), float(2.5), towerY));
+          const wearShape = texture(
+            brushTex,
+            vec2(relXZ.x.mul(0.95).add(relXZ.y.mul(0.7)), towerY.mul(0.38)),
+          ).x;
+          // Big uneven damp slate-olive base skirt rising ~0.9–1.35 units up the lighthouse shaft
+          const baseEdge = float(1.18)
+            .add(wearShape.sub(0.5).mul(0.82))
+            .add(sin(relXZ.x.mul(4.5)).mul(0.22));
+          const towerBaseWear = onTower.mul(smoothstep(baseEdge.add(0.16), baseEdge.sub(0.1), towerY));
+          // One bold vertical rain/salt stain on the left-facing upper shaft under the gallery rail
+          const stainSide = smoothstep(float(0.12), float(-0.2), relXZ.x).mul(
+            smoothstep(float(-0.12), float(0.28), relXZ.y),
+          );
+          const towerStreak = onTower
+            .mul(stainSide)
+            .mul(smoothstep(float(0.85), float(2.05), towerY))
+            .mul(smoothstep(float(0.35), float(0.58), wearShape));
+          // Subtle aged warm-ivory chalk tone + broad wall blotch on cottages & darker lower terrace slate
+          const baseCol = mat.colorNode as Node<'vec3'>;
+          const agedCol = mix(baseCol, baseCol.mul(vec3(0.86, 0.83, 0.76)), onTower.mul(0.65));
+          const lowerRock = float(1)
+            .sub(onTower)
+            .mul(smoothstep(float(5.2), float(3.4), positionWorld.y));
+          const cottageWear = float(1)
+            .sub(onTower)
+            .mul(smoothstep(float(0.52), float(0.74), texture(brushTex, positionWorld.xz.mul(0.24)).x))
+            .mul(0.28);
+          const wornSite = agedCol
+            .mul(float(1).sub(cottageWear))
+            .mul(mix(vec3(1, 1, 1), vec3(0.58, 0.62, 0.66), lowerRock.mul(0.55)));
+          const wornTower = mix(wornSite, agedCol.mul(vec3(0.24, 0.27, 0.26)), towerBaseWear.mul(0.88));
+          mat.colorNode = mix(wornTower, agedCol.mul(vec3(0.46, 0.44, 0.4)), towerStreak.mul(0.72));
+        }
+        mat.emissiveNode = (mat.colorNode as Node<'vec3'>).mul(warm.mul(4.4).add(vec3(0.025, 0.045, 0.075)));
+      } else if (sunken) {
+        const paint = attribute('aPaint', 'vec3');
+        mat = createStylizedMaterial({
+          ...stylizedOpts,
+          baseColor: paint,
+          brushStrength: 0.46,
+          roughness: 0.84,
+          useVertexAo: true,
+        });
+        // Tone down saturation boost on Sunken Sun so terracotta/limestone stays warm & natural
+        // instead of neon orange/mustard/bubblegum pink (original-sunken-sun-full.webp).
+        const sCol = mat.colorNode as Node<'vec3'>;
+        const sLum = sCol.x.mul(0.299).add(sCol.y.mul(0.587)).add(sCol.z.mul(0.114));
+        mat.colorNode = mix(sCol, vec3(sLum, sLum, sLum), float(0.22)).mul(vec3(0.92, 0.88, 0.84));
+        // Warm reflected light on the limewash and coral, multiplied by the weathered color so grime
+        // and salt crust stay readable while dark openings remain dark.
+        mat.emissiveNode = paint
+          .mul(mat.colorNode as Node<'vec3'>)
+          .mul(vec3(0.21, 0.19, 0.17))
+          .mul(mix(float(0.04), float(1), smoothstep(float(0.05), float(0.3), uDay)));
       }
-      mat.emissiveNode = (mat.colorNode as Node<'vec3'>).mul(warm.mul(4.4).add(vec3(0.025, 0.045, 0.075)));
-      late.mats.push(mat);
-    } else if (sunken) {
-      const paint = attribute('aPaint', 'vec3');
-      mat = createStylizedMaterial({
-        ...stylizedOpts,
-        baseColor: paint,
-        brushStrength: 0.46,
-        roughness: 0.84,
-        useVertexAo: true,
-      });
-      // Tone down saturation boost on Sunken Sun so terracotta/limestone stays warm & natural
-      // instead of neon orange/mustard/bubblegum pink (original-sunken-sun-full.webp).
-      const sCol = mat.colorNode as Node<'vec3'>;
-      const sLum = sCol.x.mul(0.299).add(sCol.y.mul(0.587)).add(sCol.z.mul(0.114));
-      mat.colorNode = mix(sCol, vec3(sLum, sLum, sLum), float(0.22)).mul(vec3(0.92, 0.88, 0.84));
-      // Warm reflected light on the limewash and coral, multiplied by the weathered color so grime
-      // and salt crust stay readable while dark openings remain dark.
-      mat.emissiveNode = paint
-        .mul(mat.colorNode as Node<'vec3'>)
-        .mul(vec3(0.21, 0.19, 0.17))
-        .mul(mix(float(0.04), float(1), smoothstep(float(0.05), float(0.3), uDay)));
-      late.mats.push(mat);
+      const view = createDetailLocationView(model, site, location, mat, sunken ? bhWinMat : winMat);
+      const { group, body, updateDetail } = view;
+      let registered = false;
+      const detach = () => {
+        group.removeFromParent();
+        const index = detailUpdates.indexOf(updateDetail);
+        if (index !== -1) detailUpdates.splice(index, 1);
+        if (location.beacon) watchBeamPivot.visible = false;
+      };
+      return {
+        attach: () => {
+          // Today's collision/skyline field is static for a scene. Register once; live solid
+          // locations are not streamed/disabled until those fields have removable ownership.
+          if (!registered) {
+            solid(body);
+            registered = true;
+          }
+          detailUpdates.push(updateDetail);
+          scene.add(group);
+          // A redraw failure must not remove an already-registered static physical location.
+          try {
+            onLandmarksReady?.();
+          } catch (error) {
+            console.warn('Detail location redraw failed', error);
+          }
+          const beacon = location.beacon ? view.beacon() : undefined;
+          if (beacon) {
+            watchBeamPivot.position.copy(beacon);
+            watchBeamPivot.visible = true;
+          }
+        },
+        detach,
+        dispose: () => {
+          detach();
+          view.dispose();
+          if (mat !== townPaint) mat.dispose();
+        },
+      };
+    } catch (error) {
+      for (const g of [model.paint, model.glow, model.far.paint, model.far.glow]) g.dispose();
+      if (mat !== townPaint) mat.dispose();
+      throw error;
     }
-    const body = new Mesh(model.paint, mat);
-    body.castShadow = true;
-    body.receiveShadow = true;
-    const glow = new Mesh(model.glow, sunken ? bhWinMat : winMat);
-    group.add(body, glow);
-    solid(body);
-    let distant = false;
-    detailUpdates.push((x, y, z) => {
-      const next = Math.hypot(x - site.x, y - site.height, z - site.z) > (distant ? 30 : 34);
-      if (next === distant) return;
-      distant = next;
-      const level = distant ? far : model;
-      body.geometry = level.paint;
-      glow.geometry = level.glow;
-    });
-    group.userData.measure = 'far';
-    scene.add(group);
-    late.groups.push(group);
-    late.geos.push(...geometries);
-    onLandmarksReady?.();
   }
-  void import('./sunkenGlb')
-    .then(async ({ loadSunken, SUNKEN_SITE }) => {
-      const site = BAY_ISLANDS.find((i) => i.id === SUNKEN_SITE.islandId);
-      if (site) addSite(await loadSunken(), site, true, SUNKEN_SITE.yaw, SUNKEN_SITE.scale);
+  // The same authored kit/anchor/LOD path handles both current detail locations. Another data
+  // definition can use the same path; the expanded map remains inactive.
+  void Promise.all([import('../engine/detailLocations'), import('./landmarks')])
+    .then(([{ DETAIL_LOCATIONS }, { loadDetailLocation }]) => {
+      if (gone) return;
+      for (const location of DETAIL_LOCATIONS) {
+        const site = BAY_ISLANDS.find((i) => i.id === location.islandId);
+        if (!site) continue;
+        locations.register(location.id, async (signal) => {
+          const model = await loadDetailLocation(location, assetPool, signal);
+          if (signal.aborted) {
+            for (const g of [model.paint, model.glow, model.far.paint, model.far.glow]) g.dispose();
+            signal.throwIfAborted();
+          }
+          return createSite(model, site, location);
+        });
+        void locations.enable(location.id).catch((err: unknown) => {
+          if (!gone) console.warn(`${location.id} did not load`, err);
+        });
+      }
     })
-    .catch((err: unknown) => console.warn('Sunken Sun did not load', err));
-  const rise = BAY_ISLANDS.find((i) => i.id === 'bell-rise');
-  if (rise)
-    void import('./landmarks')
-      .then(({ loadLastWatch }) => loadLastWatch())
-      .then((model) => {
-        addSite(model, rise, false, 0, 1, true);
-        if (gone || !model.beacon) return;
-        const [x, y, z] = model.beacon;
-        watchBeamPivot.position.set(rise.x + x, rise.height + y, rise.z + z);
-        watchBeamPivot.visible = true;
-      })
-      .catch((err: unknown) => console.warn('Last Watch did not load', err));
+    .catch((err: unknown) => {
+      if (!gone) console.warn('Detail locations did not load', err);
+    });
   void loadMarshKit(drapes, ledges.matrices, cliffMat, { uDay, uSunDir, uSkyHor, uTime, brushTex })
     .then(({ meshes, material }) => {
-      if (gone) return;
+      if (gone) {
+        for (const mesh of meshes) {
+          mesh.dispose();
+          mesh.geometry.dispose();
+        }
+        material.dispose();
+        return;
+      }
       late.mats.push(material);
       for (const mesh of meshes) {
         const group = new Group();
@@ -1582,7 +1614,9 @@ export function createArchipelago(
       }
       onLandmarksReady?.();
     })
-    .catch((err: unknown) => console.warn('marsh kit did not load', err));
+    .catch((err: unknown) => {
+      if (!gone) console.warn('marsh kit did not load', err);
+    });
   // Landscape kit: boulders, sea stacks, cliffs, beaches, pines, tufts, drift logs and shingle around the islands.
   const lodUpdaters: Array<(cam: { x: number; y: number; z: number }) => void> = [];
   let lastCam: { x: number; y: number; z: number } | null = null;
@@ -1592,7 +1626,7 @@ export function createArchipelago(
   };
   void Promise.all([import('./landscapeGlb'), import('./kitMeshes')])
     .then(async ([{ loadLandscape }, { buildKitGroup }]) => {
-      const plan = await loadLandscape();
+      const plan = await loadLandscape(assetPool);
       if (gone) return;
       const {
         group,
@@ -1612,7 +1646,9 @@ export function createArchipelago(
       document.documentElement.dataset.landscapeTris = String(plan.triangles);
       onLandmarksReady?.();
     })
-    .catch((err: unknown) => console.warn('Landscape kit did not load', err));
+    .catch((err: unknown) => {
+      if (!gone) console.warn('Landscape kit did not load', err);
+    });
   // Kit-built places share one paint: the town's, plus the light of their own windows and lamps.
   const placePaint = createStylizedMaterial({
     ...stylizedOpts,
@@ -1648,7 +1684,7 @@ export function createArchipelago(
   // Points of interest placed from kit pieces alone (outposts-layout.json).
   void Promise.all([import('./outpostGlb'), import('./kitMeshes')])
     .then(async ([{ loadOutposts }, { buildKitGroup, lightKitPlace }]) => {
-      const plan = await loadOutposts();
+      const plan = await loadOutposts(assetPool);
       if (gone) return;
       const { group, geos } = buildKitGroup(plan, { paint: placePaint, glow: kitWinMat });
       lightKitPlace(group, { panes: 0.65, level: 1 }, bakeSpill);
@@ -1659,11 +1695,13 @@ export function createArchipelago(
       late.geos.push(...geos);
       onLandmarksReady?.();
     })
-    .catch((err: unknown) => console.warn('Outposts did not load', err));
+    .catch((err: unknown) => {
+      if (!gone) console.warn('Outposts did not load', err);
+    });
   // Additional points of interest built from kit pieces (saltworks-cannery, galewatch-wreck, cindercliff-hamlet).
   void Promise.all([import('./poiGlb'), import('./kitMeshes')])
     .then(async ([{ loadPois, poiRoom }, { buildKitGroup, lightKitPlace }]) => {
-      const built = await loadPois();
+      const built = await loadPois(assetPool);
       if (gone) return;
       let totalTris = 0;
       for (const { landmark, plan } of built) {
@@ -1684,11 +1722,15 @@ export function createArchipelago(
       onLandmarksReady?.();
     })
     .catch((err: unknown) => {
+      if (gone) return;
       document.documentElement.dataset.pois = 'failed';
       console.warn('POIs did not load', err);
     });
   const disposeLandmarks = () => {
+    if (gone) return;
     gone = true;
+    locations.dispose();
+    assetPool.dispose();
 
     for (const g of late.groups) {
       for (const child of g.children) {
