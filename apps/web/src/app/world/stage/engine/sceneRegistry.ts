@@ -1,3 +1,16 @@
+/** Execute every cleanup even when one native resource reports an error. */
+export function cleanupAll(actions: readonly (() => void)[]) {
+  const errors: unknown[] = [];
+  for (const action of actions) {
+    try {
+      action();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length) throw new AggregateError(errors, 'Scene cleanup failed');
+}
+
 /** Native scene-component lifecycle, without gameplay authority. A disabled component may retain
  * its decoded resources; release ends the identity generation and a late load must dispose itself. */
 export type SceneComponent = { attach: () => void; detach: () => void; dispose: () => void };
@@ -33,15 +46,33 @@ export class SceneRegistry {
   }
   private attach(entry: Entry) {
     if (!entry.component || !entry.enabled || entry.attached) return;
-    entry.component.attach();
-    entry.attached = true;
+    const component = entry.component;
+    try {
+      component.attach();
+      entry.attached = true;
+    } catch (error) {
+      entry.enabled = false;
+      entry.component = null;
+      // A partial attach can occur on both first enable and warm re-enable.
+      cleanupAll([
+        () => {
+          throw error;
+        },
+        () => component.detach(),
+        () => component.dispose(),
+      ]);
+    }
   }
   enable(id: string): Promise<void> {
     const entry = this.get(id);
     entry.enabled = true;
     if (entry.component) {
-      this.attach(entry);
-      return Promise.resolve();
+      try {
+        this.attach(entry);
+        return Promise.resolve();
+      } catch (error) {
+        return Promise.reject(error);
+      }
     }
     if (entry.pending) return entry.pending;
     const current = () => !this.closed && this.entries.get(id) === entry;
@@ -50,23 +81,18 @@ export class SceneRegistry {
         entry.controller.signal.throwIfAborted();
         return entry.load(entry.controller.signal);
       })
+      .catch((error: unknown) => {
+        if (current()) throw error;
+        return null;
+      })
       .then((component) => {
+        if (!component) return;
         if (!current()) {
           component.dispose();
           return;
         }
         entry.component = component;
-        try {
-          this.attach(entry);
-        } catch (error) {
-          // Attach may have created some native state; the component's disposal owns that cleanup.
-          entry.component = null;
-          component.dispose();
-          throw error;
-        }
-      })
-      .catch((error: unknown) => {
-        if (current()) throw error;
+        this.attach(entry);
       })
       .finally(() => {
         entry.pending = null;
@@ -79,21 +105,34 @@ export class SceneRegistry {
     entry.enabled = false;
     if (!entry.attached || !entry.component) return;
     entry.attached = false;
-    entry.component.detach();
+    const component = entry.component;
+    try {
+      component.detach();
+    } catch (error) {
+      entry.component = null;
+      cleanupAll([
+        () => {
+          throw error;
+        },
+        () => component.dispose(),
+      ]);
+    }
   }
   release(id: string) {
     const entry = this.get(id);
     this.entries.delete(id);
+    entry.enabled = false;
     entry.controller.abort();
-    try {
-      if (entry.attached) entry.component?.detach();
-    } finally {
-      entry.component?.dispose();
-    }
+    cleanupAll([
+      () => {
+        if (entry.attached) entry.component?.detach();
+      },
+      () => entry.component?.dispose(),
+    ]);
   }
   dispose() {
     if (this.closed) return;
     this.closed = true;
-    for (const id of [...this.entries.keys()]) this.release(id);
+    cleanupAll([...this.entries.keys()].map((id) => () => this.release(id)));
   }
 }

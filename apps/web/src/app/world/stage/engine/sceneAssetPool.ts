@@ -10,7 +10,7 @@ type Entry = {
 export type SceneAssetLease = { ready: Promise<Uint8Array<ArrayBuffer>>; release: () => void };
 const released = () => new DOMException('Scene asset lease released', 'AbortError');
 
-/** A scene's small, manifest-bounded source cache. Decoders borrow immutable bytes; GPU resources
+/** A scene's small, manifest-bounded source cache. Decoders borrow independent verified byte copies; GPU resources
  * belong to the scene attachment, not this pool. No network or allocations in the render loop. */
 export class SceneAssetPool {
   private readonly entries = new Map<SceneAssetId, Entry>();
@@ -77,7 +77,7 @@ export class SceneAssetPool {
     return {
       ready: borrowed.ready.then((bytes) => {
         if (returned || this.closed) throw released();
-        return bytes;
+        return bytes.slice();
       }),
       release: () => {
         if (returned) return;

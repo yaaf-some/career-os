@@ -584,7 +584,7 @@ import { KitCollision } from '../engine/collision';
 import type { DetailLocation } from '../engine/detailLocations';
 import { registerKitMesh, registerSkyline } from '../engine/kitCollisionMesh';
 import { SceneAssetPool } from '../engine/sceneAssetPool';
-import { type SceneComponent, SceneRegistry } from '../engine/sceneRegistry';
+import { cleanupAll, type SceneComponent, SceneRegistry } from '../engine/sceneRegistry';
 import { Skyline } from '../engine/skyline';
 
 export type ArchipelagoRig = {
@@ -1557,14 +1557,25 @@ export function createArchipelago(
         },
         detach,
         dispose: () => {
-          detach();
-          view.dispose();
-          if (mat !== townPaint) mat.dispose();
+          cleanupAll([
+            detach,
+            () => view.dispose(),
+            () => {
+              if (mat !== townPaint) mat.dispose();
+            },
+          ]);
         },
       };
     } catch (error) {
-      for (const g of [model.paint, model.glow, model.far.paint, model.far.glow]) g.dispose();
-      if (mat !== townPaint) mat.dispose();
+      cleanupAll([
+        ...[model.paint, model.glow, model.far.paint, model.far.glow].map((g) => () => g.dispose()),
+        () => {
+          if (mat !== townPaint) mat.dispose();
+        },
+        () => {
+          throw error;
+        },
+      ]);
       throw error;
     }
   }
@@ -1579,8 +1590,10 @@ export function createArchipelago(
         locations.register(location.id, async (signal) => {
           const model = await loadDetailLocation(location, assetPool, signal);
           if (signal.aborted) {
-            for (const g of [model.paint, model.glow, model.far.paint, model.far.glow]) g.dispose();
-            signal.throwIfAborted();
+            cleanupAll([
+              ...[model.paint, model.glow, model.far.paint, model.far.glow].map((g) => () => g.dispose()),
+              () => signal.throwIfAborted(),
+            ]);
           }
           return createSite(model, site, location);
         });
@@ -1729,19 +1742,20 @@ export function createArchipelago(
   const disposeLandmarks = () => {
     if (gone) return;
     gone = true;
-    locations.dispose();
-    assetPool.dispose();
-
-    for (const g of late.groups) {
-      for (const child of g.children) {
-        if (child instanceof InstancedMesh) child.dispose();
-      }
-      g.removeFromParent();
-    }
     pinesGone = true;
-    pineModel.geo?.dispose();
-    for (const g of late.geos) g.dispose();
-    for (const m of late.mats) m.dispose();
+    cleanupAll([
+      () => locations.dispose(),
+      () => assetPool.dispose(),
+      ...late.groups.flatMap((g) => [
+        ...g.children
+          .filter((child): child is InstancedMesh => child instanceof InstancedMesh)
+          .map((child) => () => child.dispose()),
+        () => g.removeFromParent(),
+      ]),
+      () => pineModel.geo?.dispose(),
+      ...late.geos.map((g) => () => g.dispose()),
+      ...late.mats.map((m) => () => m.dispose()),
+    ]);
   };
 
   return {

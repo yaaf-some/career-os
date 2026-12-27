@@ -140,3 +140,21 @@ describe('scene source leases', () => {
     expect(pool.inspect()).toEqual({ sources: 0, leases: 0, bytes: 0 });
   });
 });
+
+it('concurrent and warm readers cannot mutate the verified source or each other', async () => {
+  const fetcher = fetchAssets();
+  const pool = new SceneAssetPool(fetcher);
+  const a = pool.acquire('bellwatch'),
+    b = pool.acquire('bellwatch');
+  const first = await a.ready,
+    second = await b.ready;
+  first[0] ^= 0xff;
+  expect(second).toEqual(bytes('bellwatch'));
+  a.release();
+  b.release();
+  const warm = pool.acquire('bellwatch');
+  expect(await warm.ready).toEqual(bytes('bellwatch'));
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  warm.release();
+  pool.dispose();
+});

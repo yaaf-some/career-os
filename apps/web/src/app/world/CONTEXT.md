@@ -21,7 +21,7 @@ Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r188 (`WebGPU`
 The scene's late authored landmark, landscape, outpost and POI readers share `SceneAssetPool`:
 one bounded manifest-sized, SHA-256-verified source per asset ID, coalesced overlapping leases,
 retry after failure, and cancellation on release/scene teardown. This is source-byte ownership,
-not shared GPU geometry; readers borrow immutable bytes. Secure contexts are required for the
+not shared GPU geometry; readers receive separate verified byte copies. Secure contexts are required for the
 digest check. Existing boat and wharf loaders are separate and unchanged.
 
 `detailLocations.ts` is the existing Sunken Sun/Last Watch catalogue; `buildDetailLocation` and

@@ -139,3 +139,92 @@ it('disabled pending generation stays warm, release rejects stale attachment and
   expect(fresh.detach).toHaveBeenCalledTimes(1);
   expect(fresh.dispose).toHaveBeenCalledTimes(1);
 });
+
+it('teardown exhausts every native attachment even when callbacks throw', async () => {
+  const registry = new SceneRegistry(),
+    scene = new Scene();
+  const groups = [new Mesh(new BoxGeometry()), new Mesh(new BoxGeometry()), new Mesh(new BoxGeometry())];
+  const cleaned = groups.map((mesh, i) => ({
+    attach: () => scene.add(mesh),
+    detach: vi.fn(() => {
+      mesh.removeFromParent();
+      if (i === 0) throw Error('detach failed');
+    }),
+    dispose: vi.fn(() => {
+      mesh.geometry.dispose();
+      if (i === 1) throw Error('dispose failed');
+    }),
+  }));
+  for (const [i, component] of cleaned.entries()) {
+    registry.register(String(i), async () => component);
+    await registry.enable(String(i));
+  }
+  expect(() => registry.dispose()).toThrow();
+  expect(scene.children).toHaveLength(0);
+  for (const component of cleaned) {
+    expect(component.detach).toHaveBeenCalledTimes(1);
+    expect(component.dispose).toHaveBeenCalledTimes(1);
+  }
+  registry.dispose();
+});
+
+it('warm reattach failure removes the partial native object and releases it before retry', async () => {
+  const registry = new SceneRegistry(),
+    scene = new Scene();
+  const mesh = new Mesh(new BoxGeometry()),
+    fresh = new Mesh(new BoxGeometry());
+  let attaches = 0,
+    loads = 0;
+  const dispose = vi.fn(() => {
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+  });
+  registry.register('retry', async () => {
+    if (++loads === 1)
+      return {
+        attach: () => {
+          scene.add(mesh);
+          if (++attaches === 2) throw Error('reattach failed');
+        },
+        detach: () => mesh.removeFromParent(),
+        dispose,
+      };
+    return {
+      attach: () => scene.add(fresh),
+      detach: () => fresh.removeFromParent(),
+      dispose: () => fresh.geometry.dispose(),
+    };
+  });
+  await registry.enable('retry');
+  registry.disable('retry');
+  await expect(Promise.resolve().then(() => registry.enable('retry'))).rejects.toThrow(
+    'Scene cleanup failed',
+  );
+  expect(scene.children).toHaveLength(0);
+  expect(dispose).toHaveBeenCalledTimes(1);
+  await registry.enable('retry');
+  expect(scene.children).toEqual([fresh]);
+  registry.dispose();
+});
+
+it('warm re-enable followed immediately by release cannot reattach a disposed view', async () => {
+  const registry = new SceneRegistry(),
+    mesh = new Mesh(new BoxGeometry()),
+    scene = new Scene();
+  const dispose = vi.fn(() => {
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+  });
+  registry.register('warm', async () => ({
+    attach: () => scene.add(mesh),
+    detach: () => mesh.removeFromParent(),
+    dispose,
+  }));
+  await registry.enable('warm');
+  registry.disable('warm');
+  const enabled = registry.enable('warm');
+  registry.release('warm');
+  await enabled;
+  expect(scene.children).toHaveLength(0);
+  expect(dispose).toHaveBeenCalledTimes(1);
+});

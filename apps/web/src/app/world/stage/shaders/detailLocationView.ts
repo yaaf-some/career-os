@@ -6,6 +6,7 @@ import {
   Vector3,
 } from 'three/webgpu';
 import type { DetailLocation } from '../engine/detailLocations';
+import { cleanupAll } from '../engine/sceneRegistry';
 import type { LandmarkKit } from './landmarks';
 
 /** Native view of the same decoded detail kit on either backend. It owns the four geometries;
@@ -50,8 +51,10 @@ export function createDetailLocationView(
     dispose() {
       if (disposed) return;
       disposed = true;
-      group.removeFromParent();
-      for (const g of [model.paint, model.glow, model.far.paint, model.far.glow]) g.dispose();
+      cleanupAll([
+        () => group.removeFromParent(),
+        ...[model.paint, model.glow, model.far.paint, model.far.glow].map((g) => () => g.dispose()),
+      ]);
     },
   };
 }
