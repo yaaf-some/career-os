@@ -321,3 +321,13 @@ A far instanced object that sorted before the old finite dome was erased despite
 being visible. Native WebKit GL2/WebGPU direct and MRT fixtures reject the old and
 missing-order variants while retaining near depth, transparency and bloom. This
 is not a celestial-depth, cloud/water horizon or expanded-world art fix.
+
+### S12-08 legacy cove water optics
+
+World-fixed optical micro-wavelets replace camera-aligned bands, with restrained
+normal-driven sky reflection and finite actual-lantern glints. Existing
+Gerstner geometry, shelter, cove depth, shore foam, wake, models and geography
+are unchanged. Matched native WebKit GL2/WebGPU day/dusk/storm at 390/1440/1920,
+real moving 390/1440 checks, and the 3,438-tick fixed voyage/impact replay pass;
+a camera-dependent shader mutation fails. No new textures. Storm foam, wake,
+expanded art, actual phone/display timing and shimmer certification remain separate.
