@@ -55,6 +55,26 @@ export function validatePolygon(points: readonly CoastPoint[]) {
   }
   return area > EPSILON;
 }
+/**
+ * Strict containment in a simple filled polygon. An inner vertex test alone
+ * misses a straight edge crossing a concave water recess. Dry districts must
+ * have positive margin from every mainland boundary; transition pieces own
+ * actual contacts with the shoreline instead.
+ */
+export function polygonStrictInterior(inner: readonly CoastPoint[], outer: readonly CoastPoint[]): boolean {
+  if (!validatePolygon(inner) || !validatePolygon(outer) || !inner.every((p) => inside(p, outer)))
+    return false;
+  for (let i = 0; i < inner.length; i++) {
+    for (let j = 0; j < outer.length; j++) {
+      if (
+        segmentDistance(inner[i], inner[(i + 1) % inner.length], outer[j], outer[(j + 1) % outer.length]) <=
+        EPSILON
+      )
+        return false;
+    }
+  }
+  return true;
+}
 function prepare(row: Outline) {
   const points = row.outline.map(point);
   if (!validatePolygon(points)) throw Error('invalid polygon geometry');
@@ -69,9 +89,8 @@ function prepare(row: Outline) {
 
 /** All polygon AABBs, including solid interiors, stay resident independently of render streaming. */
 export function createClearance(layout: GeometryLayout, { terrainOnly = false, indexed = true } = {}) {
-  const rows = terrainOnly
-    ? layout.terrain
-    : [...layout.terrain, ...layout.plannedHarborPieces.filter((p) => p.role !== 'dry')];
+  // Dry pieces must validate onto land, but remain physical solids as a second line of defense.
+  const rows = terrainOnly ? layout.terrain : [...layout.terrain, ...layout.plannedHarborPieces];
   const solids = rows.map(prepare);
   const { minX, maxX, minZ, maxZ } = layout.bounds;
   if (![minX, maxX, minZ, maxZ].every(Number.isFinite) || minX >= maxX || minZ >= maxZ || solids.length > 128)

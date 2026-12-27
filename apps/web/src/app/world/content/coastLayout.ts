@@ -3,6 +3,7 @@ import {
   createClearance,
   isPoint,
   point,
+  polygonStrictInterior,
   segmentDistance,
   validatePolygon,
 } from './coastGeometry.ts';
@@ -48,6 +49,18 @@ const profileIdentity: Readonly<Record<string, string>> = {
   bellwatch: 'bellwatch-offshore-cluster-v1',
   millhaven: 'millhaven-central-waterfront-v1',
   trawler: 'trawler-textured-rig-v1',
+};
+const terrainInventory: Readonly<Record<string, string>> = {
+  'west-mainland': 'mainland',
+  'last-watch-rock': 'island',
+  'last-watch-skerries': 'island',
+  'east-upper-spine': 'island',
+  'east-lower-spine': 'island',
+  'sunken-sun-reef': 'island',
+  'southeast-rocks': 'island',
+  'southern-skerries': 'island',
+  'marsh-reed-terrace': 'wetland',
+  'wheelhouse-deck': 'dock',
 };
 const harborInventory: Readonly<Record<string, readonly string[]>> = {
   'bellwatch-north-homes': ['bellwatch', 'wet-deck'],
@@ -146,8 +159,9 @@ export function validateLayout(layout: CoastLayout): CoastLayout {
     );
   }
   ensure(
-    layout.terrain.every((m) => ['mainland', 'island', 'wetland', 'dock'].includes(m.kind)),
-    'unknown terrain kind',
+    layout.terrain.length === Object.keys(terrainInventory).length &&
+      layout.terrain.every((m) => terrainInventory[m.id] === m.kind),
+    'terrain inventory',
   );
   ensure(
     layout.plannedHarborPieces.length === Object.keys(harborInventory).length &&
@@ -156,6 +170,23 @@ export function validateLayout(layout: CoastLayout): CoastLayout {
       ),
     'harbor piece inventory',
   );
+  const mainland = layout.terrain.find((s) => s.id === 'west-mainland');
+  ensure(mainland, 'missing west mainland');
+  const mainlandOutline = mainland.outline.map(point);
+  const geology = createClearance(layout, { terrainOnly: true });
+  for (const piece of layout.plannedHarborPieces) {
+    const points = piece.outline.map(point);
+    if (piece.role === 'dry') {
+      ensure(polygonStrictInterior(points, mainlandOutline), 'dry harbor piece outside mainland');
+    } else if (piece.group === 'millhaven' && (piece.role === 'wet-deck' || piece.role === 'working-water')) {
+      for (let i = 0; i < points.length; i++)
+        ensure(!geology.sweep(points[i], points[(i + 1) % points.length], 0.35), 'wet harbor piece on land');
+    } else if (piece.role === 'transition') {
+      const wet = points.some((p) => !geology.sweep(p, p, 0)),
+        dry = points.some((p) => geology.sweep(p, p, 0) === 'west-mainland');
+      ensure(wet && dry, 'shore transition does not cross mainland boundary');
+    }
+  }
   const assets = [...layout.placements, layout.boat];
   ensure(
     assets.length === Object.keys(profileIdentity).length &&

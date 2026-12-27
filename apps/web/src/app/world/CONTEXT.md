@@ -36,7 +36,7 @@ have removable ownership. This slice does not activate Broken Coast or introduce
 
 The single canonical Map B data lives in `content/broken-coast-v1.json`. `coastLayout.ts` validates its
 fixed v1 inventory; `coastGeometry.ts` owns resident filled polygon sectors, swept planar clearance
-and geological shore distance (no artificial map-edge surf). `expandedCoast.ts` exposes routes and a
+and geological shore distance (no artificial map-edge surf). Fixed v1 terrain kinds and dry/wet harbor containment must validate; even dry pieces remain solid. `expandedCoast.ts` exposes routes and a
 conservative internal motion resolver. The optional last `stepBoat` argument resolves the whole
 center segment before wave sampling; legacy radial/current, kit and wharf/test-sail options do not
 mix with it. Every existing caller omits it. Do not add a public selection flag or a second map.

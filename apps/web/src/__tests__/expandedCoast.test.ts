@@ -68,6 +68,56 @@ describe('resident expanded coast domain (not default rendering)', () => {
     expect(coast.shoreDistance(p(0, 5))).toBeGreaterThan(56);
     expect(coast.sweep(p(0, 5), p(0, 5))).toBe('wheelhouse-deck');
   });
+  it('dry harbor solids cannot be moved offshore or bridge a concave mainland recess', () => {
+    const offshore = structuredClone(mapData);
+    const street = offshore.plannedHarborPieces.find((p) => p.id === 'millhaven-upper-street');
+    if (!street) throw Error('missing street');
+    const dx = 20 - street.outline[0].x,
+      dz = 20 - street.outline[0].z;
+    street.outline = street.outline.map((v) => ({ x: v.x + dx, z: v.z + dz }));
+    // Even raw geometry never treats a declared dry structure as open water.
+    expect(createClearance(offshore).sweep(p(20, 20), p(20, 20), 0)).toBe(street.id);
+    expect(() => createExpandedCoast(offshore)).toThrow('dry harbor piece outside mainland');
+
+    // Actual west-mainland has a water recess at z=-84. Every vertex here
+    // lies strictly on land at z=-104/-64, but vertical edges cross the water.
+    const concave = structuredClone(mapData);
+    const crossing = concave.plannedHarborPieces.find((p) => p.id === 'millhaven-upper-street');
+    if (!crossing) throw Error('missing street');
+    crossing.outline = [
+      { x: -146, z: -104 },
+      { x: -144, z: -104 },
+      { x: -144, z: -64 },
+      { x: -146, z: -64 },
+    ];
+    const geology = createClearance(mapData, { terrainOnly: true });
+    for (const v of crossing.outline)
+      expect(geology.sweep(p(v.x, v.z), p(v.x, v.z), 0)).toBe('west-mainland');
+    expect(geology.sweep(p(-145, -84), p(-145, -84), 0)).toBeNull();
+    expect(() => createExpandedCoast(concave)).toThrow('dry harbor piece outside mainland');
+  });
+  it('v1 terrain kinds, wet districts and shoreline transitions cannot be erased or relabelled', () => {
+    const relabel = structuredClone(mapData);
+    const mainland = relabel.terrain.find((t) => t.id === 'west-mainland');
+    if (!mainland) throw Error('missing mainland');
+    mainland.kind = 'dock';
+    expect(() => createExpandedCoast(relabel)).toThrow('terrain inventory');
+    const missing = structuredClone(mapData);
+    missing.terrain = missing.terrain.filter((t) => t.id !== 'last-watch-rock');
+    expect(() => createExpandedCoast(missing)).toThrow('terrain inventory');
+    const wet = structuredClone(mapData);
+    const pier = wet.plannedHarborPieces.find((t) => t.id === 'millhaven-landing');
+    if (!pier) throw Error('missing landing');
+    pier.outline = pier.outline.map((v) => ({ x: v.x - 30, z: v.z }));
+    expect(() => createExpandedCoast(wet)).toThrow('wet harbor piece on land');
+    const transition = structuredClone(mapData);
+    const steps = transition.plannedHarborPieces.find((t) => t.id === 'millhaven-south-stairs');
+    if (!steps) throw Error('missing steps');
+    steps.outline = steps.outline.map((v) => ({ x: v.x + 20, z: v.z }));
+    expect(() => createExpandedCoast(transition)).toThrow(
+      'shore transition does not cross mainland boundary',
+    );
+  });
   it('sector broadphase agrees with independent unindexed geometry and rejects tunneling/interior', () => {
     let seed = 0x73eac249;
     const rand = () => {
