@@ -80,7 +80,7 @@ test('a cast-off can physically approach the visible first float and open the re
   await page.getByRole('button', { name: 'Hide diagnostics' }).click();
   // Sample an actual painted no-preference frame; a projected buoy is intentionally
   // moving, so Playwright's two-frame locator stability requirement is not a user action.
-  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000));
+  await page.clock.pauseAt(new Date('2026-06-01T13:00:00Z'));
   await page.getByRole('button', { name: 'Menu', exact: true }).press('Enter');
   await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Cast off' }).press('Enter');
   for (let i = 0; i < 20; i++) await page.clock.fastForward(48);
