@@ -221,3 +221,15 @@ the same D1 batch. No demo or lookdev creates holds. Confirmed occupied fish and
 catch table (also Menu → Haul) lead to the same actual report and occurrence-bound Keep/Let go;
 Board, Inventory and ordinary Jobs remain independently available. No migration, art approval,
 new scoring behavior or physical handset acceptance is implied.
+
+## Reproducible rules (2026-12-27)
+
+The optional local and mandatory CI [rules wrapper](../runbooks/rules-toolchain.md) pins reviewed
+Python/PyYAML, Node and ShellCheck artifacts in a private content-addressed cache and runs the same
+`scripts/check.sh --rules`. The actual Mac cold/warm runs agree; the unchanged #766 base now passes
+the Python rules but fails the genuine ShellCheck pipefail warning, which this change corrects.
+Missing/tampered cache and failed-producer controls reject. Full lint/type/unit and build/dry-run pass
+separately on the unchanged runtime. Linux cold/warm actual rules passed on implementation
+`f1345bb0` with matching identities; the exact #766 base failed only SC2337. Subsequent commits
+are docs-only; host OS and base utilities are not attested.
+No gameplay, permissions, secrets, release or deployment changes.

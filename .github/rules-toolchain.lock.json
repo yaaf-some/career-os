@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "versions": {
+    "python": "3.14.11",
+    "pyyaml": "6.0.5",
+    "node": "22.24.0",
+    "shellcheck": "0.12.0"
+  },
+  "profiles": {
+    "Darwin-arm64": {
+      "python": {
+        "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11%2B20261215-aarch64-apple-darwin-install_only_stripped.tar.gz",
+        "sha256": "31560ea435133f1f81691492e56a84471e618ce242a835eb87e24c79c57c993c",
+        "max_bytes": 24151264
+      },
+      "pyyaml": {
+        "url": "https://files.pythonhosted.org/packages/66/ec/304dd51200232a60c94fcc654368a8fa3af2b28f026f340d0121e2b801cb/pyyaml-6.0.5-cp314-cp314-macosx_11_0_arm64.whl",
+        "sha256": "cc7d000b00dad317f2a7498e5a1dad502aab02e1e174e6bd209e9c7b4eaece4b",
+        "max_bytes": 182530
+      },
+      "node": {
+        "url": "https://nodejs.org/dist/v22.24.0/node-v22.24.0-darwin-arm64.tar.xz",
+        "sha256": "f9ae3f7a1f6b2824904a30a5c9bb0b9cd9ef0d8fbc1f1c9545adaa5bc8f071b8",
+        "max_bytes": 40000000
+      },
+      "shellcheck": {
+        "url": "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.darwin.aarch64.tar.xz",
+        "sha256": "4ea9ce683eb2a3350fb87940161b0c2c15e5d98dff3f410860401c9c9664c11a",
+        "max_bytes": 5849680
+      }
+    },
+    "Linux-x86_64": {
+      "python": {
+        "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+        "sha256": "af8720bd1e0d71d84f3da6cbf0d8ac93fc1bc381e868f173c880a3f134bd0b19",
+        "max_bytes": 32766168
+      },
+      "pyyaml": {
+        "url": "https://files.pythonhosted.org/packages/6c/03/9f47ac82e023f7ef6f9372acb80e7213f8b3493769530bd09ec0dba1b2ac/pyyaml-6.0.5-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+        "sha256": "33a42822785818bfb7622680a044ac602ff6552c4fd42b126d6ffeee0829e041",
+        "max_bytes": 820452
+      },
+      "node": {
+        "url": "https://nodejs.org/dist/v22.24.0/node-v22.24.0-linux-x64.tar.xz",
+        "sha256": "d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2",
+        "max_bytes": 40000000
+      },
+      "shellcheck": {
+        "url": "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.xz",
+        "sha256": "28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754",
+        "max_bytes": 1446328
+      }
+    }
+  }
+}
