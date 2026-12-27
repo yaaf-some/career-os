@@ -325,6 +325,7 @@ test('receiving table native mesh selects the second same-title occurrence and r
 }, info) => {
   const f = await setup(page, new URL(baseURL ?? '').origin);
   const { TITLE, EMPLOYER, OTHER_EMPLOYER, FACT, OTHER_FACT } = f.fixture;
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   // Synthetic admission only: the weaker fixture otherwise falls below the haul threshold.
   // The actual matched facts and report remain Worker-generated, not injected by the browser.
   await f.db.prepare('UPDATE jobs SET fit_score = ? WHERE id = ?').bind(85, f.other).run();
@@ -373,6 +374,9 @@ test('receiving table native mesh selects the second same-title occurrence and r
   await expect(note.locator('.w-note-org')).toHaveText(OTHER_EMPLOYER);
   await expect(note.getByRole('list', { name: 'Posting evidence' })).toContainText(OTHER_FACT);
   await expect.poll(async () => (await points()).find((p) => p.slot === 1)?.lift).toBeGreaterThan(0.08);
+  const noteBounds = await note.locator('.w-note').boundingBox();
+  const selectedPoint = (await points()).find((p) => p.slot === 1);
+  expect(noteBounds && selectedPoint && selectedPoint.y < noteBounds.y).toBeTruthy();
   await page.screenshot({ path: info.outputPath('haul-native-picked-b.png'), scale: 'css' });
   await note.getByRole('button', { name: 'Put back' }).press('Enter');
   await expect(note).toBeHidden();
