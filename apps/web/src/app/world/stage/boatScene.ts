@@ -138,7 +138,7 @@ import { createDockWharf, type DockWharfRig, loadDockBlueprint } from './shaders
 import { buildDryHullMask } from './shaders/dryHullMask';
 import { loadFishGeometry } from './shaders/fishGlb';
 import { fitOut, loadFittings } from './shaders/fittingsGlb';
-import type { HaulPresentation } from './shaders/haulAuthored';
+import { type HaulPresentation, prepareAuthoredHaul } from './shaders/haulAuthored';
 import { createLampReflections } from './shaders/lampReflections';
 import { loadLeviathanParts } from './shaders/leviathanGlb';
 import { createMarsh, type Marsh } from './shaders/marsh';
@@ -322,15 +322,16 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     throw new Error('Recovered wharf occupies current boat position; continue in nonspatial fallback');
   }
   let lost = false;
-  let bootArchCleanup: (() => void) | undefined;
+  let bootCleanups: (() => void)[] = [];
   function cleanupArchBoot() {
-    const cleanup = bootArchCleanup;
-    bootArchCleanup = undefined;
-    try {
-      cleanup?.();
-    } catch (error) {
-      console.warn('Scene startup cleanup failed', error);
-    }
+    const cleanups = bootCleanups;
+    bootCleanups = [];
+    for (const cleanup of cleanups.reverse())
+      try {
+        cleanup();
+      } catch (error) {
+        console.warn('Scene startup cleanup failed', error);
+      }
   }
   const booted = await bootRenderer({
     forceWebGL: opts.forceWebGL,
@@ -363,11 +364,11 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       () => lost,
       disposeBoot,
       (cleanup) => {
-        bootArchCleanup = cleanup;
+        bootCleanups.push(cleanup);
         if (lost || opts.signal?.aborted) cleanupArchBoot();
       },
     );
-    bootArchCleanup = undefined; // the returned scene now owns this lifetime
+    bootCleanups = []; // the returned scene now owns these lifetimes
     return live;
   } catch (err) {
     cleanupArchBoot();
@@ -681,9 +682,20 @@ async function finishBoatScene(
   mats.push(...trawler.mats);
   scene.add(boatGroup);
 
+  const preparedAuthored = dockBlueprint?.authored
+    ? await prepareAuthoredHaul(dockBlueprint.authored, opts.signal, isLost)
+    : undefined;
+  if (preparedAuthored) ownBootArch(preparedAuthored.dispose);
+  opts.signal?.throwIfAborted();
+  if (isLost()) throw new DOMException('Scene renderer lost', 'AbortError');
   const dockWharf: DockWharfRig | null = dockBlueprint
-    ? createDockWharf({ uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex }, dockBlueprint)
+    ? createDockWharf(
+        { uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex },
+        { ...dockBlueprint, authored: preparedAuthored },
+      )
     : null;
+  if (preparedAuthored && !dockWharf) throw Error('Authored receiving rig unavailable');
+  if (dockWharf) ownBootArch(dockWharf.dispose);
   host.dataset.wharf = dockWharf ? 'shared' : 'unavailable';
   if (dockWharf) {
     dockWharf.setStrange(dockStrangePreview);

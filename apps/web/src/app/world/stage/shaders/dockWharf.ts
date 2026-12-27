@@ -36,7 +36,12 @@ import {
 import { DOCK_BOLLARD_TIE, DOCK_DECK_Y, type DockStationId } from '../dockPose';
 import { DOCK_RAIN_NEAR_Z } from '../engine/dockWeather';
 import { type KitPart, type KitPiece, readKitPieces } from '../pipelineGlb';
-import { createAuthoredHaul, type HaulPresentation, loadAuthoredHaul } from './haulAuthored';
+import {
+  type AuthoredBlueprint,
+  createAuthoredHaul,
+  type HaulPresentation,
+  loadAuthoredHaul,
+} from './haulAuthored';
 import { createStylizedMaterial } from './stylizedMaterial';
 
 /**
@@ -238,7 +243,30 @@ export async function loadDockBlueprint(signal?: AbortSignal): Promise<DockBluep
   }
 }
 
-export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint): DockWharfRig | null {
+export function createDockWharf(
+  u: DockWharfUniforms,
+  blueprint: Omit<DockBlueprint, 'authored'> & { authored?: AuthoredBlueprint },
+): DockWharfRig | null {
+  const geos: BufferGeometry[] = [];
+  const mats: { dispose: () => void }[] = [];
+  let authored: ReturnType<typeof createAuthoredHaul> | null = null;
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    const cleanups = [
+      () => authored?.dispose(),
+      () => blueprint.authored?.dispose(),
+      ...geos.map((g) => () => g.dispose()),
+      ...mats.map((m) => () => m.dispose()),
+    ];
+    for (const cleanup of cleanups)
+      try {
+        cleanup();
+      } catch (error) {
+        console.warn('Dock resource cleanup failed', error);
+      }
+  };
   try {
     const { pieces, anchors } = blueprint;
     const anchorOr = (name: string, fallback: readonly [number, number, number]): [number, number, number] =>
@@ -252,8 +280,6 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
     const coatHookAt = anchorOr('coat_hook', [2.42, 2.16, -3.38]);
     const jarAt = anchorOr('specimen_jar', [0.02, DOCK_DECK_Y + 0.86, -2.85]);
 
-    const geos: BufferGeometry[] = [];
-    const mats: { dispose: () => void }[] = [];
     const group = new Group();
     group.name = 'wheelhouse-dock-wharf';
 
@@ -489,7 +515,7 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
       rimStrength: 0.3,
     });
     mats.push(ropeMat);
-    const authored = blueprint.authored ? createAuthoredHaul(u, blueprint.authored, group) : null;
+    authored = blueprint.authored ? createAuthoredHaul(u, blueprint.authored, group) : null;
     if (authored) fishMeshes.push(...authored.fishMeshes);
     const rope = createDynamicRope(6, 12);
     geos.push(rope.geo);
@@ -939,13 +965,10 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
           rainMesh.instanceMatrix.needsUpdate = true;
         }
       },
-      dispose: () => {
-        authored?.dispose();
-        for (const g of geos) g.dispose();
-        for (const m of mats) m.dispose();
-      },
+      dispose,
     };
   } catch (err) {
+    dispose();
     console.warn('wheelhouse dock GLB did not load', err);
     return null;
   }

@@ -1,15 +1,15 @@
 import { readFileSync } from 'node:fs';
+import { uniform } from 'three/tsl';
 import {
   Color,
   Group,
+  type Mesh,
   PerspectiveCamera,
   Raycaster,
   Texture,
   Vector2,
   Vector3,
-  type Mesh,
 } from 'three/webgpu';
-import { uniform } from 'three/tsl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHaulSession } from '../../haulSession';
 import { readKit } from '../pipelineGlb';
@@ -25,11 +25,14 @@ const record = (jobId: string, occurrence: string, band: HaulPresentation['band'
 });
 const A = record('A', 'old-A', 90),
   B = record('B', 'held-B', 80),
-  C = record('C', 'new-C', 60);
+  C = record('C', 'new-C', 60),
+  A2 = record('A', 're-stowed-A', 70);
 afterEach(() => vi.restoreAllMocks());
 
 async function rigFixture() {
-  const real = await readKit(Uint8Array.from(readFileSync('public/models/receiving.private.glb')).buffer);
+  const real = await readKit(
+    Uint8Array.from(readFileSync('public/models/receiving.2c163ddef3af.glb')).buffer,
+  );
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   Object.defineProperty(document, 'fonts', {
     configurable: true,
@@ -43,17 +46,17 @@ async function rigFixture() {
       uLampColor: uniform(new Color(0xffffff)),
       uLampPower: uniform(1),
       uDay: uniform(0.5),
-      uSunDir: uniform(new Color(0xffffff)),
+      uSunDir: uniform(new Vector3(0, 1, 0)),
       uSkyHor: uniform(new Color(0x668899)),
       brushTex: brush,
     },
-    { kit: real, atlas },
+    { kit: real, atlas, dispose: () => atlas.dispose() },
     group,
   );
   const session = createHaulSession();
   const sync = () => {
     const v = session.snapshot();
-    const records = [A, B, C];
+    const records = [A, B, C, A2];
     rig.setSlots(
       v.slots.map(Boolean),
       v.selection?.slot ?? null,
@@ -147,6 +150,36 @@ describe('actual decoded receiving mesh exact occurrence owner', () => {
       expect(f.fish.visible).toBe(true);
       expect(f.fish.geometry.name).toBe('haul_grade_60');
       expect(f.rayAt(f.centre())).toBe(0);
+    } finally {
+      f.dispose();
+    }
+  });
+  it('same job re-stow generation is a different visual owner, keyboard intent waits for the empty cradle', async () => {
+    const f = await rigFixture();
+    try {
+      f.session.reconcile([A, B]);
+      f.session.open();
+      f.sync();
+      f.step();
+      f.session.select(0, f.session.snapshot().revision);
+      f.sync();
+      f.step(0.5);
+      f.session.reconcile([B, A2]);
+      f.sync();
+      expect(f.fish.visible).toBe(false);
+      expect(f.session.select(0, f.session.snapshot().revision)).toBe(true);
+      f.sync();
+      f.step(0.016);
+      expect(f.fish.visible).toBe(false);
+      expect(f.rayAt(f.centre())).not.toBe(0);
+      // Reduced-motion still returns the retired empty cradle before the new identity is moved.
+      f.step(0.016, true);
+      expect(f.fish.visible).toBe(true);
+      expect(f.fish.geometry.name).toBe('haul_grade_70');
+      expect(f.fish.parent?.position.toArray().map((v) => Math.round(v * 1000))).toEqual([500, 1132, -2599]);
+      f.step(0.016, true);
+      expect(f.fish.parent?.position.toArray().map((v) => Math.round(v * 1000))).toEqual([780, 1186, -2145]);
+      expect(f.session.snapshot().selection?.catch).toEqual({ jobId: 'A', occurrence: 're-stowed-A' });
     } finally {
       f.dispose();
     }

@@ -4,7 +4,7 @@ import { readKit } from '../pipelineGlb';
 
 describe('private receiving asset actual runtime loader', () => {
   it('decodes six exact neutral meshes with finite positions, normals and complete UVs', async () => {
-    const bytes = readFileSync('public/models/receiving.private.glb');
+    const bytes = readFileSync('public/models/receiving.2c163ddef3af.glb');
     const kit = await readKit(Uint8Array.from(bytes).buffer);
     expect(kit.primitives.map((p) => p.name).sort()).toEqual([
       'haul_bench',
