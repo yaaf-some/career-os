@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "assets": {
+    "trawler": {
+      "file": "trawler/trawler.22df4db0b15f.glb",
+      "placementScale": 1,
+      "facing": [1, 0, 0],
+      "support": { "kind": "authored waterplane, not lowest vertex", "point": [0, 0, 0] },
+      "roles": { "boat": "trawler", "lantern": "lantern" },
+      "roleParents": { "boat": null, "lantern": null },
+      "anchors": {
+        "smoke": ["smoke", "trawler"],
+        "pennant": ["pennant", "trawler"],
+        "lineTip": ["line_tip", "trawler"]
+      },
+      "clips": {}
+    },
+    "wharf": {
+      "file": "wheelhouse-dock/wheelhouse-dock.0bc898c69c7f.glb",
+      "placementScale": 1,
+      "facing": [0, 0, 1],
+      "support": { "kind": "authored waterplane, not lowest pile", "point": [0, 0, 0] },
+      "roles": {
+        "shell": "dock_shell",
+        "desk": "dock_station_desk",
+        "haul": "dock_station_haul",
+        "board": "dock_station_board",
+        "coat": "dock_coat"
+      },
+      "roleParents": { "shell": null, "desk": null, "haul": null, "board": null, "coat": null },
+      "stations": {
+        "shell": "dock_shell",
+        "desk": "dock_station_desk",
+        "haul": "dock_station_haul",
+        "board": "dock_station_board"
+      },
+      "anchors": {
+        "bollardTie": ["bollard_tie", "dock_shell"],
+        "lampWharf": ["lamp_wharf", "dock_shell"],
+        "coatHook": ["coat_hook", "dock_shell"],
+        "lampDesk": ["lamp_desk", "dock_station_desk"],
+        "mugSteam": ["mug_steam", "dock_station_desk"],
+        "specimenJar": ["specimen_jar", "dock_station_desk"],
+        "dripOrigin": ["drip_origin", "dock_station_haul"]
+      },
+      "clips": {}
+    }
+  }
+}
