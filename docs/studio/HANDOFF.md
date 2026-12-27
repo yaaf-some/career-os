@@ -242,3 +242,15 @@ verified native, freestanding Wasm and std-using Wasm; Homebrew is native-only,
 and the current Linux profile is explicitly blocked until reviewed host tools
 are enrolled. Synthetic tests exercise failure policy. No installs, required
 CI changes, production dependency or runtime adoption.
+
+
+## S12 approved (2026-12-27)
+
+The owner approved the [architecture and living cove rebuild](../design/waterline-architecture-rebuild.md).
+Retain Three.js, modularize gameplay and scene ownership, trial production-quality
+linked Blender source, expand the actual distinct towns and coast, and add
+optional portable workerd and calibrated geometry checks. Tickets #769–#773
+track the five parallel workstreams; one writer per task, fresh review and
+normal merge gates. Prior S5/S9 game rows are parked, not declared complete;
+S10 geography intent is carried into S12. All research passes are bounded
+laboratory evidence, not concept art or physical-iPhone acceptance.
