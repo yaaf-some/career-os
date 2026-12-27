@@ -81,6 +81,9 @@ test('?measure runs every switch on one tap and offers p50 and p95 for each to c
   await panel.getByRole('button', { name: 'Start' }).click();
   await expect(panel.getByRole('button', { name: 'Copy' })).toBeVisible({ timeout: SCENE_MS });
   const report = panel.locator('pre');
+  await expect(report).toContainText('QUICK test, not a benchmark');
+  await expect(report).toContainText('not GPU presentation');
+  await expect(report).not.toContainText('INCOMPLETE');
   for (const label of ['Everything on', 'Sea detail off', 'Cliffs off', 'Everything on again']) {
     await expect(report).toContainText(`${label}: `);
   }

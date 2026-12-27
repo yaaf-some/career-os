@@ -1997,7 +1997,12 @@ export default function Stage() {
 
       {measure && (
         <Suspense fallback={null}>
-          <MeasurePanel getScene={() => sceneRef.current} live={shown === 'live'} still={still} />
+          <MeasurePanel
+            getScene={() => sceneRef.current}
+            live={shown === 'live'}
+            still={still}
+            rendererLosses={losses}
+          />
         </Suspense>
       )}
 

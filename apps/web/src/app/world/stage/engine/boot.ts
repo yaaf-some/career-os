@@ -42,6 +42,7 @@ export type BootOptions = {
 export type BootedRenderer = {
   renderer: WebGPURenderer;
   backend: Backend;
+  webGpuProbe: 'forced WebGL' | 'hardware WebGPU probe passed' | 'WebGPU probe unavailable or rejected';
   timer: Timer;
   drs: ThermalDrsController;
   startLoop: (tick: (nowMs: number) => void) => void;
@@ -140,6 +141,11 @@ export async function bootRenderer(opts: BootOptions): Promise<BootedRenderer> {
   return {
     renderer,
     backend,
+    webGpuProbe: opts.forceWebGL
+      ? 'forced WebGL'
+      : hasHardwareWebGpu
+        ? 'hardware WebGPU probe passed'
+        : 'WebGPU probe unavailable or rejected',
     timer,
     drs,
     startLoop,

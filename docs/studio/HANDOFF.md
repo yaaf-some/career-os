@@ -16,6 +16,8 @@ Studio status has a separate read-only renderer and fixed issue writer candidate
 
 ## 27 December · deterministic regression checks
 
+- Speed diagnostic: owner’s Step 3 freeze was not reproduced on Mac WebKit. The separate watchdog/backing candidate aborts on renderer loss, stall or mismatched applied backing; actual renderer-return correlation is not presentation. The combined private sails completed per owner report; not a formal physical benchmark.
+
 - Real local D1: retire a fact between composition and the guarded write. Expect 409, no new draft/receipt, prior draft unchanged; removing the guard must fail.
 - Stateful fishing: actual moving cast, miss, retry, timed hit, stow, return and resolve the same occurrence. The miss-only timer-reset mutant must fail. Mac WebKit and Chromium passed; physical iPhone not checked. The timing ring now traps native keyboard focus and rejects competing casts; the selected voyage rejects a non-modal ring, and the standalone cast test exercises Hang back, Escape and Inventory without losing a float.
 - Worker CI requires the actual-D1 check; Web or Worker changes require one stateful WebKit voyage. The voyage must yield exactly one actual passed Playwright receipt, not a skipped or expected-failing test with exit zero. Linux Node 22 / software WebKit passed the unchanged voyage (2.6 min, 390px viewport) and real D1 check. The pinned CI image remains the release gate. Preserve the deliberate breakage controls.
