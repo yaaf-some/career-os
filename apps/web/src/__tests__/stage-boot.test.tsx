@@ -149,7 +149,13 @@ it('commits only the latest deferred fishing approach, and never reopens it on l
     return scene;
   });
   const roles = [job({ id: 'first', matchScore: 92 }), job({ id: 'second', matchScore: 76 })];
-  await openApp('/?wheelhouse=sea', { jobs: { jobs: roles, total: roles.length } });
+  let deliver = (_: { jobs: typeof roles; total: number }) => {};
+  const jobs = new Promise<{ jobs: typeof roles; total: number }>((resolve) => {
+    deliver = resolve;
+  });
+  await openApp('/?wheelhouse=sea', { jobs });
+  await waitFor(() => expect(boot.start).toHaveBeenCalledTimes(1));
+  await act(async () => deliver({ jobs: roles, total: roles.length }));
   await waitFor(() =>
     expect(scene.setBuoys).toHaveBeenCalledWith(
       expect.arrayContaining([
