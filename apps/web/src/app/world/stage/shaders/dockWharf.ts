@@ -75,6 +75,7 @@ export type DockWharfRig = {
   setMoored: (moored: boolean) => void;
   setHover: (station: DockStationId | null) => void;
   setCounts: (counts: DockCounts) => void;
+  setHaulSlots: (slots: readonly boolean[], selected: number | null) => void;
   setStrange: (strange: boolean) => void;
   update: (
     seconds: number,
@@ -707,12 +708,15 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
     let hoverStation: DockStationId | null = null;
     let lastRopeKey = '';
     let isStrange = false;
+    let physicalSlots: readonly boolean[] | null = null;
+    let liftedSlot: number | null = null;
     let lastCounts: DockCounts = { fish: 0, kept: 0, open: 0 };
 
     const applyVisibility = () => {
       const fishCount = Math.max(0, Math.min(4, lastCounts.fish));
       fishMeshes.forEach((m, i) => {
-        if (m) m.visible = i < 3 ? !isStrange && i < fishCount : i < fishCount;
+        if (m)
+          m.visible = (i < 3 ? !isStrange : true) && (physicalSlots ? !!physicalSlots[i] : i < fishCount);
       });
       strangeFishMeshes.forEach((m, i) => {
         if (m) m.visible = isStrange && i < fishCount;
@@ -740,6 +744,11 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
         lastCounts = counts;
         applyVisibility();
       },
+      setHaulSlots: (slots, selected) => {
+        physicalSlots = slots;
+        liftedSlot = selected;
+        applyVisibility();
+      },
       setStrange: (strange) => {
         isStrange = strange;
         applyVisibility();
@@ -753,6 +762,12 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
         haulWet: dripSpot.visible || droplet.visible || dripRipple.visible,
       }),
       update: (seconds, dt, bowX, bowY, bowZ, boatY, dayMix, lampPower, still, rain, lightning = 0) => {
+        for (let i = 0; i < fishMeshes.length; i++) {
+          const fish = fishMeshes[i];
+          if (!fish) continue;
+          const target = i === liftedSlot ? 0.11 : 0;
+          fish.position.y += (target - fish.position.y) * (still || dt <= 0 ? 1 : Math.min(1, dt * 12));
+        }
         const nightGlow = Math.max(0.36, 1 - dayMix * 0.52);
         const flick = still ? 1 : 0.94 + 0.04 * Math.sin(seconds * 6.3) + 0.02 * Math.sin(seconds * 15.1);
         deskLight.color.copy(u.uLampColor.value);

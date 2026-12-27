@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type PointerEvent, useEffect, useId, useRef, useState } from 'react';
 import { api, type Job, useFit, WRITE_KEYS } from '@/api/api';
 import { ApiError } from '@/api/request';
-import { WetFindings } from '../Brief';
+import { angleWords, findingsStatus, WetFindings } from '../Brief';
 import { GhostFinger } from './Ghost';
 import { useHints } from './hints';
 import { fitLine } from './scene';
@@ -37,6 +37,7 @@ export function WetNote({
   job,
   canStow = false,
   catchOccurrence,
+  haulInspection = false,
   onCatchConflict,
   onDecided,
   onClose,
@@ -45,6 +46,7 @@ export function WetNote({
   job: Job | null;
   canStow?: boolean;
   catchOccurrence?: string;
+  haulInspection?: boolean;
   onCatchConflict?: () => void;
   onDecided: (job: Job, fate: 'hold' | 'back') => void;
   onClose: () => void;
@@ -56,6 +58,7 @@ export function WetNote({
       job={job}
       canStow={canStow}
       catchOccurrence={catchOccurrence}
+      haulInspection={haulInspection}
       onCatchConflict={onCatchConflict}
       onDecided={onDecided}
       onClose={onClose}
@@ -68,6 +71,7 @@ function NoteDialog({
   job,
   canStow = false,
   catchOccurrence,
+  haulInspection = false,
   onCatchConflict,
   onDecided,
   onClose,
@@ -76,6 +80,7 @@ function NoteDialog({
   job: Job;
   canStow?: boolean;
   catchOccurrence?: string;
+  haulInspection?: boolean;
   onCatchConflict?: () => void;
   onDecided: (job: Job, fate: 'hold' | 'back') => void;
   onClose: () => void;
@@ -87,7 +92,8 @@ function NoteDialog({
 
   const dialog = useRef<HTMLDialogElement>(null);
   const note = useRef<HTMLDivElement>(null);
-  const grab = useRef<{ x: number; y: number } | null>(null);
+  const grab = useRef<{ x: number; y: number; pointer: number } | null>(null);
+  const writing = useRef(false);
   const titleId = useId();
   const stowRequest = useRef<string | null>(null);
   const [generation, setGeneration] = useState<number | null>(null);
@@ -117,7 +123,7 @@ function NoteDialog({
   const [still] = useState(
     () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
-  const hint = hints.ready && hints.show('note') && !ghosted;
+  const hint = !catchOccurrence && hints.ready && hints.show('note') && !ghosted;
 
   useEffect(() => {
     const el = dialog.current;
@@ -150,6 +156,7 @@ function NoteDialog({
       for (const key of WRITE_KEYS) void client.invalidateQueries({ queryKey: [...key] });
     },
     onError: (err) => {
+      writing.current = false;
       setLeaving(null);
       if (catchOccurrence && err instanceof ApiError && err.status === 409) {
         for (const key of WRITE_KEYS) void client.invalidateQueries({ queryKey: [...key] });
@@ -190,17 +197,19 @@ function NoteDialog({
   });
   const pending = decide.isPending || stow.isPending;
   const keep = () => {
-    if (pending) return;
+    if (pending || writing.current) return;
+    writing.current = true;
     setLeaving('up');
     decide.mutate('shortlist');
   };
   const letGo = () => {
-    if (pending) return;
+    if (pending || writing.current) return;
+    writing.current = true;
     setLeaving('down');
     decide.mutate('skip');
   };
   const hangBack = () => {
-    if (pending) return;
+    if (pending || writing.current) return;
     hints.done('note');
     onClose();
   };
@@ -211,20 +220,27 @@ function NoteDialog({
     el.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${dx / 36}deg)`;
   };
   const down = (e: PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button') || pending) return;
-    grab.current = { x: e.clientX, y: e.clientY };
+    if (
+      catchOccurrence ||
+      (e.target as HTMLElement).closest('button') ||
+      pending ||
+      writing.current ||
+      grab.current
+    )
+      return;
+    grab.current = { x: e.clientX, y: e.clientY, pointer: e.pointerId };
     note.current?.setAttribute('data-drag', '');
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const g = grab.current;
-    if (g) place(e.clientX - g.x, e.clientY - g.y);
+    if (g?.pointer === e.pointerId) place(e.clientX - g.x, e.clientY - g.y);
   };
   const up = (e: PointerEvent<HTMLDivElement>) => {
     const g = grab.current;
+    if (g?.pointer !== e.pointerId) return;
     grab.current = null;
     note.current?.removeAttribute('data-drag');
-    if (!g) return;
     const what = noteMove(e.clientX - g.x, e.clientY - g.y);
     // A kept or let-go note leaves from where it was let go; anything less settles back.
     if (what === 'keep') keep();
@@ -237,7 +253,7 @@ function NoteDialog({
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it (onCancel) and the controls inside are real buttons; this click only catches a tap on the water around the note.
     <dialog
       ref={dialog}
-      className="w-note-veil"
+      className={haulInspection ? 'w-note-veil w-haul-inspection' : 'w-note-veil'}
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
@@ -279,7 +295,8 @@ function NoteDialog({
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
-        onPointerCancel={() => {
+        onPointerCancel={(e) => {
+          if (grab.current?.pointer !== e.pointerId) return;
           grab.current = null;
           note.current?.removeAttribute('data-drag');
           note.current?.style.removeProperty('transform');
@@ -288,7 +305,14 @@ function NoteDialog({
         <span className="w-drip a" aria-hidden="true" />
         <span className="w-drip b" aria-hidden="true" />
         <span className="w-drip c" aria-hidden="true" />
-        <button type="button" className="w-note-corner" disabled={pending} onClick={() => onRead(job)}>
+        <button
+          type="button"
+          className="w-note-corner"
+          disabled={pending}
+          onClick={() => {
+            if (!writing.current) onRead(job);
+          }}
+        >
           <span className="vh">Read the posting</span>
         </button>
         <h2 id={titleId} className="w-note-role" tabIndex={-1}>
@@ -302,7 +326,17 @@ function NoteDialog({
               ? 'Could not recheck fit.'
               : fitLine(job.matchScore, currentFit)}
         </p>
+        {catchOccurrence &&
+          currentFit?.brief?.findings?.jobId === job.id &&
+          findingsStatus(currentFit.brief.findings) && (
+            <p className="w-note-fit" role="status">
+              {findingsStatus(currentFit.brief.findings)}
+            </p>
+          )}
         <WetFindings report={currentFit?.brief?.findings} jobId={job.id} />
+        {catchOccurrence && currentFit?.brief?.findings?.jobId === job.id && (
+          <p className="w-note-fit">{angleWords(currentFit.brief)}</p>
+        )}
         {(canStow || catchOccurrence) && (
           <div className="w-page-acts">
             {canStow && (
@@ -321,6 +355,11 @@ function NoteDialog({
             <button type="button" className="w-page-act" disabled={pending} onClick={letGo}>
               Let it go
             </button>
+            {catchOccurrence && (
+              <button type="button" className="w-page-act" disabled={pending} onClick={hangBack}>
+                Put back
+              </button>
+            )}
           </div>
         )}
         {intentError && (

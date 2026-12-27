@@ -111,6 +111,7 @@ import {
   CORAL_SKY,
   coralReach,
 } from './engine/coral';
+import { pickDockFish } from './engine/dockFishPick';
 import { dockWeather, easeWeatherValue } from './engine/dockWeather';
 import { registerSkyline } from './engine/kitCollisionMesh';
 import { cleanupAll } from './engine/sceneRegistry';
@@ -242,6 +243,13 @@ export type BoatScene = {
   setDockLean: (station: DockStationId | null) => void;
   setDockHover: (station: DockStationId | null) => void;
   setDockCounts: (counts: { fish: number; kept: number; open: number }) => void;
+  setDockHaul: (
+    slots: readonly boolean[],
+    revision: number,
+    selected: number | null,
+    active: boolean,
+  ) => void;
+  pickHaul: (x: number, y: number) => { slot: number; revision: number } | null;
   setZoom: (camDistScale: number) => void;
   zoomBy: (factor: number) => void;
   zoomByWheel: (deltaY: number) => void;
@@ -1389,6 +1397,37 @@ async function finishBoatScene(
   );
   for (const solid of dockSolids) solid.geometry.computeBoundingBox();
   let haulPresent = false;
+  const haulRay = new Raycaster();
+  const haulNdc = new Vector2();
+  let haulRevision = 0;
+  let haulActive = false;
+  let haulSlots: readonly boolean[] = [];
+  const haulSolids: Mesh[] = [];
+  dockWharf?.group.traverse((object) => {
+    if (object instanceof Mesh && object.name.startsWith('dock_')) haulSolids.push(object);
+  });
+  const pickHaul = (x: number, y: number) => {
+    if (
+      !dockMode ||
+      !dockWharf ||
+      !haulActive ||
+      dockLeanStation !== 'haul' ||
+      dockLeanMix < 0.97 ||
+      x < 0 ||
+      y < 0 ||
+      x > width ||
+      y > height
+    )
+      return null;
+    haulNdc.set((x / width) * 2 - 1, 1 - (y / height) * 2);
+    dockWharf.group.updateMatrixWorld(true);
+    const slot = pickDockFish(haulRay, haulNdc, camera, haulSolids);
+    return slot !== null && haulSlots[slot] ? { slot, revision: haulRevision } : null;
+  };
+  // A test-only readout finds actual visible pixels; it cannot select or change a catch.
+  const haulTestProbe = import.meta.env.VITE_HAUL_TEST === 'true';
+  let nextHaulProbe = 0;
+  const testTarget = new Vector3();
   const dockClickable = DOCK_STATIONS.map((st) => ({
     ...st,
     points: st.id === 'boat' ? dockBoatPoints : [st.anchor],
@@ -1908,6 +1947,27 @@ async function finishBoatScene(
           }
         }
       }
+      if (haulTestProbe && haulActive && dockLeanMix >= 0.97 && s >= nextHaulProbe) {
+        nextHaulProbe = s + 0.12;
+        const points = haulSolids.flatMap((m) => {
+          const match = /^dock_fish_([1-4])$/.exec(m.name);
+          if (!match || !m.visible) return [];
+          const slot = Number(match[1]) - 1;
+          const box = m.geometry.boundingBox;
+          if (!box) return [];
+          box.getCenter(testTarget);
+          m.localToWorld(testTarget);
+          const point = projectSpot(testTarget.x, testTarget.y, testTarget.z);
+          for (const dx of [0, -8, 8, -16, 16])
+            for (const dy of [0, -8, 8, -16, 16]) {
+              const x = point.x + dx,
+                y = point.y + dy;
+              if (pickHaul(x, y)?.slot === slot) return [{ slot, x, y, lift: m.position.y }];
+            }
+          return [];
+        });
+        host.dataset.haulPoints = JSON.stringify(points);
+      } else if (haulTestProbe && !haulActive) delete host.dataset.haulPoints;
       if (dockWeatherDebug)
         host.dataset.fishingProjection = JSON.stringify({
           width,
@@ -2240,6 +2300,15 @@ async function finishBoatScene(
       dockWharf?.setCounts(counts);
       redraw();
     },
+    setDockHaul: (slots, revision, selected, active) => {
+      haulSlots = slots;
+      haulRevision = revision;
+      haulActive = active;
+      nextHaulProbe = -Infinity;
+      dockWharf?.setHaulSlots(slots, selected);
+      redraw();
+    },
+    pickHaul,
     setZoom: (camDistScale) => {
       const next = clampCamDistScale(camDistScale);
       if (next === activeCamDistScale) return;

@@ -7,7 +7,10 @@ import { CSP } from '../../worker/src/csp.ts';
 export default defineConfig({
   root: fileURLToPath(new URL('..', import.meta.url)),
   plugins: [react()],
-  define: { 'import.meta.env.VITE_DEMO_MODE': JSON.stringify('false') },
+  define: {
+    'import.meta.env.VITE_DEMO_MODE': JSON.stringify('false'),
+    'import.meta.env.VITE_HAUL_TEST': JSON.stringify('true'),
+  },
   resolve: { alias: { '@': fileURLToPath(new URL('../src', import.meta.url)) } },
   preview: { headers: { 'Content-Security-Policy': CSP } },
 });

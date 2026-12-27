@@ -34,6 +34,7 @@ import { Chart } from './Chart';
 import { usePlaceCrossfade } from './crossfade';
 import { createFishingSession } from './fishingSession';
 import { HarbourSheet } from './HarbourSheets';
+import { createHaulSession } from './haulSession';
 import { Logbook } from './Logbook';
 import { paletteAt, paletteOf, sunAt, sunFromClock, timeOf } from './light';
 import { WetNote } from './Note';
@@ -228,13 +229,19 @@ export default function Stage() {
   const line = useMemo(() => lineJobs(all), [all]);
   const held = catchEnabled ? (catchBox.data?.catches ?? []) : [];
   const heldCount = held.length;
-  const firstOccurrence = held[0];
-  const firstHeldId = firstOccurrence?.jobId;
-  const fromList = all.find((j) => j.id === firstHeldId);
-  const heldDetail = useJob(firstHeldId && !fromList ? firstHeldId : null);
-  const firstHeld =
+  const [haul] = useState(createHaulSession);
+  const [haulView, setHaulView] = useState(haul.snapshot);
+  const syncHaul = useCallback(() => setHaulView(haul.snapshot()), [haul]);
+  useLayoutEffect(() => {
+    if (haul.reconcile(held)) syncHaul();
+  }, [held, haul, syncHaul]);
+  const selectedCatch = haulView.selection?.catch;
+  const selectedId = selectedCatch?.jobId;
+  const fromList = all.find((j) => j.id === selectedId);
+  const heldDetail = useJob(selectedId && !fromList ? selectedId : null);
+  const selectedJob =
     fromList ??
-    (heldDetail.data && heldDetail.data.job.id === firstHeldId
+    (heldDetail.data && heldDetail.data.job.id === selectedId
       ? {
           ...heldDetail.data.job,
           stage: heldDetail.data.application?.stage ?? null,
@@ -246,7 +253,7 @@ export default function Stage() {
       catchEnabled && catchBox.data ? lineJobs(all.filter((j) => !catchBox.data?.ids.includes(j.id))) : line,
     [all, catchEnabled, catchBox.data, line],
   );
-  const haulReady = heldCount > 0 && !!firstHeld && !catchBox.isError && !heldDetail.isError;
+  const haulReady = heldCount > 0 && !catchBox.isError;
   const [catchNotice, setCatchNotice] = useState<string | null>(null);
   const hold = useMemo(() => holdCount(entries), [entries]);
   const sentCount = useMemo(
@@ -763,6 +770,8 @@ export default function Stage() {
     bottles: bayBottles,
     tuning,
     dockCounts: { fish: heldCount, kept: hold, open: all.length },
+    haulView,
+    haulEnabled: catchEnabled,
   });
   initRef.current = {
     lamp: lamp.glow,
@@ -777,6 +786,8 @@ export default function Stage() {
     bottles: bayBottles,
     tuning,
     dockCounts: { fish: heldCount, kept: hold, open: all.length },
+    haulView,
+    haulEnabled: catchEnabled,
   };
 
   const startCatchRingFor = useCallback(
@@ -1001,6 +1012,14 @@ export default function Stage() {
         if (cur.buoys !== snap.buoys) scene.setBuoys(cur.buoys);
         if (cur.bottles !== snap.bottles) scene.setBottles(cur.bottles);
         scene.setDockCounts(cur.dockCounts);
+        if (cur.haulEnabled)
+          scene.setDockHaul(
+            cur.haulView.slots.map(Boolean),
+            cur.haulView.revision,
+            cur.haulView.selection?.slot ?? null,
+            cur.haulView.open,
+          );
+        if (cur.haulView.open) scene.setDockLean('haul');
         if (recoveringHome) {
           // A reappearing model restores the saved sea pose, not a new moored boat.
           recoverHomeRef.current = false;
@@ -1067,16 +1086,37 @@ export default function Stage() {
     });
   }, [heldCount, hold, all.length]);
   useEffect(() => {
+    if (!catchEnabled) return;
+    sceneRef.current?.setDockHaul(
+      haulView.slots.map(Boolean),
+      haulView.revision,
+      haulView.selection?.slot ?? null,
+      haulView.open,
+    );
+  }, [haulView, catchEnabled]);
+  useLayoutEffect(() => {
+    const selected = haul.snapshot().selection;
+    if (shown !== 'live' && selected?.phase === 'lift' && haul.putBack()) syncHaul();
+  }, [shown, haul, syncHaul]);
+  useEffect(() => {
     if (!dockMode) return;
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return;
+      if (haul.snapshot().open) {
+        if (e.key === 'Escape' && haul.close()) {
+          syncHaul();
+          setDockLean(null);
+          requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus());
+        }
+        return;
+      }
       if (e.key === 'ArrowLeft') sceneRef.current?.setDockPan(-0.14);
       else if (e.key === 'ArrowRight') sceneRef.current?.setDockPan(0.14);
       else if (e.key === 'Escape') setDockLean(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dockMode]);
+  }, [dockMode, haul, syncHaul]);
 
   // The controller owns live time. React paints only transitions; telemetry must not rewind it.
   const ringState = ring?.state ?? null;
@@ -1206,6 +1246,26 @@ export default function Stage() {
     [fishing, syncFishing],
   );
 
+  useEffect(() => {
+    const selected = haul.snapshot().selection;
+    const activeNote = fishing.snapshot().note;
+    if (activeNote?.occurrence && (!selected || selected.catch.occurrence !== activeNote.occurrence)) {
+      releaseCatch(activeNote.epoch);
+      return;
+    }
+    if (
+      !haulView.open ||
+      selected?.phase !== 'inspect' ||
+      logbook.open ||
+      catchBox.isError ||
+      !selectedJob ||
+      selectedJob.id !== selected.catch.jobId ||
+      !held.some((row) => row.jobId === selected.catch.jobId && row.occurrence === selected.catch.occurrence)
+    )
+      return;
+    if (fishing.openHeld(selectedJob, selected.catch.occurrence)) syncFishing();
+  }, [haulView, haul, fishing, syncFishing, releaseCatch, selectedJob, held, catchBox.isError, logbook.open]);
+
   // Wheel & trackpad pinch zoom (non-passive listener so preventDefault blocks page zoom/scroll).
   useEffect(() => {
     const el = touchRef.current;
@@ -1224,6 +1284,23 @@ export default function Stage() {
   const onTouchDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const yRel = e.clientY - rect.top;
+    if (haul.snapshot().open) {
+      const selection = haul.snapshot().selection;
+      if (selection?.phase === 'lift' && selection.pointer !== e.pointerId) {
+        if (haul.putBack()) syncHaul();
+        return;
+      }
+      const hit = sceneRef.current?.pickHaul(e.clientX - rect.left, yRel);
+      if (hit && haul.begin(hit.slot, hit.revision, e.pointerId)) {
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          /* native pointer already ended */
+        }
+        syncHaul();
+      }
+      return;
+    }
     const pointers = pointersRef.current;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try {
@@ -1260,6 +1337,7 @@ export default function Stage() {
   };
 
   const onTouchMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (haul.snapshot().open) return;
     const pointers = pointersRef.current;
     if (pointers.has(e.pointerId)) {
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1310,6 +1388,11 @@ export default function Stage() {
   };
 
   const onTouchEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (haul.snapshot().open) {
+      const changed = e.type === 'pointerup' ? haul.finish(e.pointerId) : haul.cancel(e.pointerId);
+      if (changed) syncHaul();
+      return;
+    }
     const pointers = pointersRef.current;
     pointers.delete(e.pointerId);
     const g = gestureRef.current;
@@ -1334,6 +1417,7 @@ export default function Stage() {
   };
 
   const enterSea = useCallback(() => {
+    if (haul.close()) syncHaul();
     recoverHomeRef.current = false;
     setDockLean(null);
     dockModeRef.current = false;
@@ -1351,7 +1435,7 @@ export default function Stage() {
     requestAnimationFrame(() =>
       document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true }),
     );
-  }, []);
+  }, [haul, syncHaul]);
   const enterDock = useCallback(() => {
     setChart(false);
     setActiveBuilding(null);
@@ -1483,17 +1567,22 @@ export default function Stage() {
         return;
       }
       if (id === 'haul') {
-        if (!haulReady || !firstHeld || !firstOccurrence) {
+        if (!haulReady) {
           setCatchNotice('Could not load the haul. Try again.');
           void catchBox.refetch();
-          if (firstHeldId && !fromList) void heldDetail.refetch();
           return;
         }
-        if (!fishing.openHeld(firstHeld, firstOccurrence.occurrence)) return;
         setCatchNotice(null);
         dockReturnFocus.current = viaMenu ? null : (dockBtnRefs.current.haul ?? null);
         setDockLean(id);
-        syncFishing();
+        if (haul.open()) {
+          syncHaul();
+          requestAnimationFrame(() =>
+            document
+              .querySelector<HTMLButtonElement>('.wl-haul-controls button')
+              ?.focus({ preventScroll: true }),
+          );
+        }
         return;
       }
       dockReturnFocus.current = dockBtnRefs.current[id] ?? null;
@@ -1504,18 +1593,7 @@ export default function Stage() {
         setLogbook({ open: true, at: null, board: true });
       }
     },
-    [
-      enterSea,
-      haulReady,
-      firstHeld,
-      firstOccurrence,
-      catchBox,
-      firstHeldId,
-      fromList,
-      heldDetail,
-      fishing,
-      syncFishing,
-    ],
+    [enterSea, haulReady, catchBox, haul, syncHaul],
   );
 
   const restoreDockFocus = () => {
@@ -1625,6 +1703,9 @@ export default function Stage() {
           onPointerMove={onTouchMove}
           onPointerUp={onTouchEnd}
           onPointerCancel={onTouchEnd}
+          onLostPointerCapture={(e) => {
+            if (haul.cancel(e.pointerId)) syncHaul();
+          }}
         >
           {joyVisual && (
             <div className="wl-joy" style={{ left: joyVisual.x, top: joyVisual.y }}>
@@ -1653,7 +1734,7 @@ export default function Stage() {
             <p className="w-sub">{head.sub}</p>
           </header>
 
-          {dockMode && (
+          {dockMode && !haulView.open && (
             <>
               {DOCK_STATIONS.filter((st) => st.id !== 'haul' || haulReady).map((st) => {
                 const count =
@@ -1832,7 +1913,63 @@ export default function Stage() {
               );
             })}
 
-          {!ring && (
+          {dockMode &&
+            haulView.open &&
+            haulView.selection?.phase === 'inspect' &&
+            !caught &&
+            !logbook.open && (
+              <div className="wl-haul-controls">
+                <p role="status">
+                  {heldDetail.isError || catchBox.isError
+                    ? 'Could not check this catch.'
+                    : 'Checking the catch…'}
+                </p>
+                <button
+                  className="iron"
+                  type="button"
+                  onClick={() => {
+                    if (haul.putBack()) syncHaul();
+                  }}
+                >
+                  Put back
+                </button>
+              </div>
+            )}
+          {dockMode && haulView.open && !haulView.selection && (
+            <div className="wl-haul-controls" data-virtual={shown !== 'live' ? 'true' : undefined}>
+              <button
+                type="button"
+                className="iron"
+                onClick={() => {
+                  if (haul.close()) syncHaul();
+                  setDockLean(null);
+                  restoreDockFocus();
+                }}
+              >
+                Back to dock
+              </button>
+              <div role="group" aria-label="Held catches">
+                {haulView.slots.map(
+                  (row, slot) =>
+                    row && (
+                      <button
+                        key={row.occurrence}
+                        type="button"
+                        className="iron wl-haul-key"
+                        onClick={() => {
+                          if (haul.select(slot, haulView.revision)) syncHaul();
+                        }}
+                        data-haul-slot={slot}
+                      >
+                        Inspect {all.find((j) => j.id === row.jobId)?.title ?? 'catch'} ·{' '}
+                        {all.find((j) => j.id === row.jobId)?.company ?? slot + 1}
+                      </button>
+                    ),
+                )}
+              </div>
+            </div>
+          )}
+          {!ring && !haulView.open && (
             <div className="wl-helm">
               <SeaMenu
                 kept={hold}
@@ -2077,23 +2214,18 @@ export default function Stage() {
         job={caught}
         canStow={catchEnabled && !dockMode && !caughtOccurrence}
         catchOccurrence={caughtOccurrence}
+        haulInspection={haulView.open && !!caughtOccurrence && shown === 'live'}
         onCatchConflict={() => {
           if (note && fishing.snapshot().note?.epoch === note.epoch)
             setCatchNotice('Haul changed. Check it again.');
         }}
         onDecided={(j, fate) => {
           if (!note || !onDecided(note.epoch, j, fate)) return;
-          if (caughtOccurrence) {
-            setDockLean(null);
-            restoreDockFocus();
-          }
+          if (caughtOccurrence && haul.putBack()) syncHaul();
         }}
         onClose={() => {
           if (!note || !releaseCatch(note.epoch)) return;
-          if (caughtOccurrence) {
-            setDockLean(null);
-            restoreDockFocus();
-          }
+          if (caughtOccurrence && haul.putBack()) syncHaul();
         }}
         onRead={(j) => {
           if (!note || j.id !== note.job.id) return;
@@ -2126,8 +2258,12 @@ export default function Stage() {
         }
         onClose={() => {
           setLogbook({ open: false, at: null });
-          setDockLean(null);
-          if (dockMode) restoreDockFocus();
+          if (haul.snapshot().open) {
+            if (haul.putBack()) syncHaul();
+          } else {
+            setDockLean(null);
+            if (dockMode) restoreDockFocus();
+          }
           if (sealedRef.current) {
             sealedRef.current = false;
             window.setTimeout(() => sceneRef.current?.flare(), 260);
