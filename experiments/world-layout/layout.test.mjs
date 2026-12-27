@@ -26,6 +26,7 @@ registerHooks({
 const { stepBoat, createBoatState } = await import(new URL('stage/engine/boatController.ts', world).href);
 const { DEFAULT_WORLD_TUNING } = await import(new URL('stage/engine/worldConfig.ts', world).href);
 const { TEST_SAIL_MARKERS, TEST_SAIL_ARRIVAL_RADIUS } = await import(new URL('testSail.ts', world).href);
+const { POI_LANDMARKS } = await import(new URL('stage/engine/pois.ts', world).href);
 const { DOCK_APPROACH, DOCK_BOAT_POSE, DOCK_STATIONS } = await import(
   new URL('stage/dockPose.ts', world).href
 );
@@ -98,6 +99,7 @@ test('versioned layout preserves the actual Map B markers, translation and six d
     assert.deepEqual(loc(marker.id).marker, [marker.x, marker.z]);
     assert.equal(loc(marker.id).name, marker.name);
   }
+  assert.deepEqual([...layout.existingPoisUnplaced].sort(), POI_LANDMARKS.map((p) => p.id).sort());
   assert.equal(markerRing, TEST_SAIL_ARRIVAL_RADIUS);
   assert.equal(topSpeed, DEFAULT_WORLD_TUNING.boat.topSpeed);
   const wharf = layout.placements.find((a) => a.id === 'wharf');
@@ -258,6 +260,72 @@ test('schema rejects a cloned town, wrong identity, fake marker berth, unsafe ro
         d.routes[0].fishingPocket = [0, 100];
       },
       /discovery obligation/,
+    ],
+  ];
+  for (const [adjust, reason] of bad) assert.throws(() => validateLayout(mutation(adjust)), reason);
+});
+
+test('v1 inventory cannot lose or reassign an existing location, harbor piece or unplaced POI', () => {
+  const bad = [
+    [
+      (d) => {
+        d.locations.find((l) => l.id === 'wheelhouse').assetId = 'bellwatch';
+      },
+      /location asset\/state identity/,
+    ],
+    [
+      (d) => {
+        d.locations.find((l) => l.id === 'wheelhouse').state = 'central-only';
+      },
+      /location asset\/state identity/,
+    ],
+    [
+      (d) => {
+        d.locations.find((l) => l.id === 'bellwatch').state = 'central-only';
+      },
+      /location asset\/state identity/,
+    ],
+    [
+      (d) => {
+        for (const p of d.plannedHarborPieces) if (p.group === 'bellwatch') p.group = 'millhaven';
+      },
+      /harbor piece inventory/,
+    ],
+    [
+      (d) => {
+        delete d.existingPoisUnplaced;
+      },
+      /unplaced POI inventory/,
+    ],
+    [
+      (d) => {
+        d.existingPoisUnplaced[0] = d.existingPoisUnplaced[1];
+      },
+      /unplaced POI inventory/,
+    ],
+    [
+      (d) => {
+        d.plannedHarborPieces.pop();
+      },
+      /harbor piece inventory/,
+    ],
+    [
+      (d) => {
+        d.plannedHarborPieces.find((p) => p.group === 'bellwatch').role = 'dry';
+      },
+      /harbor piece inventory/,
+    ],
+    [
+      (d) => {
+        d.stations.find((s) => s.id === 'bellwatch.landing').sourceNode = 'millhaven_landing';
+      },
+      /invalid station/,
+    ],
+    [
+      (d) => {
+        d.placements.find((a) => a.id === 'millhaven').profileId = 'unknown-harbor-v1';
+      },
+      /invalid asset profile/,
     ],
   ];
   for (const [adjust, reason] of bad) assert.throws(() => validateLayout(mutation(adjust)), reason);

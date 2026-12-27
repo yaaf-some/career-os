@@ -16,10 +16,57 @@ const stationIdentity = {
   'wheelhouse.desk': ['wheelhouse', 'desk'],
   'wheelhouse.haul': ['wheelhouse', 'haul'],
   'wheelhouse.board': ['wheelhouse', 'board'],
-  'bellwatch.landing': ['bellwatch', 'visit'],
-  'millhaven.landing': ['millhaven', 'visit'],
+  'bellwatch.landing': ['bellwatch', 'visit', 'bellwatch_landing'],
+  'millhaven.landing': ['millhaven', 'visit', 'millhaven_landing'],
 };
-const requiredLocations = ['wheelhouse', 'bellwatch', 'millhaven', 'last-watch', 'sunken-sun', 'bell-marsh'];
+// Fixed v1 content inventory. Adding/removing/reassigning a location, harbor piece or existing POI
+// is a deliberate future content/schema revision, not a permissive fallback.
+const locationIdentity = {
+  wheelhouse: ['wharf', 'represented'],
+  bellwatch: ['bellwatch', 'represented'],
+  millhaven: ['millhaven', 'central-only'],
+  'last-watch': [null, 'marker-only'],
+  'sunken-sun': [null, 'marker-only'],
+  'bell-marsh': [null, 'marker-only'],
+};
+const requiredLocations = Object.keys(locationIdentity);
+const unplacedPois = ['saltworks-cannery', 'galewatch-wreck', 'cindercliff-hamlet'];
+const profileIdentity = {
+  wharf: 'wheelhouse-wharf-contact-v1',
+  bellwatch: 'bellwatch-offshore-cluster-v1',
+  millhaven: 'millhaven-central-waterfront-v1',
+  trawler: 'trawler-textured-rig-v1',
+};
+const harborInventory = {
+  'bellwatch-north-homes': ['bellwatch', 'wet-deck'],
+  'bellwatch-north-walk': ['bellwatch', 'wet-deck'],
+  'bellwatch-bell-gallery': ['bellwatch', 'wet-deck'],
+  'bellwatch-landing': ['bellwatch', 'wet-deck'],
+  'bellwatch-covered-bridge': ['bellwatch', 'wet-deck'],
+  'bellwatch-workshop': ['bellwatch', 'wet-deck'],
+  'bellwatch-north-rear-home': ['bellwatch', 'wet-deck'],
+  'bellwatch-north-rear-step': ['bellwatch', 'wet-deck'],
+  'bellwatch-north-rear-walk': ['bellwatch', 'wet-deck'],
+  'bellwatch-south-rear-loft': ['bellwatch', 'wet-deck'],
+  'bellwatch-south-rear-step': ['bellwatch', 'wet-deck'],
+  'bellwatch-south-rear-homes': ['bellwatch', 'wet-deck'],
+  'bellwatch-south-side-step': ['bellwatch', 'wet-deck'],
+  'millhaven-main-quay': ['millhaven', 'wet-deck'],
+  'millhaven-stores': ['millhaven', 'wet-deck'],
+  'millhaven-receiving': ['millhaven', 'wet-deck'],
+  'millhaven-landing': ['millhaven', 'wet-deck'],
+  'millhaven-shipwright': ['millhaven', 'wet-deck'],
+  'millhaven-crane': ['millhaven', 'wet-deck'],
+  'millhaven-race-walk': ['millhaven', 'wet-deck'],
+  'millhaven-wheel-race': ['millhaven', 'working-water'],
+  'millhaven-south-quay': ['millhaven', 'wet-deck'],
+  'millhaven-upper-street': ['millhaven', 'dry'],
+  'millhaven-dry-north': ['millhaven', 'dry'],
+  'millhaven-dry-center': ['millhaven', 'dry'],
+  'millhaven-dry-south': ['millhaven', 'dry'],
+  'millhaven-north-stairs': ['millhaven', 'transition'],
+  'millhaven-south-stairs': ['millhaven', 'transition'],
+};
 export const routeKey = (a, b) => [a, b].sort().join('/');
 export function directedPath(layout, from, to) {
   const route = layout.routes.find((r) => routeKey(r.from, r.to) === routeKey(from, to));
@@ -80,16 +127,16 @@ export function validateLayout(layout) {
     'unknown terrain kind',
   );
   ensure(
-    layout.plannedHarborPieces.every(
-      (p) =>
-        ['bellwatch', 'millhaven'].includes(p.group) &&
-        ['wet-deck', 'dry', 'transition', 'working-water'].includes(p.role),
-    ),
-    'unknown harbor piece',
+    layout.plannedHarborPieces.length === Object.keys(harborInventory).length &&
+      layout.plannedHarborPieces.every(
+        (p) => harborInventory[p.id]?.[0] === p.group && harborInventory[p.id]?.[1] === p.role,
+      ),
+    'harbor piece inventory',
   );
   const assets = [...layout.placements, layout.boat];
   ensure(
-    ids(assets).size === assets.length &&
+    assets.length === Object.keys(profileIdentity).length &&
+      ids(assets).size === assets.length &&
       new Set(assets.map((a) => a.profileId)).size === assets.length &&
       new Set(assets.map((a) => a.sha256)).size === assets.length,
     'distinct asset identities',
@@ -98,6 +145,7 @@ export function validateLayout(layout) {
     ensure(
       id(a.id) &&
         id(a.profileId) &&
+        profileIdentity[a.id] === a.profileId &&
         digest(a.sha256) &&
         Number.isSafeInteger(a.bytes) &&
         a.bytes > 0 &&
@@ -123,8 +171,19 @@ export function validateLayout(layout) {
       requiredLocations.every((key) => locations.has(key)),
     'six unique destinations',
   );
+  ensure(
+    Array.isArray(layout.existingPoisUnplaced) &&
+      layout.existingPoisUnplaced.length === unplacedPois.length &&
+      new Set(layout.existingPoisUnplaced).size === unplacedPois.length &&
+      unplacedPois.every((id) => layout.existingPoisUnplaced.includes(id)),
+    'unplaced POI inventory',
+  );
   const clearance = createClearance(layout);
   for (const l of layout.locations) {
+    ensure(
+      locationIdentity[l.id]?.[0] === l.assetId && locationIdentity[l.id]?.[1] === l.state,
+      'location asset/state identity',
+    );
     ensure(
       id(l.id) &&
         typeof l.name === 'string' &&
@@ -175,10 +234,7 @@ export function validateLayout(layout) {
     }
   }
   ensure(
-    locations.get('bellwatch').assetId === 'bellwatch' &&
-      locations.get('millhaven').assetId === 'millhaven' &&
-      locations.get('millhaven').state === 'central-only' &&
-      locations.get('bellwatch').legacyAlias === 'settings' &&
+    locations.get('bellwatch').legacyAlias === 'settings' &&
       locations.get('millhaven').legacyAlias === 'content',
     'distinct harbor profiles and aliases',
   );
@@ -191,8 +247,7 @@ export function validateLayout(layout) {
         locations.get(s.locationId)?.berth &&
         xyz(s.anchor) &&
         contained([s.anchor[0], s.anchor[2]]) &&
-        (s.action !== 'visit' ||
-          (typeof s.sourceNode === 'string' && /^[a-zA-Z0-9_.-]+$/.test(s.sourceNode))),
+        s.sourceNode === stationIdentity[s.id]?.[2],
       'invalid station',
     );
   }
