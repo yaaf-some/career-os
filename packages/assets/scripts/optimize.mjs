@@ -103,10 +103,14 @@ function checkPositionLockInput(root) {
 
 /**
  * @param {Uint8Array} rawGlb raw export from Blender
- * @param {{ lockPositions?: boolean }} options opt-in exact shoreline positions
+ * @param {{ lockPositions?: boolean, profile?: "default" | "wharf-donor" }} options opt-in exact shoreline positions or reviewed donor/stock compression
  * @returns {Promise<{ glb: Uint8Array, stats: { meshes: number, primitives: number, textures: number } }>}
  */
-export async function optimize(rawGlb, { lockPositions = false } = {}) {
+export async function optimize(rawGlb, { lockPositions = false, profile = 'default' } = {}) {
+  if (!['default', 'wharf-donor'].includes(profile) || (lockPositions && profile !== 'default')) {
+    throw new Error('unsupported asset optimizer profile');
+  }
+  const wharf = profile === 'wharf-donor';
   const nodeIO = await getIO();
   const doc = await nodeIO.readBinary(rawGlb);
   if (lockPositions) checkPositionLockInput(doc.getRoot());
@@ -121,7 +125,8 @@ export async function optimize(rawGlb, { lockPositions = false } = {}) {
       textureCompress({
         encoder: await loadSharp(),
         targetFormat: 'webp',
-        resize: [MAX_TEXTURE, MAX_TEXTURE],
+        resize: wharf ? [768, 768] : [MAX_TEXTURE, MAX_TEXTURE],
+        ...(wharf ? { quality: 75 } : {}),
       }),
     );
   }
@@ -129,7 +134,10 @@ export async function optimize(rawGlb, { lockPositions = false } = {}) {
   if (lockPositions) {
     steps.push(quantize({ pattern: /^(?!POSITION$).*/ }));
   } else {
-    steps.push(quantize(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+    steps.push(
+      wharf ? quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 11 }) : quantize(),
+      meshopt({ encoder: MeshoptEncoder, level: wharf ? 'high' : 'medium' }),
+    );
   }
   await doc.transform(...steps);
 

@@ -1,5 +1,14 @@
 # Handoff
 
+## S12-02 · Linked Blender Projects
+
+The opt-in source lock pins per-owner libraries, linked shots, concepts, OCIO and semantics.
+Actual relocated five-library project opens both scenes; missing link, altered color and wrong
+anchor fail. One library vertex edit propagates without changing either shot or other libraries.
+Wharf donor/stock normalization preserves nine stock dynamic roots and seven anchors; private
+repeat export 341,792 bytes, 18,360 triangles. No shipped assets or default optimizer changed.
+See packages/assets/README.md. Art remains held; compare with approved concepts before promotion.
+
 ## S12-01 · Deferred approach ownership (#769)
 
 One pure approach owner replaces three Stage refs; only the latest typed target may be consumed, once, on existing physical arrival. Mounted Stage tests and deliberate nonconsuming/omitted-cancel mutants verify late updates cannot reopen a cancelled ring; direct Menu Logbook now cancels the deferred intent before clearing its route. Real synthetic WebKit voyage passed; six fixed-time Mac GPU before/after frames are byte-identical. No scene geometry, assets, career data semantics, or player-facing design changed. Keep the next slice (fishing session authority) separate; do not interpret this milestone as the completed scene architecture.
