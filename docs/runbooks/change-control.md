@@ -32,7 +32,7 @@ The edit hook (`.claude/hooks/protected-paths.sh`) reads this file through `.git
 
 A merge to `main` runs Release (`release.yml`):
 
-- Deploy runs only when the merge carries runtime code (`apps/`, `packages/`, dependency files). Docs, `.agents/`, `.claude/`, `.github/` and `widget/` merges skip it.
+- Deploy runs only when the immediate merge carries runtime code (`apps/`, `packages/`, dependency files), excluding test-only paths. Docs, `.agents/`, `.claude/`, `.github/` and `widget/` merges skip it, even if an earlier runtime release failed. The next runtime release uses the last successful actual Deploy job, spanning intervening merges; missing history requires a manual owner-approved release.
 - Deploy checks that every commit it ships came from exactly one merged PR (the ruleset already decided that PR could merge), then migrates D1, ships the Worker, smoke-tests and rolls back on failure ([deploy.md](deploy.md)).
 - A manual Release run came through no PR review, so it waits in `production-approval`.
 

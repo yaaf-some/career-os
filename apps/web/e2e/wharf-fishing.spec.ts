@@ -73,12 +73,17 @@ test('a cast-off can physically approach the visible first float and open the re
 }) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install({ time: new Date('2026-06-01T12:00:00Z') });
   await page.setViewportSize({ width: 402, height: 681 });
   await page.goto('/?renderer=webgl&debug=1');
   await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live', { timeout: 60000 });
   await page.getByRole('button', { name: 'Hide diagnostics' }).click();
+  // Sample an actual painted no-preference frame; a projected buoy is intentionally
+  // moving, so Playwright's two-frame locator stability requirement is not a user action.
+  await page.clock.pauseAt(new Date('2026-06-01T13:00:00Z'));
   await page.getByRole('button', { name: 'Menu', exact: true }).press('Enter');
   await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Cast off' }).press('Enter');
+  for (let i = 0; i < 20; i++) await page.clock.fastForward(48);
   const spot = page.locator('.wl-fish-spot[data-slot="0"]');
   await expect(spot).toBeVisible();
   const distance = async () =>
@@ -89,10 +94,52 @@ test('a cast-off can physically approach the visible first float and open the re
   const before = await distance();
   expect(before.docked).toBe(false);
   expect(Math.hypot(before.x - BUOY_SLOTS[0].x, before.z - BUOY_SLOTS[0].z)).toBeGreaterThan(CAST_RANGE);
-  if (hasTouch) await spot.tap();
-  else await spot.click();
+  const hit = await spot.evaluate((button) => {
+    const rect = button.getBoundingClientRect();
+    const x = rect.x + rect.width / 2;
+    const y = rect.y + rect.height / 2;
+    const projection = JSON.parse(
+      document.querySelector('.wl-stage')?.getAttribute('data-fishing-projection') ?? '{}',
+    ) as { spots?: { slot: number; x: number; y: number; visible: boolean }[] };
+    const sampled = projection.spots?.find((s) => s.slot === 0);
+    const target = document.elementFromPoint(x, y);
+    // Observation only: the real browser pointer event must hit the intended float.
+    document.addEventListener(
+      'pointerdown',
+      (event) => {
+        const element = event.target instanceof Element ? event.target.closest('.wl-fish-spot') : null;
+        document.documentElement.dataset.testFloatPointer = JSON.stringify({
+          slot: element?.getAttribute('data-slot'),
+          trusted: event.isTrusted,
+        });
+      },
+      { capture: true, once: true },
+    );
+    return {
+      x,
+      y,
+      sampled,
+      inViewport: x > 0 && y > 0 && x < innerWidth && y < innerHeight,
+      hitsButton: target !== null && button.contains(target),
+    };
+  });
+  if (!hit.sampled) throw new Error('Missing live float projection');
+  expect(hit.sampled.visible).toBe(true);
+  expect(hit.inViewport).toBe(true);
+  expect(Math.abs(hit.x - hit.sampled.x)).toBeLessThan(1);
+  expect(Math.abs(hit.y - hit.sampled.y)).toBeLessThan(1);
+  expect(hit.hitsButton, 'projected float must be the native hit target').toBe(true);
+  if (hasTouch) await page.touchscreen.tap(hit.x, hit.y);
+  else await page.mouse.click(hit.x, hit.y);
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-test-float-pointer',
+    '{"slot":"0","trusted":true}',
+  );
   const ring = page.getByRole('dialog', { name: 'Fishing line' });
-  await expect(ring).toBeVisible({ timeout: 90000 });
+  // Drive the actual live controller/render loop at the same frame cadence on
+  // fast hardware and software GL. No simulated hit, teleport or reduced-motion shortcut.
+  for (let i = 0; i < 300 && !(await ring.isVisible()); i++) await page.clock.fastForward(48);
+  await expect(ring, 'the real approach must open the fishing line').toBeVisible();
   const after = await distance();
   expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(0.3);
   expect(Math.hypot(after.x - BUOY_SLOTS[0].x, after.z - BUOY_SLOTS[0].z)).toBeLessThanOrEqual(

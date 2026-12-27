@@ -1,0 +1,13 @@
+{
+  "dependencies": {
+    "@cloudflare/build-output-utils": "1.0.2",
+    "@cloudflare/config": "1.1.1",
+    "@types/node": "26.6.12",
+    "cf": "1.2.0"
+  },
+  "name": "career-os-deploy-toolchain",
+  "packageManager": "pnpm@12.29.0",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0"
+}
