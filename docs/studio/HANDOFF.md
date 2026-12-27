@@ -275,3 +275,13 @@ times; explicit placement, finite sights and continuous static disc/band surface
 checks reject geometry mistakes independently of either engine. Public baseline
 and synthetic negative controls are provided; private pilot assets are not
 committed. No filled-solid, dynamic hull, art, runtime or CI adoption claim.
+
+### S12-03 neutral Broken Coast layout (#771)
+
+The [versioned layout and offline gate](../../experiments/world-layout/README.md)
+retain Map B's six destinations and 400 × 520u scale. Distinct Bellwatch offshore
+and Millhaven central waterfront profile digests, physical approaches/berths,
+30 timed chart routes and six continuous harbor routes are explicit. Tangency
+fails closed; three other destinations remain marker-only. No runtime import,
+model delivery, art approval or finished-world claim. S12-08/09 must integrate
+actual terrain, collision, water, model clearance and remaining locations.
