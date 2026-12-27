@@ -727,10 +727,11 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
 
     const applyVisibility = () => {
       const fishCount = Math.max(0, Math.min(4, lastCounts.fish));
-      fishMeshes.forEach((m, i) => {
-        if (m)
-          m.visible = (i < 3 ? !isStrange : true) && (physicalSlots ? !!physicalSlots[i] : i < fishCount);
-      });
+      if (!authored)
+        fishMeshes.forEach((m, i) => {
+          if (m)
+            m.visible = (i < 3 ? !isStrange : true) && (physicalSlots ? !!physicalSlots[i] : i < fishCount);
+        });
       strangeFishMeshes.forEach((m, i) => {
         if (m) m.visible = isStrange && i < fishCount;
       });
@@ -765,6 +766,7 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
       },
       setStrange: (strange) => {
         isStrange = strange;
+        authored?.setStrange(strange);
         applyVisibility();
       },
       weatherDiagnostics: () => ({

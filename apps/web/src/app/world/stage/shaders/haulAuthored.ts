@@ -13,11 +13,14 @@ import {
   Texture,
   Vector3,
 } from 'three/webgpu';
+import type { HeldCatch } from '../../haulSession';
 import { type Kit, readKit } from '../pipelineGlb';
 import type { DockWharfUniforms } from './dockWharf';
 import { createStylizedMaterial } from './stylizedMaterial';
 
-export type HaulPresentation = { band: 60 | 70 | 80 | 90 | null; title: string; company: string };
+export type HaulPresentation = HeldCatch & { band: 60 | 70 | 80 | 90 | null; title: string; company: string };
+const sameOwner = (a: HeldCatch | null, b: HeldCatch | null) =>
+  a === b || (!!a && !!b && a.jobId === b.jobId && a.occurrence === b.occurrence);
 type AuthoredBlueprint = { kit: Kit; atlas: Texture };
 const origin = new Vector3(0.72, 1.11, -2.44);
 const rest = new Vector3(0.06, 0.0755, 0.295);
@@ -138,6 +141,8 @@ export function createAuthoredHaul(u: DockWharfUniforms, blueprint: AuthoredBlue
       progress: 0,
       band: null as HaulPresentation['band'],
       pendingBand: null as HaulPresentation['band'],
+      owner: null as HeldCatch | null,
+      pendingOwner: null as HeldCatch | null,
     };
   });
   // Actual horizontal paper surface at its calibrated authored location, no billboard.
@@ -158,6 +163,7 @@ export function createAuthoredHaul(u: DockWharfUniforms, blueprint: AuthoredBlue
   label.visible = false;
   group.add(label);
   let selected: number | null = null;
+  let strange = false;
   let textKey = '';
   let disposed = false;
   let lastLabel: HaulPresentation | undefined;
@@ -190,13 +196,20 @@ export function createAuthoredHaul(u: DockWharfUniforms, blueprint: AuthoredBlue
     ink.needsUpdate = true;
   };
   void document.fonts.load('600 82px ScrapPencil').then(drawLabel, () => undefined);
-  const applyBand = (r: (typeof roots)[number]) => {
-    if (r.band === r.pendingBand) return;
-    const target = r.pendingBand;
-    r.band = target;
-    r.fish.geometry = needed('haul_grade_' + (target ?? 60));
-    r.fish.material = target ? fishMat : neutral;
-    r.fish.position.y = offsets[target ?? 60];
+  const expose = (r: (typeof roots)[number], i: number) => {
+    r.fish.visible = !!r.owner && sameOwner(r.owner, r.pendingOwner) && (!strange || i === 3);
+  };
+  const seat = (r: (typeof roots)[number], i: number) => {
+    if (r.progress !== 0) return;
+    r.owner = r.pendingOwner;
+    if (r.band !== r.pendingBand) {
+      const target = r.pendingBand;
+      r.band = target;
+      r.fish.geometry = needed('haul_grade_' + (target ?? 60));
+      r.fish.material = target ? fishMat : neutral;
+      r.fish.position.y = offsets[target ?? 60];
+    }
+    expose(r, i);
   };
   const setSlots = (
     occupied: readonly boolean[],
@@ -205,12 +218,17 @@ export function createAuthoredHaul(u: DockWharfUniforms, blueprint: AuthoredBlue
   ) => {
     selected = next;
     roots.forEach((r, i) => {
-      r.fish.visible = !!occupied[i];
-      r.pendingBand = presentation[i]?.band ?? null;
-      if (r.progress === 0) applyBand(r);
+      const token = occupied[i] ? (presentation[i] ?? null) : null;
+      r.pendingOwner = token ? { jobId: token.jobId, occurrence: token.occurrence } : null;
+      r.pendingBand = token?.band ?? null;
+      // Membership changed while moving: retire immediately; never let an old fish
+      // carry a new occurrence's current revision. Empty cradle may return physically.
+      if (!sameOwner(r.owner, r.pendingOwner)) r.owner = null;
+      seat(r, i);
+      expose(r, i);
     });
     const token = next === null ? null : presentation[next];
-    const key = token ? token.title + '\0' + token.company : '';
+    const key = token ? JSON.stringify([token.jobId, token.occurrence, token.title, token.company]) : '';
     if (key !== textKey) {
       textKey = key;
       lastLabel = token ?? undefined;
@@ -218,12 +236,14 @@ export function createAuthoredHaul(u: DockWharfUniforms, blueprint: AuthoredBlue
     }
   };
   const update = (dt: number, still: boolean) => {
-    const returning = roots.some((r, i) => i !== selected && r.progress > 0);
+    const returning = roots.some(
+      (r, i) => r.progress > 0 && (i !== selected || !sameOwner(r.owner, r.pendingOwner)),
+    );
     for (let i = 0; i < roots.length; i++) {
       const r = roots[i],
-        s = slots[i],
-        target = i === selected && !returning ? 1 : 0;
-      if (r.progress === 0) applyBand(r);
+        s = slots[i];
+      seat(r, i);
+      const target = i === selected && !returning && r.owner !== null ? 1 : 0;
       r.progress = still
         ? target
         : Math.max(0, Math.min(1, r.progress + (target === 1 ? 1 : -1) * Math.max(0, dt) * 2.35));
@@ -239,11 +259,17 @@ export function createAuthoredHaul(u: DockWharfUniforms, blueprint: AuthoredBlue
             ? s.pos.y + 0.16 + (rest.y + 0.1 - s.pos.y - 0.16) * travel
             : rest.y + 0.1 * (1 - smooth((t - 0.73) / 0.27)));
       r.root.rotation.y = s.yaw * (1 - travel);
+      seat(r, i);
+      expose(r, i);
     }
   };
   return {
     fishMeshes: roots.map((r) => r.fish),
     setSlots,
+    setStrange: (value: boolean) => {
+      strange = value;
+      roots.forEach(expose);
+    },
     update,
     dispose: () => {
       disposed = true;

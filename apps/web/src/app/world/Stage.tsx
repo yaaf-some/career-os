@@ -260,11 +260,11 @@ export default function Stage() {
         const job = row
           ? (all.find((j) => j.id === row.jobId) ?? (selectedJob?.id === row.jobId ? selectedJob : undefined))
           : undefined;
-        if (!job) return null;
-        const score = job.matchScore;
+        if (!row) return null;
+        const score = job?.matchScore ?? null;
         const band =
           score === null || score < 60 ? null : score >= 90 ? 90 : score >= 80 ? 80 : score >= 70 ? 70 : 60;
-        return { band, title: job.title, company: job.company };
+        return { ...row, band, title: job?.title ?? '', company: job?.company ?? '' };
       }),
     [haulView.slots, all, selectedJob],
   );
@@ -1035,6 +1035,7 @@ export default function Stage() {
             cur.haulView.revision,
             cur.haulView.selection?.slot ?? null,
             cur.haulView.open,
+            cur.haulPresentation,
           );
         if (cur.haulView.open) scene.setDockLean('haul');
         if (recoveringHome) {
