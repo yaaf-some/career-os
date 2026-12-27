@@ -1859,6 +1859,7 @@ export default function Stage() {
                 kept={hold}
                 onLogbook={() => {
                   cancelHomeRecovery();
+                  approachRef.current.cancel();
                   sceneRef.current?.setAutoTarget(null);
                   dockReturnFocus.current = null;
                   setLogbook({ open: true, at: null });

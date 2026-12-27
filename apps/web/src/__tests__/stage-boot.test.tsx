@@ -128,7 +128,7 @@ it.each([false, true])(
   },
 );
 
-it('commits only the latest deferred fishing approach, and never reopens it on late position updates', async () => {
+async function deferredFishingApproach() {
   vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { gpu: {} }));
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: false,
@@ -176,6 +176,11 @@ it('commits only the latest deferred fishing approach, and never reopens it on l
   const first = document.querySelector('.wl-fish-spot[data-slot="0"]');
   const second = document.querySelector('.wl-fish-spot[data-slot="1"]');
   if (!first || !second) throw Error('missing projected floats');
+  return { scene, buoys, move, first, second };
+}
+
+it('commits only the latest deferred fishing approach, and never reopens it on late position updates', async () => {
+  const { scene, buoys, move, first, second } = await deferredFishingApproach();
   fireEvent.click(first);
   expect(scene.setAutoTarget).toHaveBeenLastCalledWith({ x: buoys[0].x, z: buoys[0].z });
   fireEvent.click(second);
@@ -192,4 +197,22 @@ it('commits only the latest deferred fishing approach, and never reopens it on l
   fireEvent.click(within(ring).getByRole('button', { name: 'Hang back' }));
   move(buoys[1]);
   expect(screen.queryByRole('dialog', { name: 'Fishing line' })).toBeNull();
+});
+
+it('direct Logbook cancels a deferred cast before residual movement reaches the float', async () => {
+  const { scene, buoys, move, first } = await deferredFishingApproach();
+  fireEvent.click(first);
+  expect(scene.setAutoTarget).toHaveBeenLastCalledWith({ x: buoys[0].x, z: buoys[0].z });
+  fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+  fireEvent.click(
+    within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Logbook' }),
+  );
+  expect(scene.setAutoTarget).toHaveBeenLastCalledWith(null);
+  expect(screen.getByRole('dialog', { name: 'Your logbook' })).toBeTruthy();
+  // Cancelling the route changes the target, not the boat's already present velocity.
+  // Simulate a matching position from the current renderer after the sheet opens.
+  move(buoys[0]);
+  expect(document.querySelector('.wl-ring-veil')).toBeNull();
+  expect(scene.setCastLine).not.toHaveBeenCalledWith('first');
+  expect(screen.getByRole('dialog', { name: 'Your logbook' })).toBeTruthy();
 });
