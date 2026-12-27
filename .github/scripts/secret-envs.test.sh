@@ -80,10 +80,32 @@ expect_env "main and another branch fails"              1 '{"environment":{"depl
 expect_env "a tag policy fails"                         1 '{"environment":{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}},"branch_policies":{"branch_policies":[{"name":"main","type":"branch"},{"name":"v*","type":"tag"}]}}'
 expect_env "an empty list fails"                        1 '{"environment":{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}},"branch_policies":{"branch_policies":[]}}'
 
-if python3 "$script" list | grep -qx production && python3 "$script" list | grep -qx agent-pr; then
+lists_expected_environments() {
+  local environments
+  environments="$("$@")" &&
+    grep -qx production <<< "$environments" &&
+    grep -qx agent-pr <<< "$environments"
+}
+
+if lists_expected_environments python3 "$script" list; then
   ok "list names all main-only environments"
 else
   bad "list names all main-only environments"
+fi
+
+# Exercise the same predicate: an unsuccessful producer must never pass, even
+# if it printed both names; prefixes and incomplete output must fail too.
+if lists_expected_environments printf '%s\n' production agent-pr; then
+  ok "complete list passes"
+else
+  bad "complete list passes"
+fi
+if lists_expected_environments printf '%s\n' production-approval agent-pr ||
+   lists_expected_environments printf '%s\n' production ||
+   lists_expected_environments bash -c 'printf "%s\n" production agent-pr; exit 1'; then
+  bad "incomplete, prefix or unsuccessful list fails"
+else
+  ok "incomplete, prefix or unsuccessful list fails"
 fi
 
 if (cd "$here/../.." && python3 "$script" check > /dev/null); then

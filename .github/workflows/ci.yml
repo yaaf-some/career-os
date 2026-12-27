@@ -255,7 +255,7 @@ jobs:
   # limits are enforced. Lint, types and tests run in their own lanes when their code changed.
   check:
     name: Rules (agent rails, roadmap, scripts)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -264,13 +264,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
-        with:
-          node-version: "22"
-      - name: Run scripts/check.sh --rules
+      - name: Run locked rules toolchain (scripts/check.sh --rules)
         env:
-          CHECK_BASE: ${{ github.event.pull_request.base.sha }}
-        run: bash scripts/check.sh --rules
+          CHECK_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: python3 .github/scripts/rules-toolchain.py --cache "$RUNNER_TEMP/career-rules-cache" --fetch --base "$CHECK_BASE"
 
   ci-gate:
     name: CI Gate
