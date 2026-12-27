@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
-import { createClearance, distance } from './geometry.mjs';
-import { berthPath, directedPath, validateLayout } from './layout.mjs';
+import { createClearance } from '../../apps/web/src/app/world/content/coastGeometry.ts';
+import { validateLayout } from '../../apps/web/src/app/world/content/coastLayout.ts';
+import { createExpandedCoast } from '../../apps/web/src/app/world/content/expandedCoast.ts';
 
-const layout = JSON.parse(readFileSync(new URL('./broken-coast-v1.json', import.meta.url)));
+const layout = JSON.parse(
+  readFileSync(new URL('../../apps/web/src/app/world/content/broken-coast-v1.json', import.meta.url)),
+);
 const timing = JSON.parse(readFileSync(new URL('./timing-v1.json', import.meta.url)));
 const world = new URL('../../apps/web/src/app/world/', import.meta.url);
 // Node's built-in TypeScript stripping; the source's extensionless local imports
@@ -23,7 +26,7 @@ registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { stepBoat, createBoatState } = await import(new URL('stage/engine/boatController.ts', world).href);
+const { replayVoyage } = await import('./replay.ts');
 const { DEFAULT_WORLD_TUNING } = await import(new URL('stage/engine/worldConfig.ts', world).href);
 const { TEST_SAIL_MARKERS, TEST_SAIL_ARRIVAL_RADIUS } = await import(new URL('testSail.ts', world).href);
 const { POI_LANDMARKS } = await import(new URL('stage/engine/pois.ts', world).href);
@@ -31,8 +34,8 @@ const { DOCK_APPROACH, DOCK_BOAT_POSE, DOCK_STATIONS } = await import(
   new URL('stage/dockPose.ts', world).href
 );
 const { dt, markerRing, berthResidual, berthSpeed, topSpeed } = timing.tuning;
-const clearance = createClearance(layout);
-const joy = { active: false, dx: 0, dy: 0 };
+const domain = createExpandedCoast(layout);
+const clearance = createClearance(layout, { indexed: false });
 const loc = (id) => layout.locations.find((l) => l.id === id);
 const mutation = (modify) => {
   const changed = structuredClone(layout);
@@ -40,57 +43,18 @@ const mutation = (modify) => {
   return changed;
 };
 
-function sail(path, { startYaw, arrivalYaw } = {}) {
-  const p0 = path[0];
-  let boat = {
-    ...createBoatState(),
-    x: p0[0],
-    z: p0[1],
-    yaw: startYaw ?? Math.atan2(-(path[1][1] - p0[1]), path[1][0] - p0[0]),
-  };
-  let index = 1,
-    start = null;
-  for (let tick = 1; tick <= 60 * 220; tick++) {
-    let target = path[index];
-    if (index < path.length - 1 && distance([boat.x, boat.z], target) < 0.7) target = path[++index];
-    const final = index === path.length - 1;
-    const previous = [boat.x, boat.z];
-    boat = stepBoat(
-      boat,
-      joy,
-      { x: target[0], z: target[1] },
-      0,
-      dt,
-      (tick - 1) * dt,
-      0.2,
-      DEFAULT_WORLD_TUNING.boat,
-      [],
-      true,
-      false,
-      final ? arrivalYaw : undefined,
-    );
-    const next = [boat.x, boat.z];
-    const hit = clearance.sweep(previous, next, layout.hullRadius);
-    if (hit) return { hit, ticks: tick };
-    if (start === null && distance(next, p0) > markerRing) start = tick;
-    const residual = distance(next, target);
-    const arrived =
-      arrivalYaw === undefined
-        ? residual <= markerRing
-        : residual < berthResidual &&
-          boat.speed < berthSpeed &&
-          Math.abs(Math.sin(boat.yaw - arrivalYaw)) < 0.002 &&
-          Math.cos(boat.yaw - arrivalYaw) > 0;
-    if (final && arrived)
-      return {
-        hit: null,
-        ticks: tick,
-        timedTicks: start === null ? null : tick - start,
-        residual,
-        speed: boat.speed,
-      };
-  }
-  throw Error('route timeout');
+function sail(path, { startYaw, arrivalYaw, guarded = true } = {}) {
+  return replayVoyage(path, {
+    dt,
+    markerRing,
+    berthResidual,
+    berthSpeed,
+    hullRadius: layout.hullRadius,
+    sweep: clearance.sweep,
+    motion: guarded ? domain.resolveMotion : undefined,
+    startYaw,
+    arrivalYaw,
+  });
 }
 
 test('versioned layout preserves the actual Map B markers, translation and six distinct station anchors', () => {
@@ -133,7 +97,7 @@ test('all 30 directed marker routes match the pinned controller timings and swep
   assert.equal(timing.markerRoutes.length, 30);
   assert.equal(new Set(timing.markerRoutes.map((r) => `${r.from}/${r.to}`)).size, 30);
   for (const row of timing.markerRoutes) {
-    const r = sail(directedPath(layout, row.from, row.to));
+    const r = sail(domain.route(row.from, row.to));
     assert.equal(r.hit, null, `${row.from} -> ${row.to}`);
     assert.equal(r.ticks, row.ticks);
     assert.equal(r.timedTicks, row.timedTicks);
@@ -148,7 +112,7 @@ test('all six represented berth-to-berth legs start in the actual berth heading 
   assert.equal(timing.berthRoutes.length, 6);
   assert.equal(new Set(timing.berthRoutes.map((r) => `${r.from}/${r.to}`)).size, 6);
   for (const row of timing.berthRoutes) {
-    const r = sail(berthPath(layout, row.from, row.to), {
+    const r = sail(domain.berthRoute(row.from, row.to), {
       startYaw: loc(row.from).berthYaw,
       arrivalYaw: loc(row.to).berthYaw,
     });
@@ -184,7 +148,7 @@ test('exact tangency is blocked, and a genuinely separated segment clears', () =
 });
 
 test('direct chart, berth-on-deck, edge escape and landward Bellwatch fail the actual geometry gate', () => {
-  const direct = sail([loc('wheelhouse').marker, loc('sunken-sun').marker]);
+  const direct = sail([loc('wheelhouse').marker, loc('sunken-sun').marker], { guarded: false });
   assert.deepEqual(direct, { hit: 'wheelhouse-deck', ticks: 120 });
   assert.equal(clearance.sweep([206, 0], [210, 0], layout.hullRadius), 'boundary');
   assert(clearance.sweep(loc('bellwatch').arrival, [-123, -104.5], layout.hullRadius));

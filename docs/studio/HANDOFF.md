@@ -303,3 +303,13 @@ and Millhaven central waterfront profile digests, physical approaches/berths,
 fails closed; three other destinations remain marker-only. No runtime import,
 model delivery, art approval or finished-world claim. S12-08/09 must integrate
 actual terrain, collision, water, model clearance and remaining locations.
+
+### S12-08 expanded coast domain, first physical slice
+
+The one Map B layout moved byte-identically into web world content. A typed resident
+filled-polygon sector index, distinct geological shore distance and internal motion
+resolver now feed the actual `stepBoat` before wave sampling; existing callers and
+default cove remain unchanged. All 36 exact timing voyages are ordinary unit tests
+and a shared offline replay. Tangency/land/boundary and malformed inventory reject.
+No expanded scene, map switch, dynamic mesh/foam/storm proof, or art approval.
+Next: composite actual geometry, velocity-aware edge recovery and authored water/terrain.

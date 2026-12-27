@@ -1,3 +1,4 @@
+import type { CoastMotionResolver } from '../../content/expandedCoast';
 import { BREAKER_Z, COVE_WALL_RADIUS, islandGradient, islandSdf, MOUTH_WIDTH } from './sdf';
 import { waveHeight } from './swells';
 import { slideWharf } from './wharfNavigation';
@@ -148,7 +149,13 @@ export function stepBoat(
   openSea = false,
   wharfSolid = false,
   arrivalYaw?: number,
+  coastMotion?: CoastMotionResolver,
 ): BoatState {
+  // The internal authored-coast resolver owns all planar contact for its domain.
+  // Legacy kit/wharf fields and empty-test-sail semantics must not silently mix with it.
+  if (coastMotion && (openSea || wharfSolid || fields.length))
+    throw Error('incompatible coast motion fields');
+  const legacyCove = !openSea && !coastMotion;
   const clampDt = Math.min(0.05, Math.max(0, dt));
   let wantVx = 0;
   let wantVz = 0;
@@ -191,7 +198,8 @@ export function stepBoat(
 
   // A shoreward surge takes the helm as the crest arrives. Preserve lateral
   // steering and let a returning vessel ride the current back into the bay.
-  const returning = !openSea && Math.abs(x) < MOUTH_WIDTH + 1 && z >= BREAKER_Z - (state.returning ? 12 : 5);
+  const returning =
+    legacyCove && Math.abs(x) < MOUTH_WIDTH + 1 && z >= BREAKER_Z - (state.returning ? 12 : 5);
   if (returning) {
     wantVz = -Math.max(3.6, tuning.topSpeed);
     wantMove = true;
@@ -231,7 +239,7 @@ export function stepBoat(
   z += vz * clampDt;
 
   // Analytical 2D Island SDF collision sliding: push out along gradient & cancel inward velocity only.
-  if (!openSea) {
+  if (legacyCove) {
     const d = islandSdf(x, z);
     if (d < HULL_RADIUS) {
       const { nx, nz } = islandGradient(x, z);
@@ -262,7 +270,7 @@ export function stepBoat(
     }
   }
   if (wharfSolid) slideWharf(hull, state);
-  ({ x, z, vx, vz } = hull);
+  ({ x, z, vx, vz } = coastMotion ? coastMotion(state, hull) : hull);
 
   // 3-point visual slope-tracking (zero vertical spring lag, smoothly damped tilt).
   const { hBow, hSternPort, hSternStbd } = sampleThreeHullPoints(x, z, yaw, t, swell);

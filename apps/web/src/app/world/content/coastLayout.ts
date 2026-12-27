@@ -1,17 +1,29 @@
-import { createClearance, isPoint, point, segmentDistance, validatePolygon } from './geometry.mjs';
+import {
+  type CoastPoint,
+  createClearance,
+  isPoint,
+  point,
+  segmentDistance,
+  validatePolygon,
+} from './coastGeometry.ts';
 
-const fail = (reason) => {
+export type CoastLayout = typeof import('./broken-coast-v1.json');
+export type ReadonlyCoastLayout = DeepReadonly<CoastLayout>;
+export type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
+const fail = (reason: string): never => {
   throw Error(reason);
 };
-const ensure = (condition, reason) => {
+function ensure(condition: unknown, reason: string): asserts condition {
   if (!condition) fail(reason);
-};
-const ids = (rows) => new Set(rows.map((r) => r.id));
-const same = (a, b) => a[0] === b[0] && a[1] === b[1];
-const id = (s) => typeof s === 'string' && /^[a-z][a-z0-9.-]*$/.test(s);
-const xyz = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
-const digest = (s) => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);
-const stationIdentity = {
+}
+const ids = (rows: readonly { id: string }[]) => new Set(rows.map((r) => r.id));
+const same = (a: readonly number[] | undefined, b: readonly number[] | undefined) =>
+  !!a && !!b && a[0] === b[0] && a[1] === b[1];
+const id = (s: unknown): s is string => typeof s === 'string' && /^[a-z][a-z0-9.-]*$/.test(s);
+const xyz = (p: unknown): p is readonly [number, number, number] =>
+  Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
+const digest = (s: unknown) => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);
+const stationIdentity: Readonly<Record<string, readonly string[]>> = {
   'wheelhouse.cast-off': ['wheelhouse', 'cast-off'],
   'wheelhouse.desk': ['wheelhouse', 'desk'],
   'wheelhouse.haul': ['wheelhouse', 'haul'],
@@ -21,7 +33,7 @@ const stationIdentity = {
 };
 // Fixed v1 content inventory. Adding/removing/reassigning a location, harbor piece or existing POI
 // is a deliberate future content/schema revision, not a permissive fallback.
-const locationIdentity = {
+const locationIdentity: Readonly<Record<string, readonly (string | null)[]>> = {
   wheelhouse: ['wharf', 'represented'],
   bellwatch: ['bellwatch', 'represented'],
   millhaven: ['millhaven', 'central-only'],
@@ -31,13 +43,13 @@ const locationIdentity = {
 };
 const requiredLocations = Object.keys(locationIdentity);
 const unplacedPois = ['saltworks-cannery', 'galewatch-wreck', 'cindercliff-hamlet'];
-const profileIdentity = {
+const profileIdentity: Readonly<Record<string, string>> = {
   wharf: 'wheelhouse-wharf-contact-v1',
   bellwatch: 'bellwatch-offshore-cluster-v1',
   millhaven: 'millhaven-central-waterfront-v1',
   trawler: 'trawler-textured-rig-v1',
 };
-const harborInventory = {
+const harborInventory: Readonly<Record<string, readonly string[]>> = {
   'bellwatch-north-homes': ['bellwatch', 'wet-deck'],
   'bellwatch-north-walk': ['bellwatch', 'wet-deck'],
   'bellwatch-bell-gallery': ['bellwatch', 'wet-deck'],
@@ -67,21 +79,32 @@ const harborInventory = {
   'millhaven-north-stairs': ['millhaven', 'transition'],
   'millhaven-south-stairs': ['millhaven', 'transition'],
 };
-export const routeKey = (a, b) => [a, b].sort().join('/');
-export function directedPath(layout, from, to) {
+export const routeKey = (a: string, b: string) => [a, b].sort().join('/');
+export function directedPath(layout: ReadonlyCoastLayout, from: string, to: string): CoastPoint[] {
   const route = layout.routes.find((r) => routeKey(r.from, r.to) === routeKey(from, to));
-  if (!route || from === to) fail('unknown route');
-  return route.from === from ? route.path : [...route.path].reverse();
+  ensure(route && from !== to, 'unknown route');
+  const path = route.path.map((p) => {
+    ensure(isPoint(p), 'invalid route point');
+    return [p[0], p[1]] as const;
+  });
+  return route.from === from ? path : path.reverse();
 }
-export function berthPath(layout, from, to) {
+export function berthPath(layout: ReadonlyCoastLayout, from: string, to: string): CoastPoint[] {
   const a = layout.locations.find((l) => l.id === from);
   const b = layout.locations.find((l) => l.id === to);
-  if (!a?.berth || !b?.berth) fail('unrepresented berth');
-  return [...a.approach].reverse().concat(directedPath(layout, from, to).slice(1), b.approach.slice(1));
+  ensure(a?.berth && b?.berth && a.approach && b.approach, 'unrepresented berth');
+  const path = (rows: readonly (readonly number[])[]) =>
+    rows.map((p) => {
+      ensure(isPoint(p), 'invalid approach point');
+      return [p[0], p[1]] as const;
+    });
+  return path(a.approach)
+    .reverse()
+    .concat(directedPath(layout, from, to).slice(1), path(b.approach).slice(1));
 }
 
 /** Strict v1 geometry contract. This verifies content shape and filled geometry, not model bytes or finished art. */
-export function validateLayout(layout) {
+export function validateLayout(layout: CoastLayout): CoastLayout {
   ensure(
     layout?.schema === 1 && layout.status === 'geometry-foundation-only',
     'unsupported layout schema/status',
@@ -100,7 +123,7 @@ export function validateLayout(layout) {
     'coordinate convention',
   );
   ensure(layout.hullRadius === 1.01 && layout.routeReserve === 2.25, 'clearance contract');
-  const contained = (p) =>
+  const contained = (p: unknown): p is CoastPoint =>
     isPoint(p) && p[0] >= bounds.minX && p[0] <= bounds.maxX && p[1] >= bounds.minZ && p[1] <= bounds.maxZ;
   for (const list of [
     layout.terrain,
@@ -179,6 +202,10 @@ export function validateLayout(layout) {
     'unplaced POI inventory',
   );
   const clearance = createClearance(layout);
+  const checked = (p: unknown): CoastPoint => {
+    ensure(isPoint(p), 'invalid point');
+    return p;
+  };
   for (const l of layout.locations) {
     ensure(
       locationIdentity[l.id]?.[0] === l.assetId && locationIdentity[l.id]?.[1] === l.state,
@@ -189,7 +216,7 @@ export function validateLayout(layout) {
         typeof l.name === 'string' &&
         contained(l.marker) &&
         contained(l.arrival) &&
-        !clearance.sweep(l.marker, l.marker, layout.routeReserve),
+        !clearance.sweep(checked(l.marker), checked(l.marker), layout.routeReserve),
       'invalid marker',
     );
     if (l.state === 'marker-only') {
@@ -206,6 +233,7 @@ export function validateLayout(layout) {
         ['represented', 'central-only'].includes(l.state) &&
           layout.placements.some((a) => a.id === l.assetId) &&
           contained(l.berth) &&
+          typeof l.berthYaw === 'number' &&
           Number.isFinite(l.berthYaw) &&
           Math.abs(l.berthYaw) <= Math.PI * 2,
         'invalid represented berth',
@@ -221,12 +249,13 @@ export function validateLayout(layout) {
           !same(l.marker, l.berth),
         'invalid approach',
       );
-      l.approach.slice(1).forEach((b, i) => {
+      const approach = l.approach;
+      approach.slice(1).forEach((b, i) => {
         ensure(
           !clearance.sweep(
-            l.approach[i],
-            b,
-            i === l.approach.length - 2 ? layout.hullRadius : layout.routeReserve,
+            checked(approach[i]),
+            checked(b),
+            i === approach.length - 2 ? layout.hullRadius : layout.routeReserve,
           ),
           'blocked approach',
         );
@@ -234,8 +263,8 @@ export function validateLayout(layout) {
     }
   }
   ensure(
-    locations.get('bellwatch').legacyAlias === 'settings' &&
-      locations.get('millhaven').legacyAlias === 'content',
+    locations.get('bellwatch')?.legacyAlias === 'settings' &&
+      locations.get('millhaven')?.legacyAlias === 'content',
     'distinct harbor profiles and aliases',
   );
   ensure(ids(layout.stations).size === layout.stations.length, 'duplicate station identity');
@@ -270,7 +299,7 @@ export function validateLayout(layout) {
     );
     route.path.slice(1).forEach((p, i) => {
       ensure(
-        !same(route.path[i], p) && !clearance.sweep(route.path[i], p, layout.routeReserve),
+        !same(route.path[i], p) && !clearance.sweep(checked(route.path[i]), checked(p), layout.routeReserve),
         'blocked chart route',
       );
     });
@@ -279,9 +308,15 @@ export function validateLayout(layout) {
         route.path
           .slice(1)
           .some(
-            (p, i) => segmentDistance(route.fishingPocket, route.fishingPocket, route.path[i], p) <= 0.01,
+            (p, i) =>
+              segmentDistance(
+                checked(route.fishingPocket),
+                checked(route.fishingPocket),
+                checked(route.path[i]),
+                checked(p),
+              ) <= 0.01,
           ) &&
-        !clearance.sweep(route.fishingPocket, route.fishingPocket, 8) &&
+        !clearance.sweep(checked(route.fishingPocket), checked(route.fishingPocket), 8) &&
         Number.isSafeInteger(route.minimumRevealCount) &&
         route.minimumRevealCount >= 1,
       'invalid discovery obligation',

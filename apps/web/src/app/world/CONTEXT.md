@@ -1,6 +1,6 @@
 # WaterLine World (`apps/web/src/app/world/`)
 
-Before WaterLine edits, read the [current roadmap](../../../../../docs/design/waterline-roadmap.md) and [art guide](../../../../../docs/design/art-style.md). The owner-approved private Field Notes and concept books govern visual direction. The world work in hand is roadmap stage S9; the physical-iPhone voyage (#547) is the last step and blocks no earlier work. The notes below describe runtime context, not accepted designs or permission to expand scope.
+Before WaterLine edits, read the [current roadmap](../../../../../docs/design/waterline-roadmap.md) and [art guide](../../../../../docs/design/art-style.md). The owner-approved private Field Notes and concept books govern visual direction. S12 is the active architecture and living cove rebuild; earlier runtime notes below remain applicable to the default cove. The final physical-iPhone voyage is a milestone gate. The notes below describe runtime context, not accepted designs or permission to expand scope.
 
 ## Current dock foundation
 The normal home is the provisional sea-level 3D foreman's hut (#739), not the paused standalone three-level painting. Dock Menu offers Cast off and Board beside the existing Logbook, Chart and Inventory, whether the graphics are available or not. Projected stations require an in-frame, unobstructed anchor on the loaded dock; the Haul is scenery until S9-24/25. The location and renderer readiness are independent. Normal play shares one loaded wharf and one live scene across dock and at-sea modes (merged #753). The berth, Chart Boat waypoint and filled swept hull clearance use one spatial layout; a cast-off releases the rope at the current rendered pose. Direct sea entry and Chart Boat use the safe north-facing approach; the first generic buoy slot is in the same visible fairway, away from the deck. The live projected HUD remains authoritative after still-mode UI commits or resize, and a reduced-motion arrival is published only after painting the arrived frame. Solar/swell visual transitions follow real elapsed time even on sparse frames; physics steps remain bounded. Wheelhouse requests a route to the berth, retaining Boat/current place until the controller arrives and aligns; Menu offers Cancel return during transit. Reduce Motion runs the same bounded collision-checked navigation without displaying travel. Missing wharf/graphics keeps nonphysical career access, never an invisible obstacle; isolated lookdev and testsail retain their study layouts. The dock uses the same live search-weather and solar palette as sea: calm and starry states have zero extra swell and no rain or recurring lightning. The dock samples water with the ocean’s resolved tuned swell and day/night amplitude for the moored hull and nearby floating objects; afloat hull wave sampling blends to the existing sea behavior outside the berth vicinity. Rain is gated to actual swell and outside the roof/deck, and suppressed in Reduce Motion. Empty haul stays dry; explicit lightning is a demo-only opt-in preview. Art remains under review.
@@ -31,6 +31,18 @@ and abort/dispose on release. Default locations/visuals stay unchanged; a third-
 exercises the same native builder and raycaster. Static collision/skyline registration still belongs
 to the current archipelago lifetime. Do not expose live solid unload/reuse until those registrations
 have removable ownership. This slice does not activate Broken Coast or introduce new career state.
+
+## Expanded coast domain (S12-08 first slice, not selected)
+
+The single canonical Map B data lives in `content/broken-coast-v1.json`. `coastLayout.ts` validates its
+fixed v1 inventory; `coastGeometry.ts` owns resident filled polygon sectors, swept planar clearance
+and geological shore distance (no artificial map-edge surf). `expandedCoast.ts` exposes routes and a
+conservative internal motion resolver. The optional last `stepBoat` argument resolves the whole
+center segment before wave sampling; legacy radial/current, kit and wharf/test-sail options do not
+mix with it. Every existing caller omits it. Do not add a public selection flag or a second map.
+The first edge policy stops or slides a clear axis; velocity-aware return, actual decoded-mesh
+composition, water/shelter, authored terrain and all visual/device gates remain open. The current
+legacy wave shelter still applies in this isolated motion test, not an expanded-water proof.
 
 ## Bay projection and sailing (#549, #558)
 
