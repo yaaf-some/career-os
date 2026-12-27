@@ -546,6 +546,7 @@ async function finishBoatScene(
   const uLampPower = uniform(1);
   const uBoatPos = uniform(new Vector2(0.3, 1.5));
   const uBoatHeading = uniform(new Vector2(1, 0));
+  const uBoatLampPos = uniform(new Vector3());
   const uSkyTop = uniform(new Color(0x15253c));
   const uSkyHor = uniform(new Color(0x28475a));
   const uWaterShallow = uniform(new Color(0x18555c));
@@ -634,6 +635,7 @@ async function finishBoatScene(
     uDay,
     uBoatPos,
     uBoatHeading,
+    uBoatLampPos,
     uLampColor,
     uLampPower,
     uSkyTop,
@@ -1566,6 +1568,7 @@ async function finishBoatScene(
     }
 
     lanternPivot.rotation.z = Math.sin(s * 2.4) * 0.08 + boat.bank * 0.4;
+    lanternPivot.getWorldPosition(uBoatLampPos.value);
     lanternLight.position.set(boat.x, boatY + 0.9, boat.z);
     lanternLight.color.copy(uLampColor.value);
     const boatHoverBoost = dockMode && dockHoverStation === 'boat' ? 2.1 : 1.0;
