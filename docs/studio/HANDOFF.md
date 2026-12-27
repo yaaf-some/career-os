@@ -247,7 +247,6 @@ and the current Linux profile is explicitly blocked until reviewed host tools
 are enrolled. Synthetic tests exercise failure policy. No installs, required
 CI changes, production dependency or runtime adoption.
 
-
 ## S12 approved (2026-12-27)
 
 The owner approved the [architecture and living cove rebuild](../design/waterline-architecture-rebuild.md).
@@ -258,3 +257,12 @@ track the five parallel workstreams; one writer per task, fresh review and
 normal merge gates. Prior S5/S9 game rows are parked, not declared complete;
 S10 geography intent is carried into S12. All research passes are bounded
 laboratory evidence, not concept art or physical-iPhone acceptance.
+
+## S12-04: optional calibrated asset and geometry preflight (#772)
+
+The [renderer-neutral authoring gate](../../experiments/asset-preflight/README.md)
+binds reviewed GLB bytes, transforms, anchors, semantic roles and decoded clip
+times; explicit placement, finite sights and continuous static disc/band surface
+checks reject geometry mistakes independently of either engine. Public baseline
+and synthetic negative controls are provided; private pilot assets are not
+committed. No filled-solid, dynamic hull, art, runtime or CI adoption claim.

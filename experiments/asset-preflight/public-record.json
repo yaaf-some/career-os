@@ -1,0 +1,287 @@
+{
+  "schema": 1,
+  "policySha256": "966d5ef49ed639022d58f4c10871406ab96c3af53c9b8c8f2c7c607c714447b5",
+  "decoderSha256": "10b313edaa0e322b0c1b46443f6c8b186b42139fe1eca189d50c09511d0ebedc",
+  "assets": {
+    "trawler": {
+      "sha256": "22df4db0b15fab1c5b6ddaa9d707356cea558d36c9bd4a6e06e48fc190c00ffd",
+      "bytes": 72400,
+      "units": "metres",
+      "up": [0, 1, 0],
+      "facing": [1, 0, 0],
+      "placementScale": 1,
+      "semanticRoots": ["lantern", "trawler"],
+      "roles": {
+        "boat": {
+          "name": "trawler",
+          "parent": null,
+          "localTranslation": [0, 0, 0],
+          "worldTranslation": [0, 0, 0],
+          "worldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+          "scale": [1, 1, 1],
+          "rotation": [0, 0, 0, 1],
+          "bounds": {
+            "min": [-0.94, -0.130028, -0.512045],
+            "max": [1.093964, 1.372028, 0.512045],
+            "vertices": 9145,
+            "triangles": 4938
+          }
+        },
+        "lantern": {
+          "name": "lantern",
+          "parent": null,
+          "localTranslation": [1, 0.8, 0],
+          "worldTranslation": [1, 0.8, 0],
+          "worldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0.8, 0, 1],
+          "scale": [1, 1, 1],
+          "rotation": [0, 0, 0, 1],
+          "bounds": {
+            "min": [0.956004, 0.675, -0.038106],
+            "max": [1.043996, 0.8, 0.038106],
+            "vertices": 245,
+            "triangles": 196
+          }
+        }
+      },
+      "anchors": {
+        "smoke": {
+          "name": "smoke",
+          "parent": "trawler",
+          "localTranslation": [0.12, 1.01, 0],
+          "worldTranslation": [0.12, 1.01, 0],
+          "worldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.12, 1.01, 0, 1],
+          "scale": [1, 1, 1],
+          "rotation": [0, 0, 0, 1]
+        },
+        "pennant": {
+          "name": "pennant",
+          "parent": "trawler",
+          "localTranslation": [-0.13, 1.44, 0],
+          "worldTranslation": [-0.13, 1.44, 0],
+          "worldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -0.13, 1.44, 0, 1],
+          "scale": [1, 1, 1],
+          "rotation": [0, 0, 0, 1]
+        },
+        "lineTip": {
+          "name": "line_tip",
+          "parent": "trawler",
+          "localTranslation": [-0.82, 0.72, 0],
+          "worldTranslation": [-0.82, 0.72, 0],
+          "worldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -0.82, 0.72, 0, 1],
+          "scale": [1, 1, 1],
+          "rotation": [0, 0, 0, 1]
+        }
+      },
+      "stations": {},
+      "animations": [],
+      "bounds": {
+        "min": [-0.94, -0.130028, -0.512045],
+        "max": [1.093964, 1.372028, 0.512045],
+        "vertices": 9390,
+        "triangles": 5134
+      },
+      "support": {
+        "kind": "authored waterplane, not lowest vertex",
+        "point": [0, 0, 0],
+        "groundOffsetY": -0.130028
+      },
+      "extensionsRequired": ["EXT_meshopt_compression", "KHR_mesh_quantization"]
+    },
+    "wharf": {
+      "sha256": "0bc898c69c7fae1c538dfc88379382c16c58ca3cda19eea814c3dc0a10401f14",
+      "bytes": 196268,
+      "units": "metres",
+      "up": [0, 1, 0],
+      "facing": [0, 0, 1],
+      "placementScale": 1,
+      "semanticRoots": [
+        "dock_coat",
+        "dock_fish_1",
+        "dock_fish_2",
+        "dock_fish_3",
+        "dock_fish_4",
+        "dock_fish_strange_a",
+        "dock_fish_strange_b",
+        "dock_fish_strange_c",
+        "dock_ichor",
+        "dock_shell",
+        "dock_slip_1",
+        "dock_slip_2",
+        "dock_slip_3",
+        "dock_slip_4",
+        "dock_slip_5",
+        "dock_stack_1",
+        "dock_stack_2",
+        "dock_stack_3",
+        "dock_stack_4",
+        "dock_station_board",
+        "dock_station_desk",
+        "dock_station_haul",
+        "dock_tentacle"
+      ],
+      "roles": {
+        "shell": {
+          "name": "dock_shell",
+          "parent": null,
+          "localTranslation": [0, 0, 0],
+          "worldTranslation": [0, 0, 0],
+          "worldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+          "scale": [1, 1, 1],
+          "rotation": [0, 0, 0, 1],
+          "bounds": {
+            "min": [-3.775483, -0.502697, -4.444725],
+            "max": [3.652774, 4.308316, 1.657794],
+            "vertices": 8742,
+            "triangles": 5200
+          }
+        },
+        "desk": {
+          "name": "dock_station_desk",
+          "parent": null,
+          "localTranslation": [0, 0.56, 0],
+          "worldTranslation": [0, 0.56, 0],
+          "worldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0.56, 0, 1],
+          "scale": [1, 1, 1],
+          "rotation": [0, 0, 0, 1],
+          "bounds": {
+            "min": [-0.942714, 0.56, -3.09252],
+            "max": [0.222714, 1.7429, -2.38748],
+            "vertices": 2460,
+            "triangles": 1712
+          }
+        },
+        "haul": {
+          "name": "dock_station_haul",
+          "parent": null,
+          "localTranslation": [0, 0.56, 0],
+          "worldTranslation": [0, 0.56, 0],
+          "worldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0.56, 0, 1],
+          "scale": [1, 1, 1],
+          "rotation": [0, 0, 0, 1],
+          "bounds": {
+            "min": [0.183743, 0.560017, -2.803231],
+            "max": [1.045414, 1.157851, -2.046117],
+            "vertices": 928,
+            "triangles": 564
+          }
+        },
+        "board": {
+          "name": "dock_station_board",
+          "parent": null,
+          "localTranslation": [1.652572, 1.9355, -3.32967],
+          "worldTranslation": [1.652572, 1.9355, -3.32967],
+          "worldMatrix": [
+            0.505762, 0, 0, 0, 0, 0.505762, 0, 0, 0, 0, 0.505762, 0, 1.652572, 1.9355, -3.32967, 1
+          ],
+          "scale": [0.505762, 0.505762, 0.505762],
+          "rotation": [0, 0, 0, 1],
+          "bounds": {
+            "min": [1.14681, 1.530992, -3.468602],
+            "max": [2.158334, 2.340008, -3.190739],
+            "vertices": 422,
+            "triangles": 240
+          }
+        },
+        "coat": {
+          "name": "dock_coat",
+          "parent": null,
+          "localTranslation": [2.42, 1.850375, -3.38],
+          "worldTranslation": [2.42, 1.850375, -3.38],
+          "worldMatrix": [0.350375, 0, 0, 0, 0, 0.350375, 0, 0, 0, 0, 0.350375, 0, 2.42, 1.850375, -3.38, 1],
+          "scale": [0.350375, 0.350375, 0.350375],
+          "rotation": [0, 0, 0, 1],
+          "bounds": {
+            "min": [2.269989, 1.5, -3.549985],
+            "max": [2.570011, 2.20075, -3.210015],
+            "vertices": 320,
+            "triangles": 148
+          }
+        }
+      },
+      "anchors": {
+        "bollardTie": {
+          "name": "bollard_tie",
+          "parent": "dock_shell",
+          "localTranslation": [-2.08, 0.9, -3.56],
+          "worldTranslation": [-2.08, 0.9, -3.56],
+          "worldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -2.08, 0.9, -3.56, 1],
+          "scale": [1, 1, 1],
+          "rotation": [0, 0, 0, 1]
+        },
+        "lampWharf": {
+          "name": "lamp_wharf",
+          "parent": "dock_shell",
+          "localTranslation": [-2.52, 2.4068, -3.48],
+          "worldTranslation": [-2.52, 2.4068, -3.48],
+          "worldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -2.52, 2.4068, -3.48, 1],
+          "scale": [1, 1, 1],
+          "rotation": [0, 0, 0, 1]
+        },
+        "coatHook": {
+          "name": "coat_hook",
+          "parent": "dock_shell",
+          "localTranslation": [2.42, 2.16, -3.38],
+          "worldTranslation": [2.42, 2.16, -3.38],
+          "worldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2.42, 2.16, -3.38, 1],
+          "scale": [1, 1, 1],
+          "rotation": [0, 0, 0, 1]
+        },
+        "lampDesk": {
+          "name": "lamp_desk",
+          "parent": "dock_station_desk",
+          "localTranslation": [-0.74, 0.9575, -2.76],
+          "worldTranslation": [-0.74, 1.5175, -2.76],
+          "worldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -0.74, 1.5175, -2.76, 1],
+          "scale": [1, 1, 1],
+          "rotation": [0, 0, 0, 1]
+        },
+        "mugSteam": {
+          "name": "mug_steam",
+          "parent": "dock_station_desk",
+          "localTranslation": [-0.02, 0.828, -2.53],
+          "worldTranslation": [-0.02, 1.388, -2.53],
+          "worldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -0.02, 1.388, -2.53, 1],
+          "scale": [1, 1, 1],
+          "rotation": [0, 0, 0, 1]
+        },
+        "specimenJar": {
+          "name": "specimen_jar",
+          "parent": "dock_station_desk",
+          "localTranslation": [0.02, 0.867, -2.85],
+          "worldTranslation": [0.02, 1.427, -2.85],
+          "worldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.02, 1.427, -2.85, 1],
+          "scale": [1, 1, 1],
+          "rotation": [0, 0, 0, 1]
+        },
+        "dripOrigin": {
+          "name": "drip_origin",
+          "parent": "dock_station_haul",
+          "localTranslation": [0.736229, 0.306361, -2.108879],
+          "worldTranslation": [0.736229, 0.866361, -2.108879],
+          "worldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.736229, 0.866361, -2.108879, 1],
+          "scale": [1, 1, 1],
+          "rotation": [0, 0, 0, 1]
+        }
+      },
+      "stations": {
+        "shell": "dock_shell",
+        "desk": "dock_station_desk",
+        "haul": "dock_station_haul",
+        "board": "dock_station_board"
+      },
+      "animations": [],
+      "bounds": {
+        "min": [-3.775483, -0.502697, -4.444725],
+        "max": [3.652774, 4.308316, 1.657794],
+        "vertices": 23667,
+        "triangles": 15032
+      },
+      "support": {
+        "kind": "authored waterplane, not lowest pile",
+        "point": [0, 0, 0],
+        "groundOffsetY": -0.502697
+      },
+      "extensionsRequired": ["EXT_meshopt_compression", "KHR_mesh_quantization"]
+    }
+  }
+}
