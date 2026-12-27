@@ -316,11 +316,33 @@ test('a full haul never blocks Jobs; stale open hold cannot decide a later re-st
   expect(f.errors).toEqual([]);
 });
 
-test('moving physical voyage: real cast-off, approach and timing ring, durable stow and return', async ({
+test('moving physical voyage: real cast-off, miss/retry/catch, durable stow and return', async ({
   page,
   baseURL,
 }, info) => {
   test.setTimeout(240000);
+  // Use the same controlled browser clock as the dock-continuity checks.
+  // Count real React commits, not an injected scene state or a fake catch.
+  await page.clock.install({ time: new Date('2026-06-01T12:00:00Z') });
+  await page.addInitScript(() => {
+    const w = window as unknown as { __haulCommits: number };
+    w.__haulCommits = 0;
+    Object.defineProperty(window, '__REACT_DEVTOOLS_GLOBAL_HOOK__', {
+      configurable: true,
+      value: {
+        supportsFiber: true,
+        isDisabled: false,
+        renderers: new Map(),
+        inject: () => 1,
+        checkDCE: () => {},
+        onScheduleFiberRoot: () => {},
+        onCommitFiberUnmount: () => {},
+        onCommitFiberRoot: () => {
+          w.__haulCommits += 1;
+        },
+      },
+    });
+  });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 390, height: 844 });
   const f = await setup(page, new URL(baseURL ?? '').origin);
@@ -339,32 +361,91 @@ test('moving physical voyage: real cast-off, approach and timing ring, durable s
   await first.press('Enter');
   const ring = page.getByRole('dialog', { name: 'Fishing line' });
   await expect(ring).toBeVisible({ timeout: 90000 });
-  // Read the actual rotating needle's displayed position, strike the gold arc
-  // without touching scene/controller state or skipping the live timing ring.
-  await page.waitForFunction(
-    () => {
+  // The boat has physically reached the float. Control game time only
+  // during the real ring; the live scene continues drawing and sending telemetry.
+  const STEP_MS = 48;
+  // A fixed future instant cannot become past-dated while slow rendering or
+  // browser RPCs are in flight. The production ring clamps the elapsed step.
+  await page.clock.pauseAt(new Date('2026-06-01T13:00:00Z'));
+  const snap = () =>
+    page.evaluate(() => {
       const needle = document.querySelector('.wl-ring-needle');
-      const button = document.querySelector<HTMLButtonElement>('.wl-ring-tap');
-      if (!needle || !button || button.textContent !== 'Tap to catch') return false;
-      const angle =
-        (Math.atan2(Number(needle.getAttribute('cy')) - 55, Number(needle.getAttribute('cx')) - 55) +
-          2 * Math.PI) %
-        (2 * Math.PI);
-      if (angle < 3.75 || angle > 4.25) return false;
-      button.click();
-      return true;
-    },
-    null,
-    { timeout: 30000 },
-  );
-  await expect(ring.getByRole('button', { name: 'Caught!' })).toBeVisible();
+      const angle = needle
+        ? (Math.atan2(Number(needle.getAttribute('cy')) - 55, Number(needle.getAttribute('cx')) - 55) +
+            2 * Math.PI) %
+          (2 * Math.PI)
+        : null;
+      return {
+        angle,
+        label: document.querySelector('.wl-ring-tap')?.textContent ?? null,
+        commits: (window as unknown as { __haulCommits: number }).__haulCommits,
+      };
+    });
+  async function framesUntil(
+    predicate: (s: Awaited<ReturnType<typeof snap>>) => boolean,
+    max: number,
+    what: string,
+  ) {
+    for (let i = 1; i <= max; i++) {
+      await page.clock.fastForward(STEP_MS);
+      const s = await snap();
+      if (predicate(s)) return { s, frames: i };
+    }
+    throw new Error(`${what} did not happen within ${max} × ${STEP_MS} ms game-time steps`);
+  }
+  const atAngle = (lo: number, hi: number) =>
+    framesUntil(
+      (s) => s.label === 'Tap to catch' && s.angle !== null && s.angle >= lo && s.angle <= hi,
+      60,
+      `needle reaching ${lo}.. ${hi} rad`,
+    );
+
+  try {
+    // A deliberate miss and subsequent hit are normal button actions,
+    // selected by reading the actual visible needle with the clock paused.
+    const missedAt = await atAngle(0.25, 2.8);
+    await ring.getByRole('button', { name: 'Tap to catch' }).press('Enter');
+    await expect(ring.getByRole('button', { name: 'Try again' })).toBeVisible();
+    const miss = await snap();
+    expect((await f.box()).catches).toEqual([]);
+    expect(f.requests).toEqual([]);
+    const retry = await framesUntil((s) => s.label === 'Tap to catch', 24, 'retry after miss');
+    expect(retry.s.commits - miss.commits).toBeGreaterThan(1);
+    // No durable state may be created by a miss or by the retry alone.
+    expect((await f.box()).catches).toEqual([]);
+    expect(f.requests).toEqual([]);
+    expect((await f.worker.get('/api/tracker')).json.entries).toEqual([]);
+    expect((await f.worker.get(`/api/jobs/${f.picked}`)).json.job.triageStatus).toBe('pending_triage');
+    const struckAt = await atAngle(3.75, 4.25);
+    await ring.getByRole('button', { name: 'Tap to catch' }).press('Enter');
+    await expect(ring.getByRole('button', { name: 'Caught!' })).toBeVisible();
+    const finish = await framesUntil((s) => s.label === null, 15, 'catch flash to finish');
+    console.log(
+      'Stateful ring receipt:',
+      JSON.stringify({
+        stepMs: STEP_MS,
+        missAngleRad: missedAt.s.angle,
+        retryFrames: retry.frames,
+        missToRetryReactCommits: retry.s.commits - miss.commits,
+        hitAngleRad: struckAt.s.angle,
+        hitFlashFrames: finish.frames,
+      }),
+    );
+  } finally {
+    // Resume the actual renderer/controller for the return journey.
+    await page.clock.resume();
+  }
   const note = page
     .getByRole('dialog')
     .filter({ has: page.getByRole('heading', { name: f.fixture.TITLE, exact: true }) });
   await expect(note.locator('.w-note-org')).toHaveText(f.fixture.EMPLOYER, { timeout: 60000 });
   await note.getByRole('button', { name: 'Stow aboard' }).press('Enter');
   await expect(note).toBeHidden();
-  expect((await f.box()).ids).toEqual([f.picked]);
+  expect(f.requests).toHaveLength(1);
+  const occurrence = f.requests[0].request;
+  const hold = [{ jobId: f.picked, occurrence }];
+  expect(f.requests[0].id).toBe(f.picked);
+  expect((await f.box()).catches).toEqual(hold);
   await menu(page, 'Wheelhouse');
   await expect(page.locator('.w-place')).toHaveText('Boat');
   await expect(stage).toHaveAttribute('data-dock', 'true', { timeout: 180000 });
@@ -378,11 +459,44 @@ test('moving physical voyage: real cast-off, approach and timing ring, durable s
   }
   await expect(station).toBeVisible({ timeout: 10000 });
   await page.screenshot({ path: info.outputPath('moving-return-haul.png'), scale: 'css' });
+  expect((await f.box()).catches).toEqual(hold);
   await station.press('Enter');
-  await expect(page.getByRole('dialog').locator('.w-note-org')).toHaveText(f.fixture.EMPLOYER);
+  const held = page.getByRole('dialog');
+  await expect(held.locator('.w-note-org')).toHaveText(f.fixture.EMPLOYER);
+  await held.getByRole('button', { name: 'Read the posting' }).press('Enter');
+  const report = page.getByRole('dialog', { name: 'Your logbook' });
+  await expect(report.getByRole('region', { name: 'Whether to apply' })).toContainText(f.fixture.FACT);
+  await expect(report.locator('.w-note-org')).toHaveText(f.fixture.EMPLOYER);
+  expect((await f.box()).catches).toEqual(hold);
+  await report.getByRole('button', { name: 'Close the logbook' }).press('Enter');
+  await expect(report).toBeHidden();
+  // Reopen rather than converting the held report to an ordinary triage action.
+  await menu(page, 'Haul');
+  const resolution = page.waitForRequest(
+    (req) => req.method() === 'POST' && new URL(req.url()).pathname === `/api/catch-box/${f.picked}/resolve`,
+  );
   await page.getByRole('button', { name: 'Let it go' }).press('Enter');
+  const decision = (await resolution).postDataJSON();
+  expect(decision).toEqual({ occurrence, action: 'skip' });
   await expect.poll(async () => (await f.box()).ids).toEqual([]);
-  expect((await f.worker.get(`/api/jobs/${f.picked}`)).json.job.triageStatus).toBe('skipped');
+  const pickedStatus = (await f.worker.get(`/api/jobs/${f.picked}`)).json.job.triageStatus;
+  const otherStatus = (await f.worker.get(`/api/jobs/${f.other}`)).json.job.triageStatus;
+  const tracked = (await f.worker.get('/api/tracker')).json.entries;
+  expect(pickedStatus).toBe('skipped');
+  expect(otherStatus).toBe('pending_triage');
+  expect(tracked).toEqual([]);
+  console.log(
+    'Stateful durable receipt:',
+    JSON.stringify({
+      stowRequests: f.requests.length,
+      sameOccurrenceDecision: decision.occurrence === occurrence,
+      action: decision.action,
+      heldAfterDecision: (await f.box()).catches.length,
+      pickedStatus,
+      otherStatus,
+      trackerEntries: tracked.length,
+    }),
+  );
   expect(f.errors).toEqual([]);
 });
 
