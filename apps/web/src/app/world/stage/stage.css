@@ -296,11 +296,19 @@ html:has(.app .wl) { background: oklch(0.16 0.022 240); }
 .app .wl-ring-veil {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
   display: grid;
   place-items: center;
   background: color-mix(in oklch, var(--w-skylow) 54%, transparent);
   z-index: 5;
 }
+.app .wl-ring-veil::backdrop { background: transparent; }
 .app .wl-ring-box {
   display: grid;
   justify-items: center;

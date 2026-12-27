@@ -11,7 +11,7 @@ PR #757 merged with green CI; the subsequent Release workflow skipped Deploy as 
 ## 27 December · deterministic regression checks
 
 - Real local D1: retire a fact between composition and the guarded write. Expect 409, no new draft/receipt, prior draft unchanged; removing the guard must fail.
-- Stateful fishing: actual moving cast, miss, retry, timed hit, stow, return and resolve the same occurrence. The miss-only timer-reset mutant must fail. Mac WebKit and Chromium passed; physical iPhone not checked.
+- Stateful fishing: actual moving cast, miss, retry, timed hit, stow, return and resolve the same occurrence. The miss-only timer-reset mutant must fail. Mac WebKit and Chromium passed; physical iPhone not checked. The timing ring now traps native keyboard focus and rejects competing casts; the selected voyage rejects a non-modal ring, and the standalone cast test exercises Hang back, Escape and Inventory without losing a float.
 - Worker CI requires the actual-D1 check; Web or Worker changes require one stateful WebKit voyage. The voyage must yield exactly one actual passed Playwright receipt, not a skipped or expected-failing test with exit zero. Linux Node 22 / software WebKit passed the unchanged voyage (2.6 min, 390px viewport) and real D1 check. The pinned CI image remains the release gate. Preserve the deliberate breakage controls.
 
 ## 26 December · golden voyage audit (#746)
