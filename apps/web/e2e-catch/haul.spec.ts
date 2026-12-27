@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import type * as Fixture from '../../worker/test/grounded-fixture';
 
@@ -7,6 +8,11 @@ async function menu(page: Page, action: string) {
     .getByRole('dialog', { name: 'Menu' })
     .getByRole('button', { name: action, exact: true })
     .press('Enter');
+}
+async function selectHaulKeyboard(page: Page, slot: number) {
+  const target = page.locator(`[data-haul-slot="${slot}"]`);
+  await expect(target).not.toHaveAttribute('aria-disabled', 'true');
+  await target.press('Enter');
 }
 async function boot(page: Page, renderer = 'webgl') {
   await page.goto('/?debug=1&renderer=' + renderer);
@@ -37,6 +43,7 @@ async function setup(page: Page, origin: string) {
   const errors: string[] = [];
   const requests: { id: string; request: string; generation: number }[] = [];
   let failStows = 0;
+  let failResolves = 0;
   let lostAcks = 0;
   const wire = async (context: BrowserContext) =>
     context.route('**/*', async (route) => {
@@ -64,6 +71,15 @@ async function setup(page: Page, origin: string) {
           await route.abort('failed');
           return;
         }
+      }
+      if (
+        failResolves > 0 &&
+        req.method() === 'POST' &&
+        /^\/api\/catch-box\/[^/]+\/resolve$/.test(url.pathname)
+      ) {
+        failResolves--;
+        await route.abort('failed');
+        return;
       }
       const result = await data.worker.call(
         req.method(),
@@ -106,6 +122,9 @@ async function setup(page: Page, origin: string) {
     },
     loseNext: () => {
       lostAcks++;
+    },
+    failResolve: () => {
+      failResolves++;
     },
   };
 }
@@ -177,6 +196,7 @@ test('optional stow, failed request and lost acknowledgement, physical return, r
   await expect(station).toBeVisible();
   await page.screenshot({ path: info.outputPath('real-haul-station.png'), scale: 'css' });
   await station.press('Enter');
+  await selectHaulKeyboard(page, 0);
   await expect(page.getByRole('dialog').locator('.w-note-org')).toHaveText(EMPLOYER);
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Stow aboard' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Close the haul note' }).press('Enter');
@@ -197,6 +217,7 @@ test('optional stow, failed request and lost acknowledgement, physical return, r
     p.on('pageerror', (e) => f.errors.push(e.message));
     await boot(p);
     await menu(p, 'Haul');
+    await p.locator('[data-haul-slot="0"]').press('Enter');
     const held = p.getByRole('dialog');
     await expect(held.locator('.w-note-org')).toHaveText(EMPLOYER);
     await held.getByRole('button', { name: 'Read the posting' }).press('Enter');
@@ -273,6 +294,7 @@ test('a full haul never blocks Jobs; stale open hold cannot decide a later re-st
   await menu(page, 'Wheelhouse');
   await expect(page.locator('main.wl')).toHaveAttribute('data-dock', 'true');
   await menu(page, 'Haul');
+  await selectHaulKeyboard(page, 0);
   const stale = page.getByRole('dialog');
   await expect(stale.locator('.w-note-org')).toHaveText('Fixture Wharf 0');
   const other = await browser.newContext({
@@ -313,6 +335,491 @@ test('a full haul never blocks Jobs; stale open hold cannot decide a later re-st
   } finally {
     await other.close();
   }
+  expect(f.errors).toEqual([]);
+});
+
+test('authored receiving mesh four actual score bands share one calibrated dock', async ({
+  page,
+  baseURL,
+}, info) => {
+  const f = await setup(page, new URL(baseURL ?? '').origin);
+  const ids: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    const id = await f.seed(401 + i, 90);
+    ids.push(id);
+    expect(
+      (
+        await f.worker.post(`/api/catch-box/${id}`, {
+          request: crypto.randomUUID(),
+          generation: (await f.worker.get(`/api/catch-box/${id}/intent`)).json.generation,
+        })
+      ).status,
+    ).toBe(200);
+    // Scores re-evaluated after stow; the model must use current Worker truth.
+    await f.db
+      .prepare('UPDATE jobs SET fit_score=? WHERE id=?')
+      .bind(60 + i * 10, id)
+      .run();
+  }
+  const rows = (await f.box()).catches;
+  expect(rows.map((row) => row.jobId)).toEqual(ids);
+  await boot(page, info.project.name.startsWith('Desktop') ? 'auto' : 'webgl');
+  await menu(page, 'Haul');
+  await expect
+    .poll(async () => {
+      const points = JSON.parse((await page.locator('.wl-stage').getAttribute('data-haul-points')) ?? '[]');
+      return points.map((p: { slot: number; authored: boolean; grade: string }) => [
+        p.slot,
+        p.authored,
+        p.grade,
+      ]);
+    })
+    .toEqual([
+      [0, true, 'haul_grade_60'],
+      [1, true, 'haul_grade_70'],
+      [2, true, 'haul_grade_80'],
+      [3, true, 'haul_grade_90'],
+    ]);
+  await page.screenshot({ path: info.outputPath('hauls-four-bands.png'), scale: 'css' });
+  expect(f.errors).toEqual([]);
+});
+
+async function pressFolio(page: Page, button: ReturnType<Page['getByRole']>, desktop: boolean) {
+  const rect = await button.boundingBox();
+  if (!rect) throw Error('Physical folio control not projected');
+  if (desktop) await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  else await page.touchscreen.tap(rect.x + rect.width / 2, rect.y + rect.height / 2);
+}
+
+async function traceOutcome(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<{ progress: number; position: number[]; fate: string }[]>((resolve) => {
+        const seen: { progress: number; position: number[]; fate: string }[] = [];
+        const end = performance.now() + 3500;
+        function frame() {
+          const raw = document.querySelector<HTMLElement>('.wl-stage')?.dataset.haulOutcome;
+          if (raw) {
+            const d = JSON.parse(raw);
+            if (typeof d.progress === 'number') seen.push(d);
+          }
+          if ((seen.length && !raw) || performance.now() > end) {
+            resolve(seen);
+            return;
+          }
+          requestAnimationFrame(frame);
+        }
+        frame();
+      }),
+  );
+}
+test('receiving table native mesh selects the second same-title occurrence and resolves only it', async ({
+  page,
+  baseURL,
+}, info) => {
+  const f = await setup(page, new URL(baseURL ?? '').origin);
+  const { TITLE, EMPLOYER, OTHER_EMPLOYER, FACT, OTHER_FACT } = f.fixture;
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  // Synthetic admission only: the weaker fixture otherwise falls below the haul threshold.
+  // The actual matched facts and report remain Worker-generated, not injected by the browser.
+  await f.db.prepare('UPDATE jobs SET fit_score = ? WHERE id = ?').bind(85, f.other).run();
+  for (const id of [f.picked, f.other]) {
+    expect(
+      (
+        await f.worker.post(`/api/catch-box/${id}`, {
+          request: crypto.randomUUID(),
+          generation: (await f.worker.get(`/api/catch-box/${id}/intent`)).json.generation,
+        })
+      ).status,
+    ).toBe(200);
+  }
+  const original = (await f.box()).catches;
+  expect(original.map((row) => row.jobId)).toEqual([f.picked, f.other]);
+  const writes: { path: string; body: unknown }[] = [];
+  page.on('request', (request) => {
+    if (
+      request.method() === 'POST' &&
+      /\/api\/(catch-box\/[^/]+\/resolve|triage\/)/.test(new URL(request.url()).pathname)
+    )
+      writes.push({ path: new URL(request.url()).pathname, body: request.postDataJSON() });
+  });
+  await boot(page, info.project.name.startsWith('Desktop') ? 'auto' : 'webgl');
+  await menu(page, 'Haul');
+  const canvas = page.locator('.wl-stage');
+  const points = async () =>
+    JSON.parse((await canvas.getAttribute('data-haul-points')) ?? '[]') as {
+      slot: number;
+      x: number;
+      y: number;
+      lift: number;
+      root: number[];
+      authored: boolean;
+    }[];
+  await expect.poll(async () => (await points()).map((p) => p.slot).sort()).toEqual([0, 1]);
+  const nativePick = async (slot: number) => {
+    await expect(canvas).toHaveAttribute('data-haul-input-ready', 'true');
+    await expect(canvas).toHaveAttribute('data-haul-probe-view', 'tray');
+    await expect.poll(async () => (await points()).some((p) => p.slot === slot)).toBe(true);
+    const target = (await points()).find((p) => p.slot === slot);
+    const rect = await page.locator('.wl-bay-touch').boundingBox();
+    if (!target || !rect) throw Error('Native fish not visible');
+    if (info.project.name.startsWith('Desktop')) await page.mouse.click(rect.x + target.x, rect.y + target.y);
+    else await page.touchscreen.tap(rect.x + target.x, rect.y + target.y);
+  };
+  await page.screenshot({ path: info.outputPath('haul-native-tray.png'), scale: 'css' });
+  await nativePick(1);
+  const note = page.getByRole('dialog');
+  await expect(note).toHaveAttribute('data-folio-ready', 'true');
+  await expect(note.locator('.w-note-role')).toHaveText(TITLE);
+  await expect(note.locator('.w-note-org')).toHaveText(OTHER_EMPLOYER);
+  await expect(note.getByRole('list', { name: 'Posting evidence' })).toContainText(OTHER_FACT);
+  await expect.poll(async () => (await points()).find((p) => p.slot === 1)?.authored).toBe(true);
+  await expect
+    .poll(async () => (await points()).find((p) => p.slot === 1)?.root.map((v) => Math.round(v * 1000)))
+    .toEqual([780, 1186, -2145]);
+  await expect
+    .poll(async () => {
+      const corners = JSON.parse((await note.getAttribute('data-folio-corners')) ?? '[]') as {
+        x: number;
+        y: number;
+      }[];
+      const bounds = await note.locator('.w-note').boundingBox();
+      if (corners.length !== 4 || !bounds) return Infinity;
+      const xs = corners.map((p) => p.x),
+        ys = corners.map((p) => p.y);
+      return Math.max(
+        Math.abs(bounds.x - Math.min(...xs)),
+        Math.abs(bounds.y - Math.min(...ys)),
+        Math.abs(bounds.x + bounds.width - Math.max(...xs)),
+        Math.abs(bounds.y + bounds.height - Math.max(...ys)),
+      );
+    })
+    .toBeLessThan(2);
+  const noteBounds = await note.locator('.w-note').boundingBox();
+  const selectedPoint = (await points()).find((p) => p.slot === 1);
+  expect(noteBounds && selectedPoint && selectedPoint.y < noteBounds.y).toBeTruthy();
+  await page.screenshot({ path: info.outputPath('haul-native-picked-b.png'), scale: 'css' });
+  await pressFolio(
+    page,
+    note.getByRole('button', { name: 'Put back' }),
+    info.project.name.startsWith('Desktop'),
+  );
+  await expect(note).toBeHidden();
+  // Actual previous inspection point is now stale while the camera/cradle visibly returns.
+  // Native and keyboard cannot select another occurrence during this scene-owned interval.
+  await expect(canvas).toHaveAttribute('data-haul-input-ready', 'false');
+  const oldRect = await page.locator('.wl-bay-touch').boundingBox();
+  if (!oldRect || !selectedPoint) throw Error('Missing real prior physical projection');
+  if (info.project.name.startsWith('Desktop'))
+    await page.mouse.click(oldRect.x + selectedPoint.x, oldRect.y + selectedPoint.y);
+  else await page.touchscreen.tap(oldRect.x + selectedPoint.x, oldRect.y + selectedPoint.y);
+  await expect(note).toBeHidden();
+  expect(writes).toEqual([]);
+  expect((await f.box()).catches).toEqual(original);
+  await expect.poll(async () => (await points()).find((p) => p.slot === 1)?.lift).toBeLessThan(0.005);
+  // Keyboard alternative must invoke exactly the same occurrence selection.
+  await selectHaulKeyboard(page, 0);
+  await expect(note.locator('.w-note-org')).toHaveText(EMPLOYER);
+  await expect(note.getByRole('list', { name: 'Posting evidence' })).toContainText(FACT);
+  await expect(note).toHaveAttribute('data-folio-ready', 'true');
+  await note.getByRole('button', { name: 'Put back' }).press('Enter');
+  await expect(note).toBeHidden();
+  await nativePick(1);
+  await expect(note.locator('.w-note-org')).toHaveText(OTHER_EMPLOYER);
+  await expect(note).toHaveAttribute('data-folio-ready', 'true');
+  const motion = traceOutcome(page);
+  await pressFolio(
+    page,
+    note.getByRole('button', { name: 'Let it go' }),
+    info.project.name.startsWith('Desktop'),
+  );
+  await expect.poll(async () => !!(await canvas.getAttribute('data-haul-outcome'))).toBe(true);
+  await expect
+    .poll(async () => JSON.parse((await canvas.getAttribute('data-haul-outcome')) ?? '{}').progress ?? 0)
+    .toBeGreaterThan(0.42);
+  await page.screenshot({ path: info.outputPath('haul-native-release-motion.png'), scale: 'css' });
+  await expect(note).toBeHidden();
+  const trace = await motion;
+  expect(trace.length).toBeGreaterThan(3);
+  expect(trace.every((p) => p.fate === 'back')).toBe(true);
+  expect(
+    Math.max(...trace.map((p) => p.position[2])) - Math.min(...trace.map((p) => p.position[2])),
+  ).toBeGreaterThan(0.5);
+  await info.attach('native-release-trace', { body: JSON.stringify(trace), contentType: 'application/json' });
+  await expect.poll(async () => (await f.box()).catches).toEqual([original[0]]);
+  expect(writes).toEqual([
+    {
+      path: `/api/catch-box/${f.other}/resolve`,
+      body: { occurrence: original[1].occurrence, action: 'skip' },
+    },
+  ]);
+  expect((await f.worker.get(`/api/jobs/${f.picked}`)).json.job.triageStatus).toBe('pending_triage');
+  expect((await f.worker.get(`/api/jobs/${f.other}`)).json.job.triageStatus).toBe('skipped');
+  await expect.poll(async () => (await points()).map((p) => p.slot)).toEqual([0]);
+  await page.screenshot({ path: info.outputPath('haul-native-remaining-a.png'), scale: 'css' });
+  expect(f.errors).toEqual([]);
+});
+
+test('physical folio Keep acts only after durable Worker acknowledgement and saves exact occurrence to logbook', async ({
+  page,
+  baseURL,
+}, info) => {
+  const f = await setup(page, new URL(baseURL ?? '').origin);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const id = f.picked;
+  expect(
+    (
+      await f.worker.post(`/api/catch-box/${id}`, {
+        request: crypto.randomUUID(),
+        generation: (await f.worker.get(`/api/catch-box/${id}/intent`)).json.generation,
+      })
+    ).status,
+  ).toBe(200);
+  const original = (await f.box()).catches;
+  await boot(page, info.project.name.startsWith('Desktop') ? 'auto' : 'webgl');
+  await menu(page, 'Haul');
+  await selectHaulKeyboard(page, 0);
+  const note = page.getByRole('dialog'),
+    canvas = page.locator('.wl-stage');
+  await expect(note).toHaveAttribute('data-folio-ready', 'true');
+  await expect(note.getByRole('list', { name: 'Posting evidence' })).toContainText(f.fixture.FACT);
+  const keep = note.getByRole('button', { name: 'Keep it in the logbook' });
+  // Failed real network request goes no further than local browser, no outcome or durable receipt.
+  f.failResolve();
+  await pressFolio(page, keep, info.project.name.startsWith('Desktop'));
+  await expect(note.getByRole('alert')).toBeVisible();
+  expect((await f.box()).catches).toEqual(original);
+  expect((await f.worker.get('/api/tracker')).json.entries).toEqual([]);
+  expect(await canvas.getAttribute('data-haul-outcome')).toBeNull();
+  const motion = traceOutcome(page);
+  await pressFolio(page, keep, info.project.name.startsWith('Desktop'));
+  await expect.poll(async () => !!(await canvas.getAttribute('data-haul-outcome'))).toBe(true);
+  await expect.poll(async () => (await f.box()).catches).toEqual([]);
+  expect((await f.worker.get('/api/tracker')).json.entries).toEqual([
+    expect.objectContaining({ jobId: id, stage: 'shortlisted' }),
+  ]);
+  await expect
+    .poll(async () => JSON.parse((await canvas.getAttribute('data-haul-outcome')) ?? '{}').progress ?? 0)
+    .toBeGreaterThan(0.42);
+  await page.screenshot({ path: info.outputPath('haul-native-keep-motion.png'), scale: 'css' });
+  await expect(note).toBeHidden();
+  const trace = await motion;
+  expect(trace.length).toBeGreaterThan(3);
+  expect(trace.every((p) => p.fate === 'hold')).toBe(true);
+  expect(
+    Math.max(...trace.map((p) => p.position[0])) - Math.min(...trace.map((p) => p.position[0])),
+  ).toBeGreaterThan(0.3);
+  await info.attach('native-keep-trace', { body: JSON.stringify(trace), contentType: 'application/json' });
+  await page.getByRole('button', { name: 'Back to dock' }).press('Enter');
+  await menu(page, 'Logbook');
+  await expect(page.getByRole('dialog')).toContainText(f.fixture.TITLE);
+  expect(f.errors).toEqual([]);
+});
+
+test('physical folio stale held generation cannot release a real re-stowed role or animate a receipt', async ({
+  page,
+  baseURL,
+}, info) => {
+  const f = await setup(page, new URL(baseURL ?? '').origin);
+  const id = f.picked;
+  const stow = async () => {
+    const request = crypto.randomUUID();
+    expect(
+      (
+        await f.worker.post(`/api/catch-box/${id}`, {
+          request,
+          generation: (await f.worker.get(`/api/catch-box/${id}/intent`)).json.generation,
+        })
+      ).status,
+    ).toBe(200);
+    return request;
+  };
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const old = await stow();
+  await boot(page, info.project.name.startsWith('Desktop') ? 'auto' : 'webgl');
+  await menu(page, 'Haul');
+  await selectHaulKeyboard(page, 0);
+  const note = page.getByRole('dialog'),
+    canvas = page.locator('.wl-stage');
+  await expect(note).toHaveAttribute('data-folio-ready', 'true');
+  const oldPoint = JSON.parse((await canvas.getAttribute('data-haul-points')) ?? '[]').find(
+    (p: { slot: number }) => p.slot === 0,
+  ) as { x: number; y: number } | undefined;
+  expect(oldPoint).toBeTruthy();
+  // Genuine concurrent owner-equivalent D1 transaction performed outside this browser.
+  expect(
+    (await f.worker.post(`/api/catch-box/${id}/resolve`, { occurrence: old, action: 'skip' })).status,
+  ).toBe(200);
+  expect((await f.worker.post(`/api/triage/${id}`, { action: 'restore' })).status).toBe(200);
+  const fresh = await stow();
+  expect(fresh).not.toBe(old);
+  await pressFolio(
+    page,
+    note.getByRole('button', { name: 'Let it go' }),
+    info.project.name.startsWith('Desktop'),
+  );
+  await expect(note).toBeHidden();
+  await expect(canvas).toHaveAttribute('data-haul-input-ready', 'false');
+  const rect = await page.locator('.wl-bay-touch').boundingBox();
+  if (!rect || !oldPoint) throw Error('Missing old physical projection');
+  if (info.project.name.startsWith('Desktop'))
+    await page.mouse.click(rect.x + oldPoint.x, rect.y + oldPoint.y);
+  else await page.touchscreen.tap(rect.x + oldPoint.x, rect.y + oldPoint.y);
+  await expect(note).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: 'Haul changed. Check it again.' })).toBeVisible();
+  expect(await canvas.getAttribute('data-haul-outcome')).toBeNull();
+  expect((await f.box()).catches).toEqual([{ jobId: id, occurrence: fresh }]);
+  expect((await f.worker.get(`/api/jobs/${id}`)).json.job.triageStatus).toBe('pending_triage');
+  expect(f.errors).toEqual([]);
+});
+
+test('physical folio long genuine fixture evidence stays in paper and reduced-motion keyboard returns safely', async ({
+  page,
+  baseURL,
+}, info) => {
+  const f = await setup(page, new URL(baseURL ?? '').origin);
+  const id = f.picked;
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // Synthetic-only longer literal verified fact: actual D1 scoring/report route.
+  const longer =
+    'Maintained Linux services for a staging fleet with documented recovery checks and repeatable deployment verification across the lab environment';
+  await f.db
+    .prepare(
+      "INSERT INTO fact_versions (id,fact_id,version,statement,tags_json,kind,status,allowed_uses_json) VALUES ('fixture-linux-v2','fixture-linux',2,?,'[\"linux\"]','production','verified','[\"scoring\",\"cover\"]')",
+    )
+    .bind(longer)
+    .run();
+  expect((await f.worker.post('/api/score/run')).status).toBe(200);
+  await f.db.prepare('UPDATE jobs SET fit_score=? WHERE id=?').bind(85, id).run();
+  expect(
+    (
+      await f.worker.post(`/api/catch-box/${id}`, {
+        request: crypto.randomUUID(),
+        generation: (await f.worker.get(`/api/catch-box/${id}/intent`)).json.generation,
+      })
+    ).status,
+  ).toBe(200);
+  const initial = (await f.box()).catches;
+  await boot(page, info.project.name.startsWith('Desktop') ? 'auto' : 'webgl');
+  await menu(page, 'Haul');
+  await selectHaulKeyboard(page, 0);
+  const note = page.getByRole('dialog');
+  await expect(note).toHaveAttribute('data-folio-ready', 'true');
+  await expect(note.getByRole('list', { name: 'Posting evidence' })).toContainText(
+    'Maintained Linux services for a staging fleet with documented recovery checks',
+  );
+  const paper = await note.locator('.w-folio-paper').boundingBox(),
+    read = await note.getByRole('button', { name: 'Read the posting' }).boundingBox();
+  expect(paper && read && read.y + read.height <= paper.y + paper.height + 2).toBeTruthy();
+  const ink = note.getByRole('region', { name: 'Verified evidence' });
+  const readControl = note.getByRole('button', { name: 'Read the posting' });
+  await readControl.focus();
+  await expect(readControl).toBeFocused();
+  const overflowing = await ink.evaluate((el) => el.scrollHeight > el.clientHeight);
+  if (overflowing) {
+    await page.keyboard.press('PageDown');
+    await expect.poll(() => ink.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  }
+  await page.screenshot({ path: info.outputPath('haul-native-long-evidence.png'), scale: 'css' });
+  await note.getByRole('button', { name: 'Put back' }).press('Enter');
+  await expect(note).toBeHidden();
+  expect((await f.box()).catches).toEqual(initial);
+  await expect(page.locator('[data-haul-slot="0"]')).toBeFocused();
+  expect(await page.locator('.wl-stage').getAttribute('data-haul-outcome')).toBeNull();
+  expect(f.errors).toEqual([]);
+});
+
+test('wrong-valid physical folio asset fails closed before renderer boot and exact retry recovers', async ({
+  page,
+  baseURL,
+}, info) => {
+  const f = await setup(page, new URL(baseURL ?? '').origin);
+  const bytes = readFileSync('public/models/receiving-folio.b00de95da3a1.glb');
+  const bad = Buffer.from(bytes);
+  const marker = bad.indexOf('folio_keep');
+  expect(marker).toBeGreaterThan(0);
+  bad[marker + 6] = 0x6c;
+  expect(bad.length).toBe(bytes.length);
+  expect(bad.equals(bytes)).toBe(false);
+  let reject = true,
+    requests = 0;
+  const diagnostics: string[] = [];
+  page.on('console', (message) => diagnostics.push(message.text()));
+  await page.route('**/models/receiving-folio.b00de95da3a1.glb', async (route) => {
+    requests++;
+    if (reject) await route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: bad });
+    else await route.continue();
+  });
+  await page.goto('/?renderer=webgl&debug=1');
+  await expect.poll(() => requests).toBeGreaterThan(0);
+  await expect.poll(() => diagnostics.some((m) => m.includes('digest mismatch'))).toBe(true);
+  await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'fallback');
+  // No live GPU canvas from the same-size digest mismatch.
+  await expect(page.locator('.wl-stage canvas')).toHaveCount(0);
+  reject = false;
+  await page.reload();
+  await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live', { timeout: 60000 });
+  await expect(page.locator('.wl-stage')).toHaveAttribute('data-wharf', 'shared');
+  await expect(page.locator('.wl-stage canvas')).toHaveCount(1);
+  expect(requests).toBeGreaterThan(1);
+  expect(f.errors).toEqual([]);
+});
+
+test('native delayed folio Bitmap is closed exactly once when leaving dock boot', async ({
+  page,
+  baseURL,
+}, info) => {
+  const f = await setup(page, new URL(baseURL ?? '').origin);
+  await page.addInitScript(() => {
+    const state = { created: 0, closed: 0, release: () => {} };
+    (window as unknown as { __folioBitmapProbe: typeof state }).__folioBitmapProbe = state;
+    const original = window.createImageBitmap;
+    const close = ImageBitmap.prototype.close;
+    const held = new WeakSet<ImageBitmap>();
+    ImageBitmap.prototype.close = function () {
+      if (held.has(this)) state.closed++;
+      close.call(this);
+    };
+    window.createImageBitmap = (async (...args: Parameters<typeof createImageBitmap>) => {
+      const image = (await Reflect.apply(original, window, args)) as ImageBitmap;
+      const source = args[0];
+      // Actual exact candidate folio GLB's 5024-byte WebP, distinct from receiving atlas.
+      if (source instanceof Blob && source.size === 5024 && state.created === 0) {
+        held.add(image);
+        state.created++;
+        await new Promise<void>((resolve) => {
+          state.release = resolve;
+        });
+      }
+      return image;
+    }) as typeof createImageBitmap;
+  });
+  await page.goto('/?renderer=webgl&debug=1');
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () => (window as unknown as { __folioBitmapProbe: { created: number } }).__folioBitmapProbe.created,
+      ),
+    )
+    .toBe(1);
+  await menu(page, 'Chart');
+  await page
+    .getByRole('dialog', { name: 'Your chart' })
+    .getByRole('button', { name: 'Boat', exact: true })
+    .press('Enter');
+  await expect(page.locator('main.wl')).not.toHaveAttribute('data-dock', 'true');
+  await page.evaluate(() =>
+    (window as unknown as { __folioBitmapProbe: { release: () => void } }).__folioBitmapProbe.release(),
+  );
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () => (window as unknown as { __folioBitmapProbe: { closed: number } }).__folioBitmapProbe.closed,
+      ),
+    )
+    .toBe(1);
+  await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live', { timeout: 60000 });
+  await expect(page.locator('.wl-stage canvas')).toHaveCount(1);
   expect(f.errors).toEqual([]);
 });
 
@@ -479,6 +986,7 @@ test('moving physical voyage: real cast-off, miss/retry/catch, durable stow and 
   await page.screenshot({ path: info.outputPath('moving-return-haul.png'), scale: 'css' });
   expect((await f.box()).catches).toEqual(hold);
   await station.press('Enter');
+  await selectHaulKeyboard(page, 0);
   const held = page.getByRole('dialog');
   await expect(held.locator('.w-note-org')).toHaveText(f.fixture.EMPLOYER);
   await held.getByRole('button', { name: 'Read the posting' }).press('Enter');
@@ -488,8 +996,8 @@ test('moving physical voyage: real cast-off, miss/retry/catch, durable stow and 
   expect((await f.box()).catches).toEqual(hold);
   await report.getByRole('button', { name: 'Close the logbook' }).press('Enter');
   await expect(report).toBeHidden();
-  // Reopen rather than converting the held report to an ordinary triage action.
-  await menu(page, 'Haul');
+  // Return to the physical tray rather than converting the held report to ordinary triage.
+  await selectHaulKeyboard(page, 0);
   const resolution = page.waitForRequest(
     (req) => req.method() === 'POST' && new URL(req.url()).pathname === `/api/catch-box/${f.picked}/resolve`,
   );

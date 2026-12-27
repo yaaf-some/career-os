@@ -135,3 +135,8 @@ pnpm lookdev:snap
 - `weatherOf(entries, now)` (`scene.ts`) computes calm vs overdue `swell` (`>= 3` follow-ups due or any `>= 7` days late) vs `starry` (not storm-due, application sent within `STARRY_SEND_HOURS = 48`), driving ocean chop, fog density, starfield visibility (`120` stars), and sky cloud drift speed (`shaders/skyAndBeams.ts`).
 - `Stage.tsx` advances the solar clock once per minute using `usePlace()` coarse location (`sunAt`) or device clock (`sunFromClock`), wires Chart's `Light` pin (`Your clock`, `Dawn`, `Day`, `Dusk`, `Night`) via `saveLight`, and syncs `data-time` + `data-weather` onto `main.wl`.
 - `boatScene.ts` and `archipelago.ts` dim cabin/lighthouse/dock lights to cool daytime slate glass at bright sun, warm twilight skies through dawn/dusk, arc the directional light + sun disc, and keep the surface-visible deep leviathan faintly patrolling (`leviathanPose` `-2.45` calm rising to `-1.65` under overdue swell).
+
+## S12-10: Physical receiving table
+- `haulSession.ts` owns exact catch occurrences, four stable slots and selection epochs. The authored receiving tray and folio use verified manifest assets; retired fish cannot pick a newly assigned slot while moving.
+- Physical mesh selection, keyboard selection and Put back share occurrence checks. The folio text follows the real paper projection; Keep/Let go animation requires a successful exact-occurrence Worker acknowledgement. Put back is local and does not mutate records.
+- The standard dock loads the authored assets, not a feature flag. Nonspatial fallback retains the accessible note. Demo mode remains read-only.

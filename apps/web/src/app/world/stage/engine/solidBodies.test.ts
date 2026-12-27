@@ -32,6 +32,8 @@ const ASSETS: Record<string, 'solid' | `passable: ${string}`> = {
   leviathan: 'passable: solid only while breaching (engine/breaching.ts)',
   marshkit: 'passable: moss and ledges hanging on rock that is already solid',
   pines: 'passable: stand on rock that is already solid',
+  receiving: 'passable: receiving table and fish are inside the already solid wheelhouse dock',
+  'receiving-folio': 'passable: attached to receiving table inside the already solid wheelhouse dock',
   reeds: 'passable: reeds bend under a hull',
   trawler: 'passable: the player',
   'wheelhouse-dock': 'solid',

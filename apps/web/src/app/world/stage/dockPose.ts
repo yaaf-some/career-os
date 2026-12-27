@@ -65,9 +65,9 @@ export const DOCK_STATIONS: readonly DockStationDef[] = [
   {
     id: 'haul',
     label: 'Haul',
-    anchor: [0.62, 1.12, -2.44],
-    leanEye: [0.54, 1.72, -1.42],
-    leanTarget: [0.62, 1.0, -2.44],
+    anchor: [0.72, 1.14, -2.44],
+    leanEye: [0.72, 2.05, -0.93],
+    leanTarget: [0.72, 0.77, -2.37],
     leanFov: 44,
   },
   {
@@ -109,6 +109,7 @@ export function computeDockCameraPose(
   aspect: number,
   leanStation: DockStationId | null = null,
   leanMix = 0,
+  inspectMix = 0,
 ): CameraPose {
   const safeAspect = Number.isFinite(aspect) && aspect > 0.1 ? aspect : 0.46;
   const portrait = smoothstep(1.1, 0.46, safeAspect);
@@ -144,10 +145,21 @@ export function computeDockCameraPose(
       targetX = lerp(baseTargetX, def.leanTarget[0], t);
       targetY = lerp(baseTargetY, def.leanTarget[1], t);
       targetZ = lerp(baseTargetZ, def.leanTarget[2], t);
-      fov = lerp(baseFov, def.leanFov, t);
+      // The receiving table must fit all four real meshes above the inspection note in portrait.
+      fov = lerp(baseFov, def.leanFov + (leanStation === 'haul' ? 28 * portrait : 0), t);
     }
   }
 
+  if (leanStation === 'haul' && inspectMix > 0) {
+    const t = clamp(inspectMix, 0, 1);
+    eyeX = lerp(eyeX, 0.78, t);
+    eyeY = lerp(eyeY, 2.04, t);
+    eyeZ = lerp(eyeZ, -1.38, t);
+    targetX = lerp(targetX, 0.78, t);
+    targetY = lerp(targetY, 1.145, t);
+    targetZ = lerp(targetZ, -1.908, t);
+    fov = lerp(fov, 51, t);
+  }
   const dx = eyeX - targetX;
   const dy = eyeY - targetY;
   const dz = eyeZ - targetZ;

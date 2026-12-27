@@ -33,9 +33,17 @@ import {
   type Texture,
   Vector3,
 } from 'three/webgpu';
+import type { HeldCatch } from '../../haulSession';
 import { DOCK_BOLLARD_TIE, DOCK_DECK_Y, type DockStationId } from '../dockPose';
 import { DOCK_RAIN_NEAR_Z } from '../engine/dockWeather';
 import { type KitPart, type KitPiece, readKitPieces } from '../pipelineGlb';
+import {
+  type AuthoredBlueprint,
+  createAuthoredHaul,
+  type HaulPresentation,
+  loadAuthoredHaul,
+} from './haulAuthored';
+import { createHaulFolio, loadHaulFolio } from './haulFolio';
 import { createStylizedMaterial } from './stylizedMaterial';
 
 /**
@@ -75,7 +83,16 @@ export type DockWharfRig = {
   setMoored: (moored: boolean) => void;
   setHover: (station: DockStationId | null) => void;
   setCounts: (counts: DockCounts) => void;
+  setHaulSlots: (
+    slots: readonly boolean[],
+    selected: number | null,
+    presentation?: readonly (HaulPresentation | null)[],
+  ) => void;
   setStrange: (strange: boolean) => void;
+  hasFolio: () => boolean;
+  beginHaulOutcome: (owner: HeldCatch, fate: 'hold' | 'back') => boolean;
+  haulOutcomeActive: () => boolean;
+  haulOutcomeState: () => { fate: 'hold' | 'back'; progress: number } | null;
   update: (
     seconds: number,
     dt: number,
@@ -193,7 +210,12 @@ function createDynamicRope(radialSegs: number, tubularSegs: number) {
   return { geo, update };
 }
 
-type DockBlueprint = { pieces: Map<string, KitPiece>; anchors: Map<string, [number, number, number]> };
+type DockBlueprint = {
+  pieces: Map<string, KitPiece>;
+  anchors: Map<string, [number, number, number]>;
+  authored?: Awaited<ReturnType<typeof loadAuthoredHaul>>;
+  folio?: Awaited<ReturnType<typeof loadHaulFolio>>;
+};
 
 export async function loadDockBlueprint(signal?: AbortSignal): Promise<DockBlueprint> {
   try {
@@ -220,14 +242,45 @@ export async function loadDockBlueprint(signal?: AbortSignal): Promise<DockBluep
     ]) {
       if (!anchors.get(name)?.every(Number.isFinite)) throw new Error('Missing wharf anchor: ' + name);
     }
-    return { pieces, anchors };
+    const authored = await loadAuthoredHaul(signal);
+    const folio = await loadHaulFolio(signal);
+    return { pieces, anchors, authored, folio };
   } catch (err) {
     if (!signal?.aborted) console.warn('wheelhouse dock GLB did not load', err);
     throw err;
   }
 }
 
-export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint): DockWharfRig | null {
+export function createDockWharf(
+  u: DockWharfUniforms,
+  blueprint: Omit<DockBlueprint, 'authored' | 'folio'> & {
+    authored?: AuthoredBlueprint;
+    folio?: AuthoredBlueprint;
+  },
+): DockWharfRig | null {
+  const geos: BufferGeometry[] = [];
+  const mats: { dispose: () => void }[] = [];
+  let authored: ReturnType<typeof createAuthoredHaul> | null = null;
+  let folio: ReturnType<typeof createHaulFolio> | null = null;
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    const cleanups = [
+      () => folio?.dispose(),
+      () => blueprint.folio?.dispose(),
+      () => authored?.dispose(),
+      () => blueprint.authored?.dispose(),
+      ...geos.map((g) => () => g.dispose()),
+      ...mats.map((m) => () => m.dispose()),
+    ];
+    for (const cleanup of cleanups)
+      try {
+        cleanup();
+      } catch (error) {
+        console.warn('Dock resource cleanup failed', error);
+      }
+  };
   try {
     const { pieces, anchors } = blueprint;
     const anchorOr = (name: string, fallback: readonly [number, number, number]): [number, number, number] =>
@@ -241,8 +294,6 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
     const coatHookAt = anchorOr('coat_hook', [2.42, 2.16, -3.38]);
     const jarAt = anchorOr('specimen_jar', [0.02, DOCK_DECK_Y + 0.86, -2.85]);
 
-    const geos: BufferGeometry[] = [];
-    const mats: { dispose: () => void }[] = [];
     const group = new Group();
     group.name = 'wheelhouse-dock-wharf';
 
@@ -388,13 +439,14 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
 
     const pickMat = (name: string) => {
       if (name === 'dock_station_desk' || name.startsWith('dock_stack_')) return deskMat;
-      if (name === 'dock_station_haul' || name.startsWith('dock_fish_')) return haulMat;
+      if (name === 'dock_station_haul' || /^dock_fish_[1-4]$/.test(name)) return haulMat;
       if (name === 'dock_station_board' || name.startsWith('dock_slip_')) return boardMat;
       if (name === 'dock_tentacle') return tentacleMat;
       return staticMat;
     };
 
     for (const [name, piece] of pieces.entries()) {
+      if (blueprint.authored && (name === 'dock_station_haul' || /^dock_fish_[1-4]$/.test(name))) continue;
       const paint = piece.parts.paint;
       if (paint) {
         const g = toGeo(paint);
@@ -477,6 +529,9 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
       rimStrength: 0.3,
     });
     mats.push(ropeMat);
+    authored = blueprint.authored ? createAuthoredHaul(u, blueprint.authored, group) : null;
+    if (authored) fishMeshes.push(...authored.fishMeshes);
+    folio = blueprint.folio ? createHaulFolio(u, blueprint.folio, group) : null;
     const rope = createDynamicRope(6, 12);
     geos.push(rope.geo);
     const mooringRope = new Mesh(rope.geo, ropeMat);
@@ -707,13 +762,17 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
     let hoverStation: DockStationId | null = null;
     let lastRopeKey = '';
     let isStrange = false;
+    let physicalSlots: readonly boolean[] | null = null;
+    let liftedSlot: number | null = null;
     let lastCounts: DockCounts = { fish: 0, kept: 0, open: 0 };
 
     const applyVisibility = () => {
       const fishCount = Math.max(0, Math.min(4, lastCounts.fish));
-      fishMeshes.forEach((m, i) => {
-        if (m) m.visible = i < 3 ? !isStrange && i < fishCount : i < fishCount;
-      });
+      if (!authored)
+        fishMeshes.forEach((m, i) => {
+          if (m)
+            m.visible = (i < 3 ? !isStrange : true) && (physicalSlots ? !!physicalSlots[i] : i < fishCount);
+        });
       strangeFishMeshes.forEach((m, i) => {
         if (m) m.visible = isStrange && i < fishCount;
       });
@@ -740,8 +799,19 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
         lastCounts = counts;
         applyVisibility();
       },
+      setHaulSlots: (slots, selected, presentation) => {
+        authored?.setSlots(slots, selected, presentation);
+        physicalSlots = slots;
+        liftedSlot = selected;
+        applyVisibility();
+      },
+      hasFolio: () => !!folio,
+      beginHaulOutcome: (owner, fate) => authored?.beginOutcome(owner, fate) ?? false,
+      haulOutcomeActive: () => !!authored?.outcomeState(),
+      haulOutcomeState: () => authored?.outcomeState() ?? null,
       setStrange: (strange) => {
         isStrange = strange;
+        authored?.setStrange(strange);
         applyVisibility();
       },
       weatherDiagnostics: () => ({
@@ -753,6 +823,16 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
         haulWet: dripSpot.visible || droplet.visible || dripRipple.visible,
       }),
       update: (seconds, dt, bowX, bowY, bowZ, boatY, dayMix, lampPower, still, rain, lightning = 0) => {
+        authored?.update(dt, still);
+        const action = authored?.outcomeState();
+        folio?.pose(action?.fate ?? null, action?.progress ?? 0);
+        if (!authored)
+          for (let i = 0; i < fishMeshes.length; i++) {
+            const fish = fishMeshes[i];
+            if (!fish) continue;
+            const target = i === liftedSlot ? 0.11 : 0;
+            fish.position.y += (target - fish.position.y) * (still || dt <= 0 ? 1 : Math.min(1, dt * 12));
+          }
         const nightGlow = Math.max(0.36, 1 - dayMix * 0.52);
         const flick = still ? 1 : 0.94 + 0.04 * Math.sin(seconds * 6.3) + 0.02 * Math.sin(seconds * 15.1);
         deskLight.color.copy(u.uLampColor.value);
@@ -906,12 +986,10 @@ export function createDockWharf(u: DockWharfUniforms, blueprint: DockBlueprint):
           rainMesh.instanceMatrix.needsUpdate = true;
         }
       },
-      dispose: () => {
-        for (const g of geos) g.dispose();
-        for (const m of mats) m.dispose();
-      },
+      dispose,
     };
   } catch (err) {
+    dispose();
     console.warn('wheelhouse dock GLB did not load', err);
     return null;
   }

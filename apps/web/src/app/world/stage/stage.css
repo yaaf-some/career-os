@@ -1108,3 +1108,175 @@ html:has(.app .wl) { background: oklch(0.16 0.022 240); }
 
 .app .wl[data-dock="true"][data-shown="fallback"] .wl-stage canvas,
 .app .wl[data-dock="true"][data-shown="fallback"] .wl-dock-hit { visibility: hidden; }
+
+/* The receiving table stays visible behind its occupied, selected physical mesh.
+   Native focus targets are accessible alternatives, not markers pasted onto fish. */
+.app .wl .wl-haul-controls {
+  position: absolute;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 16px;
+  right: 16px;
+  z-index: 8;
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+.app .wl .wl-haul-controls button { pointer-events: auto; }
+.app .wl .wl-haul-controls p { margin: 0; color: var(--chalk); }
+.app .wl .wl-haul-controls [role="group"] { display: flex; gap: 0.25rem; flex-wrap: wrap; }
+.app .wl .wl-haul-controls:not([data-virtual]) .wl-haul-key:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+}
+.app .wl .w-note-veil.w-haul-inspection {
+  background: transparent;
+  place-items: end center;
+  animation: none;
+  touch-action: pan-y;
+  padding: 0.5rem 0.5rem max(0.5rem, env(safe-area-inset-bottom));
+}
+/* Lower berth tag, not a centered modal that hides the actual selected fish. */
+.app .wl .w-haul-inspection .w-note {
+  position: fixed;
+  left: 50%;
+  bottom: max(0.5rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  max-height: 44dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1.7rem 1.25rem 0.9rem;
+  width: min(calc(100% - 1rem), 32rem);
+  animation: none;
+  background: var(--w-paper) url('../art/paper.webp') center / 100% 100%;
+  touch-action: pan-y;
+  border-radius: 0;
+  clip-path: polygon(0 4%, 2% 1%, 38% 0, 51% 1%, 80% 0, 98% 2%, 100% 5%, 99% 92%, 96% 100%, 66% 99%, 31% 100%, 1% 97%);
+  box-shadow: none;
+}
+.app .wl .w-haul-inspection .w-note::before {
+  content: '';
+  position: absolute;
+  width: 2.2rem;
+  height: 0.65rem;
+  left: 50%;
+  top: 0.22rem;
+  transform: translateX(-50%);
+  border: 1px solid #624626;
+  border-radius: 3px;
+  background: linear-gradient(#866435, #d9b978 38%, #8f6c37 78%, #61431f);
+  box-shadow: 0 3px 2px #51361966;
+  pointer-events: none;
+}
+.app .wl .w-haul-inspection .w-page-act {
+  color: #243b36;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 0.22rem;
+  font-family: var(--w-hand);
+  min-height: 44px;
+  width: auto;
+}
+.app .wl .w-haul-inspection .w-page-act.seal {
+  color: #244b42;
+  background: transparent;
+  font-weight: 700;
+}
+.app .wl .w-haul-inspection .w-page-acts {
+  border-top: 1px solid #927b4f88;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+.app .wl .w-haul-inspection .w-note-role { font-size: 1.25rem; }
+.app .wl .w-haul-inspection .w-note-fit { margin-block: 0.25rem; }
+
+.app .wl .w-haul-inspection .w-note[data-leaving] { translate: none; scale: 1; opacity: 1; }
+
+/* Private 3D folio: actual role ink projected onto the measured authored quadrilateral.
+   No detached paper, container shadow, viewport card or in-world text mesh. */
+.app .wl .w-note-veil.w-folio-veil {
+  position:fixed; inset:0; width:100dvw; height:100dvh; max-width:none; max-height:none;
+  margin:0; padding:0; border:0; background:transparent; overflow:hidden; animation:none;
+  display:block; transform:none;
+}
+.app .wl .w-note-veil.w-folio-veil::backdrop {background:transparent;}
+.app .wl .w-folio-veil .w-note.w-folio-paper {
+  position:fixed; left:0; top:0; bottom:auto; margin:0; padding:7px 4px;
+  transform-origin:0 0; animation:none; background:none; box-shadow:none; border:none; border-radius:0;
+  clip-path:none; overflow:auto; max-width:none; max-height:none; color:#223126;
+  font-family:ScrapPencil,cursive; font-size:20px; line-height:1.2;
+}
+.app .wl .w-folio-paper::before,.app .wl .w-folio-paper::after {display:none; content:none;}
+.app .wl .w-folio-paper .w-note-role {
+  color:#223126;font:700 23px/1.08 Georgia,serif; margin:0 0 7px;
+}
+.app .wl .w-folio-paper .w-note-org {color:#415042;font:17px/1.15 Georgia,serif;margin:0 0 4px;}
+.app .wl .w-folio-paper .w-note-fit {color:#405443;font:600 17px/1.2 ScrapPencil,cursive;margin:0 0 8px;}
+.app .wl .w-folio-ink {
+  color:#253b2c; font:600 20px/25px ScrapPencil,cursive;
+  background:repeating-linear-gradient(to bottom,transparent 0 23px,#795f313b 23px 24px,transparent 24px 25px);
+}
+.app .wl .w-folio-ink .w-note-facts {list-style:none; padding:0; margin:0; font:inherit;color:inherit;}
+.app .wl .w-folio-ink .w-note-facts li {padding:0;margin:0;line-height:25px;}
+.app .wl .w-folio-angle {font:inherit;color:#703923;margin:0;}
+.app .wl .w-folio-status,.app .wl .w-folio-err {font:600 16px/1.2 ScrapPencil,cursive;color:#633323;margin:0;}
+.app .wl .w-folio-read {
+  color:#31483d; background:transparent;border:0;box-shadow:none;padding:0;min-height:44px;
+  font:600 17px/1.2 ScrapPencil,cursive;text-decoration:underline;
+}
+.app .wl .w-folio-action {
+  position:fixed; transform:translate(-50%,-50%); min-width:44px;min-height:44px;
+  padding:0 6px;background:transparent;border:0;border-radius:0;box-shadow:none;
+  font:700 18px/1 Georgia,serif;color:#e7d0a1; white-space:nowrap;
+}
+.app .wl .w-folio-action.release {font:600 19px/1 ScrapPencil,cursive;color:#253b2a; transform:translate(-80%,-50%);}
+.app .wl .w-folio-action.return {font-size:13px;color:#352818;}
+.app .wl .w-folio-veil:not([data-folio-ready='true']) .w-folio-paper,
+.app .wl .w-folio-veil:not([data-folio-ready='true']) .w-folio-action {opacity:0;pointer-events:none;}
+.app .wl .w-folio-action:focus-visible,.app .wl .w-folio-read:focus-visible {outline:2px solid #d5ae64;outline-offset:1px;}
+.app .wl .w-folio-action:disabled {opacity:.72;}
+.app .wl .w-folio-ink .w-folio-gap {color:#703923;}
+/* Projection receives the camera's current pose every frame. Never re-ease
+   authoritative geometry in CSS: WebKit would perpetually lag the page's ink. */
+.app .wl .w-folio-veil .w-note.w-folio-paper:not([data-drag]) {transition:none;box-sizing:border-box;touch-action:pan-y;}
+.app .wl .w-folio-ink .w-note-facts li::before {display:none;content:none;}
+.app .wl .w-folio-action.release {min-width:94px;text-align:left;transform:translate(-25%,-50%);padding-left:0;}
+/* Actual phone ink: handwriting's optical x-height is smaller than nominal CSS size.
+   Spread the compact verified snippets over the physical lined sheet instead of a dense top block. */
+.app .wl .w-folio-paper .w-note-role {font-size:27px;margin-bottom:8px;}
+.app .wl .w-folio-paper .w-note-org {font-size:20px;margin-bottom:6px;}
+.app .wl .w-folio-paper .w-note-fit {font-size:21px;margin-bottom:12px;}
+.app .wl .w-folio-ink {
+  font:600 28px/34px ScrapPencil,cursive;
+  background:repeating-linear-gradient(to bottom,transparent 0 31px,#795f3148 31px 32px,transparent 32px 34px);
+}
+.app .wl .w-folio-ink .w-note-facts {display:block;gap:0;}
+.app .wl .w-folio-ink .w-note-facts li {line-height:34px;}
+.app .wl .w-folio-angle {line-height:34px;}
+.app .wl .w-folio-read {font-size:21px;}
+.app .wl .w-folio-action.release {font-size:23px;}
+.app .wl .w-folio-action.return {font-size:16px;}
+/* Measured physical viewport: reserve a real lower source-link row, keep long
+   evidence scrollable rather than reducing ink or inventing filler. */
+.app .wl .w-folio-veil .w-note.w-folio-paper {display:flex;flex-direction:column;overflow:hidden;}
+.app .wl .w-folio-paper .w-note-role,.app .wl .w-folio-paper .w-note-org,.app .wl .w-folio-paper .w-note-fit {flex:none;}
+.app .wl .w-folio-ink {flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;font-size:28px;line-height:41px;
+  background:repeating-linear-gradient(to bottom,transparent 0 37px,#795f3148 37px 38px,transparent 38px 41px);}
+.app .wl .w-folio-ink .w-note-facts li,.app .wl .w-folio-angle {line-height:41px;}
+.app .wl .w-folio-read {flex:none;align-self:flex-start;min-height:44px;}
+.app .wl .w-folio-action.return {color:#f4d6a0;font-weight:700;text-shadow:0 1px 1px #372514;}
+.app .wl .wl-haul-controls[data-haul-settling='true'] .wl-haul-key[aria-disabled='true'] {opacity:.55;cursor:wait;}
+.app .wl .w-folio-veil .w-note.w-folio-paper {padding-bottom:52px;}
+.app .wl .w-folio-read {position:absolute;left:4px;bottom:5px;}

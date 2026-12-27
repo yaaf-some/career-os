@@ -331,3 +331,13 @@ are unchanged. Matched native WebKit GL2/WebGPU day/dusk/storm at 390/1440/1920,
 real moving 390/1440 checks, and the 3,438-tick fixed voyage/impact replay pass;
 a camera-dependent shader mutation fails. No new textures. Storm foam, wake,
 expanded art, actual phone/display timing and shimmer certification remain separate.
+
+### S12-10 physical receiving table and folio
+
+Four occurrence-owned fish slots, supported inspection, projected readable role
+evidence and physical Put back / Keep / Let go are now the normal dock path.
+Keep and release wait for the exact durable Worker response; no fake receipt
+or local-only career write. Stale visual owners, camera transitions, invalid asset
+digests and canceled renderer boot fail closed. Verified native WebKit portrait
+and Chrome desktop with synthetic local D1; not a physical iPhone gate or final
+Wheelhouse/world art approval.
