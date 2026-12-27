@@ -1,11 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type PointerEvent, useEffect, useId, useRef, useState } from 'react';
+import { type PointerEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { api, type Job, useFit, WRITE_KEYS } from '@/api/api';
 import { ApiError } from '@/api/request';
-import { angleWords, findingsStatus, WetFindings } from '../Brief';
+import { angleWords, FolioFindings, findingsStatus, folioAngle, WetFindings } from '../Brief';
 import { GhostFinger } from './Ghost';
 import { useHints } from './hints';
 import { fitLine } from './scene';
+import {
+  FOLIO_HEIGHT,
+  FOLIO_WIDTH,
+  type FolioProjectionSignal,
+  paperTransform,
+} from './stage/engine/folioProjection';
 
 /** How far (px) a note is pushed or pulled before it is kept or let go, or swiped aside to hang back. */
 export const NOTE_DECIDE = 90;
@@ -38,7 +44,10 @@ export function WetNote({
   canStow = false,
   catchOccurrence,
   haulInspection = false,
+  folioSignal,
+  haulOutcome = false,
   onCatchConflict,
+  onHeldAcknowledged,
   onDecided,
   onClose,
   onRead,
@@ -47,7 +56,10 @@ export function WetNote({
   canStow?: boolean;
   catchOccurrence?: string;
   haulInspection?: boolean;
+  folioSignal?: FolioProjectionSignal;
+  haulOutcome?: boolean;
   onCatchConflict?: () => void;
+  onHeldAcknowledged?: (job: Job, occurrence: string, fate: 'hold' | 'back') => void;
   onDecided: (job: Job, fate: 'hold' | 'back') => void;
   onClose: () => void;
   onRead: (job: Job) => void;
@@ -59,7 +71,10 @@ export function WetNote({
       canStow={canStow}
       catchOccurrence={catchOccurrence}
       haulInspection={haulInspection}
+      folioSignal={folioSignal}
+      haulOutcome={haulOutcome}
       onCatchConflict={onCatchConflict}
+      onHeldAcknowledged={onHeldAcknowledged}
       onDecided={onDecided}
       onClose={onClose}
       onRead={onRead}
@@ -72,7 +87,10 @@ function NoteDialog({
   canStow = false,
   catchOccurrence,
   haulInspection = false,
+  folioSignal,
+  haulOutcome = false,
   onCatchConflict,
+  onHeldAcknowledged,
   onDecided,
   onClose,
   onRead,
@@ -81,7 +99,10 @@ function NoteDialog({
   canStow?: boolean;
   catchOccurrence?: string;
   haulInspection?: boolean;
+  folioSignal?: FolioProjectionSignal;
+  haulOutcome?: boolean;
   onCatchConflict?: () => void;
+  onHeldAcknowledged?: (job: Job, occurrence: string, fate: 'hold' | 'back') => void;
   onDecided: (job: Job, fate: 'hold' | 'back') => void;
   onClose: () => void;
   onRead: (job: Job) => void;
@@ -92,6 +113,10 @@ function NoteDialog({
 
   const dialog = useRef<HTMLDialogElement>(null);
   const note = useRef<HTMLDivElement>(null);
+  const keepAnchor = useRef<HTMLButtonElement>(null),
+    releaseAnchor = useRef<HTMLButtonElement>(null),
+    returnAnchor = useRef<HTMLButtonElement>(null);
+  const useFolio = haulInspection && !!folioSignal;
   const grab = useRef<{ x: number; y: number; pointer: number } | null>(null);
   const writing = useRef(false);
   const titleId = useId();
@@ -134,6 +159,33 @@ function NoteDialog({
     el.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
   }, []);
 
+  useLayoutEffect(() => {
+    if (!useFolio || !folioSignal) return;
+    return folioSignal.subscribe((p) => {
+      const el = dialog.current,
+        paper = note.current;
+      if (!el || !paper) return;
+      const transform = p ? paperTransform(p.paper) : null;
+      if (!p || !transform) {
+        delete el.dataset.folioReady;
+        return;
+      }
+      paper.style.transform = transform;
+      if (import.meta.env.VITE_HAUL_TEST === 'true') el.dataset.folioCorners = JSON.stringify(p.paper);
+      for (const [ref, point] of [
+        [keepAnchor, p.keep],
+        [releaseAnchor, p.release],
+        [returnAnchor, p.putBack],
+      ] as const) {
+        if (ref.current) {
+          ref.current.style.left = point.x + 'px';
+          ref.current.style.top = point.y + 'px';
+        }
+      }
+      el.dataset.folioReady = 'true';
+    });
+  }, [useFolio, folioSignal]);
+
   const decide = useMutation({
     mutationFn: async (action: 'shortlist' | 'skip') =>
       catchOccurrence
@@ -143,8 +195,11 @@ function NoteDialog({
     onSuccess: (result, action) => {
       if (result.kind === 'held') {
         const data = result.data;
+        const conflict = data.currentStatus !== data.status || data.catches.some((c) => c.jobId === job.id);
+        if (!conflict && catchOccurrence)
+          onHeldAcknowledged?.(job, catchOccurrence, action === 'shortlist' ? 'hold' : 'back');
         client.setQueryData(['catch-box'], { ids: data.ids, catches: data.catches });
-        if (data.currentStatus !== data.status || data.catches.some((c) => c.jobId === job.id)) {
+        if (conflict) {
           for (const key of WRITE_KEYS) void client.invalidateQueries({ queryKey: [...key] });
           onCatchConflict?.();
           onClose();
@@ -195,17 +250,17 @@ function NoteDialog({
       void client.invalidateQueries({ queryKey: ['catch-box'] });
     },
   });
-  const pending = decide.isPending || stow.isPending;
+  const pending = decide.isPending || stow.isPending || haulOutcome;
   const keep = () => {
     if (pending || writing.current) return;
     writing.current = true;
-    setLeaving('up');
+    if (!useFolio) setLeaving('up');
     decide.mutate('shortlist');
   };
   const letGo = () => {
     if (pending || writing.current) return;
     writing.current = true;
-    setLeaving('down');
+    if (!useFolio) setLeaving('down');
     decide.mutate('skip');
   };
   const hangBack = () => {
@@ -248,6 +303,98 @@ function NoteDialog({
     else if (what === 'hang') hangBack();
     else note.current?.style.removeProperty('transform');
   };
+
+  if (useFolio)
+    return (
+      <dialog
+        ref={dialog}
+        className="w-note-veil w-folio-veil"
+        aria-labelledby={titleId}
+        onCancel={(e) => {
+          e.preventDefault();
+          hangBack();
+        }}
+      >
+        <div ref={note} className="w-note w-folio-paper" style={{ width: FOLIO_WIDTH, height: FOLIO_HEIGHT }}>
+          <h2 id={titleId} className="w-note-role" tabIndex={-1}>
+            {job.title}
+          </h2>
+          <p className="w-note-org">{job.company}</p>
+          <p className="w-note-fit">
+            {fit.isFetching
+              ? 'Checking the posting…'
+              : fit.isError
+                ? 'Could not recheck fit.'
+                : fitLine(job.matchScore, currentFit)}
+          </p>
+          {currentFit?.brief?.findings?.jobId === job.id && findingsStatus(currentFit.brief.findings) && (
+            <p role="status" className="w-folio-status">
+              {findingsStatus(currentFit.brief.findings)}
+            </p>
+          )}
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Scrollable physical evidence must be independently keyboard-scrollable. */}
+          <section className="w-folio-ink" aria-label="Verified evidence" tabIndex={0}>
+            <FolioFindings report={currentFit?.brief?.findings} jobId={job.id} />
+            {currentFit?.brief?.findings?.jobId === job.id && (
+              <p className="w-folio-angle">{folioAngle(currentFit.brief)}</p>
+            )}
+          </section>
+          <button
+            type="button"
+            className="w-folio-read"
+            aria-label="Read the posting"
+            disabled={pending}
+            onClick={() => {
+              if (!writing.current) onRead(job);
+            }}
+          >
+            Read posting
+          </button>
+          {error && (
+            <p className="w-folio-err" role="alert">
+              {error}
+            </p>
+          )}
+          {decide.isPending && (
+            <p className="w-folio-status" role="status">
+              Saving…
+            </p>
+          )}
+        </div>
+        <button
+          ref={keepAnchor}
+          type="button"
+          className="w-folio-action keep"
+          disabled={pending}
+          onClick={keep}
+          aria-label="Keep it in the logbook"
+        >
+          Keep
+        </button>
+        <button
+          ref={releaseAnchor}
+          type="button"
+          className="w-folio-action release"
+          disabled={pending}
+          onClick={letGo}
+          aria-label="Let it go"
+        >
+          Let go
+        </button>
+        <button
+          ref={returnAnchor}
+          type="button"
+          className="w-folio-action return"
+          disabled={pending}
+          onClick={hangBack}
+        >
+          Put back
+        </button>
+        <button type="button" className="vh" disabled={pending} onClick={hangBack}>
+          Close the haul note
+        </button>
+      </dialog>
+    );
 
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it (onCancel) and the controls inside are real buttons; this click only catches a tap on the water around the note.

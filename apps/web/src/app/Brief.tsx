@@ -52,6 +52,47 @@ export function WetFindings({ report, jobId }: { report: Findings | undefined; j
   );
 }
 
+// Compact literal evidence for the physical receiving folio. The full report
+// remains accessible; no new qualifications or role classification are inferred.
+export function FolioFindings({ report, jobId }: { report: Findings | undefined; jobId: string }) {
+  if (!report || report.jobId !== jobId || (!report.strength && !report.gap)) return null;
+  const { strength, gap } = report;
+  return (
+    <ul className="w-note-facts" aria-label="Posting evidence">
+      {strength && (
+        <li>
+          {snippet(strength.fact.statement, 100)}
+          <br />
+          They ask: {snippet(strength.posting.quote, 64)}
+          {strength.yearsUnchecked && (
+            <>
+              <br />
+              Years not checked.
+            </>
+          )}
+        </li>
+      )}
+      {gap && (
+        <li className="w-folio-gap">
+          {snippet(gap.posting.skill, 36)}?{' '}
+          {gap.reason === 'missing'
+            ? 'No supporting fact.'
+            : gap.reason === 'stretch'
+              ? 'Only lab or unfinished work.'
+              : 'Related work, not this itself.'}
+        </li>
+      )}
+    </ul>
+  );
+}
+
+export function folioAngle(brief: Brief): string {
+  const report = brief.findings;
+  return report?.angle && report.strength
+    ? `Lead with ${report.strength.posting.skill} evidence.`
+    : 'No verified opening to suggest.';
+}
+
 const NOTHING_CHECKED = 'The app could not check anything they ask against your facts.';
 const NO_FIT = 'Nothing in your facts matches what they ask for yet.';
 const NOT_CLEARED = 'Your matching facts are not cleared to be quoted in a letter.';

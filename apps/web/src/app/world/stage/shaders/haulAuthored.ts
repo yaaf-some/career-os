@@ -1,4 +1,4 @@
-import { texture, uniform, uv } from 'three/tsl';
+import { clamp, texture, uniform, uv, vec3 } from 'three/tsl';
 import {
   BufferAttribute,
   BufferGeometry,
@@ -8,6 +8,7 @@ import {
   LinearMipmapLinearFilter,
   Mesh,
   MeshBasicNodeMaterial,
+  MeshStandardNodeMaterial,
   PlaneGeometry,
   SRGBColorSpace,
   Texture,
@@ -98,7 +99,8 @@ export function createAuthoredHaul(u: DockWharfUniforms, blueprint: AuthoredBlue
     if (disposed) return;
     disposed = true;
     for (const child of [...group.children])
-      if (!children.has(child) && /^dock_haul_|^dock_station_haul$/.test(child.name)) group.remove(child);
+      if (!children.has(child) && /^dock_haul_|^dock_station_haul$|^haul-resolved-fish$/.test(child.name))
+        group.remove(child);
     for (const clean of disposals.reverse())
       try {
         clean();
@@ -145,7 +147,12 @@ export function createAuthoredHaul(u: DockWharfUniforms, blueprint: AuthoredBlue
       });
     const wood = material(0.75);
     disposals.push(() => wood.dispose());
-    const fishMat = material(0.42);
+    // Fish skin has a different material response than worn timber: retain painted
+    // pigment, receive the actual warm/cool dock key, faint wet sheen not plastic.
+    const fishMat = new MeshStandardNodeMaterial({ roughness: 0.43, metalness: 0 });
+    fishMat.colorNode = clamp(base.mul(vec3(1.15, 1.13, 1.12)), vec3(0), vec3(1.2));
+    fishMat.emissiveNode = base.mul(0.035);
+
     disposals.push(() => fishMat.dispose());
     const neutral = createStylizedMaterial({
       baseColor: uniform(new Vector3(0.23, 0.28, 0.24)),
@@ -193,6 +200,7 @@ export function createAuthoredHaul(u: DockWharfUniforms, blueprint: AuthoredBlue
         pendingBand: null as HaulPresentation['band'],
         owner: null as HeldCatch | null,
         pendingOwner: null as HeldCatch | null,
+        retiredOwner: null as HeldCatch | null,
       };
     });
     // Actual horizontal paper surface at its calibrated authored location, no billboard.
@@ -217,6 +225,13 @@ export function createAuthoredHaul(u: DockWharfUniforms, blueprint: AuthoredBlue
     group.add(label);
     let selected: number | null = null;
     let strange = false;
+    let outcome: {
+      mesh: Mesh;
+      origin: Vector3;
+      slot: number;
+      fate: 'hold' | 'back';
+      progress: number;
+    } | null = null;
     let textKey = '';
     let lastLabel: HaulPresentation | undefined;
     const drawLabel = () => {
@@ -270,7 +285,11 @@ export function createAuthoredHaul(u: DockWharfUniforms, blueprint: AuthoredBlue
     ) => {
       selected = next;
       roots.forEach((r, i) => {
-        const token = occupied[i] ? (presentation[i] ?? null) : null;
+        let token = occupied[i] ? (presentation[i] ?? null) : null;
+        if (r.retiredOwner && token) {
+          if (sameOwner(r.retiredOwner, token)) token = null;
+          else r.retiredOwner = null;
+        }
         r.pendingOwner = token ? { jobId: token.jobId, occurrence: token.occurrence } : null;
         r.pendingBand = token?.band ?? null;
         // Membership changed while moving: retire immediately; never let an old fish
@@ -287,7 +306,44 @@ export function createAuthoredHaul(u: DockWharfUniforms, blueprint: AuthoredBlue
         drawLabel();
       }
     };
+    const beginOutcome = (owner: HeldCatch, fate: 'hold' | 'back') => {
+      if (outcome || selected === null) return false;
+      const r = roots[selected];
+      if (!r || !r.fish.visible || !sameOwner(r.owner, owner)) return false;
+      const mesh = new Mesh(r.fish.geometry, r.fish.material);
+      mesh.name = 'haul-resolved-fish';
+      mesh.position.copy(r.root.position).add(r.fish.position);
+      mesh.rotation.copy(r.root.rotation);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+      outcome = { mesh, origin: mesh.position.clone(), slot: selected, fate, progress: 0 };
+      r.retiredOwner = { ...owner };
+      r.owner = null;
+      r.pendingOwner = null;
+      r.fish.visible = false;
+      return true;
+    };
+    const outcomeState = () => (outcome ? { fate: outcome.fate, progress: outcome.progress } : null);
     const update = (dt: number, still: boolean) => {
+      if (outcome) {
+        const o = outcome;
+        o.progress = still ? 1 : Math.min(1, o.progress + Math.max(0, dt) / 1.15);
+        const move = smooth(
+          (o.progress - (o.fate === 'hold' ? 0.4 : 0.15)) / (o.fate === 'hold' ? 0.6 : 0.85),
+        );
+        o.mesh.position.copy(o.origin);
+        const lift = smooth(move / 0.24),
+          travel = smooth((move - 0.24) / 0.56),
+          lower = smooth((move - 0.8) / 0.2);
+        o.mesh.position.y += 0.17 * lift - (o.fate === 'back' ? 0.34 : 0) * lower;
+        o.mesh.position.x += (o.fate === 'hold' ? -0.72 : 0) * travel;
+        o.mesh.position.z += (o.fate === 'back' ? 1.03 : 0.28) * travel;
+        if (o.progress >= 1) {
+          group.remove(o.mesh);
+          outcome = null;
+        }
+      }
       const returning = roots.some(
         (r, i) => r.progress > 0 && (i !== selected || !sameOwner(r.owner, r.pendingOwner)),
       );
@@ -295,7 +351,11 @@ export function createAuthoredHaul(u: DockWharfUniforms, blueprint: AuthoredBlue
         const r = roots[i],
           s = slots[i];
         seat(r, i);
-        const target = i === selected && !returning && r.owner !== null ? 1 : 0;
+        const target =
+          (outcome?.slot === i && outcome.progress < 0.62) ||
+          (i === selected && !returning && r.owner !== null)
+            ? 1
+            : 0;
         r.progress = still
           ? target
           : Math.max(0, Math.min(1, r.progress + (target === 1 ? 1 : -1) * Math.max(0, dt) * 2.35));
@@ -318,6 +378,8 @@ export function createAuthoredHaul(u: DockWharfUniforms, blueprint: AuthoredBlue
     return {
       fishMeshes: roots.map((r) => r.fish),
       setSlots,
+      beginOutcome,
+      outcomeState,
       setStrange: (value: boolean) => {
         strange = value;
         roots.forEach(expose);

@@ -109,6 +109,7 @@ export function computeDockCameraPose(
   aspect: number,
   leanStation: DockStationId | null = null,
   leanMix = 0,
+  inspectMix = 0,
 ): CameraPose {
   const safeAspect = Number.isFinite(aspect) && aspect > 0.1 ? aspect : 0.46;
   const portrait = smoothstep(1.1, 0.46, safeAspect);
@@ -154,6 +155,16 @@ export function computeDockCameraPose(
     }
   }
 
+  if (leanStation === 'haul' && import.meta.env.VITE_HAUL_ART === 'true' && inspectMix > 0) {
+    const t = clamp(inspectMix, 0, 1);
+    eyeX = lerp(eyeX, 0.78, t);
+    eyeY = lerp(eyeY, 2.04, t);
+    eyeZ = lerp(eyeZ, -1.38, t);
+    targetX = lerp(targetX, 0.78, t);
+    targetY = lerp(targetY, 1.145, t);
+    targetZ = lerp(targetZ, -1.908, t);
+    fov = lerp(fov, 51, t);
+  }
   const dx = eyeX - targetX;
   const dy = eyeY - targetY;
   const dz = eyeZ - targetZ;

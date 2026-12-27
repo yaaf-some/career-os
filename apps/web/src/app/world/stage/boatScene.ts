@@ -60,6 +60,7 @@ import {
   Vector2,
   Vector3,
 } from 'three/webgpu';
+import type { HeldCatch } from '../haulSession';
 import type { MeasureCanvasRequest, MeasureCanvasReturn, MeasureSwitch } from '../measure';
 import { TEST_SAIL_MARKERS, TEST_SAIL_START, type TestSailMarkerId } from '../testSail';
 import {
@@ -113,6 +114,7 @@ import {
 } from './engine/coral';
 import { pickDockFish } from './engine/dockFishPick';
 import { dockWeather, easeWeatherValue } from './engine/dockWeather';
+import type { FolioProjection } from './engine/folioProjection';
 import { registerSkyline } from './engine/kitCollisionMesh';
 import { cleanupAll } from './engine/sceneRegistry';
 import { createSonarState } from './engine/sonar';
@@ -139,6 +141,7 @@ import { buildDryHullMask } from './shaders/dryHullMask';
 import { loadFishGeometry } from './shaders/fishGlb';
 import { fitOut, loadFittings } from './shaders/fittingsGlb';
 import { type HaulPresentation, prepareAuthoredHaul } from './shaders/haulAuthored';
+import { FOLIO_ANCHORS, FOLIO_ORIGIN } from './shaders/haulFolio';
 import { createLampReflections } from './shaders/lampReflections';
 import { loadLeviathanParts } from './shaders/leviathanGlb';
 import { createMarsh, type Marsh } from './shaders/marsh';
@@ -183,6 +186,8 @@ export type HudScreenSpots = {
   bottles: Record<string, { x: number; y: number; visible: boolean }>;
   dockStations?: Partial<Record<DockStationId, { x: number; y: number; visible: boolean }>>;
   testSail?: Record<string, TestSailScreenSpot>;
+  haulFolio?: FolioProjection;
+  haulInputReady?: boolean;
 };
 
 export type SceneOptions = {
@@ -213,6 +218,7 @@ export type SceneOptions = {
   onFps?: (fps: number) => void;
   onTelemetry?: (telemetry: SceneTelemetry) => void;
   onHudUpdate?: (spots: HudScreenSpots) => void;
+  onHaulOutcomeDone?: () => void;
   onSighting?: (kind: Sighting) => void;
   onBoatUpdate?: (boat: BoatState) => void;
 };
@@ -252,6 +258,8 @@ export type BoatScene = {
     presentation?: readonly (HaulPresentation | null)[],
   ) => void;
   pickHaul: (x: number, y: number) => { slot: number; revision: number } | null;
+  beginHaulOutcome: (owner: HeldCatch, fate: 'hold' | 'back') => boolean;
+  haulInputReady: () => boolean;
   setZoom: (camDistScale: number) => void;
   zoomBy: (factor: number) => void;
   zoomByWheel: (deltaY: number) => void;
@@ -686,12 +694,16 @@ async function finishBoatScene(
     ? await prepareAuthoredHaul(dockBlueprint.authored, opts.signal, isLost)
     : undefined;
   if (preparedAuthored) ownBootArch(preparedAuthored.dispose);
+  const preparedFolio = dockBlueprint?.folio
+    ? await prepareAuthoredHaul(dockBlueprint.folio, opts.signal, isLost)
+    : undefined;
+  if (preparedFolio) ownBootArch(preparedFolio.dispose);
   opts.signal?.throwIfAborted();
   if (isLost()) throw new DOMException('Scene renderer lost', 'AbortError');
   const dockWharf: DockWharfRig | null = dockBlueprint
     ? createDockWharf(
         { uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex },
-        { ...dockBlueprint, authored: preparedAuthored },
+        { ...dockBlueprint, authored: preparedAuthored, folio: preparedFolio },
       )
     : null;
   if (preparedAuthored && !dockWharf) throw Error('Authored receiving rig unavailable');
@@ -1415,16 +1427,32 @@ async function finishBoatScene(
   const haulNdc = new Vector2();
   let haulRevision = 0;
   let haulActive = false;
+  let haulSelected: number | null = null;
+  let folioMix = 0;
+  let outcomeWasActive = false;
   let haulSlots: readonly boolean[] = [];
   const haulSolids: Mesh[] = [];
   dockWharf?.group.traverse((object) => {
     if (object instanceof Mesh && object.name.startsWith('dock_')) haulSolids.push(object);
   });
+  const haulInputReady = () =>
+    !!(
+      dockMode &&
+      dockWharf &&
+      haulActive &&
+      haulSelected === null &&
+      dockLeanStation === 'haul' &&
+      dockLeanMix >= 0.97 &&
+      folioMix < 0.05 &&
+      !dockWharf.haulOutcomeActive()
+    );
   const pickHaul = (x: number, y: number) => {
     if (
       !dockMode ||
       !dockWharf ||
       !haulActive ||
+      (haulSelected === null && !haulInputReady()) ||
+      dockWharf.haulOutcomeActive() ||
       dockLeanStation !== 'haul' ||
       dockLeanMix < 0.97 ||
       x < 0 ||
@@ -1773,8 +1801,18 @@ async function finishBoatScene(
     if (dockMode) {
       dockLeanMix += (targetLeanMix - dockLeanMix) * (frozen || dt <= 0 ? 1 : Math.min(1, dt * 6));
     }
+    const inspection =
+      dockMode &&
+      dockWharf?.hasFolio() &&
+      haulActive &&
+      (haulSelected !== null || dockWharf.haulOutcomeActive());
+    folioMix += ((inspection ? 1 : 0) - folioMix) * (frozen || dt <= 0 ? 1 : Math.min(1, dt * 7));
+    if (outcomeWasActive && !dockWharf?.haulOutcomeActive()) {
+      outcomeWasActive = false;
+      opts.onHaulOutcomeDone?.();
+    }
     const pose = dockMode
-      ? computeDockCameraPose(dockPanYaw, width / Math.max(1, height), dockLeanStation, dockLeanMix)
+      ? computeDockCameraPose(dockPanYaw, width / Math.max(1, height), dockLeanStation, dockLeanMix, folioMix)
       : (() => {
           const rawPose = computeCameraPose(
             boat.x,
@@ -1995,7 +2033,22 @@ async function finishBoatScene(
           return [];
         });
         host.dataset.haulPoints = JSON.stringify(points);
-      } else if (haulTestProbe && !haulActive) delete host.dataset.haulPoints;
+        host.dataset.haulProbeView = folioMix < 0.05 && haulSelected === null ? 'tray' : 'inspection';
+      } else if (haulTestProbe && !haulActive) {
+        delete host.dataset.haulPoints;
+        delete host.dataset.haulProbeView;
+      }
+      if (haulTestProbe) {
+        host.dataset.haulInputReady = String(haulInputReady());
+        const resolving = dockWharf?.group.getObjectByName('haul-resolved-fish');
+        if (resolving)
+          host.dataset.haulOutcome = JSON.stringify({
+            position: resolving.position.toArray(),
+            active: true,
+            ...dockWharf?.haulOutcomeState(),
+          });
+        else delete host.dataset.haulOutcome;
+      }
       if (dockWeatherDebug)
         host.dataset.fishingProjection = JSON.stringify({
           width,
@@ -2006,6 +2059,21 @@ async function finishBoatScene(
               : [],
           ),
         });
+      let haulFolio: FolioProjection | undefined;
+      if (inspection && folioMix > 0.9) {
+        const project = (p: readonly [number, number, number]) =>
+          projectSpot(p[0] + FOLIO_ORIGIN.x, p[1] + FOLIO_ORIGIN.y, p[2] + FOLIO_ORIGIN.z);
+        const [a, b, c, d] = FOLIO_ANCHORS.paper.map(project);
+        const keep = project(FOLIO_ANCHORS.keep),
+          release = project(FOLIO_ANCHORS.release),
+          putBack = project(FOLIO_ANCHORS.putBack);
+        if (
+          [a, b, c, d, keep, release, putBack].every(
+            (p) => p.visible && p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height,
+          )
+        )
+          haulFolio = { paper: [a, b, c, d], keep, release, putBack };
+      }
       opts.onHudUpdate({
         cabin: projectSpot(boat.x, boatY + 0.5, boat.z),
         settingsTown: projectSpot(SETTINGS_TOWN.x + 1.8, 1.5, SETTINGS_TOWN.z + 1.5),
@@ -2013,6 +2081,8 @@ async function finishBoatScene(
         openWater: projectSpot(OPEN_WATER_ANCHOR.x, 0.25, OPEN_WATER_ANCHOR.z),
         buoys: buoysOut,
         bottles: bottlesOut,
+        ...(haulFolio ? { haulFolio } : {}),
+        ...(haulActive ? { haulInputReady: haulInputReady() } : {}),
         ...(dockMode ? { dockStations: dockSpots } : {}),
         ...(testSailSpots ? { testSail: testSailSpots } : {}),
       });
@@ -2332,11 +2402,21 @@ async function finishBoatScene(
       haulSlots = slots;
       haulRevision = revision;
       haulActive = active;
+      haulSelected = selected;
       nextHaulProbe = -Infinity;
       dockWharf?.setHaulSlots(slots, selected, presentation);
       redraw();
     },
     pickHaul,
+    haulInputReady,
+    beginHaulOutcome: (owner, fate) => {
+      const ok = dockWharf?.beginHaulOutcome(owner, fate) ?? false;
+      if (ok) {
+        outcomeWasActive = true;
+        redraw();
+      }
+      return ok;
+    },
     setZoom: (camDistScale) => {
       const next = clampCamDistScale(camDistScale);
       if (next === activeCamDistScale) return;

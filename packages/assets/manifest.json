@@ -352,6 +352,36 @@
         "textures": 1
       }
     },
+    "receiving-folio": {
+      "title": "PRIVATE physical receiving folio, native study",
+      "version": 2,
+      "source": {
+        "file": "src/receiving-folio/export_folio.py",
+        "sha256": "cdca63089b7bb7f4ef05df70b2f45b61bd370c19ff126673f187d143d2eda5da"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Blender 5.3.1 linked author study and wharf-donor optimizer",
+        "rawSha256": "6e69148be3c70bd70fb0f166ebc00ccfdc4165bb1e7cc60e793f8cbf6afab150"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/receiving-folio/receiving-folio.b00de95da3a1.glb",
+        "sha256": "b00de95da3a19f296a2edc92d9b67f947993de3fec08dbe3acf7770e43c25522",
+        "bytes": 188572,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 7,
+        "primitives": 7,
+        "textures": 1
+      }
+    },
     "reeds": {
       "title": "Marsh reeds",
       "version": 1,

@@ -33,6 +33,7 @@ import {
   type Texture,
   Vector3,
 } from 'three/webgpu';
+import type { HeldCatch } from '../../haulSession';
 import { DOCK_BOLLARD_TIE, DOCK_DECK_Y, type DockStationId } from '../dockPose';
 import { DOCK_RAIN_NEAR_Z } from '../engine/dockWeather';
 import { type KitPart, type KitPiece, readKitPieces } from '../pipelineGlb';
@@ -42,6 +43,7 @@ import {
   type HaulPresentation,
   loadAuthoredHaul,
 } from './haulAuthored';
+import { createHaulFolio, loadHaulFolio } from './haulFolio';
 import { createStylizedMaterial } from './stylizedMaterial';
 
 /**
@@ -87,6 +89,10 @@ export type DockWharfRig = {
     presentation?: readonly (HaulPresentation | null)[],
   ) => void;
   setStrange: (strange: boolean) => void;
+  hasFolio: () => boolean;
+  beginHaulOutcome: (owner: HeldCatch, fate: 'hold' | 'back') => boolean;
+  haulOutcomeActive: () => boolean;
+  haulOutcomeState: () => { fate: 'hold' | 'back'; progress: number } | null;
   update: (
     seconds: number,
     dt: number,
@@ -208,6 +214,7 @@ type DockBlueprint = {
   pieces: Map<string, KitPiece>;
   anchors: Map<string, [number, number, number]>;
   authored?: Awaited<ReturnType<typeof loadAuthoredHaul>>;
+  folio?: Awaited<ReturnType<typeof loadHaulFolio>>;
 };
 
 export async function loadDockBlueprint(signal?: AbortSignal): Promise<DockBlueprint> {
@@ -236,7 +243,8 @@ export async function loadDockBlueprint(signal?: AbortSignal): Promise<DockBluep
       if (!anchors.get(name)?.every(Number.isFinite)) throw new Error('Missing wharf anchor: ' + name);
     }
     const authored = import.meta.env.VITE_HAUL_ART === 'true' ? await loadAuthoredHaul(signal) : undefined;
-    return { pieces, anchors, authored };
+    const folio = authored ? await loadHaulFolio(signal) : undefined;
+    return { pieces, anchors, authored, folio };
   } catch (err) {
     if (!signal?.aborted) console.warn('wheelhouse dock GLB did not load', err);
     throw err;
@@ -245,16 +253,22 @@ export async function loadDockBlueprint(signal?: AbortSignal): Promise<DockBluep
 
 export function createDockWharf(
   u: DockWharfUniforms,
-  blueprint: Omit<DockBlueprint, 'authored'> & { authored?: AuthoredBlueprint },
+  blueprint: Omit<DockBlueprint, 'authored' | 'folio'> & {
+    authored?: AuthoredBlueprint;
+    folio?: AuthoredBlueprint;
+  },
 ): DockWharfRig | null {
   const geos: BufferGeometry[] = [];
   const mats: { dispose: () => void }[] = [];
   let authored: ReturnType<typeof createAuthoredHaul> | null = null;
+  let folio: ReturnType<typeof createHaulFolio> | null = null;
   let disposed = false;
   const dispose = () => {
     if (disposed) return;
     disposed = true;
     const cleanups = [
+      () => folio?.dispose(),
+      () => blueprint.folio?.dispose(),
       () => authored?.dispose(),
       () => blueprint.authored?.dispose(),
       ...geos.map((g) => () => g.dispose()),
@@ -517,6 +531,7 @@ export function createDockWharf(
     mats.push(ropeMat);
     authored = blueprint.authored ? createAuthoredHaul(u, blueprint.authored, group) : null;
     if (authored) fishMeshes.push(...authored.fishMeshes);
+    folio = blueprint.folio ? createHaulFolio(u, blueprint.folio, group) : null;
     const rope = createDynamicRope(6, 12);
     geos.push(rope.geo);
     const mooringRope = new Mesh(rope.geo, ropeMat);
@@ -790,6 +805,10 @@ export function createDockWharf(
         liftedSlot = selected;
         applyVisibility();
       },
+      hasFolio: () => !!folio,
+      beginHaulOutcome: (owner, fate) => authored?.beginOutcome(owner, fate) ?? false,
+      haulOutcomeActive: () => !!authored?.outcomeState(),
+      haulOutcomeState: () => authored?.outcomeState() ?? null,
       setStrange: (strange) => {
         isStrange = strange;
         authored?.setStrange(strange);
@@ -805,6 +824,8 @@ export function createDockWharf(
       }),
       update: (seconds, dt, bowX, bowY, bowZ, boatY, dayMix, lampPower, still, rain, lightning = 0) => {
         authored?.update(dt, still);
+        const action = authored?.outcomeState();
+        folio?.pose(action?.fate ?? null, action?.progress ?? 0);
         if (!authored)
           for (let i = 0; i < fishMeshes.length; i++) {
             const fish = fishMeshes[i];

@@ -89,7 +89,7 @@ async function rigFixture() {
     rig.dispose();
     brush.dispose();
   };
-  return { session, sync, step, fish, centre, rayAt, dispose };
+  return { session, sync, step, fish, centre, rayAt, dispose, rig, group };
 }
 describe('actual decoded receiving mesh exact occurrence owner', () => {
   it('retires old inspected A before a newly assigned slot can be selected, then seats C', async () => {
@@ -180,6 +180,41 @@ describe('actual decoded receiving mesh exact occurrence owner', () => {
       f.step(0.016, true);
       expect(f.fish.parent?.position.toArray().map((v) => Math.round(v * 1000))).toEqual([780, 1186, -2145]);
       expect(f.session.snapshot().selection?.catch).toEqual({ jobId: 'A', occurrence: 're-stowed-A' });
+    } finally {
+      f.dispose();
+    }
+  });
+  it('only exact acknowledged generation starts nonpickable outcome; stale projection cannot revive it', async () => {
+    const f = await rigFixture();
+    try {
+      f.session.reconcile([A, B]);
+      f.session.open();
+      f.sync();
+      f.step();
+      f.session.select(0, f.session.snapshot().revision);
+      f.sync();
+      f.step(0.5);
+      expect(f.rig.beginOutcome({ jobId: 'A', occurrence: 'other' }, 'hold')).toBe(false);
+      expect(f.group.getObjectByName('haul-resolved-fish')).toBeUndefined();
+      expect(f.rig.beginOutcome(A, 'hold')).toBe(true);
+      expect(f.fish.visible).toBe(false);
+      const resolving = f.group.getObjectByName('haul-resolved-fish');
+      expect(resolving).toBeTruthy();
+      expect(f.rig.beginOutcome(A, 'back')).toBe(false);
+      // Old cache notification cannot re-expose the exact durable retired occurrence.
+      f.sync();
+      f.step(0.1);
+      expect(f.fish.visible).toBe(false);
+      expect(f.rayAt(f.centre())).not.toBe(0);
+      f.session.reconcile([B, C]);
+      f.sync();
+      f.step(0.3);
+      expect(f.fish.visible).toBe(false);
+      f.step(2);
+      expect(f.group.getObjectByName('haul-resolved-fish')).toBeUndefined();
+      f.step(0.5);
+      expect(f.fish.geometry.name).toBe('haul_grade_60');
+      expect(f.fish.visible).toBe(true);
     } finally {
       f.dispose();
     }

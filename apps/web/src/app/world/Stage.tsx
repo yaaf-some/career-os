@@ -98,6 +98,7 @@ import {
   type DockStationId,
   FISHING_BOAT_POSE,
 } from './stage/dockPose';
+import { createFolioProjectionSignal } from './stage/engine/folioProjection';
 import type { HaulPresentation } from './stage/shaders/haulAuthored';
 import type { TestSailController } from './TestSailPanel';
 import './stage/stage.css';
@@ -232,6 +233,12 @@ export default function Stage() {
   const heldCount = held.length;
   const [haul] = useState(createHaulSession);
   const [haulView, setHaulView] = useState(haul.snapshot);
+  const [folioSignal] = useState(createFolioProjectionSignal);
+  const [haulInputReady, setHaulInputReady] = useState(false);
+  const haulReadyRef = useRef(false);
+  const [haulOutcome, setHaulOutcome] = useState<{ job: Job; occurrence: string; epoch: number } | null>(
+    null,
+  );
   const syncHaul = useCallback(() => setHaulView(haul.snapshot()), [haul]);
   useLayoutEffect(() => {
     if (haul.reconcile(held)) syncHaul();
@@ -907,8 +914,40 @@ export default function Stage() {
           onTelemetry: (next) => {
             if (!gone) setTelemetry(next);
           },
+          onHaulOutcomeDone: () => {
+            if (!gone) {
+              setHaulOutcome(null);
+              requestAnimationFrame(() =>
+                (
+                  document.querySelector<HTMLElement>('.wl [data-haul-slot]') ??
+                  document.querySelector<HTMLElement>('.wl .wl-haul-controls button')
+                )?.focus({ preventScroll: true }),
+              );
+            }
+          },
           onHudUpdate: (spots) => {
             if (gone) return;
+            const ready = spots.haulInputReady ?? false;
+            if (ready !== haulReadyRef.current) {
+              haulReadyRef.current = ready;
+              setHaulInputReady(ready);
+            }
+            const folio = spots.haulFolio;
+            if (folio) {
+              const rect = el.getBoundingClientRect();
+              const shift = (p: { x: number; y: number }) => ({ x: p.x + rect.left, y: p.y + rect.top });
+              folioSignal.publish({
+                paper: [
+                  shift(folio.paper[0]),
+                  shift(folio.paper[1]),
+                  shift(folio.paper[2]),
+                  shift(folio.paper[3]),
+                ],
+                keep: shift(folio.keep),
+                release: shift(folio.release),
+                putBack: shift(folio.putBack),
+              });
+            } else folioSignal.publish(null);
             const dock = spots.dockStations !== undefined;
             lastHudRef.current = { spots, dock, width: el.clientWidth, height: el.clientHeight };
             if (dock === dockModeRef.current) applyHudRef.current(spots);
@@ -971,6 +1010,10 @@ export default function Stage() {
             if (gone) return;
             lostDuringBoot = !live;
             lastHudRef.current = null;
+            folioSignal.publish(null);
+            haulReadyRef.current = false;
+            setHaulInputReady(false);
+            setHaulOutcome(null);
             recoverHomeRef.current = recoveringHome && !live;
             returnRef.current = false;
             setReturning(false);
@@ -1075,6 +1118,10 @@ export default function Stage() {
     return () => {
       gone = true;
       bootAbort.abort();
+      folioSignal.publish(null);
+      haulReadyRef.current = false;
+      setHaulInputReady(false);
+      setHaulOutcome(null);
       unwatch?.();
       sceneRef.current = null;
       live?.dispose();
@@ -1089,6 +1136,7 @@ export default function Stage() {
     stats,
     completeDock,
     fishing,
+    folioSignal,
   ]);
 
   // Sync dock lean-in camera target, live data counts & keyboard navigation in ?wheelhouse=dock mode.
@@ -1304,6 +1352,7 @@ export default function Stage() {
     const rect = e.currentTarget.getBoundingClientRect();
     const yRel = e.clientY - rect.top;
     if (haul.snapshot().open) {
+      if (haulOutcome) return;
       const selection = haul.snapshot().selection;
       if (selection?.phase === 'lift' && selection.pointer !== e.pointerId) {
         if (haul.putBack()) syncHaul();
@@ -1954,8 +2003,12 @@ export default function Stage() {
                 </button>
               </div>
             )}
-          {dockMode && haulView.open && !haulView.selection && (
-            <div className="wl-haul-controls" data-virtual={shown !== 'live' ? 'true' : undefined}>
+          {dockMode && haulView.open && !haulView.selection && !haulOutcome && (
+            <div
+              className="wl-haul-controls"
+              data-virtual={shown !== 'live' ? 'true' : undefined}
+              data-haul-settling={shown === 'live' && !haulInputReady ? 'true' : undefined}
+            >
               <button
                 type="button"
                 className="iron"
@@ -1975,7 +2028,9 @@ export default function Stage() {
                         key={row.occurrence}
                         type="button"
                         className="iron wl-haul-key"
+                        aria-disabled={shown === 'live' && !haulInputReady}
                         onClick={() => {
+                          if (shown === 'live' && !sceneRef.current?.haulInputReady()) return;
                           if (haul.select(slot, haulView.revision)) syncHaul();
                         }}
                         data-haul-slot={slot}
@@ -2229,14 +2284,28 @@ export default function Stage() {
         </p>
       )}
       <WetNote
-        key={note?.epoch ?? 0}
-        job={caught}
+        key={note?.epoch ?? haulOutcome?.epoch ?? 0}
+        job={caught ?? haulOutcome?.job ?? null}
         canStow={catchEnabled && !dockMode && !caughtOccurrence}
-        catchOccurrence={caughtOccurrence}
-        haulInspection={haulView.open && !!caughtOccurrence && shown === 'live'}
+        catchOccurrence={caughtOccurrence ?? haulOutcome?.occurrence}
+        haulInspection={haulView.open && !!(caughtOccurrence ?? haulOutcome?.occurrence) && shown === 'live'}
+        folioSignal={import.meta.env.VITE_HAUL_ART === 'true' ? folioSignal : undefined}
+        haulOutcome={!!haulOutcome}
         onCatchConflict={() => {
           if (note && fishing.snapshot().note?.epoch === note.epoch)
             setCatchNotice('Haul changed. Check it again.');
+        }}
+        onHeldAcknowledged={(j, occurrence, fate) => {
+          if (
+            import.meta.env.VITE_HAUL_ART !== 'true' ||
+            !note ||
+            fishing.snapshot().note?.epoch !== note.epoch
+          )
+            return;
+          const chosen = haul.snapshot().selection;
+          if (chosen?.catch.jobId !== j.id || chosen.catch.occurrence !== occurrence) return;
+          setHaulOutcome({ job: j, occurrence, epoch: note.epoch });
+          if (!sceneRef.current?.beginHaulOutcome(chosen.catch, fate)) setHaulOutcome(null);
         }}
         onDecided={(j, fate) => {
           if (!note || !onDecided(note.epoch, j, fate)) return;
@@ -2244,7 +2313,15 @@ export default function Stage() {
         }}
         onClose={() => {
           if (!note || !releaseCatch(note.epoch)) return;
-          if (caughtOccurrence && haul.putBack()) syncHaul();
+          if (caughtOccurrence && haul.putBack()) {
+            syncHaul();
+            requestAnimationFrame(() =>
+              (
+                document.querySelector<HTMLElement>('.wl [data-haul-slot]') ??
+                document.querySelector<HTMLElement>('.wl .wl-haul-controls button')
+              )?.focus({ preventScroll: true }),
+            );
+          }
         }}
         onRead={(j) => {
           if (!note || j.id !== note.job.id) return;
