@@ -118,6 +118,26 @@ describe('resident expanded coast domain (not default rendering)', () => {
       'shore transition does not cross mainland boundary',
     );
   });
+  it('a wet district cannot enclose a whole geological island while its perimeter misses the shore', () => {
+    const outline = [p(142, -38), p(198, -38), p(198, 10), p(142, 10)];
+    const geology = createClearance(mapData, { terrainOnly: true });
+    // The actual island outline is strictly inside the proposed deck. An edge-only
+    // gate sees nothing wrong, but the filled surfaces overlap.
+    for (let i = 0; i < outline.length; i++)
+      expect(geology.sweep(outline[i], outline[(i + 1) % outline.length], 1.5)).toBeNull();
+    expect(geology.polygonBlocked(outline, 1.5)).toBe('east-lower-spine');
+    for (const [pieceId, reason] of [
+      ['bellwatch-north-homes', 'Bellwatch on land'],
+      ['millhaven-wheel-race', 'wet harbor piece on land'],
+    ]) {
+      const invalid = structuredClone(mapData),
+        piece = invalid.plannedHarborPieces.find((x) => x.id === pieceId);
+      if (!piece) throw Error('missing harbor piece');
+      piece.outline = outline.map(([x, z]) => ({ x, z }));
+      expect(() => createExpandedCoast(invalid)).toThrow(reason);
+    }
+    expect(geology.polygonBlocked([p(20, 20), p(24, 20), p(24, 24), p(20, 24)], 1.5)).toBeNull();
+  });
   it('sector broadphase agrees with independent unindexed geometry and rejects tunneling/interior', () => {
     let seed = 0x73eac249;
     const rand = () => {

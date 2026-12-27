@@ -148,7 +148,20 @@ export function createClearance(layout: GeometryLayout, { terrainOnly = false, i
     }
     return null;
   }
-  return { sweep, sectorCount: grid.size, polygonCount: solids.length };
+  /** Filled footprint, not just its outline. Reverse containment matters when a
+   * wet district surrounds a whole geological island without touching its shore. */
+  function polygonBlocked(outline: readonly CoastPoint[], radius: number): string | null {
+    if (!validatePolygon(outline)) throw Error('invalid swept polygon');
+    for (let i = 0; i < outline.length; i++) {
+      const hit = sweep(outline[i], outline[(i + 1) % outline.length], radius);
+      if (hit) return hit;
+    }
+    // Any enclosed solid vertex proves overlap. Boundary intersections and the
+    // opposite containment direction were covered by the full swept edges above.
+    for (const solid of solids) if (solid.points.some((p) => inside(p, outline))) return solid.id;
+    return null;
+  }
+  return { sweep, polygonBlocked, sectorCount: grid.size, polygonCount: solids.length };
 }
 
 /** Geological shoreline only; excludes artificial map clipping edges, docks and planned pier solids.

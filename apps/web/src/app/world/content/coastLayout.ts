@@ -178,9 +178,10 @@ export function validateLayout(layout: CoastLayout): CoastLayout {
     const points = piece.outline.map(point);
     if (piece.role === 'dry') {
       ensure(polygonStrictInterior(points, mainlandOutline), 'dry harbor piece outside mainland');
-    } else if (piece.group === 'millhaven' && (piece.role === 'wet-deck' || piece.role === 'working-water')) {
-      for (let i = 0; i < points.length; i++)
-        ensure(!geology.sweep(points[i], points[(i + 1) % points.length], 0.35), 'wet harbor piece on land');
+    } else if (piece.group === 'bellwatch') {
+      ensure(!geology.polygonBlocked(points, 1.5), 'Bellwatch on land');
+    } else if (piece.role === 'wet-deck' || piece.role === 'working-water') {
+      ensure(!geology.polygonBlocked(points, 0.35), 'wet harbor piece on land');
     } else if (piece.role === 'transition') {
       const wet = points.some((p) => !geology.sweep(p, p, 0)),
         dry = points.some((p) => geology.sweep(p, p, 0) === 'west-mainland');
@@ -354,12 +355,5 @@ export function validateLayout(layout: CoastLayout): CoastLayout {
     );
   }
   ensure(pairs.size === 15, 'complete route matrix');
-  const terrain = createClearance(layout, { terrainOnly: true });
-  for (const piece of layout.plannedHarborPieces.filter((p) => p.group === 'bellwatch')) {
-    const points = piece.outline.map(point);
-    points.forEach((a, i) => {
-      ensure(!terrain.sweep(a, points[(i + 1) % points.length], 1.5), 'Bellwatch on land');
-    });
-  }
   return layout;
 }
