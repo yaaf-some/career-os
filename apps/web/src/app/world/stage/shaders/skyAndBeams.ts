@@ -49,6 +49,8 @@ import { CORAL_SUN } from '../engine/coral';
 type FloatNode = Node<'float'>;
 type Vec2Node = Node<'vec2'>;
 
+const CLOUD_HORIZON_FADE_START = 0.03;
+
 function hash21(p: Vec2Node): FloatNode {
   return fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453123));
 }
@@ -127,13 +129,14 @@ export function createSkyAndBeam(
   const skyH = clamp(skyDir.y.mul(1.85).add(0.15), 0, 1);
   const skyGrad = mix(uSkyHor, uSkyTop, pow(skyH, float(0.75)));
 
-  // Project upper-hemisphere ray onto a soft dome plane; fade smoothly at low elevation to avoid stretching.
+  // Clamp only where cloud coverage is already zero, not in the visible low sky.
+  const horizonStart = float(CLOUD_HORIZON_FADE_START);
   const cloudPlane = skyDir.xz
-    .div(max(skyDir.y, float(0.16)))
+    .div(max(skyDir.y, horizonStart))
     .mul(1.18)
     .sub(vec2(uCloudPhase, uCloudPhase.mul(0.37)).mul(skyH.mul(0.55).add(0.75)));
   const cloudDensity = fbmClouds(cloudPlane);
-  const horizonFade = smoothstep(float(0.03), float(0.24), skyDir.y);
+  const horizonFade = smoothstep(horizonStart, float(0.24), skyDir.y);
   const zenithFade = smoothstep(float(0.95), float(0.32), skyDir.y);
   const coverLow = float(0.46).sub(uCloudSwell.mul(0.09));
   const cloudMask = smoothstep(coverLow, float(0.78), cloudDensity)
