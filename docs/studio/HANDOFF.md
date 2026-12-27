@@ -13,6 +13,10 @@ See packages/assets/README.md. Art remains held; compare with approved concepts 
 
 One pure approach owner replaces three Stage refs; only the latest typed target may be consumed, once, on existing physical arrival. Mounted Stage tests and deliberate nonconsuming/omitted-cancel mutants verify late updates cannot reopen a cancelled ring; direct Menu Logbook now cancels the deferred intent before clearing its route. Real synthetic WebKit voyage passed; six fixed-time Mac GPU before/after frames are byte-identical. No scene geometry, assets, career data semantics, or player-facing design changed. Keep the next slice (fishing session authority) separate; do not interpret this milestone as the completed scene architecture.
 
+## Optional standalone workerd oracle (S12-05)
+
+The optional [local parity gate](../../experiments/workerd/README.md) reuses the actual grounded synthetic fixture and migrations. On the reviewed macOS arm64 publisher binary matching Miniflare's engine, both adapters retain the saved draft after the fact-retirement race (409/zero writes); a deliberate guard mutant produces the rejected stale write in both. Standalone state survives a post-acknowledgement process kill/restart; normalized app tables and route receipts agree. No new default dependency, provider calls, production data, required CI change or deployment. Other host profiles and managed D1 service behavior remain unverified; preserve the mandatory Miniflare acceptance.
+
 ## Shoreline asset position lock
 
 The opt-in asset optimizer preserves Float32 positions with lossless Meshopt compression while

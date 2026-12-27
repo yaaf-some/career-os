@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "workerdVersion": "1.20261208.1",
+  "miniflareVersion": "5.20261208.1",
+  "rolldownVersion": "1.5.1",
+  "compatibilityDate": "2026-12-01",
+  "profiles": {
+    "darwin-arm64": {
+      "archive": "workerd-darwin-arm64.gz",
+      "source": "https://github.com/cloudflare/workerd/releases/download/v1.20261208.1/workerd-darwin-arm64.gz",
+      "archiveBytes": 41476024,
+      "archiveSha256": "ae7bdf20099c4cf1365a702c37110a62d7558cf236fbecf3a06858a00700e96b",
+      "binaryBytes": 154218488,
+      "binarySha256": "fee4707e100afc38d4a66500dd7046539753638ca22c4fc9534a79c3fc63d991"
+    }
+  }
+}
