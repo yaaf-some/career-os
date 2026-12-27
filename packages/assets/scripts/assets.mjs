@@ -33,9 +33,9 @@ const HELP = `usage: pnpm assets <command>
                                     register an asset; a builder .py is copied into src/<id>/,
                                     a .blend (or other binary) is staged for R2 as its source master
   add-master <id> <file>            stage another master (texture painting, sculpt) for R2
-  build <id> [--raw <file.glb>] [--blender <path>] [--res <px>] [--save-blend]
+  build <id> [--raw <file.glb>] [--blender <path>] [--res <px>] [--save-blend] [--lock-positions]
                                     Blender (.py source) -> raw GLB
-                                    -> optimized export, manifest updated
+                                    -> optimized export, manifest updated; lock shoreline positions
   upload [<id>]                     push staged masters and big exports to R2 (needs \`cf login\`)
   fetch <id>                        pull an asset's masters from R2 into .work/r2/
   preview <id|file.glb> [--piece <glob,...>] [--before <git ref|file.glb>] [--whole] [--size <px>]
@@ -228,9 +228,15 @@ async function cmdBuild(manifest, id, values) {
   }
   rawPath = resolve(rawPath);
   const raw = new Uint8Array(readFileSync(rawPath));
-  asset.built = { with: builtWith, rawSha256: sha256(raw) };
+  // Once a shoreline opts in, do not silently quantize it on the next rebuild.
+  const lockPositions = values['lock-positions'] === true || asset.built?.lockPositions === true;
+  asset.built = {
+    with: builtWith,
+    rawSha256: sha256(raw),
+    ...(lockPositions ? { lockPositions: true } : {}),
+  };
 
-  const { glb, stats } = await optimize(raw);
+  const { glb, stats } = await optimize(raw, { lockPositions });
   const hash = sha256(glb);
   const name = exportName(id, hash);
   const old = asset.export;
@@ -311,6 +317,7 @@ const { positionals, values } = parseArgs({
     whole: { type: 'boolean' },
     size: { type: 'string' },
     'save-blend': { type: 'boolean' },
+    'lock-positions': { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
   },
 });
