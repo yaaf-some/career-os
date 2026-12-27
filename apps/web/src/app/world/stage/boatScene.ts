@@ -102,6 +102,7 @@ import { bootRenderer } from './engine/boot';
 import { breachHeight, surfacedBody } from './engine/breaching';
 import { type Backend, createTelemetryBridge, type SceneTelemetry } from './engine/bridge';
 import { boatHiddenShare, type CameraClear, clearCamera, ghostOpacity } from './engine/cameraClear';
+import { createCanvasSizeApplier } from './engine/canvasSizing';
 import {
   CORAL_CENTRE,
   CORAL_CLIFF,
@@ -1254,12 +1255,15 @@ async function finishBoatScene(
 
   // Sizing the canvas empties it, and a resize arrives after the frame is drawn but before it is
   // shown, so sizing here would put one black frame on screen. `draw` applies it and fills it at once.
-  let sizeStale = false;
+  let targetDpr = renderer.getPixelRatio();
+  const applyCanvasSize = createCanvasSizeApplier(renderer, (w, h) => {
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  });
   const resize = (w: number, h: number) => {
     if (w <= 0 || h <= 0) return;
     width = w;
     height = h;
-    sizeStale = true;
     redraw();
   };
 
@@ -1378,12 +1382,7 @@ async function finishBoatScene(
   let lastVisualTime = 0;
   const draw = (s: number, dt: number) => {
     if (isLost()) return;
-    if (sizeStale) {
-      sizeStale = false;
-      renderer.setSize(width, height, true);
-      camera.aspect = width / height;
-      camera.updateProjectionMatrix();
-    }
+    applyCanvasSize(width, height, targetDpr);
 
     const targetDayMix = overrideDayMix ?? baseDayMix;
     const targetSwell = overrideSwell ?? baseSwell;
@@ -1888,7 +1887,7 @@ async function finishBoatScene(
   };
   drawReady = true;
 
-  if (lookdev?.scale) renderer.setPixelRatio(lookdev.scale);
+  if (lookdev?.scale) targetDpr = lookdev.scale;
   resize(host.clientWidth, host.clientHeight);
 
   let frames = 0;
@@ -1984,10 +1983,7 @@ async function finishBoatScene(
         lastFrameMs = lastFrameMs * 0.85 + Math.min(100, rawMs) * 0.15;
         // A speed test holds one render scale, or its rows could not be compared.
         const nextDpr = lookdev?.scale || measuring ? null : stepTest ? stepTest() : drs.recordFrame(rawMs);
-        if (nextDpr !== null) {
-          renderer.setPixelRatio(nextDpr);
-          renderer.setSize(width, height, true);
-        }
+        if (nextDpr !== null) targetDpr = nextDpr;
       }
 
       draw(timer.getElapsed(), dt);
@@ -2231,8 +2227,7 @@ async function finishBoatScene(
       measuring = run;
       switches.apply(run?.off ?? null);
       if ((run?.fullScale ?? false) !== wasFull) {
-        renderer.setPixelRatio(run?.fullScale ? window.devicePixelRatio : (lookdev?.scale ?? drs.currentDpr));
-        renderer.setSize(width, height, true);
+        targetDpr = run?.fullScale ? window.devicePixelRatio : (lookdev?.scale ?? drs.currentDpr);
       }
       // Rebuilding shaders hitches a few frames; do not let that cost render scale afterwards.
       skipDrsFrames = 90;
@@ -2240,7 +2235,7 @@ async function finishBoatScene(
     },
     measureSupports: (off) => switches.supports(off),
     measureContext: () =>
-      `${backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'} · render scale ${renderer.getPixelRatio().toFixed(2)} · ` +
+      `${backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'} · render scale ${targetDpr.toFixed(2)} · ` +
       `${width}x${height} at ${window.devicePixelRatio}x`,
     dispose: () => {
       sceneDisposed = true;
