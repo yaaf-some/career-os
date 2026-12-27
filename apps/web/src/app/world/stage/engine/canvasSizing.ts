@@ -24,3 +24,17 @@ export function createCanvasSizeApplier(
     last = { width, height, dpr };
   };
 }
+
+/** A diagnostic restores the exact requested scale it inherited, even if DRS had a queued size. */
+export function createMeasureScaleController() {
+  let originalDpr: number | undefined;
+  return (run: { fullScale: boolean } | null, targetDpr: number, deviceDpr: number) => {
+    if (run) {
+      originalDpr ??= targetDpr;
+      return run.fullScale ? deviceDpr : originalDpr;
+    }
+    const restored = originalDpr ?? targetDpr;
+    originalDpr = undefined;
+    return restored;
+  };
+}

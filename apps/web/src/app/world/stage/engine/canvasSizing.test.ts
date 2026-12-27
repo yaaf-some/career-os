@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createCanvasSizeApplier } from './canvasSizing';
+import { createCanvasSizeApplier, createMeasureScaleController } from './canvasSizing';
 
 function fixture() {
   const renderer = {
@@ -48,4 +48,21 @@ describe('canvas backing size', () => {
       [681, 402],
     ]);
   });
+});
+
+it('restores the exact initial requested scale after a full-resolution diagnostic', () => {
+  const scale = createMeasureScaleController();
+  expect(scale({ fullScale: true }, 1.5, 3)).toBe(3);
+  expect(scale({ fullScale: true }, 3, 3)).toBe(3);
+  expect(scale(null, 3, 3)).toBe(1.5);
+  expect(scale(null, 2, 3)).toBe(2);
+});
+
+it('keeps the inherited scale in an ordinary diagnostic and captures a new value for the next run', () => {
+  const scale = createMeasureScaleController();
+  expect(scale({ fullScale: false }, 1.25, 3)).toBe(1.25);
+  expect(scale({ fullScale: false }, 1.25, 3)).toBe(1.25);
+  expect(scale(null, 1.25, 3)).toBe(1.25);
+  expect(scale({ fullScale: true }, 2, 3)).toBe(3);
+  expect(scale(null, 3, 3)).toBe(2);
 });

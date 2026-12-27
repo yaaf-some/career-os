@@ -60,7 +60,7 @@ import {
   Vector2,
   Vector3,
 } from 'three/webgpu';
-import type { MeasureSwitch } from '../measure';
+import type { MeasureCanvasRequest, MeasureCanvasReturn, MeasureSwitch } from '../measure';
 import { TEST_SAIL_MARKERS, TEST_SAIL_START, type TestSailMarkerId } from '../testSail';
 import {
   type BayBottle,
@@ -102,7 +102,7 @@ import { bootRenderer } from './engine/boot';
 import { breachHeight, surfacedBody } from './engine/breaching';
 import { type Backend, createTelemetryBridge, type SceneTelemetry } from './engine/bridge';
 import { boatHiddenShare, type CameraClear, clearCamera, ghostOpacity } from './engine/cameraClear';
-import { createCanvasSizeApplier } from './engine/canvasSizing';
+import { createCanvasSizeApplier, createMeasureScaleController } from './engine/canvasSizing';
 import {
   CORAL_CENTRE,
   CORAL_CLIFF,
@@ -256,6 +256,10 @@ export type BoatScene = {
   measureSupports: (off: MeasureSwitch) => boolean;
   /** Backend, render scale and canvas size, for the copied report. */
   measureContext: () => string;
+  /** Successful JS render returns; not GPU presentation. */
+  measureFrameCount: () => number;
+  measureRequestedCanvas: () => MeasureCanvasRequest;
+  measureAppliedCanvas: () => MeasureCanvasReturn | null;
   dispose: () => void;
 };
 
@@ -471,6 +475,9 @@ async function finishBoatScene(
   const frozenTime = lookdev?.timeSec ?? 0;
   // the model loads below can finish before `draw` exists; they only redraw once it does
   let drawReady = false;
+  let measureFrames = 0;
+  let measuredBacking: MeasureCanvasReturn | null = null;
+  const measureGl = backend === 'webgl2' ? renderer.domElement.getContext('webgl2') : null;
   // A chart selection can change the camera, target and HUD together. Submit one still frame
   // for that batch so slow GPUs don't block input on a series of intermediate renders.
   let pendingFrame: number | null = null;
@@ -1256,6 +1263,7 @@ async function finishBoatScene(
   // Sizing the canvas empties it, and a resize arrives after the frame is drawn but before it is
   // shown, so sizing here would put one black frame on screen. `draw` applies it and fills it at once.
   let targetDpr = renderer.getPixelRatio();
+  const measureScale = createMeasureScaleController();
   const applyCanvasSize = createCanvasSizeApplier(renderer, (w, h) => {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -1740,6 +1748,16 @@ async function finishBoatScene(
     skyRig.stars.position.set(pose.targetX, 0, pose.targetZ);
 
     renderPipe.render();
+    measureFrames++;
+    if (measuring) {
+      const canvas = renderer.domElement;
+      measuredBacking = {
+        serial: measureFrames,
+        dpr: renderer.getPixelRatio(),
+        width: canvas.width,
+        height: canvas.height,
+      };
+    }
     if (dockArrivalPending) {
       dockArrivalPending = false;
       opts.onDocked?.();
@@ -2223,20 +2241,26 @@ async function finishBoatScene(
       pulseBaySonar(bayWorld, true);
     },
     setMeasure: (run) => {
-      const wasFull = measuring?.fullScale ?? false;
+      targetDpr = measureScale(run, targetDpr, window.devicePixelRatio);
       measuring = run;
+      if (!run) measuredBacking = null;
       switches.apply(run?.off ?? null);
-      if ((run?.fullScale ?? false) !== wasFull) {
-        targetDpr = run?.fullScale ? window.devicePixelRatio : (lookdev?.scale ?? drs.currentDpr);
-      }
       // Rebuilding shaders hitches a few frames; do not let that cost render scale afterwards.
       skipDrsFrames = 90;
       redraw();
     },
     measureSupports: (off) => switches.supports(off),
+    measureFrameCount: () => {
+      if (isLost() || measureGl?.isContextLost()) throw new Error('GPU device/context lost');
+      if (sceneDisposed) throw new Error('Renderer disposed');
+      return measureFrames;
+    },
+    measureRequestedCanvas: () => ({ width, height, dpr: targetDpr }),
+    measureAppliedCanvas: () => measuredBacking,
     measureContext: () =>
-      `${backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'} · render scale ${targetDpr.toFixed(2)} · ` +
-      `${width}x${height} at ${window.devicePixelRatio}x`,
+      `${backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'} · requested render scale ${targetDpr.toFixed(2)} · ` +
+      `${width}x${height} at ${window.devicePixelRatio}x · ` +
+      `${renderPipe.pipeline ? 'postprocessing' : 'direct'} · MSAA ${renderPipe.samples} · ${booted.webGpuProbe}`,
     dispose: () => {
       sceneDisposed = true;
       switches.dispose();
