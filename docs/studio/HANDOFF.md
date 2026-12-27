@@ -8,6 +8,8 @@ An isolated correction preserves pasted posting text when another Add or scan wi
 
 PR #757 merged with green CI; the subsequent Release workflow skipped Deploy as intended. Deploy tooling, config and migrations now come from reviewed source, not the build artifact. The independent release controller remains an offline prototype. See [deploy runbook](../runbooks/deploy.md).
 
+Studio status has a separate read-only renderer and fixed issue writer candidate. The writer accepts only bounded public board data, reconstructs the existing status, and checks the identity of issue #589 before updating it. It never checks out renderer code. If the issue is closed or its identity changes, reopen it or review a new fixed target; no automatic replacement issue. The offline control checks do not claim a live workflow run.
+
 ## 27 December · deterministic regression checks
 
 - Real local D1: retire a fact between composition and the guarded write. Expect 409, no new draft/receipt, prior draft unchanged; removing the guard must fail.

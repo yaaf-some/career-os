@@ -24,38 +24,111 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  update:
-    name: Update the Studio status issue
-    if: github.ref == 'refs/heads/main'
+  render:
+    name: Render public Studio board data
+    if: github.repository == 'yaaf-some/career-os' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
-      issues: write
       pull-requests: read
+    outputs:
+      body: ${{ steps.render.outputs.body }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: main
           persist-credentials: false
-      - name: Render the status from the roadmap and the PR list
+      - name: Read public PR state (read-only token)
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          gh api "repos/$REPO/pulls?state=all&per_page=100" > "$RUNNER_TEMP/prs.json"
-          node scripts/roadmap.mjs status < "$RUNNER_TEMP/prs.json" > "$RUNNER_TEMP/status.md"
-      - name: Write it to the Studio status issue
+          gh api "repos/yaaf-some/career-os/pulls?state=all&per_page=100" --jq '[.[] | {title, state, merged_at}]' > "$RUNNER_TEMP/prs.json"
+      - name: Render board without a token
+        id: render
+        run: |
+          set -euo pipefail
+          node scripts/roadmap.mjs board < "$RUNNER_TEMP/prs.json" > "$RUNNER_TEMP/board.json"
+          [ "$(wc -c < "$RUNNER_TEMP/board.json")" -le 49152 ]
+          body="$(base64 < "$RUNNER_TEMP/board.json" | tr -d '\n')"
+          printf 'body=%s\n' "$body" >> "$GITHUB_OUTPUT"
+
+  update:
+    name: Update only the Studio status issue
+    needs: render
+    if: github.repository == 'yaaf-some/career-os' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      # No checkout or renderer code in this job. Only bounded public data crosses jobs.
+      - name: Validate public board data without a token
+        env:
+          BOARD_B64: ${{ needs.render.outputs.body }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+            import { writeFileSync } from "node:fs";
+            import { join } from "node:path";
+            import assert from "node:assert/strict";
+            try {
+              const encoded = process.env.BOARD_B64 ?? "";
+              assert(encoded.length > 0 && encoded.length <= 65536 && /^[A-Za-z0-9+/]+={0,2}$/.test(encoded));
+              const data = Buffer.from(encoded, "base64");
+              assert(data.length <= 49152 && data.toString("base64") === encoded);
+              const b = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(data));
+              const keys = (o, expected) => assert.deepEqual(Object.keys(o).sort(), [...expected].sort());
+              const text = (s, empty = false) => {
+                assert(typeof s === "string" && s.length <= 1024 && (empty || s.length > 0));
+                // Existing internal issue links are useful. Other links, mentions,
+                // commands, control characters and markup boundaries are not data.
+                assert(!s.includes("!["));
+                const rest = s.replace(/\[#([1-9]\d*)\]\(https:\/\/github\.com\/yaaf-some\/career-os\/issues\/\1\)/g, "");
+                assert(!/[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069@<>\[\]]|```|::|\$\{\{|&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]+);|[a-z][a-z0-9+.-]*:\/\/|https?:|www\.|mailto:|javascript:/i.test(rest));
+              };
+              keys(b, ["stage", "blocked", "jobs"]);
+              text(b.stage, true);
+              assert(Array.isArray(b.jobs) && b.jobs.length <= 200);
+              const ids = new Set();
+              for (const j of b.jobs) {
+                keys(j, ["id", "tag", "title", "state", "done", "body"]);
+                assert(typeof j.id === "string" && /^S\d+-\d{2}$/.test(j.id) && !ids.has(j.id));
+                ids.add(j.id);
+                text(j.title);
+                assert(["cloud", "mac", "codex", "owner"].includes(j.tag));
+                assert(["waiting", "ready", "owner", "in-flight", "done", "dropped"].includes(j.state));
+                assert(j.done === ["done", "dropped"].includes(j.state));
+                assert(Array.isArray(j.body) && j.body.length === 1);
+                text(j.body[0]);
+              }
+              const jobs = state => b.jobs.filter(j => j.state === state);
+              assert.deepEqual(b.blocked, jobs("owner").map(j => `${j.id} ${j.title}`));
+              const line = j => `- **${j.id}** ${j.title} (${j.tag})`;
+              const section = (heading, list, empty) => [`### ${heading}`, "", ...(list.length ? list.map(line) : [empty]), ""].join("\n");
+              const updated = new Date().toISOString().slice(0, 16).replace("T", " ");
+              const body = [
+                `## ${b.stage || "No active stage"}`, "",
+                `${b.jobs.filter(j => j.done).length} of ${b.jobs.length} tasks done. Updated ${updated} UTC.`, "",
+                section("Waiting on you", jobs("owner"), "Nothing."), "Answer a decision with a comment here.", "",
+                section("In flight", jobs("in-flight"), "No open PRs."),
+                section("Ready next", jobs("ready").slice(0, 5), "Nothing ready."),
+                "<details><summary>Board data (read by the Wheelhouse)</summary>", "", "```json", JSON.stringify(b), "```", "", "</details>", ""
+              ].join("\n");
+              assert(Buffer.byteLength(body) <= 65536);
+              writeFileSync(join(process.env.RUNNER_TEMP, "status.md"), body, { flag: "wx" });
+            } catch {
+              console.error("Invalid Studio board data; issue was not updated.");
+              process.exitCode = 1;
+            }
+          NODE
+      - name: Write only the existing Studio status issue
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          number="$(gh api "repos/$REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
-            --jq '[.[] | select(.title == "Studio status")][0].number // empty')"
-          if [ -n "$number" ]; then
-            gh api -X PATCH "repos/$REPO/issues/$number" -F "body=@$RUNNER_TEMP/status.md" > /dev/null
-          else
-            gh api "repos/$REPO/issues" -f title="Studio status" -F "body=@$RUNNER_TEMP/status.md" > /dev/null
-          fi
+          target='repos/yaaf-some/career-os/issues/589'
+          identity="$(gh api "$target" --jq '[.number,.title,.state,.user.login] | @json')"
+          [ "$identity" = '[589,"Studio status","open","github-actions[bot]"]' ] || { echo "::error::Studio status issue identity changed; update refused."; exit 1; }
+          gh api -X PATCH "$target" -F "body=@$RUNNER_TEMP/status.md" > /dev/null
