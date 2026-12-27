@@ -242,8 +242,8 @@ export async function loadDockBlueprint(signal?: AbortSignal): Promise<DockBluep
     ]) {
       if (!anchors.get(name)?.every(Number.isFinite)) throw new Error('Missing wharf anchor: ' + name);
     }
-    const authored = import.meta.env.VITE_HAUL_ART === 'true' ? await loadAuthoredHaul(signal) : undefined;
-    const folio = authored ? await loadHaulFolio(signal) : undefined;
+    const authored = await loadAuthoredHaul(signal);
+    const folio = await loadHaulFolio(signal);
     return { pieces, anchors, authored, folio };
   } catch (err) {
     if (!signal?.aborted) console.warn('wheelhouse dock GLB did not load', err);

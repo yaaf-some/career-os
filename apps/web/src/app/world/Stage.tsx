@@ -2289,19 +2289,14 @@ export default function Stage() {
         canStow={catchEnabled && !dockMode && !caughtOccurrence}
         catchOccurrence={caughtOccurrence ?? haulOutcome?.occurrence}
         haulInspection={haulView.open && !!(caughtOccurrence ?? haulOutcome?.occurrence) && shown === 'live'}
-        folioSignal={import.meta.env.VITE_HAUL_ART === 'true' ? folioSignal : undefined}
+        folioSignal={folioSignal}
         haulOutcome={!!haulOutcome}
         onCatchConflict={() => {
           if (note && fishing.snapshot().note?.epoch === note.epoch)
             setCatchNotice('Haul changed. Check it again.');
         }}
         onHeldAcknowledged={(j, occurrence, fate) => {
-          if (
-            import.meta.env.VITE_HAUL_ART !== 'true' ||
-            !note ||
-            fishing.snapshot().note?.epoch !== note.epoch
-          )
-            return;
+          if (!note || fishing.snapshot().note?.epoch !== note.epoch) return;
           const chosen = haul.snapshot().selection;
           if (chosen?.catch.jobId !== j.id || chosen.catch.occurrence !== occurrence) return;
           setHaulOutcome({ job: j, occurrence, epoch: note.epoch });

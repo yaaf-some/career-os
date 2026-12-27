@@ -2020,10 +2020,7 @@ async function finishBoatScene(
                     slot,
                     x,
                     y,
-                    lift:
-                      import.meta.env.VITE_HAUL_ART === 'true'
-                        ? Math.max(0, (m.parent?.position.y ?? 0) - 1.1315)
-                        : m.position.y,
+                    lift: Math.max(0, (m.parent?.position.y ?? 0) - 1.1315),
                     root: m.parent?.position.toArray(),
                     authored: m.parent?.name.startsWith('dock_haul_slot_'),
                     grade: m.geometry.name,
