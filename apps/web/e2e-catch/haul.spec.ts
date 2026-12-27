@@ -325,6 +325,9 @@ test('receiving table native mesh selects the second same-title occurrence and r
 }, info) => {
   const f = await setup(page, new URL(baseURL ?? '').origin);
   const { TITLE, EMPLOYER, OTHER_EMPLOYER, FACT, OTHER_FACT } = f.fixture;
+  // Synthetic admission only: the weaker fixture otherwise falls below the haul threshold.
+  // The actual matched facts and report remain Worker-generated, not injected by the browser.
+  await f.db.prepare('UPDATE jobs SET fit_score = ? WHERE id = ?').bind(85, f.other).run();
   for (const id of [f.picked, f.other]) {
     expect(
       (

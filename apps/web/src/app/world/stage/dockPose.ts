@@ -67,7 +67,7 @@ export const DOCK_STATIONS: readonly DockStationDef[] = [
     label: 'Haul',
     anchor: [0.62, 1.12, -2.44],
     leanEye: [0.54, 1.72, -1.42],
-    leanTarget: [0.62, 1.0, -2.44],
+    leanTarget: [0.58, 0.84, -2.44],
     leanFov: 44,
   },
   {
@@ -144,7 +144,8 @@ export function computeDockCameraPose(
       targetX = lerp(baseTargetX, def.leanTarget[0], t);
       targetY = lerp(baseTargetY, def.leanTarget[1], t);
       targetZ = lerp(baseTargetZ, def.leanTarget[2], t);
-      fov = lerp(baseFov, def.leanFov, t);
+      // The receiving table must fit all four real meshes above the inspection note in portrait.
+      fov = lerp(baseFov, def.leanFov + (leanStation === 'haul' ? 16 * portrait : 0), t);
     }
   }
 
