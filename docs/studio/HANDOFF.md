@@ -1,5 +1,14 @@
 # Handoff
 
+## Shoreline asset position lock
+
+The opt-in asset optimizer preserves Float32 positions with lossless Meshopt compression while
+quantizing normals. Invalid vertices, normals and triangle indices fail before optimization.
+Shared decoded seam and winding tests detect default quantization and a shifted
+piece. The normal pipeline remains unchanged; no authored asset or runtime changed. Use the
+position-lock build flag only for raw static shoreline meshes, and review actual decoded edges and
+asset budgets before integration. Broken Coast continuation and art remain unaccepted.
+
 ## Canvas presentation
 
 Atomic logical size/DPR correction reduces redundant backing writes in matched Mac WebKit trials (GPU 28→2, GL2 30→2; changed writes unchanged). The owner reported both renderer test sails completed on the combined private sizing/watchdog build at ~60 fps in 43–44 s, without reporting flashes. This is not an exact sizing-only physical test, recorded presentation proof, or confirmed black-frame cure. Keep the separate benchmark watchdog candidate for its own review.
