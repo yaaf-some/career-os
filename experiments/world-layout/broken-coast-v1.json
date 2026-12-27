@@ -1,0 +1,1432 @@
+{
+  "schema": 1,
+  "ticket": 771,
+  "status": "geometry-foundation-only",
+  "bounds": {
+    "minX": -192,
+    "maxX": 208,
+    "minZ": -224,
+    "maxZ": 296
+  },
+  "routeReserve": 2.25,
+  "hullRadius": 1.01,
+  "terrain": [
+    {
+      "id": "west-mainland",
+      "kind": "mainland",
+      "outline": [
+        {
+          "x": -192,
+          "z": -224
+        },
+        {
+          "x": -52,
+          "z": -224
+        },
+        {
+          "x": -60,
+          "z": -192
+        },
+        {
+          "x": -76,
+          "z": -172
+        },
+        {
+          "x": -108,
+          "z": -152
+        },
+        {
+          "x": -132,
+          "z": -132
+        },
+        {
+          "x": -140,
+          "z": -104
+        },
+        {
+          "x": -152,
+          "z": -84
+        },
+        {
+          "x": -132,
+          "z": -64
+        },
+        {
+          "x": -136,
+          "z": -36
+        },
+        {
+          "x": -152,
+          "z": -12
+        },
+        {
+          "x": -128,
+          "z": 8
+        },
+        {
+          "x": -136,
+          "z": 40
+        },
+        {
+          "x": -156,
+          "z": 76
+        },
+        {
+          "x": -160,
+          "z": 104
+        },
+        {
+          "x": -132,
+          "z": 136
+        },
+        {
+          "x": -124,
+          "z": 176
+        },
+        {
+          "x": -140,
+          "z": 208
+        },
+        {
+          "x": -116,
+          "z": 240
+        },
+        {
+          "x": -76,
+          "z": 272
+        },
+        {
+          "x": -56,
+          "z": 296
+        },
+        {
+          "x": -192,
+          "z": 296
+        }
+      ]
+    },
+    {
+      "id": "last-watch-rock",
+      "kind": "island",
+      "outline": [
+        {
+          "x": 100,
+          "z": -192
+        },
+        {
+          "x": 124,
+          "z": -196
+        },
+        {
+          "x": 156,
+          "z": -180
+        },
+        {
+          "x": 172,
+          "z": -160
+        },
+        {
+          "x": 160,
+          "z": -140
+        },
+        {
+          "x": 124,
+          "z": -124
+        },
+        {
+          "x": 104,
+          "z": -144
+        },
+        {
+          "x": 96,
+          "z": -164
+        }
+      ]
+    },
+    {
+      "id": "last-watch-skerries",
+      "kind": "island",
+      "outline": [
+        {
+          "x": 140,
+          "z": -116
+        },
+        {
+          "x": 160,
+          "z": -120
+        },
+        {
+          "x": 172,
+          "z": -104
+        },
+        {
+          "x": 160,
+          "z": -92
+        },
+        {
+          "x": 144,
+          "z": -96
+        }
+      ]
+    },
+    {
+      "id": "east-upper-spine",
+      "kind": "island",
+      "outline": [
+        {
+          "x": 136,
+          "z": -84
+        },
+        {
+          "x": 160,
+          "z": -92
+        },
+        {
+          "x": 184,
+          "z": -76
+        },
+        {
+          "x": 176,
+          "z": -52
+        },
+        {
+          "x": 148,
+          "z": -40
+        },
+        {
+          "x": 132,
+          "z": -56
+        }
+      ]
+    },
+    {
+      "id": "east-lower-spine",
+      "kind": "island",
+      "outline": [
+        {
+          "x": 156,
+          "z": -32
+        },
+        {
+          "x": 176,
+          "z": -36
+        },
+        {
+          "x": 196,
+          "z": -20
+        },
+        {
+          "x": 184,
+          "z": 0
+        },
+        {
+          "x": 160,
+          "z": 8
+        },
+        {
+          "x": 144,
+          "z": -4
+        }
+      ]
+    },
+    {
+      "id": "sunken-sun-reef",
+      "kind": "island",
+      "outline": [
+        {
+          "x": 132,
+          "z": 64
+        },
+        {
+          "x": 152,
+          "z": 48
+        },
+        {
+          "x": 184,
+          "z": 64
+        },
+        {
+          "x": 188,
+          "z": 92
+        },
+        {
+          "x": 168,
+          "z": 116
+        },
+        {
+          "x": 136,
+          "z": 116
+        },
+        {
+          "x": 124,
+          "z": 96
+        }
+      ]
+    },
+    {
+      "id": "southeast-rocks",
+      "kind": "island",
+      "outline": [
+        {
+          "x": 144,
+          "z": 148
+        },
+        {
+          "x": 172,
+          "z": 140
+        },
+        {
+          "x": 192,
+          "z": 160
+        },
+        {
+          "x": 180,
+          "z": 184
+        },
+        {
+          "x": 144,
+          "z": 192
+        },
+        {
+          "x": 132,
+          "z": 168
+        }
+      ]
+    },
+    {
+      "id": "southern-skerries",
+      "kind": "island",
+      "outline": [
+        {
+          "x": 64,
+          "z": 232
+        },
+        {
+          "x": 84,
+          "z": 224
+        },
+        {
+          "x": 100,
+          "z": 236
+        },
+        {
+          "x": 96,
+          "z": 260
+        },
+        {
+          "x": 76,
+          "z": 268
+        },
+        {
+          "x": 60,
+          "z": 252
+        }
+      ]
+    },
+    {
+      "id": "marsh-reed-terrace",
+      "kind": "wetland",
+      "outline": [
+        {
+          "x": -128,
+          "z": 188
+        },
+        {
+          "x": -116,
+          "z": 184
+        },
+        {
+          "x": -108,
+          "z": 192
+        },
+        {
+          "x": -108,
+          "z": 212
+        },
+        {
+          "x": -120,
+          "z": 224
+        },
+        {
+          "x": -132,
+          "z": 220
+        }
+      ]
+    },
+    {
+      "id": "wheelhouse-deck",
+      "kind": "dock",
+      "outline": [
+        {
+          "x": -1.1799999999999997,
+          "z": 4.209999999999999
+        },
+        {
+          "x": 6.300000000000001,
+          "z": 4.209999999999999
+        },
+        {
+          "x": 6.300000000000001,
+          "z": 9.78
+        },
+        {
+          "x": -1.1799999999999997,
+          "z": 9.78
+        }
+      ]
+    }
+  ],
+  "plannedHarborPieces": [
+    {
+      "id": "bellwatch-north-homes",
+      "group": "bellwatch",
+      "name": "North homes",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -130,
+          "z": -122
+        },
+        {
+          "x": -122,
+          "z": -122
+        },
+        {
+          "x": -122,
+          "z": -115
+        },
+        {
+          "x": -130,
+          "z": -115
+        }
+      ],
+      "roof": "2-3 compact pitched homes",
+      "deckY": 1.4
+    },
+    {
+      "id": "bellwatch-north-walk",
+      "group": "bellwatch",
+      "name": "North boardwalk",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -129,
+          "z": -115
+        },
+        {
+          "x": -126,
+          "z": -115
+        },
+        {
+          "x": -126,
+          "z": -112
+        },
+        {
+          "x": -129,
+          "z": -112
+        }
+      ],
+      "deckY": 1.4
+    },
+    {
+      "id": "bellwatch-bell-gallery",
+      "group": "bellwatch",
+      "name": "Bell gallery",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -132,
+          "z": -112
+        },
+        {
+          "x": -123,
+          "z": -112
+        },
+        {
+          "x": -123,
+          "z": -104
+        },
+        {
+          "x": -132,
+          "z": -104
+        }
+      ],
+      "roof": "one tall open bell tower, upper lantern",
+      "deckY": 1.4
+    },
+    {
+      "id": "bellwatch-landing",
+      "group": "bellwatch",
+      "name": "Lower visitor landing",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -124,
+          "z": -111
+        },
+        {
+          "x": -120.5,
+          "z": -111
+        },
+        {
+          "x": -120.5,
+          "z": -103
+        },
+        {
+          "x": -124,
+          "z": -103
+        }
+      ],
+      "deckY": 0.7
+    },
+    {
+      "id": "bellwatch-covered-bridge",
+      "group": "bellwatch",
+      "name": "Covered bridge",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -129.5,
+          "z": -104
+        },
+        {
+          "x": -126.5,
+          "z": -104
+        },
+        {
+          "x": -126.5,
+          "z": -99
+        },
+        {
+          "x": -129.5,
+          "z": -99
+        }
+      ],
+      "roof": "pitched truss spanning the channel",
+      "deckY": 1.4
+    },
+    {
+      "id": "bellwatch-workshop",
+      "group": "bellwatch",
+      "name": "South workshop",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -136.5,
+          "z": -99
+        },
+        {
+          "x": -126.5,
+          "z": -99
+        },
+        {
+          "x": -126.5,
+          "z": -91
+        },
+        {
+          "x": -136.5,
+          "z": -91
+        }
+      ],
+      "roof": "two stepped workshops, lantern windows",
+      "deckY": 1.4
+    },
+    {
+      "id": "bellwatch-north-rear-home",
+      "group": "bellwatch",
+      "name": "Raised northern keeper cluster",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -133.8,
+          "z": -118.5
+        },
+        {
+          "x": -130.4,
+          "z": -118.5
+        },
+        {
+          "x": -130.4,
+          "z": -113.3
+        },
+        {
+          "x": -133.8,
+          "z": -113.3
+        }
+      ],
+      "roof": "tall keeper house",
+      "deckY": 2.15
+    },
+    {
+      "id": "bellwatch-north-rear-step",
+      "group": "bellwatch",
+      "name": "Raised north access",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -131,
+          "z": -116.7
+        },
+        {
+          "x": -129.2,
+          "z": -116.7
+        },
+        {
+          "x": -129.2,
+          "z": -114.6
+        },
+        {
+          "x": -131,
+          "z": -114.6
+        }
+      ],
+      "deckY": 2.15
+    },
+    {
+      "id": "bellwatch-north-rear-walk",
+      "group": "bellwatch",
+      "name": "Covered rear return",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -133.1,
+          "z": -113.3
+        },
+        {
+          "x": -130.3,
+          "z": -113.3
+        },
+        {
+          "x": -130.3,
+          "z": -111.4
+        },
+        {
+          "x": -133.1,
+          "z": -111.4
+        }
+      ],
+      "roof": "covered stair return",
+      "deckY": 2.15
+    },
+    {
+      "id": "bellwatch-south-rear-loft",
+      "group": "bellwatch",
+      "name": "Elevated southern net loft",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -137.4,
+          "z": -103
+        },
+        {
+          "x": -132,
+          "z": -103
+        },
+        {
+          "x": -132,
+          "z": -99
+        },
+        {
+          "x": -137.4,
+          "z": -99
+        }
+      ],
+      "roof": "large raised loft",
+      "deckY": 2.75
+    },
+    {
+      "id": "bellwatch-south-rear-step",
+      "group": "bellwatch",
+      "name": "Elevated workshop access",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -136,
+          "z": -99.8
+        },
+        {
+          "x": -133.8,
+          "z": -99.8
+        },
+        {
+          "x": -133.8,
+          "z": -98
+        },
+        {
+          "x": -136,
+          "z": -98
+        }
+      ],
+      "deckY": 2.75
+    },
+    {
+      "id": "bellwatch-south-rear-homes",
+      "group": "bellwatch",
+      "name": "Staggered rear south houses",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -142,
+          "z": -96
+        },
+        {
+          "x": -135.8,
+          "z": -96
+        },
+        {
+          "x": -135.8,
+          "z": -88
+        },
+        {
+          "x": -142,
+          "z": -88
+        }
+      ],
+      "roof": "two differing houses",
+      "deckY": 2.65
+    },
+    {
+      "id": "bellwatch-south-side-step",
+      "group": "bellwatch",
+      "name": "Southern access stair",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -136.8,
+          "z": -93.6
+        },
+        {
+          "x": -134.7,
+          "z": -93.6
+        },
+        {
+          "x": -134.7,
+          "z": -91.5
+        },
+        {
+          "x": -136.8,
+          "z": -91.5
+        }
+      ],
+      "deckY": 2.65
+    },
+    {
+      "id": "millhaven-main-quay",
+      "group": "millhaven",
+      "name": "Continuous north quay",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -130.16666666666666,
+          "z": 43
+        },
+        {
+          "x": -148.5,
+          "z": 76
+        },
+        {
+          "x": -152.07142857142858,
+          "z": 101
+        },
+        {
+          "x": -158.82142857142858,
+          "z": 101
+        },
+        {
+          "x": -155.25,
+          "z": 76
+        },
+        {
+          "x": -136.91666666666666,
+          "z": 43
+        }
+      ],
+      "deckY": 1.2
+    },
+    {
+      "id": "millhaven-stores",
+      "group": "millhaven",
+      "name": "Stores / north market",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -124.72222222222223,
+          "z": 44
+        },
+        {
+          "x": -130.83333333333334,
+          "z": 55
+        },
+        {
+          "x": -137.33333333333334,
+          "z": 55
+        },
+        {
+          "x": -131.22222222222223,
+          "z": 44
+        }
+      ],
+      "roof": "3 small sheds/shops",
+      "deckY": 1.2
+    },
+    {
+      "id": "millhaven-receiving",
+      "group": "millhaven",
+      "name": "Receiving and chandlery",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -133.5,
+          "z": 58
+        },
+        {
+          "x": -141.27777777777777,
+          "z": 72
+        },
+        {
+          "x": -146.77777777777777,
+          "z": 72
+        },
+        {
+          "x": -139,
+          "z": 58
+        }
+      ],
+      "roof": "2 warehouses, goods hoist",
+      "deckY": 1.2
+    },
+    {
+      "id": "millhaven-landing",
+      "group": "millhaven",
+      "name": "Visitor berth extension",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -129,
+          "z": 65
+        },
+        {
+          "x": -129,
+          "z": 70
+        },
+        {
+          "x": -140.66666666666666,
+          "z": 70
+        },
+        {
+          "x": -137.88888888888889,
+          "z": 65
+        }
+      ],
+      "deckY": 0.7
+    },
+    {
+      "id": "millhaven-shipwright",
+      "group": "millhaven",
+      "name": "Shipwright and repair apron",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -139.28571428571428,
+          "z": 78
+        },
+        {
+          "x": -142,
+          "z": 97
+        },
+        {
+          "x": -152,
+          "z": 97
+        },
+        {
+          "x": -149.28571428571428,
+          "z": 78
+        }
+      ],
+      "roof": "2 open arched sheds",
+      "deckY": 1.2
+    },
+    {
+      "id": "millhaven-crane",
+      "group": "millhaven",
+      "name": "Crane apron",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -138.14285714285714,
+          "z": 84
+        },
+        {
+          "x": -138.71428571428572,
+          "z": 88
+        },
+        {
+          "x": -141.71428571428572,
+          "z": 88
+        },
+        {
+          "x": -141.14285714285714,
+          "z": 84
+        }
+      ],
+      "roof": "one working crane; loads inside apron",
+      "deckY": 1.2
+    },
+    {
+      "id": "millhaven-race-walk",
+      "group": "millhaven",
+      "name": "Landward bypass walkway",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -156.77142857142857,
+          "z": 101
+        },
+        {
+          "x": -157.2,
+          "z": 104
+        },
+        {
+          "x": -151.95,
+          "z": 110
+        },
+        {
+          "x": -154,
+          "z": 110
+        },
+        {
+          "x": -159.25,
+          "z": 104
+        },
+        {
+          "x": -158.82142857142858,
+          "z": 101
+        }
+      ],
+      "deckY": 1.2
+    },
+    {
+      "id": "millhaven-wheel-race",
+      "group": "millhaven",
+      "name": "Waterwheel working water",
+      "kind": "dock",
+      "role": "working-water",
+      "outline": [
+        {
+          "x": -147.71428571428572,
+          "z": 102
+        },
+        {
+          "x": -148,
+          "z": 104
+        },
+        {
+          "x": -143.625,
+          "z": 109
+        },
+        {
+          "x": -152.825,
+          "z": 109
+        },
+        {
+          "x": -157.2,
+          "z": 104
+        },
+        {
+          "x": -156.9142857142857,
+          "z": 102
+        }
+      ],
+      "roof": "wheel + axle; no-sail working zone, not dry land"
+    },
+    {
+      "id": "millhaven-south-quay",
+      "group": "millhaven",
+      "name": "Southern quay",
+      "kind": "dock",
+      "role": "wet-deck",
+      "outline": [
+        {
+          "x": -147.25,
+          "z": 110
+        },
+        {
+          "x": -143.75,
+          "z": 114
+        },
+        {
+          "x": -150.5,
+          "z": 114
+        },
+        {
+          "x": -154,
+          "z": 110
+        }
+      ],
+      "roof": "small landing / shed",
+      "deckY": 1.2
+    },
+    {
+      "id": "millhaven-upper-street",
+      "group": "millhaven",
+      "name": "Dry upper street",
+      "kind": "dock",
+      "role": "dry",
+      "outline": [
+        {
+          "x": -138.66666666666666,
+          "z": 43
+        },
+        {
+          "x": -157,
+          "z": 76
+        },
+        {
+          "x": -161,
+          "z": 104
+        },
+        {
+          "x": -152.25,
+          "z": 114
+        },
+        {
+          "x": -158.25,
+          "z": 114
+        },
+        {
+          "x": -167,
+          "z": 104
+        },
+        {
+          "x": -163,
+          "z": 76
+        },
+        {
+          "x": -144.66666666666666,
+          "z": 43
+        }
+      ],
+      "roof": "linked upper street"
+    },
+    {
+      "id": "millhaven-dry-north",
+      "group": "millhaven",
+      "name": "Dry north cottages",
+      "kind": "dock",
+      "role": "dry",
+      "outline": [
+        {
+          "x": -145.77777777777777,
+          "z": 45
+        },
+        {
+          "x": -153,
+          "z": 58
+        },
+        {
+          "x": -161,
+          "z": 58
+        },
+        {
+          "x": -153.77777777777777,
+          "z": 45
+        }
+      ],
+      "roof": "3-5 homes"
+    },
+    {
+      "id": "millhaven-dry-center",
+      "group": "millhaven",
+      "name": "Dry office / housing",
+      "kind": "dock",
+      "role": "dry",
+      "outline": [
+        {
+          "x": -156.88888888888889,
+          "z": 65
+        },
+        {
+          "x": -163,
+          "z": 76
+        },
+        {
+          "x": -163.57142857142858,
+          "z": 80
+        },
+        {
+          "x": -172.57142857142858,
+          "z": 80
+        },
+        {
+          "x": -172,
+          "z": 76
+        },
+        {
+          "x": -165.88888888888889,
+          "z": 65
+        }
+      ],
+      "roof": "3-5 buildings"
+    },
+    {
+      "id": "millhaven-dry-south",
+      "group": "millhaven",
+      "name": "Dry workshops",
+      "kind": "dock",
+      "role": "dry",
+      "outline": [
+        {
+          "x": -164.42857142857142,
+          "z": 86
+        },
+        {
+          "x": -166.85714285714286,
+          "z": 103
+        },
+        {
+          "x": -175.85714285714286,
+          "z": 103
+        },
+        {
+          "x": -173.42857142857142,
+          "z": 86
+        }
+      ],
+      "roof": "2-4 service buildings"
+    },
+    {
+      "id": "millhaven-north-stairs",
+      "group": "millhaven",
+      "name": "North shore steps",
+      "kind": "dock",
+      "role": "transition",
+      "outline": [
+        {
+          "x": -138.8,
+          "z": 49
+        },
+        {
+          "x": -139.91111111111113,
+          "z": 51
+        },
+        {
+          "x": -144.11111111111111,
+          "z": 51
+        },
+        {
+          "x": -143,
+          "z": 49
+        }
+      ],
+      "deckY": 1.2
+    },
+    {
+      "id": "millhaven-south-stairs",
+      "group": "millhaven",
+      "name": "South shore steps",
+      "kind": "dock",
+      "role": "transition",
+      "outline": [
+        {
+          "x": -156.3714285714286,
+          "z": 94
+        },
+        {
+          "x": -156.65714285714287,
+          "z": 96
+        },
+        {
+          "x": -160.85714285714286,
+          "z": 96
+        },
+        {
+          "x": -160.57142857142858,
+          "z": 94
+        }
+      ],
+      "deckY": 1.2
+    }
+  ],
+  "placements": [
+    {
+      "id": "wharf",
+      "sha256": "88b785e9ebfbc5dc931565bac8e777c002992f0824f81ec26fedbc5ff9303cf4",
+      "bytes": 340992,
+      "position": [2.62, 0, 8.1],
+      "yaw": 0,
+      "scale": 1,
+      "profileId": "wheelhouse-wharf-contact-v1"
+    },
+    {
+      "id": "bellwatch",
+      "sha256": "d523d1ac790ec763b3e2a902fa0131ac322f19dc47d1ad79e3185e77aeab0705",
+      "bytes": 299028,
+      "position": [-126, 0, -108],
+      "yaw": 0,
+      "scale": 1,
+      "profileId": "bellwatch-offshore-cluster-v1"
+    },
+    {
+      "id": "millhaven",
+      "sha256": "daec4b7946f5b47c01539fa8ccd74c2ae33b15ddb8d525d33ddc31c067a2d8e7",
+      "bytes": 278148,
+      "position": [-146, 0, 77],
+      "yaw": 0,
+      "scale": 1,
+      "profileId": "millhaven-central-waterfront-v1"
+    }
+  ],
+  "boat": {
+    "id": "trawler",
+    "sha256": "d134006fcd1a11f69597746f81dc34064f0253ced67b4c6a524bfc4d302d5eaf",
+    "bytes": 202988,
+    "position": [0, 0, 0],
+    "yaw": 0,
+    "scale": 0.93,
+    "facing": [1, 0, 0],
+    "profileId": "trawler-textured-rig-v1"
+  },
+  "locations": [
+    {
+      "id": "wheelhouse",
+      "assetId": "wharf",
+      "marker": [0, 0],
+      "arrival": [0, 0],
+      "berth": [0, 3.05],
+      "berthYaw": 0,
+      "approach": [[0, 0], [0, 3.05]],
+      "state": "represented",
+      "name": "Wheelhouse"
+    },
+    {
+      "id": "bellwatch",
+      "assetId": "bellwatch",
+      "legacyAlias": "settings",
+      "marker": [-116, -108],
+      "arrival": [-118.1, -104.5],
+      "berth": [-119.1, -104.5],
+      "berthYaw": 1.5707963267948966,
+      "approach": [[-116, -108], [-115.5, -102], [-118.1, -104.5], [-119.1, -104.5]],
+      "state": "represented",
+      "berthPolicy": "calm-study-only; local wave safety not certified",
+      "name": "Bellwatch"
+    },
+    {
+      "id": "millhaven",
+      "assetId": "millhaven",
+      "legacyAlias": "content",
+      "marker": [-116, 76],
+      "arrival": [-126.6, 67.5],
+      "berth": [-127.6, 67.5],
+      "berthYaw": 1.5707963267948966,
+      "approach": [[-116, 76], [-120, 74], [-124, 70], [-126.6, 67.5], [-127.6, 67.5]],
+      "state": "central-only",
+      "berthPolicy": "calm-study-only; local wave safety not certified",
+      "name": "Millhaven"
+    },
+    {
+      "id": "last-watch",
+      "marker": [88, -176],
+      "arrival": [88, -176],
+      "assetId": null,
+      "state": "marker-only",
+      "name": "Last Watch"
+    },
+    {
+      "id": "sunken-sun",
+      "marker": [116, 84],
+      "arrival": [116, 84],
+      "assetId": null,
+      "state": "marker-only",
+      "name": "Sunken Sun"
+    },
+    {
+      "id": "bell-marsh",
+      "marker": [-96, 208],
+      "arrival": [-96, 208],
+      "assetId": null,
+      "state": "marker-only",
+      "name": "Bell Marsh"
+    }
+  ],
+  "existingPoisUnplaced": ["saltworks-cannery", "galewatch-wreck", "cindercliff-hamlet"],
+  "stations": [
+    {
+      "id": "wheelhouse.cast-off",
+      "locationId": "wheelhouse",
+      "action": "cast-off",
+      "anchor": [0, 1.05, 3.05]
+    },
+    {
+      "id": "wheelhouse.desk",
+      "locationId": "wheelhouse",
+      "action": "desk",
+      "anchor": [2.3, 1.4, 5.36]
+    },
+    {
+      "id": "wheelhouse.haul",
+      "locationId": "wheelhouse",
+      "action": "haul",
+      "anchor": [3.24, 1.12, 5.66]
+    },
+    {
+      "id": "wheelhouse.board",
+      "locationId": "wheelhouse",
+      "action": "board",
+      "anchor": [4.34, 1.92, 4.74]
+    },
+    {
+      "id": "bellwatch.landing",
+      "locationId": "bellwatch",
+      "action": "visit",
+      "anchor": [-122.26155, 0.6998213235, -107],
+      "sourceNode": "bellwatch_landing"
+    },
+    {
+      "id": "millhaven.landing",
+      "locationId": "millhaven",
+      "action": "visit",
+      "anchor": [-131, 0.69997032076, 67.25],
+      "sourceNode": "millhaven_landing"
+    }
+  ],
+  "routes": [
+    {
+      "from": "wheelhouse",
+      "to": "last-watch",
+      "path": [[0, 0], [88, -176]],
+      "fishingPocket": [44.0, -88.0],
+      "minimumRevealCount": 2
+    },
+    {
+      "from": "wheelhouse",
+      "to": "bellwatch",
+      "path": [[0, 0], [-116, -108]],
+      "fishingPocket": [-58.0, -54.0],
+      "minimumRevealCount": 2
+    },
+    {
+      "from": "wheelhouse",
+      "to": "millhaven",
+      "path": [[0, 0], [-116, 76]],
+      "fishingPocket": [-69.6, 45.6],
+      "minimumRevealCount": 1
+    },
+    {
+      "from": "wheelhouse",
+      "to": "sunken-sun",
+      "path": [[0, 0], [9.13, 1.38], [116, 84]],
+      "fishingPocket": [70.33, 48.69],
+      "minimumRevealCount": 2
+    },
+    {
+      "from": "wheelhouse",
+      "to": "bell-marsh",
+      "path": [[0, 0], [-5.18, 4.21], [-96, 208]],
+      "fishingPocket": [-49.23, 103.06],
+      "minimumRevealCount": 3
+    },
+    {
+      "from": "last-watch",
+      "to": "bellwatch",
+      "path": [[88, -176], [-116, -108]],
+      "fishingPocket": [6.4, -148.8],
+      "minimumRevealCount": 2
+    },
+    {
+      "from": "last-watch",
+      "to": "millhaven",
+      "path": [[88, -176], [-116, 76]],
+      "fishingPocket": [26.8, -100.4],
+      "minimumRevealCount": 4
+    },
+    {
+      "from": "last-watch",
+      "to": "sunken-sun",
+      "path": [[88, -176], [116, 84]],
+      "fishingPocket": [104.8, -20.0],
+      "minimumRevealCount": 3
+    },
+    {
+      "from": "last-watch",
+      "to": "bell-marsh",
+      "path": [[88, -176], [-5.18, 4.21], [-96, 208]],
+      "fishingPocket": [-43.98, 91.27],
+      "minimumRevealCount": 5
+    },
+    {
+      "from": "bellwatch",
+      "to": "millhaven",
+      "path": [[-116, -108], [-116, 76]],
+      "fishingPocket": [-116.0, -16.0],
+      "minimumRevealCount": 2
+    },
+    {
+      "from": "bellwatch",
+      "to": "sunken-sun",
+      "path": [[-116, -108], [116, 84]],
+      "fishingPocket": [-46.4, -50.4],
+      "minimumRevealCount": 4
+    },
+    {
+      "from": "bellwatch",
+      "to": "bell-marsh",
+      "path": [[-116, -108], [-96, 208]],
+      "fishingPocket": [-104.0, 81.6],
+      "minimumRevealCount": 4
+    },
+    {
+      "from": "millhaven",
+      "to": "sunken-sun",
+      "path": [[-116, 76], [116, 84]],
+      "fishingPocket": [-46.4, 78.4],
+      "minimumRevealCount": 3
+    },
+    {
+      "from": "millhaven",
+      "to": "bell-marsh",
+      "path": [[-116, 76], [-96, 208]],
+      "fishingPocket": [-110.0, 115.6],
+      "minimumRevealCount": 1
+    },
+    {
+      "from": "sunken-sun",
+      "to": "bell-marsh",
+      "path": [[116, 84], [-96, 208]],
+      "fishingPocket": [-11.2, 158.4],
+      "minimumRevealCount": 3
+    }
+  ],
+  "coordinateSystem": {
+    "up": "Y",
+    "east": "X",
+    "south": "Z",
+    "units": "world-unit",
+    "yaw": "radians-about-positive-Y"
+  },
+  "source": {
+    "markerProjectionCommit": "f28851e4",
+    "geometryProofBase": "b49aa6a784095ea70d495381336101a3362543b8",
+    "artState": "not-approved-for-runtime"
+  }
+}

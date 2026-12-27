@@ -1,0 +1,224 @@
+{
+  "schema": 1,
+  "tuning": {
+    "topSpeed": 3.6,
+    "dt": 0.016666666666666666,
+    "markerRing": 3.2,
+    "berthResidual": 0.006,
+    "berthSpeed": 0.025
+  },
+  "markerRoutes": [
+    {
+      "from": "wheelhouse",
+      "to": "last-watch",
+      "ticks": 3269,
+      "timedTicks": 3188
+    },
+    {
+      "from": "last-watch",
+      "to": "wheelhouse",
+      "ticks": 3269,
+      "timedTicks": 3188
+    },
+    {
+      "from": "wheelhouse",
+      "to": "bellwatch",
+      "ticks": 2631,
+      "timedTicks": 2550
+    },
+    {
+      "from": "bellwatch",
+      "to": "wheelhouse",
+      "ticks": 2631,
+      "timedTicks": 2550
+    },
+    {
+      "from": "wheelhouse",
+      "to": "millhaven",
+      "ticks": 2300,
+      "timedTicks": 2219
+    },
+    {
+      "from": "millhaven",
+      "to": "wheelhouse",
+      "ticks": 2300,
+      "timedTicks": 2219
+    },
+    {
+      "from": "wheelhouse",
+      "to": "sunken-sun",
+      "ticks": 2510,
+      "timedTicks": 2428
+    },
+    {
+      "from": "sunken-sun",
+      "to": "wheelhouse",
+      "ticks": 2509,
+      "timedTicks": 2428
+    },
+    {
+      "from": "wheelhouse",
+      "to": "bell-marsh",
+      "ticks": 3944,
+      "timedTicks": 3847
+    },
+    {
+      "from": "bell-marsh",
+      "to": "wheelhouse",
+      "ticks": 3936,
+      "timedTicks": 3855
+    },
+    {
+      "from": "last-watch",
+      "to": "bellwatch",
+      "ticks": 3573,
+      "timedTicks": 3492
+    },
+    {
+      "from": "bellwatch",
+      "to": "last-watch",
+      "ticks": 3573,
+      "timedTicks": 3492
+    },
+    {
+      "from": "last-watch",
+      "to": "millhaven",
+      "ticks": 5393,
+      "timedTicks": 5312
+    },
+    {
+      "from": "millhaven",
+      "to": "last-watch",
+      "ticks": 5393,
+      "timedTicks": 5312
+    },
+    {
+      "from": "last-watch",
+      "to": "sunken-sun",
+      "ticks": 4347,
+      "timedTicks": 4266
+    },
+    {
+      "from": "sunken-sun",
+      "to": "last-watch",
+      "ticks": 4347,
+      "timedTicks": 4266
+    },
+    {
+      "from": "last-watch",
+      "to": "bell-marsh",
+      "ticks": 7204,
+      "timedTicks": 7123
+    },
+    {
+      "from": "bell-marsh",
+      "to": "last-watch",
+      "ticks": 7204,
+      "timedTicks": 7123
+    },
+    {
+      "from": "bellwatch",
+      "to": "millhaven",
+      "ticks": 3056,
+      "timedTicks": 2975
+    },
+    {
+      "from": "millhaven",
+      "to": "bellwatch",
+      "ticks": 3056,
+      "timedTicks": 2975
+    },
+    {
+      "from": "bellwatch",
+      "to": "sunken-sun",
+      "ticks": 5008,
+      "timedTicks": 4927
+    },
+    {
+      "from": "sunken-sun",
+      "to": "bellwatch",
+      "ticks": 5008,
+      "timedTicks": 4927
+    },
+    {
+      "from": "bellwatch",
+      "to": "bell-marsh",
+      "ticks": 5266,
+      "timedTicks": 5185
+    },
+    {
+      "from": "bell-marsh",
+      "to": "bellwatch",
+      "ticks": 5266,
+      "timedTicks": 5185
+    },
+    {
+      "from": "millhaven",
+      "to": "sunken-sun",
+      "ticks": 3858,
+      "timedTicks": 3777
+    },
+    {
+      "from": "sunken-sun",
+      "to": "millhaven",
+      "ticks": 3858,
+      "timedTicks": 3777
+    },
+    {
+      "from": "millhaven",
+      "to": "bell-marsh",
+      "ticks": 2214,
+      "timedTicks": 2133
+    },
+    {
+      "from": "bell-marsh",
+      "to": "millhaven",
+      "ticks": 2214,
+      "timedTicks": 2133
+    },
+    {
+      "from": "sunken-sun",
+      "to": "bell-marsh",
+      "ticks": 4082,
+      "timedTicks": 4001
+    },
+    {
+      "from": "bell-marsh",
+      "to": "sunken-sun",
+      "ticks": 4082,
+      "timedTicks": 4001
+    }
+  ],
+  "berthRoutes": [
+    {
+      "from": "wheelhouse",
+      "to": "bellwatch",
+      "ticks": 3771
+    },
+    {
+      "from": "wheelhouse",
+      "to": "millhaven",
+      "ticks": 3644
+    },
+    {
+      "from": "bellwatch",
+      "to": "wheelhouse",
+      "ticks": 3850
+    },
+    {
+      "from": "bellwatch",
+      "to": "millhaven",
+      "ticks": 4697
+    },
+    {
+      "from": "millhaven",
+      "to": "wheelhouse",
+      "ticks": 3687
+    },
+    {
+      "from": "millhaven",
+      "to": "bellwatch",
+      "ticks": 4697
+    }
+  ]
+}
