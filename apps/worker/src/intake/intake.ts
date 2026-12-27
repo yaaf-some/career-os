@@ -197,7 +197,15 @@ export async function intakeJob(
   try {
     await db.batch(statements);
   } catch (err) {
-    // A scan saved the same link a moment ago: report it rather than fail.
+    // Only the canonical-key constraint identifies this race. A different D1
+    // write failure must not be disguised as a successful duplicate.
+    if (
+      !(err instanceof Error) ||
+      !/(?:^|: )UNIQUE constraint failed: jobs\.canonical_key(?:$|:)/.test(err.message)
+    )
+      throw err;
+    // A scan or concurrent Add saved the same link. Treat it like an ordinary
+    // certain duplicate: keep existing text, but don't lose newly supplied text.
     const raced = await db
       .prepare('SELECT id FROM jobs WHERE canonical_key = ?')
       .bind(key)
@@ -207,7 +215,7 @@ export async function intakeJob(
         status: 'duplicate',
         jobId: raced.id,
         match: { how: 'link', jobId: raced.id },
-        descriptionResult: null,
+        descriptionResult: await fillText(db, raced.id, text, nowIso()),
       };
     throw err;
   }
