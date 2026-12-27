@@ -92,7 +92,7 @@ moved to S6, at the end, and no longer blocks later stages.
 | S4-01 | Job search, Logbook and usable documents ([#573](https://github.com/yaaf-some/career-os/issues/573)) | cloud | - | todo | One supported fit point, one explicit gap, one grounded writing angle; both entrances reach the same document |
 | S4-02 | Measure Jobs list reads on local D1 ([#574](https://github.com/yaaf-some/career-os/issues/574)) | cloud | - | done | A measurement note with the query plan and timings |
 
-## S5 · Make the world worn and finish the voyage (active)
+## S5 · Make the world worn and finish the voyage (backlog)
 
 The look follows Dredge: intense, dreary, old and worn, never smooth. Field
 Notes and the concept art are final, and every 3D model is still a
@@ -162,7 +162,7 @@ together stay under the 2,000 KB budget (1,009 KB today).
 | S8-07 | Moved to S10-14: one full Mac set of the finished world: each place beside its board, by day and dusk, at iPhone portrait, 1440 and 1920 (`apps/web/scripts/shots.mjs`) | mac | S8-02, S8-03, S8-04, S8-05, S8-06 | dropped | One comparison sheet with draw calls and triangles, and no console errors |
 | S8-08 | Moved to S10-15: accept the five places or send one back | owner | S8-07 | dropped | The owner's decision on the S8-07 sheet |
 
-## S9 · A solid base and a home to sail back to (active)
+## S9 · A solid base and a home to sail back to (backlog)
 
 Approved by the owner on December 23, 2026: "Let's keep it a web app but really boost
 the fidelity and finalization for what it has", then "Sounds good. Let's start" to
@@ -229,6 +229,34 @@ usual shots at 390 portrait, 1440 and 1920.
 | S9-33 | One Mac set of the Wheelhouse and the new pages, with frame times | mac | S9-16, S9-23, S9-25, S9-26, S9-28, S9-30, S9-31 | todo | One sheet at iPhone portrait, 1440 and 1920 with no console errors |
 | S9-34 | **Jobs moves into the Wheelhouse.** Turn the switch on for everyone, remove the Jobs button, keep the plain list for a failed 3D start and VoiceOver. Changes `REVIEW.md`, the Stage 1 acceptance test and the rule in `AGENTS.md` in one PR; the first two need the owner's approval by CODEOWNERS | cloud | S9-33 | todo | The failed-3D test still reaches a job; a VoiceOver-order test finds the plain list; no other route opens Jobs at sea |
 | S9-35 | ⚑ Play it on the iPhone and say whether it is fun | owner | S9-34 | todo | The owner's words, and a yes or no to S10, are quoted here |
+
+## S12 · Architecture and living cove rebuild (active)
+
+Owner approved the long-term direction in project chat on 27 December 2026.
+Retain Three.js; separate deterministic gameplay and career truth from scene
+services, adopt linked Blender Projects, expand the physical world, and add
+optional portable native/runtime development gates. S5/S9 game work is parked,
+not erased or counted done; their applicable design, UX and performance
+requirements carry into S12. S10 remains the approved expanded-world backlog,
+with its core geography work prioritized here. S4 career work continues.
+See [Architecture rebuild contract](../design/waterline-architecture-rebuild.md).
+No production switch based on a lab or blockout.
+
+| ID | Task | Pool | Needs | Status | Done when |
+|----|------|------|-------|--------|-----------|
+| S12-01 | Extract authoritative pending approach/action lifecycle ([#769](https://github.com/yaaf-some/career-os/issues/769)) | cloud | - | todo | Existing action/arrival behavior preserved; deliberate stale, cancel and duplicate regressions rejected; native station interaction remains correct |
+| S12-02 | Linked Blender Projects source/export pilot ([#770](https://github.com/yaaf-some/career-os/issues/770)) | mac | - | todo | One validated hero/library asset, separately owned linked files, pinned color/rig/anchor/clip metadata, dependency-only edit/export, broken-link failure, existing asset budgets |
+| S12-03 | Define expanded coast, actual distinct towns and navigable routes ([#771](https://github.com/yaaf-some/career-os/issues/771)) | cloud | - | todo | One versioned neutral layout maps real landing anchors, route geometry, boundaries, travel timing and purposeful discovery; both distinct towns physically fit, no placeholder clone or scaled-down compromise |
+| S12-04 | Reusable calibration and actual geometry preflight ([#772](https://github.com/yaaf-some/career-os/issues/772)) | cloud | - | todo | Verified-byte model decode, scale/anchor/role/clip tests, transformed route clearance, intentional intersecting model and wrong valid GLB rejected; limits explicit |
+| S12-05 | Optional standalone workerd recovery oracle ([#773](https://github.com/yaaf-some/career-os/issues/773)) | cloud | - | todo | Pinned actual runtime and migrations, synthetic real app routes, strict parity with Miniflare, stale-write mutant and force-kill restart; mandatory tests unchanged |
+| S12-06 | Create reusable scene registry, data-defined location and explicit pool lifecycle ([#769](https://github.com/yaaf-some/career-os/issues/769)) | cloud | S12-01, S12-02, S12-04 | todo | Add a new location using authored data rather than renderer branches; verified assets, attach/disable/reattach/teardown, native hit and occlusion tests, stable domain IDs |
+| S12-07 | Separate deterministic fishing, haul and interaction session authority ([#748](https://github.com/yaaf-some/career-os/issues/748)) | cloud | S12-01 | todo | Native misses, retries, cancellation, stow, reload and prior occurrence protection prove exact actual domain and D1 state; no fake career records |
+| S12-08 | Implement expanded coast, world bounds, water coverage and shore contact | cloud | S12-03, S12-04 | todo | Actual corridor and swept/conservative hull clearance, route times, distant water, camera and shore contact through weather/light; negative controls; old default safe until integration |
+| S12-09 | Audit and rebuild concept-led Bellwatch, Millhaven, live Wheelhouse, other locations, nature and rare phenomena as authored libraries ([#749](https://github.com/yaaf-some/career-os/issues/749)) | mac | S12-02, S12-08 | todo | Real distinct landmark designs, navigable supports and bridges, usefully scaled waterfront/home, every existing location/nature/rare encounter audited and retained or deliberately redesigned; no geometry clashes; inspected matched concept/current screenshots and asset budgets |
+| S12-10 | Rework in-world fishing, haul, notes and home actions ([#750](https://github.com/yaaf-some/career-os/issues/750)) | cloud | S12-06, S12-07, S12-09 | todo | Real player loop and animation, intuitive accessible actions, actual career evidence, no flat mock-up approval; native touch, keyboard and fallback checked |
+| S12-11 | World streaming, frame pacing and recovery | cloud | S12-08, S12-09, S12-10 | todo | Repeat voyages, asset memory after multiple laps, stable frame delivery and actual device loss/restart recovery; browser and Mac measurement at matched quality |
+| S12-12 | ⚑ Review golden voyage, concept fidelity and complete playable stage | owner | S12-10, S12-11 | todo | All locations, natural features and rare encounters accounted for against approved concept and existing mechanics; independent inspected 390 portrait, 1440 and 1920 evidence and owner art/experience acceptance; rejected work returns for correction |
+| S12-13 | ⚑ Milestone physical iPhone acceptance | owner | S12-12 | todo | Actual iPhone 17 controlled benchmark compared with prior baseline and sustained sailing/interaction; no recurring phone burden |
 
 ## S10 · The Broken Coast (backlog)
 
