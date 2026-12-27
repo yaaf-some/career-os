@@ -1083,8 +1083,10 @@ export default function Stage() {
   useEffect(() => {
     if (ringEpoch === undefined || !ringState || still) return;
     let raf = 0;
+    let stopped = false;
     let last = performance.now();
     const tick = (nowT: number) => {
+      if (stopped) return;
       const dt = (nowT - last) / 1000;
       last = nowT;
       const before = fishing.snapshot();
@@ -1104,7 +1106,10 @@ export default function Stage() {
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+    };
   }, [ringEpoch, ringState, still, fishing, syncFishing]);
 
   const onBuoyClick = useCallback(

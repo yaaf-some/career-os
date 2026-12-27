@@ -8,6 +8,10 @@ const [first, second] = placeBuoys([
   job({ id: 'second', matchScore: 76 }),
 ]);
 const step = 0.048;
+const requireEpoch = (session: { epoch: number } | null): number => {
+  if (!session) throw Error('expected active session');
+  return session.epoch;
+};
 
 describe('authoritative fishing session', () => {
   it('owns live timing immediately, hands the same role from ring to note, and never accepts a competing cast', () => {
@@ -58,7 +62,7 @@ describe('authoritative fishing session', () => {
     expect(session.advance(old, step)).toBeNull();
     expect(session.strike(old)).toBe(false);
     expect(session.cancelRing(old)).toBe(false);
-    expect(session.cancelRing(next!)).toBe(true);
+    expect(session.cancelRing(requireEpoch(session.snapshot().ring))).toBe(true);
 
     expect(session.openHeld(first.job, 'old-occurrence')).toBe(true);
     const oldNote = session.snapshot().note;
@@ -71,8 +75,8 @@ describe('authoritative fishing session', () => {
     expect(session.decideNote(oldNote.epoch, first.job.id, 'hold')).toBe(false);
     expect(session.openHeld(second.job, 'another')).toBe(false);
     expect(session.snapshot().note).toBe(newNote);
-    expect(session.decideNote(newNote!.epoch, second.job.id, 'back')).toBe(false);
-    expect(session.decideNote(newNote!.epoch, first.job.id, 'hold')).toBe(true);
+    expect(session.decideNote(requireEpoch(newNote), second.job.id, 'back')).toBe(false);
+    expect(session.decideNote(requireEpoch(newNote), first.job.id, 'hold')).toBe(true);
     expect(session.snapshot().note).toBeNull();
   });
 
@@ -84,13 +88,28 @@ describe('authoritative fishing session', () => {
     expect(note?.job).toBe(first.job);
     expect(session.refreshFates()).toBe(false);
     expect(session.snapshot().fates).toEqual({ first: 'deck' });
-    expect(session.decideNote(note!.epoch, first.id, 'back')).toBe(true);
+    expect(session.decideNote(requireEpoch(note), first.id, 'back')).toBe(true);
     expect(session.snapshot().fates).toEqual({ first: 'back' });
     expect(session.refreshFates()).toBe(true);
     expect(session.snapshot().fates).toEqual({});
     expect(session.start(second, true)).toBe(true);
-    expect(session.releaseNote(session.snapshot().note!.epoch)?.job).toBe(second.job);
+    expect(session.releaseNote(requireEpoch(session.snapshot().note))?.job).toBe(second.job);
     expect(session.snapshot().fates).toEqual({});
+  });
+
+  it('released wet notes retain their original anchor despite changed projected slots', () => {
+    const session = createFishingSession();
+    session.start(first, true);
+    session.releaseNote(requireEpoch(session.snapshot().note));
+    expect(session.assistedBuoy(first, [])).toBeUndefined();
+    const shifted = { ...first, x: first.x + 3 };
+    expect(session.assistedBuoy(first, [shifted])).toBeUndefined();
+    expect(session.assistedBuoy(first, [first])).toBeUndefined();
+    session.openHeld(second.job, 'held-occurrence');
+    session.releaseNote(requireEpoch(session.snapshot().note));
+    expect(session.assistedBuoy(first, [first])).toBeUndefined();
+    expect(session.assistedBuoy({ x: first.x + 2.21, z: first.z }, [])).toBeUndefined();
+    expect(session.assistedBuoy(first, [first])).toBe(first);
   });
 
   it('assist does not immediately recast a cancelled float, but can after leaving range', () => {
@@ -98,7 +117,8 @@ describe('authoritative fishing session', () => {
     expect(session.assistedBuoy(first, [first])).toBe(first);
     session.start(first);
     expect(session.assistedBuoy(first, [first])).toBeUndefined();
-    session.cancelRing(session.snapshot().ring!.epoch);
+    session.cancelRing(requireEpoch(session.snapshot().ring));
+    expect(session.assistedBuoy(first, [])).toBeUndefined();
     expect(session.assistedBuoy(first, [first])).toBeUndefined();
     expect(session.assistedBuoy({ x: first.x + 2.21, z: first.z }, [first])).toBeUndefined();
     expect(session.assistedBuoy(first, [first])).toBe(first);

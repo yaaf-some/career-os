@@ -4,6 +4,7 @@ import { type BayBuoy, type CatchRing, createCatchRing, isCatchSweetSpot, stepCa
 export type Fate = 'deck' | 'hold' | 'back';
 type RingSession = { epoch: number; ring: CatchRing };
 type NoteSession = { epoch: number; job: Job; occurrence: string | undefined };
+type CastOrigin = { id: string; x: number; z: number; epoch: number };
 type FishingView = {
   ring: RingSession | null;
   note: NoteSession | null;
@@ -18,7 +19,8 @@ type FishingView = {
 export function createFishingSession() {
   let serial = 0;
   let live: CatchRing | null = null;
-  let lastCancelled: string | null = null;
+  let origin: CastOrigin | null = null;
+  let lastCancelled: CastOrigin | null = null;
   let view: FishingView = { ring: null, note: null, fates: {} };
   const busy = () => live !== null || view.note !== null;
   const snapshot = () => view;
@@ -34,6 +36,7 @@ export function createFishingSession() {
     start(buoy: BayBuoy, quick = false): boolean {
       if (busy()) return false;
       const epoch = ++serial;
+      origin = { id: buoy.id, x: buoy.x, z: buoy.z, epoch };
       view = { ...view, fates: { ...view.fates, [buoy.id]: 'deck' } };
       if (quick) {
         view = { ...view, note: { epoch, job: buoy.job, occurrence: undefined } };
@@ -45,6 +48,8 @@ export function createFishingSession() {
     },
     openHeld(job: Job, occurrence: string): boolean {
       if (busy() || !occurrence) return false;
+      // An already-held occurrence has no current physical cast anchor.
+      origin = null;
       view = { ...view, note: { epoch: ++serial, job, occurrence } };
       return true;
     },
@@ -77,7 +82,8 @@ export function createFishingSession() {
     cancelRing(epoch: number): boolean {
       if (view.ring?.epoch !== epoch || !live) return false;
       const id = live.job.id;
-      lastCancelled = id;
+      if (origin?.epoch === epoch) lastCancelled = origin;
+      origin = null;
       removeFate(id);
       live = null;
       view = { ...view, ring: null };
@@ -86,13 +92,15 @@ export function createFishingSession() {
     releaseNote(epoch: number): NoteSession | null {
       const note = view.note;
       if (note?.epoch !== epoch) return null;
-      lastCancelled = note.job.id;
+      if (origin?.epoch === epoch) lastCancelled = origin;
+      origin = null;
       removeFate(note.job.id, true);
       view = { ...view, note: null };
       return note;
     },
     decideNote(epoch: number, jobId: string, fate: 'hold' | 'back'): boolean {
       if (view.note?.epoch !== epoch || view.note.job.id !== jobId) return false;
+      origin = null;
       view = { ...view, note: null, fates: { ...view.fates, [jobId]: fate } };
       return true;
     },
@@ -106,13 +114,12 @@ export function createFishingSession() {
     },
     assistedBuoy(position: { x: number; z: number }, buoys: readonly BayBuoy[]): BayBuoy | undefined {
       if (busy()) return undefined;
-      if (lastCancelled) {
-        const previous = buoys.find((b) => b.id === lastCancelled);
-        if (!previous || Math.hypot(position.x - previous.x, position.z - previous.z) > 2.2)
-          lastCancelled = null;
-      }
+      // UI projections can omit or re-slot a role while its fate commits.
+      // Rearm only after the boat leaves the actual cancelled cast anchor.
+      if (lastCancelled && Math.hypot(position.x - lastCancelled.x, position.z - lastCancelled.z) > 2.2)
+        lastCancelled = null;
       return buoys.find(
-        (b) => b.id !== lastCancelled && Math.hypot(position.x - b.x, position.z - b.z) <= 1.45,
+        (b) => b.id !== lastCancelled?.id && Math.hypot(position.x - b.x, position.z - b.z) <= 1.45,
       );
     },
   };
