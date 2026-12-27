@@ -1,11 +1,12 @@
-import { readFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
-import { Color, Group, Texture, Vector3, BufferGeometry } from 'three/webgpu';
+import { readFileSync } from 'node:fs';
 import { uniform } from 'three/tsl';
+import { BufferGeometry, Color, Group, Texture, Vector3 } from 'three/webgpu';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SceneAssetPool } from './sceneAssetPool';
 import { readKit } from '../pipelineGlb';
-import { loadAuthoredHaul, prepareAuthoredHaul, createAuthoredHaul } from '../shaders/haulAuthored';
+import { createAuthoredHaul, loadAuthoredHaul, prepareAuthoredHaul } from '../shaders/haulAuthored';
+import { SceneAssetPool } from './sceneAssetPool';
+
 const bytes = () => Uint8Array.from(readFileSync('public/models/receiving.2c163ddef3af.glb'));
 const source = (payload: Uint8Array<ArrayBuffer>) =>
   new SceneAssetPool(vi.fn(async () => new Response(payload)));
