@@ -127,3 +127,92 @@ it.each([false, true])(
     expect(stage.getAttribute('data-dock')).toBeNull();
   },
 );
+
+async function deferredFishingApproach() {
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { gpu: {} }));
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  boot.start.mockClear();
+  const scene = new Proxy({ backend: 'webgl2' } as Record<string, unknown>, {
+    get(target, key: string) {
+      if (key === 'then') return undefined;
+      target[key] ??= vi.fn();
+      return target[key];
+    },
+  });
+  boot.start.mockImplementation(async (_host, opts) => {
+    opts.onShown();
+    return scene;
+  });
+  const roles = [job({ id: 'first', matchScore: 92 }), job({ id: 'second', matchScore: 76 })];
+  let deliver = (_: { jobs: typeof roles; total: number }) => {};
+  const jobs = new Promise<{ jobs: typeof roles; total: number }>((resolve) => {
+    deliver = resolve;
+  });
+  await openApp('/?wheelhouse=sea', { jobs });
+  await waitFor(() => expect(boot.start).toHaveBeenCalledTimes(1));
+  await act(async () => deliver({ jobs: roles, total: roles.length }));
+  await waitFor(() =>
+    expect(scene.setBuoys).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'first' }),
+        expect.objectContaining({ id: 'second' }),
+      ]),
+    ),
+  );
+  const options = boot.start.mock.calls[0][1];
+  const buoys = vi.mocked(scene.setBuoys as (buoys: NonNullable<SceneOptions['buoys']>) => void).mock
+    .lastCall?.[0];
+  if (!buoys || buoys.length !== 2 || !options.onBoatUpdate || !options.initialBoat)
+    throw Error('scene fixture incomplete');
+  const pose = options.initialBoat;
+  const move = (target: { x: number; z: number }) =>
+    act(() => options.onBoatUpdate?.({ ...pose, x: target.x, z: target.z }));
+  move({ x: 0, z: 10 });
+  const first = document.querySelector('.wl-fish-spot[data-slot="0"]');
+  const second = document.querySelector('.wl-fish-spot[data-slot="1"]');
+  if (!first || !second) throw Error('missing projected floats');
+  return { scene, buoys, move, first, second };
+}
+
+it('commits only the latest deferred fishing approach, and never reopens it on late position updates', async () => {
+  const { scene, buoys, move, first, second } = await deferredFishingApproach();
+  fireEvent.click(first);
+  expect(scene.setAutoTarget).toHaveBeenLastCalledWith({ x: buoys[0].x, z: buoys[0].z });
+  fireEvent.click(second);
+  expect(scene.setAutoTarget).toHaveBeenLastCalledWith({ x: buoys[1].x, z: buoys[1].z });
+  move(buoys[0]);
+  expect(screen.queryByRole('dialog', { name: 'Fishing line' })).toBeNull();
+  move(buoys[1]);
+  const ring = await screen.findByRole('dialog', { name: 'Fishing line' });
+  expect(scene.setCastLine).toHaveBeenLastCalledWith('second');
+  move(buoys[1]);
+  expect(
+    vi.mocked(scene.setCastLine as (id: string | null) => void).mock.calls.filter(([id]) => id === 'second'),
+  ).toHaveLength(1);
+  fireEvent.click(within(ring).getByRole('button', { name: 'Hang back' }));
+  move(buoys[1]);
+  expect(screen.queryByRole('dialog', { name: 'Fishing line' })).toBeNull();
+});
+
+it('direct Logbook cancels a deferred cast before residual movement reaches the float', async () => {
+  const { scene, buoys, move, first } = await deferredFishingApproach();
+  fireEvent.click(first);
+  expect(scene.setAutoTarget).toHaveBeenLastCalledWith({ x: buoys[0].x, z: buoys[0].z });
+  fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+  fireEvent.click(
+    within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Logbook' }),
+  );
+  expect(scene.setAutoTarget).toHaveBeenLastCalledWith(null);
+  expect(screen.getByRole('dialog', { name: 'Your logbook' })).toBeTruthy();
+  // Cancelling the route changes the target, not the boat's already present velocity.
+  // Simulate a matching position from the current renderer after the sheet opens.
+  move(buoys[0]);
+  expect(document.querySelector('.wl-ring-veil')).toBeNull();
+  expect(scene.setCastLine).not.toHaveBeenCalledWith('first');
+  expect(screen.getByRole('dialog', { name: 'Your logbook' })).toBeTruthy();
+});
