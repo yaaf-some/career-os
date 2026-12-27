@@ -3,7 +3,8 @@
 ## Shoreline asset position lock
 
 The opt-in asset optimizer preserves Float32 positions with lossless Meshopt compression while
-quantizing normals. Shared decoded seam and winding tests detect default quantization and a shifted
+quantizing normals. Invalid vertices, normals and triangle indices fail before optimization.
+Shared decoded seam and winding tests detect default quantization and a shifted
 piece. The normal pipeline remains unchanged; no authored asset or runtime changed. Use the
 position-lock build flag only for raw static shoreline meshes, and review actual decoded edges and
 asset budgets before integration. Broken Coast continuation and art remain unaccepted.

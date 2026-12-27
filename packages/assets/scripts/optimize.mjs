@@ -50,6 +50,16 @@ function checkPositionLockInput(root) {
     if (position?.getComponentType() !== 5126 || position.getType() !== 'VEC3' || position.getNormalized()) {
       throw new Error('position lock requires raw Float32 POSITION');
     }
+    const vertexCount = position.getCount();
+    const coordinates = position.getArray();
+    if (
+      !Number.isInteger(vertexCount) ||
+      vertexCount < 3 ||
+      coordinates?.length !== vertexCount * 3 ||
+      !coordinates.every(Number.isFinite)
+    ) {
+      throw new Error('position lock requires finite, nonempty POSITION vertices');
+    }
     if (
       normal?.getComponentType() !== 5126 ||
       normal.getType() !== 'VEC3' ||
@@ -57,6 +67,36 @@ function checkPositionLockInput(root) {
       normal.getNormalized()
     ) {
       throw new Error('position lock requires raw Float32 NORMAL per vertex');
+    }
+    const normals = normal.getArray();
+    if (normals?.length !== vertexCount * 3 || !normals.every(Number.isFinite)) {
+      throw new Error('position lock requires finite NORMAL per vertex');
+    }
+    // Blender's raw normals are unit vectors. Allow ordinary floating-point tolerance,
+    // but do not quantize a zero or grossly unnormalized normal as if it were valid.
+    for (let i = 0; i < normals.length; i += 3) {
+      if (Math.abs(Math.hypot(normals[i], normals[i + 1], normals[i + 2]) - 1) > 0.02) {
+        throw new Error('position lock requires unit NORMAL vectors');
+      }
+    }
+    const indices = primitive.getIndices();
+    if (indices) {
+      const values = indices.getArray();
+      const count = indices.getCount();
+      if (
+        indices.getType() !== 'SCALAR' ||
+        ![5121, 5123, 5125].includes(indices.getComponentType()) ||
+        indices.getNormalized() ||
+        !Number.isInteger(count) ||
+        count < 3 ||
+        count % 3 !== 0 ||
+        values?.length !== count ||
+        !values.every((index) => Number.isInteger(index) && index >= 0 && index < vertexCount)
+      ) {
+        throw new Error('position lock requires valid triangle indices');
+      }
+    } else if (vertexCount % 3 !== 0) {
+      throw new Error('position lock requires complete nonindexed triangles');
     }
   }
 }

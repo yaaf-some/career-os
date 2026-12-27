@@ -46,7 +46,8 @@ For a shoreline whose shared vertices must coincide, use
 `built.lockPositions` in the manifest, so later builds of that asset retain Float32 POSITION
 with lossless Meshopt compression. Normals remain normalized Int16; the usual optimizer is
 unchanged for other assets. The lock requires raw static triangle meshes with Float32 positions
-and normals, not previously quantized exports, skins or morph targets. Use a separate shoreline
+and finite, approximately unit normals, not previously quantized exports, skins or morph targets.
+Invalid vertex counts and triangle indices fail before optimization. Use a separate shoreline
 asset from normally quantized props. This preserves coordinates, not placement correctness:
 verify decoded shared world-space edges, file budgets and rendered seams before using it.
 
