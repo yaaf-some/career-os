@@ -32,6 +32,7 @@ import { stepUpLanded } from '../stepUp';
 import { createApproachIntent } from './approachIntent';
 import { Chart } from './Chart';
 import { usePlaceCrossfade } from './crossfade';
+import { createFishingSession } from './fishingSession';
 import { HarbourSheet } from './HarbourSheets';
 import { Logbook } from './Logbook';
 import { paletteAt, paletteOf, sunAt, sunFromClock, timeOf } from './light';
@@ -62,16 +63,13 @@ import {
   type BayBuoy,
   type BoatState,
   CAST_RANGE,
-  type CatchRing,
   CONTENT_ANCHOR,
   CONTENT_TOWN,
   computeCameraPose,
   createBoatState,
-  createCatchRing,
   DEFAULT_ORBIT,
   DEFAULT_WORLD_TUNING,
   deconflictPills,
-  isCatchSweetSpot,
   isInContentTown,
   isInSettingsTown,
   OPEN_WATER_ANCHOR,
@@ -86,7 +84,6 @@ import {
   SETTINGS_TOWN,
   SHOAL,
   type Sighting,
-  stepCatchRing,
   TOWN_BUILDINGS,
   TRENCH,
   type WorldTuning,
@@ -126,7 +123,6 @@ function placeHarbour(button: HTMLButtonElement, shore: { x: number; y: number }
 }
 
 type Shown = 'fallback' | 'live';
-type Fate = 'deck' | 'hold' | 'back';
 
 /** Check only API availability here. The real renderer negotiates the context after
  * the dock blueprint loads, so a cancelled or invalid wharf never allocates a throwaway GPU context. */
@@ -376,16 +372,19 @@ export default function Stage() {
 
   const head = dockMode ? { title: 'Wheelhouse', sub: '' } : seaHead;
 
-  const [fates, setFates] = useState<Record<string, Fate>>({});
+  const [fishing] = useState(createFishingSession);
+  const [fishingView, setFishingView] = useState(fishing.snapshot);
+  const syncFishing = useCallback(() => setFishingView(fishing.snapshot()), [fishing]);
+  const { fates, note } = fishingView;
+  const caught = note?.job ?? null;
+  const caughtOccurrence = note?.occurrence;
+  const ring = fishingView.ring?.ring ?? null;
+  const ringEpoch = fishingView.ring?.epoch;
   // Local fates prevent a one-frame repeat while the ledger mutation refreshes. In the
   // stateful game, the newly fetched authoritative list decides whether a role returns.
   useEffect(() => {
-    if (!catchEnabled || !jobs.dataUpdatedAt) return;
-    setFates((previous) => {
-      if (!Object.values(previous).some((f) => f !== 'deck')) return previous;
-      return Object.fromEntries(Object.entries(previous).filter(([, f]) => f === 'deck'));
-    });
-  }, [catchEnabled, jobs.dataUpdatedAt]);
+    if (catchEnabled && jobs.dataUpdatedAt && fishing.refreshFates()) syncFishing();
+  }, [catchEnabled, jobs.dataUpdatedAt, fishing, syncFishing]);
   const visibleFloats = useMemo(
     () => fishingLine.floats.filter((j) => fates[j.id] === undefined),
     [fishingLine.floats, fates],
@@ -397,14 +396,6 @@ export default function Stage() {
   const [besideId, setBesideId] = useState<string | null>(null);
   const beside = townZone === null ? buoys.find((b) => b.id === besideId) : undefined;
   const bayBottles = useMemo(() => placeBottles(sea.bottles, edge.edge), [sea.bottles, edge.edge]);
-  const [caught, setCaught] = useState<Job | null>(null);
-  const [caughtOccurrence, setCaughtOccurrence] = useState<string>();
-  const caughtRef = useRef<Job | null>(null);
-  caughtRef.current = caught;
-  const [ring, setRing] = useState<CatchRing | null>(null);
-  // The animation owns the live angle and countdown. React only paints the
-  // transitions; renderer telemetry must not rewind the sweep or flash.
-  const ringRef = useRef<CatchRing | null>(null);
   const ringNeedleRef = useRef<SVGCircleElement>(null);
   const ringDialogRef = useRef<HTMLDialogElement>(null);
   const ringOpen = ring !== null;
@@ -421,7 +412,6 @@ export default function Stage() {
     ...(dockMode ? DOCK_BOAT_POSE : FISHING_BOAT_POSE),
   });
   const approachRef = useRef(createApproachIntent());
-  const lastCancelledBuoyRef = useRef<string | null>(null);
   const cabinBtnRef = useRef<HTMLButtonElement>(null);
   const settingsBtnRef = useRef<HTMLButtonElement>(null);
   const contentBtnRef = useRef<HTMLButtonElement>(null);
@@ -789,16 +779,15 @@ export default function Stage() {
     dockCounts: { fish: heldCount, kept: hold, open: all.length },
   };
 
-  const startCatchRingFor = useCallback((b: BayBuoy) => {
-    // A second cast must not strand the first float in its local deck fate.
-    if (ringRef.current || caughtRef.current) return;
-    setFates((f) => ({ ...f, [b.id]: 'deck' }));
-    sceneRef.current?.setCastLine(b.id);
-    sceneRef.current?.triggerPulse(true);
-    const nextRing = createCatchRing(b.job, b.highFit);
-    ringRef.current = nextRing;
-    setRing(nextRing);
-  }, []);
+  const startCatchRingFor = useCallback(
+    (b: BayBuoy) => {
+      if (!fishing.start(b)) return;
+      sceneRef.current?.setCastLine(b.id);
+      sceneRef.current?.triggerPulse(true);
+      syncFishing();
+    },
+    [fishing, syncFishing],
+  );
 
   const completeDock = useCallback(() => {
     returnRef.current = false;
@@ -939,22 +928,11 @@ export default function Stage() {
             } else if (
               assistRef.current &&
               nextTown === null &&
-              !ringRef.current &&
-              !caughtRef.current &&
+              !fishing.busy() &&
               !approachRef.current.pending() &&
               !document.hidden
             ) {
-              const lastCancelled = lastCancelledBuoyRef.current;
-              if (lastCancelled) {
-                const prevBuoy = buoysRef.current.find((b) => b.id === lastCancelled);
-                if (!prevBuoy || Math.hypot(bState.x - prevBuoy.x, bState.z - prevBuoy.z) > 2.2) {
-                  lastCancelledBuoyRef.current = null;
-                }
-              }
-              const nearSpot = buoysRef.current.find(
-                (b) =>
-                  b.id !== lastCancelledBuoyRef.current && Math.hypot(bState.x - b.x, bState.z - b.z) <= 1.45,
-              );
+              const nearSpot = fishing.assistedBuoy(bState, buoysRef.current);
               if (nearSpot) {
                 scene.setAutoTarget(null);
                 startCatchRingFor(nearSpot);
@@ -1064,7 +1042,17 @@ export default function Stage() {
       sceneRef.current = null;
       live?.dispose();
     };
-  }, [forceWebGL, still, lookdev, testSail, sceneGeneration, startCatchRingFor, stats, completeDock]);
+  }, [
+    forceWebGL,
+    still,
+    lookdev,
+    testSail,
+    sceneGeneration,
+    startCatchRingFor,
+    stats,
+    completeDock,
+    fishing,
+  ]);
 
   // Sync dock lean-in camera target, live data counts & keyboard navigation in ?wheelhouse=dock mode.
   useEffect(() => {
@@ -1090,52 +1078,48 @@ export default function Stage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [dockMode]);
 
-  // Animate active Dredge catch timing ring smoothly via RAF.
-  const ringJobId = ring?.job.id ?? null;
+  // The controller owns live time. React paints only transitions; telemetry must not rewind it.
   const ringState = ring?.state ?? null;
   useEffect(() => {
-    if (!ringJobId || !ringState || still) return;
+    if (ringEpoch === undefined || !ringState || still) return;
     let raf = 0;
+    let stopped = false;
     let last = performance.now();
     const tick = (nowT: number) => {
+      if (stopped) return;
       const dt = (nowT - last) / 1000;
       last = nowT;
-      const cur = ringRef.current;
-      if (!cur) return;
-      const next = stepCatchRing(cur, dt);
-      ringRef.current = next;
+      const before = fishing.snapshot();
+      const next = fishing.advance(ringEpoch, dt);
+      if (!next) return;
       const needle = ringNeedleRef.current;
       if (needle) {
         needle.setAttribute('cx', String(55 + Math.cos(next.angle) * 40));
         needle.setAttribute('cy', String(55 + Math.sin(next.angle) * 40));
       }
-      if (next.state !== cur.state || (cur.state === 'hit' && next.flashLeft === 0)) {
-        if (cur.state === 'hit' && next.flashLeft === 0) {
-          sceneRef.current?.setCastLine(null);
-          ringRef.current = null;
-          setRing(null);
-          setCaughtOccurrence(undefined);
-          setCaught(cur.job);
-          return;
-        }
-        setRing(next);
+      const after = fishing.snapshot();
+      if (after !== before) syncFishing();
+      if (after.note?.epoch === ringEpoch) {
+        sceneRef.current?.setCastLine(null);
+        return;
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [ringJobId, ringState, still]);
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+    };
+  }, [ringEpoch, ringState, still, fishing, syncFishing]);
 
   const onBuoyClick = useCallback(
     (b: BayBuoy) => {
-      if (ringRef.current || caughtRef.current) return;
+      if (fishing.busy()) return;
       sceneRef.current?.setAutoTarget(null);
       approachRef.current.cancel();
       if (still) {
         // Reduce Motion / assistive quick path: skip timed sweep and open WetNote directly.
-        setFates((f) => ({ ...f, [b.id]: 'deck' }));
-        setCaughtOccurrence(undefined);
-        setCaught(b.job);
+        if (fishing.start(b, true)) syncFishing();
         return;
       }
       const dist = Math.hypot(boatPosRef.current.x - b.x, boatPosRef.current.z - b.z);
@@ -1146,7 +1130,7 @@ export default function Stage() {
         sceneRef.current.setAutoTarget({ x: b.x, z: b.z });
       }
     },
-    [still, startCatchRingFor],
+    [still, startCatchRingFor, fishing, syncFishing],
   );
 
   const onBottleClick = useCallback(
@@ -1171,36 +1155,21 @@ export default function Stage() {
   );
 
   const strikeRing = useCallback(() => {
-    const cur = ringRef.current;
-    if (!cur || cur.state !== 'active') return;
-    if (isCatchSweetSpot(cur)) {
-      const hit: CatchRing = { ...cur, state: 'hit', flashLeft: 0.24 };
-      ringRef.current = hit;
-      setRing(hit);
-    } else {
-      const miss: CatchRing = { ...cur, state: 'miss', flashLeft: 0.34 };
-      ringRef.current = miss;
-      setRing(miss);
-    }
-  }, []);
+    if (ringEpoch !== undefined && fishing.strike(ringEpoch)) syncFishing();
+  }, [ringEpoch, fishing, syncFishing]);
 
-  const cancelRing = useCallback(() => {
-    const cur = ringRef.current;
-    if (cur) {
-      lastCancelledBuoyRef.current = cur.job.id;
-      setFates((f) => {
-        const { [cur.job.id]: _gone, ...rest } = f;
-        return rest;
+  const cancelRing = useCallback(
+    (epoch: number | undefined) => {
+      if (epoch === undefined || !fishing.cancelRing(epoch)) return;
+      sceneRef.current?.setCastLine(null);
+      syncFishing();
+      requestAnimationFrame(() => {
+        if (!document.querySelector('dialog[open]'))
+          document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true });
       });
-    }
-    sceneRef.current?.setCastLine(null);
-    ringRef.current = null;
-    setRing(null);
-    requestAnimationFrame(() => {
-      if (!document.querySelector('dialog[open]'))
-        document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true });
-    });
-  }, []);
+    },
+    [fishing, syncFishing],
+  );
 
   const cancelHomeRecovery = () => {
     if (!recoverHomeRef.current) return;
@@ -1212,31 +1181,30 @@ export default function Stage() {
     cancelHomeRecovery();
     approachRef.current.cancel();
     sceneRef.current?.setAutoTarget(null);
-    if (ringRef.current) cancelRing();
+    if (fishing.ringing()) cancelRing(fishing.snapshot().ring?.epoch);
     setLogbook({ open: true, at: null, jobs: true });
   }
 
-  const releaseCatch = useCallback(() => {
-    if (caught) {
-      const id = caught.id;
-      lastCancelledBuoyRef.current = id;
-      setFates((f) => {
-        if (f[id] !== 'deck') return f;
-        const { [id]: _gone, ...rest } = f;
-        return rest;
-      });
-    }
-    sceneRef.current?.setCastLine(null);
-    setCaught(null);
-    setCaughtOccurrence(undefined);
-  }, [caught]);
+  const releaseCatch = useCallback(
+    (epoch: number) => {
+      const released = fishing.releaseNote(epoch);
+      if (!released) return null;
+      sceneRef.current?.setCastLine(null);
+      syncFishing();
+      return released;
+    },
+    [fishing, syncFishing],
+  );
 
-  const onDecided = useCallback((job: Job, fate: 'hold' | 'back') => {
-    setFates((f) => ({ ...f, [job.id]: fate }));
-    sceneRef.current?.setCastLine(null);
-    setCaught(null);
-    setCaughtOccurrence(undefined);
-  }, []);
+  const onDecided = useCallback(
+    (epoch: number, job: Job, fate: 'hold' | 'back') => {
+      if (!fishing.decideNote(epoch, job.id, fate)) return false;
+      sceneRef.current?.setCastLine(null);
+      syncFishing();
+      return true;
+    },
+    [fishing, syncFishing],
+  );
 
   // Wheel & trackpad pinch zoom (non-passive listener so preventDefault blocks page zoom/scroll).
   useEffect(() => {
@@ -1521,11 +1489,11 @@ export default function Stage() {
           if (firstHeldId && !fromList) void heldDetail.refetch();
           return;
         }
+        if (!fishing.openHeld(firstHeld, firstOccurrence.occurrence)) return;
         setCatchNotice(null);
         dockReturnFocus.current = viaMenu ? null : (dockBtnRefs.current.haul ?? null);
         setDockLean(id);
-        setCaughtOccurrence(firstOccurrence.occurrence);
-        setCaught(firstHeld);
+        syncFishing();
         return;
       }
       dockReturnFocus.current = dockBtnRefs.current[id] ?? null;
@@ -1536,7 +1504,18 @@ export default function Stage() {
         setLogbook({ open: true, at: null, board: true });
       }
     },
-    [enterSea, haulReady, firstHeld, firstOccurrence, catchBox, firstHeldId, fromList, heldDetail],
+    [
+      enterSea,
+      haulReady,
+      firstHeld,
+      firstOccurrence,
+      catchBox,
+      firstHeldId,
+      fromList,
+      heldDetail,
+      fishing,
+      syncFishing,
+    ],
   );
 
   const restoreDockFocus = () => {
@@ -1917,7 +1896,7 @@ export default function Stage() {
           aria-label="Fishing line"
           onCancel={(e) => {
             e.preventDefault();
-            cancelRing();
+            cancelRing(ringEpoch);
           }}
         >
           <div className="wl-ring-box">
@@ -1942,7 +1921,7 @@ export default function Stage() {
             <button type="button" className="wl-ring-cancel" onClick={openJobs}>
               Inventory
             </button>
-            <button type="button" className="wl-ring-cancel" onClick={cancelRing}>
+            <button type="button" className="wl-ring-cancel" onClick={() => cancelRing(ringEpoch)}>
               Hang back
             </button>
           </div>
@@ -2094,32 +2073,37 @@ export default function Stage() {
         </p>
       )}
       <WetNote
+        key={note?.epoch ?? 0}
         job={caught}
         canStow={catchEnabled && !dockMode && !caughtOccurrence}
         catchOccurrence={caughtOccurrence}
-        onCatchConflict={() => setCatchNotice('Haul changed. Check it again.')}
+        onCatchConflict={() => {
+          if (note && fishing.snapshot().note?.epoch === note.epoch)
+            setCatchNotice('Haul changed. Check it again.');
+        }}
         onDecided={(j, fate) => {
-          onDecided(j, fate);
+          if (!note || !onDecided(note.epoch, j, fate)) return;
           if (caughtOccurrence) {
             setDockLean(null);
             restoreDockFocus();
           }
         }}
         onClose={() => {
-          releaseCatch();
+          if (!note || !releaseCatch(note.epoch)) return;
           if (caughtOccurrence) {
             setDockLean(null);
             restoreDockFocus();
           }
         }}
         onRead={(j) => {
-          const occurrence = caughtOccurrence;
-          releaseCatch();
+          if (!note || j.id !== note.job.id) return;
+          const released = releaseCatch(note.epoch);
+          if (!released) return;
           setLogbook({
             open: true,
-            at: j.id,
-            catchOccurrence: occurrence,
-            catchJob: occurrence ? j : undefined,
+            at: released.job.id,
+            catchOccurrence: released.occurrence,
+            catchJob: released.occurrence ? released.job : undefined,
           });
         }}
       />

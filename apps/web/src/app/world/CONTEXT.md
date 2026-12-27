@@ -12,6 +12,10 @@ Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r188 (`WebGPU`
 
 `approachIntent.ts` owns one pending cast, bottle or town-building approach. A new request replaces the previous one; arrival consumes it before Stage opens the exact catch/report/building. Manual steering, navigation, home return, direct Menu Logbook, Inventory and renderer loss cancel it. Stage retains UI/Worker state; the scene retains physical motion. Existing cast/bottle ranges and town-zone checks, reduced-motion fallback and assist are unchanged. Do not add parallel pending interaction refs or renderer-owned career state.
 
+## Fishing session ownership (S12-07)
+
+`fishingSession.ts` owns one active timing ring or wet note, with a fresh epoch per transition. The RAF callback advances only its own live ring; the hit transfers ownership to the note before any subsequent telemetry or React update. Cancellation, note release/decision and held-note reopening require the exact session epoch. The note retains the Worker-provided occurrence for the existing durable decisions; local fates and assist suppression are transient. Cancel/release retains the actual cast anchor while projected floats are hidden or re-slotted; only physical departure rearms it. RAF cleanup rejects callbacks already selected from the previous phase. Stage projects the UI and schedules frames, while Note, Logbook and Worker retain requests, report evidence and durable receipts. Do not restore independent ring/note authority in React refs.
+
 ## Bay projection and sailing (#549, #558)
 
 The fixed sailing step resolves the island SDF and hull contact against the loaded kits. Towns, piers, rock props and island dressing register their near geometry once, clipped to the hull's vertical clearance. The leviathan uses the rendered breach pose for contact. Open water between piles and both chart landing approaches remain navigable.
