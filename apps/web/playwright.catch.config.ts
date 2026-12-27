@@ -29,7 +29,7 @@ export default defineConfig({
   use: { ...config.use, baseURL: `http://127.0.0.1:${port}`, serviceWorkers: 'block' },
   workers: 1,
   webServer: {
-    command: `(cd ../worker && ./node_modules/.bin/vite build --ssr test/grounded-fixture.ts --outDir dist --emptyOutDir=false) && ./node_modules/.bin/vite build --config e2e-catch/vite.config.ts --outDir dist/catch-test --emptyOutDir && ./node_modules/.bin/vite preview --config e2e-catch/vite.config.ts --outDir dist/catch-test --host 127.0.0.1 --port ${port} --strictPort`,
+    command: `(cd ../worker && ../web/node_modules/.bin/vite build --ssr test/grounded-fixture.ts --outDir dist --emptyOutDir=false) && ./node_modules/.bin/vite build --config e2e-catch/vite.config.ts --outDir dist/catch-test --emptyOutDir && ./node_modules/.bin/vite preview --config e2e-catch/vite.config.ts --outDir dist/catch-test --host 127.0.0.1 --port ${port} --strictPort`,
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: false,
     timeout: 120_000,
