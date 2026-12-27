@@ -10,7 +10,7 @@ Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r188 (`WebGPU`
 
 ## Deferred interaction boundary (#769)
 
-`approachIntent.ts` owns one pending cast, bottle or town-building approach. A new request replaces the previous one; arrival consumes it before Stage opens the exact catch/report/building. Manual steering, navigation, home return, Inventory and renderer loss cancel it. Stage retains UI/Worker state; the scene retains physical motion. Existing cast/bottle ranges and town-zone checks, reduced-motion fallback and assist are unchanged. Do not add parallel pending interaction refs or renderer-owned career state.
+`approachIntent.ts` owns one pending cast, bottle or town-building approach. A new request replaces the previous one; arrival consumes it before Stage opens the exact catch/report/building. Manual steering, navigation, home return, direct Menu Logbook, Inventory and renderer loss cancel it. Stage retains UI/Worker state; the scene retains physical motion. Existing cast/bottle ranges and town-zone checks, reduced-motion fallback and assist are unchanged. Do not add parallel pending interaction refs or renderer-owned career state.
 
 ## Bay projection and sailing (#549, #558)
 
