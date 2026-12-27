@@ -34,7 +34,7 @@ For physical testing, start the 10-minute capture under `?debug` in a moving sce
 
 Manual steering applies thrust along the turning hull. A stick deflection within about 40° of directly astern commands weaker reverse thrust. Release coasts to rest. Wake stamps on both backends follow planar velocity and decay in world space.
 
-A canvas resize is applied inside `draw`, never from the resize observer: sizing empties the canvas, and the observer runs after drawing and before the frame is shown. The demo build's `?drsstep` steps the render scale every second for filming on a device.
+Canvas sizing and render-scale requests are coalesced inside `draw` by `engine/canvasSizing.ts`: one atomic drawing-buffer resize, no repeated identical requests, and projection/CSS changes only for logical size changes. Sizing clears the canvas; never do it directly from the resize observer or measurement controls. The demo build's `?drsstep` still steps the render scale every second. In matched Mac WebKit DPR/viewport trials, redundant backing-attribute writes fell from 28 to 2 (WebGPU) and 30 to 2 (WebGL2), with identical changed writes. This does not establish the cause of physical-device black flashes.
 
 ## Read Scope
 - `docs/design/redesign-plan.md`, `docs/design/waterline-grill.md`, `docs/adr/ADR-044-three-js-renderer.md`, `docs/adr/ADR-050-waterline-v2-cove-and-assets.md`
