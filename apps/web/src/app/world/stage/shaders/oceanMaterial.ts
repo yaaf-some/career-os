@@ -265,9 +265,20 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const h0 = texture(seaNoise, microUV).r;
   const ha = texture(seaNoise, microUV.add(vec2(0.66 * 0.045, 0))).r;
   const hb = texture(seaNoise, microUV.add(vec2(0, 1.15 * 0.045))).r;
-  // Height amplitude and finite-difference step are both 0.045u.
-  const da = clamp(ha.sub(h0), -0.22, 0.22);
-  const db = clamp(hb.sub(h0), -0.25, 0.25);
+  // Independent incommensurate height layer, gently rotated in the same world
+  // wind frame. Sample the existing G channel: organic short wavelets rather
+  // than a large UV warp or a new plane-wave lattice. No new texture allocation.
+  const secondUV = vec2(
+    uAcross.mul(0.51).add(uAlong.mul(0.105)).add(warp.x.mul(0.026)),
+    uAcross.mul(-0.105).add(uAlong.mul(0.87)).add(warp.y.mul(0.037)),
+  ).add(vec2(u.uTime.mul(0.032), u.uTime.mul(-0.061)));
+  const h1 = texture(seaNoise, secondUV).g;
+  const h1a = texture(seaNoise, secondUV.add(vec2(0.51 * 0.045, -0.105 * 0.045))).g;
+  const h1b = texture(seaNoise, secondUV.add(vec2(0.105 * 0.045, 0.87 * 0.045))).g;
+  // Height amplitude and finite-difference step are both 0.045u. Both fields
+  // use world offsets; no screen Jacobian or near-horizon derivative singularity.
+  const da = clamp(clamp(ha.sub(h0), -0.22, 0.22).mul(0.7).add(h1a.sub(h1).mul(0.84269)), -0.22, 0.22);
+  const db = clamp(clamp(hb.sub(h0), -0.25, 0.25).mul(0.7).add(h1b.sub(h1).mul(0.84269)), -0.25, 0.25);
   const dv = fixedCross.mul(da).add(fixedWind.mul(db));
   const microFade = float(1).sub(smoothstep(float(22), float(65), length(cameraPosition.sub(positionWorld))));
   const nW = normalize(
