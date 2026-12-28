@@ -42,3 +42,52 @@ Any Mac with the repository, `pnpm install`, and
 `pnpm --filter @career-os/web exec playwright install chromium webkit` works the same way. On a
 machine without a GPU add `--allow-software`; the pictures then lack the full look. Only the Mac
 path has been run.
+
+## Optional portable demo lane (cloud build, Mac capture)
+
+For the standard root/lookdev **synthetic demo** shots only. The same presets,
+resolution, native renderer, readiness and error gates run; no production build
+or physical-phone claim. Keep the normal lane for native builds, Worker/D1
+integration or any unproven path. The Mac needs a standalone, pinned Playwright
+capture runner once, not a second full project build or dependency install.
+Use an explicitly owned private runner directory with package name
+`waterline-native-capture`, `private: true`, and exact
+`@playwright/test` dependency matching `apps/web/package.json`; provision its
+locked dependencies and matching browsers separately. Never point at another
+task's node_modules, a symlinked dependency tree, or a mutable shared donor.
+
+1. In an isolated cloud checkout at the agreed clean committed head, provision
+   the frozen toolchain. Pack before tests/builds in the fresh checkout so no
+   ignored generated files or local environment inputs can enter the artifact.
+   The packer checks all tracked raw source bytes before/after the build and
+   rejects all other input paths except the Git metadata and explicitly owned
+   workspace dependency roots. Pack a fresh demo build without installing anything
+   inside the pack command (Corepack network disabled). Run existing checks
+   separately on the same committed source after the pack. Use fresh paths outside
+   the repo on writable scratch:
+   `python3 scripts/cloud/portable-demo.py pack --repo "$PWD" --head "$SHA" --scratch "$SCRATCH" --archive "$ARCHIVE"`.
+   The receipt binds source tree, lock, capture fixtures, versions, exact file
+   digests and archive SHA-256. Preserve archive and receipt privately; verify
+   the digest independently at the receiver.
+2. On the Mac, use a clean source checkout at the **same exact head**, without
+   installing its dependencies. Run:
+   `node apps/web/scripts/shots.mjs --portable-demo "$ARCHIVE" --portable-sha256 "$VERIFIED_SHA256" --native-runner "$RUNNER" --out "$OUT"`.
+   The archive is validated completely before extraction to a unique task-owned
+   output; wrong source/lock/digest, missing files, archive size/name/topology
+   conflicts or unsafe member types fail closed. The capture serves only verified in-memory static bytes on loopback
+   with the same source CSP. It never builds or invokes Vite. The trusted archive
+   digest binds the selected build, not an untrusted producer; keep both stages
+   task-exclusive. The normal
+   `--ref`/checkout lane is unchanged. Do not mix the options.
+3. Inspect actual captures and the manifest. The portable receipt records full
+   source identity and artifact digest; retain exact source, captures and
+   artifact until independent review and durable restoration. There is no
+   automatic workspace deletion or retention policy change here.
+
+Pilot on the loading-entry candidate: all 75 cloud and Mac-built static files
+were byte-identical; a deliberately flipped archive was rejected before
+extraction. Both native WebKit portrait tests passed actual held-model entry and
+matched the settled dusk pixels and real undocked pose. The archive plus unpacked
+static payload was about 10MB compared with ~603MiB allocated for that Mac
+dependency closure. This is allocated demand avoided, not an APFS reclaim
+estimate; general multi-platform equivalence remains a candidate-specific gate.
