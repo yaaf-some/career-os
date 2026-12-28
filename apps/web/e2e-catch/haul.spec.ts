@@ -1165,3 +1165,104 @@ test('fishing ring prevents a competing keyboard cast from losing a live float',
   expect((await f.worker.get('/api/tracker')).json.entries).toEqual([]);
   expect(f.errors).toEqual([]);
 });
+
+test('a held wharf still permits the exact held catch and restores the loading cover', async ({
+  page,
+  baseURL,
+}) => {
+  const f = await setup(page, new URL(baseURL ?? '').origin);
+  const id = f.picked;
+  const occurrence = crypto.randomUUID();
+  expect(
+    (
+      await f.worker.post(`/api/catch-box/${id}`, {
+        request: occurrence,
+        generation: (await f.worker.get(`/api/catch-box/${id}/intent`)).json.generation,
+      })
+    ).status,
+  ).toBe(200);
+  expect((await f.box()).catches).toEqual([{ jobId: id, occurrence }]);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/models/wheelhouse-dock*.glb', async (route) => {
+    await held;
+    await route.continue();
+  });
+  try {
+    await page.goto('/?renderer=webgl');
+    const cover = page.locator('.waterline-entry:not(#waterline-entry-initial)');
+    const stage = page.locator('main.wl');
+    await expect(cover).toHaveAttribute('data-state', 'loading');
+    const menuButton = page.getByRole('button', { name: 'Menu', exact: true });
+    await menuButton.press('Enter');
+    const menuSheet = page.getByRole('dialog', { name: 'Menu' });
+    await menuSheet.getByRole('button', { name: 'Haul', exact: true }).press('Enter');
+    const haulDialog = page.getByRole('dialog', { name: 'Haul', exact: true });
+    await expect(haulDialog).toBeVisible();
+    await expect(stage).toHaveAttribute('inert', '');
+    await expect(cover).toBeVisible();
+    const back = haulDialog.getByRole('button', { name: 'Back to dock' });
+    await expect(back).toBeFocused();
+    const slot = haulDialog.locator('[data-haul-slot="0"]');
+    await slot.press('Enter');
+    const note = page.locator('dialog.w-note-veil');
+    await expect(note.locator('.w-note-org')).toHaveText(f.fixture.EMPLOYER);
+    await note.getByRole('button', { name: 'Put back' }).press('Enter');
+    await expect(note).toHaveCount(0);
+    await expect(slot).toBeFocused();
+    expect((await f.box()).catches).toEqual([{ jobId: id, occurrence }]);
+    await slot.press('Enter');
+    const ack = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === `/api/catch-box/${id}/resolve`,
+    );
+    await note.getByRole('button', { name: 'Keep it in the logbook' }).press('Enter');
+    const response = await ack;
+    expect(response.status()).toBe(200);
+    expect(JSON.parse(response.request().postData() ?? '{}')).toMatchObject({
+      occurrence,
+      action: 'shortlist',
+    });
+    await expect.poll(async () => (await f.box()).catches).toEqual([]);
+    await expect(note).toHaveCount(0);
+    await back.press('Enter');
+    await expect(haulDialog).toHaveCount(0);
+    await expect(menuButton).toBeFocused();
+    await expect(cover).toBeVisible();
+    await expect(stage).toHaveAttribute('inert', '');
+    await expect(page.locator('.wl-stage canvas')).toHaveCount(0);
+    // A second real occurrence remains accessible when loading completes mid-Haul.
+    const second = await f.seed(9001, 80);
+    const newOccurrence = crypto.randomUUID();
+    expect(
+      (
+        await f.worker.post(`/api/catch-box/${second}`, {
+          request: newOccurrence,
+          generation: (await f.worker.get(`/api/catch-box/${second}/intent`)).json.generation,
+        })
+      ).status,
+    ).toBe(200);
+    // Reload only synthetic state queries via their normal browser action: reopen a
+    // fresh held-wharf boot with the new exact occurrence, then release it in Haul.
+    await page.reload();
+    await expect(cover).toHaveAttribute('data-state', 'loading');
+    await menuButton.press('Enter');
+    await menuSheet.getByRole('button', { name: 'Haul', exact: true }).press('Enter');
+    await expect(haulDialog).toBeVisible();
+    release();
+    await expect(stage).toHaveAttribute('data-shown', 'live', { timeout: 60000 });
+    await expect(haulDialog).toHaveCount(0);
+    await expect(stage).not.toHaveAttribute('inert', '');
+    const liveBack = page.getByRole('button', { name: 'Back to dock' });
+    await expect(liveBack).toBeFocused();
+    await liveBack.press('Enter');
+    await expect(menuButton).toBeFocused();
+    expect((await f.box()).catches).toEqual([{ jobId: second, occurrence: newOccurrence }]);
+    expect(f.errors).toEqual([]);
+  } finally {
+    release();
+  }
+});

@@ -1,6 +1,7 @@
 import {
   type CSSProperties,
   lazy,
+  type ReactNode,
   type PointerEvent as ReactPointerEvent,
   Suspense,
   useCallback,
@@ -2063,68 +2064,81 @@ export default function Stage() {
               );
             })}
 
-          {dockMode &&
-            haulView.open &&
-            haulView.selection?.phase === 'inspect' &&
-            !caught &&
-            !logbook.open && (
-              <div className="wl-haul-controls">
-                <p role="status">
-                  {heldDetail.isError || catchBox.isError
-                    ? 'Could not check this catch.'
-                    : 'Checking the catch…'}
-                </p>
+          <EntryHaulFrame
+            active={entryBlocking && dockMode && haulView.open && !caught && !logbook.open && !haulOutcome}
+            resumeLive={
+              !entryBlocking && dockMode && haulView.open && !caught && !logbook.open && !haulOutcome
+            }
+            onClose={() => {
+              if (haulView.selection || haulOutcome) return;
+              if (haul.close()) syncHaul();
+              setDockLean(null);
+              restoreDockFocus();
+            }}
+          >
+            {dockMode &&
+              haulView.open &&
+              haulView.selection?.phase === 'inspect' &&
+              !caught &&
+              !logbook.open && (
+                <div className="wl-haul-controls">
+                  <p role="status">
+                    {heldDetail.isError || catchBox.isError
+                      ? 'Could not check this catch.'
+                      : 'Checking the catch…'}
+                  </p>
+                  <button
+                    className="iron"
+                    type="button"
+                    onClick={() => {
+                      if (haul.putBack()) syncHaul();
+                    }}
+                  >
+                    Put back
+                  </button>
+                </div>
+              )}
+            {dockMode && haulView.open && !haulView.selection && !haulOutcome && (
+              <div
+                className="wl-haul-controls"
+                data-virtual={shown !== 'live' ? 'true' : undefined}
+                data-haul-settling={shown === 'live' && !haulInputReady ? 'true' : undefined}
+              >
                 <button
-                  className="iron"
                   type="button"
+                  className="iron"
                   onClick={() => {
-                    if (haul.putBack()) syncHaul();
+                    if (haul.close()) syncHaul();
+                    setDockLean(null);
+                    restoreDockFocus();
                   }}
                 >
-                  Put back
+                  Back to dock
                 </button>
+                <div role="group" aria-label="Held catches">
+                  {haulView.slots.map(
+                    (row, slot) =>
+                      row && (
+                        <button
+                          key={row.occurrence}
+                          type="button"
+                          className="iron wl-haul-key"
+                          aria-disabled={shown === 'live' && !haulInputReady}
+                          onClick={() => {
+                            if (shown === 'live' && !sceneRef.current?.haulInputReady()) return;
+                            if (haul.select(slot, haulView.revision)) syncHaul();
+                          }}
+                          data-haul-slot={slot}
+                        >
+                          Inspect {all.find((j) => j.id === row.jobId)?.title ?? 'catch'} ·{' '}
+                          {all.find((j) => j.id === row.jobId)?.company ?? slot + 1}
+                        </button>
+                      ),
+                  )}
+                </div>
               </div>
             )}
-          {dockMode && haulView.open && !haulView.selection && !haulOutcome && (
-            <div
-              className="wl-haul-controls"
-              data-virtual={shown !== 'live' ? 'true' : undefined}
-              data-haul-settling={shown === 'live' && !haulInputReady ? 'true' : undefined}
-            >
-              <button
-                type="button"
-                className="iron"
-                onClick={() => {
-                  if (haul.close()) syncHaul();
-                  setDockLean(null);
-                  restoreDockFocus();
-                }}
-              >
-                Back to dock
-              </button>
-              <div role="group" aria-label="Held catches">
-                {haulView.slots.map(
-                  (row, slot) =>
-                    row && (
-                      <button
-                        key={row.occurrence}
-                        type="button"
-                        className="iron wl-haul-key"
-                        aria-disabled={shown === 'live' && !haulInputReady}
-                        onClick={() => {
-                          if (shown === 'live' && !sceneRef.current?.haulInputReady()) return;
-                          if (haul.select(slot, haulView.revision)) syncHaul();
-                        }}
-                        data-haul-slot={slot}
-                      >
-                        Inspect {all.find((j) => j.id === row.jobId)?.title ?? 'catch'} ·{' '}
-                        {all.find((j) => j.id === row.jobId)?.company ?? slot + 1}
-                      </button>
-                    ),
-                )}
-              </div>
-            </div>
-          )}
+          </EntryHaulFrame>
           {!ring && !haulView.open && (
             <div className="wl-helm">
               <SeaMenu
@@ -2486,6 +2500,55 @@ export default function Stage() {
           document.body,
         )}
     </main>
+  );
+}
+
+/** During boot the actual virtual haul uses the top layer, just like Menu
+ * and the nested Wet Note. Never un-inert the unfinished physical scene. */
+function EntryHaulFrame({
+  active,
+  resumeLive,
+  onClose,
+  children,
+}: {
+  active: boolean;
+  resumeLive: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const wasActive = useRef(false);
+  useLayoutEffect(() => {
+    const previouslyActive = wasActive.current;
+    wasActive.current = active;
+    if (previouslyActive && resumeLive) {
+      const frame = requestAnimationFrame(() => {
+        if (!document.querySelector('dialog[open]'))
+          document
+            .querySelector<HTMLButtonElement>('.wl .wl-haul-controls button')
+            ?.focus({ preventScroll: true });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    const dialog = ref.current;
+    if (!active || !dialog || dialog.open) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  }, [active, resumeLive]);
+  return active ? (
+    <dialog
+      ref={ref}
+      className="wl-entry-haul"
+      aria-label="Haul"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      {children}
+    </dialog>
+  ) : (
+    children
   );
 }
 

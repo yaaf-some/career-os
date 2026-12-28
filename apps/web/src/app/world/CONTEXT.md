@@ -150,3 +150,5 @@ The CSP-safe document cover (`index.html` + `public/entry/loading.css`) and Reac
 Loading art derivatives: approved Field Notes `concept-art/plates/bay-copper-dusk.webp` (1,672×941, SHA-256 `b3be63ef16c1d222c8e833d31e03bd516c1ab764ed21327cc4d3f9bdf675dd58`); portrait source crop x=250,y=0,w=435,h=941, WebP q76 (34,038 bytes); wide 1,440px WebP q72 (76,826 bytes). Both are responsive derivatives of the same painting; no new external art or network origin. Keep the static and React markup visually identical.
 
 The entry cover exposes the same native Menu modal as the live helm while the scene remains inert, so Board, Inventory and Chart never depend on model/renderer startup. Closing the modal restores the visible Menu; entering a cast or haul retires its open state. Core assets must settle before the first render submission (not merely before reveal); a failed first draw follows the existing recovery path.
+
+A held Haul during boot uses the same occurrence-owned virtual controls in a native top-layer dialog. The cover stays present and the physical scene inert; the normal controls/focus resume if the real scene becomes ready during the haul.
