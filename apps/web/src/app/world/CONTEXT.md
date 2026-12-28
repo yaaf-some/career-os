@@ -152,3 +152,5 @@ Loading art derivatives: approved Field Notes `concept-art/plates/bay-copper-dus
 The entry cover exposes the same native Menu modal as the live helm while the scene remains inert, so Board, Inventory and Chart never depend on model/renderer startup. Closing the modal restores the visible Menu; entering a cast or haul retires its open state. Core assets must settle before the first render submission (not merely before reveal); a failed first draw follows the existing recovery path.
 
 A held Haul during boot uses the same occurrence-owned virtual controls in a native top-layer dialog. The cover stays present and the physical scene inert; the normal controls/focus resume if the real scene becomes ready during the haul.
+
+The water's optical short-wave slope mixes two incommensurately scaled, gently rotated world-fixed height fields from existing noise channels (three additional finite-difference reads; no new texture). This affects reflected light only, not physical displacement, vessel state, wake, foam or shoreline.

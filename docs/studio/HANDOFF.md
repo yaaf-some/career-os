@@ -357,3 +357,7 @@ Approved Field Notes dusk bay now supplies the cold document and React loading c
 Loading CI recovery (#787): restored real Menu access during the cover without exposing an incomplete scene, and deferred hidden partial-world submissions until core art settles. Held-wharf keyboard Board/Inventory and autonomous-cast Menu retirement have explicit regressions; the original startup timeout and acceptance gates remain unchanged.
 
 Preboot Haul uses the actual virtual controls in the top layer; exact held occurrence Keep/Put back, focus on close and live readiness during Haul pass the synthetic Worker fixture.
+
+### S12-08 water recurrence refinement
+
+An independent, gently rotated G-channel layer from the existing noise texture breaks aligned short-wave repetitions without new texture allocation. Three additional finite-difference reads; physical waves, wake, shore and #786 storm crest unchanged. Prior exact CPU recurrence/replay and native water-only comparisons support this narrow optical change; no expanded-map or phone benchmark claim.
