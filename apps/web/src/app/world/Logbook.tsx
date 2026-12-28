@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   type Application,
   api,
@@ -24,6 +24,7 @@ import { actionsFor, OUTCOME_WORDS, outcomesFor, paragraphsOf } from '../jobActi
 import { followUpFrom, nudgeText } from '../queue';
 import { CV_TEMPLATE_LINE, cvRefusalLine, refusalLine, TEMPLATE_LINE } from '../refusals';
 import { FitBlock } from '../Strip';
+import { catchAuthority, catchRefreshCount, confirmedCatch, ownsCatchAuthority } from './catchAuthority';
 import { InventoryPage } from './Inventory';
 import { loadWords, type OwnWords, paragraphs, saveWords } from './letter';
 import { NOTE_DECIDE } from './Note';
@@ -478,6 +479,16 @@ function JobPage({
   const [removed, setRemoved] = useState(false);
   const doneLine = useRef<HTMLParagraphElement>(null);
 
+  // A pending occurrence can finish after the player dismisses this report and opens another.
+  // Reconcile the shared cache regardless, but only the still-mounted page owns presentation.
+  const activePage = useRef(false);
+  useLayoutEffect(() => {
+    activePage.current = true;
+    return () => {
+      activePage.current = false;
+    };
+  }, []);
+
   useEffect(() => {
     if (done) doneLine.current?.focus({ preventScroll: true });
   }, [done]);
@@ -531,10 +542,34 @@ function JobPage({
     setBusy(true);
     setError(null);
     try {
+      const authority = catchAuthority(client);
       const result = await api.resolveCatch(job.id, catchOccurrence, action);
-      client.setQueryData(['catch-box'], { ids: result.ids, catches: result.catches });
+      const current = ownsCatchAuthority(client, authority);
+      if (current) client.setQueryData(['catch-box'], { ids: result.ids, catches: result.catches });
+      const before = catchRefreshCount(client);
       await refresh();
-      if (result.currentStatus !== result.status || result.catches.some((c) => c.jobId === job.id)) {
+      if (!activePage.current) return;
+      let confirmed =
+        current &&
+        result.currentStatus === result.status &&
+        !result.catches.some((c) => c.jobId === job.id) &&
+        confirmedCatch(client, before, job.id, action);
+      if (confirmed === 'detail') {
+        const authority = catchAuthority(client);
+        const tracker = client.getQueryState(['tracker']);
+        const jobs = client.getQueryState(['jobs']);
+        // One exact read only for a missing row in the bounded, freshly accepted Jobs result.
+        // Newer query transitions while it is pending invalidate this confirmation.
+        const detail = await api.job(job.id).catch(() => null);
+        if (!activePage.current) return;
+        confirmed =
+          ownsCatchAuthority(client, authority) &&
+          tracker === client.getQueryState(['tracker']) &&
+          jobs === client.getQueryState(['jobs']) &&
+          detail?.job.id === job.id &&
+          detail.job.triageStatus === 'shortlisted';
+      }
+      if (confirmed !== true) {
         onCatchConflict?.();
         onBack();
         return;
@@ -547,11 +582,13 @@ function JobPage({
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
         await refresh();
+        if (!activePage.current) return;
         onCatchConflict?.();
         onBack();
-      } else setError(refusalLine(e));
+      } else if (activePage.current) setError(refusalLine(e));
+      else await refresh(); // A lost reply may still have committed while this report was dismissed.
     } finally {
-      setBusy(false);
+      if (activePage.current) setBusy(false);
     }
   }
   async function act(write: () => Promise<unknown>, next: Done, onOk?: () => void) {

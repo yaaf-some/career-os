@@ -1,5 +1,14 @@
 # Handoff
 
+## Catch acknowledgement ordering (S12-07 partial)
+
+Delayed valid ACKs can no longer overwrite newer catch-box reads or close a different
+reopened logbook. A Keep requires refreshed catch/tracker and job status; when the fresh
+Jobs list omits the exact ID, one bounded detail read confirms it without a normal-path
+extra request. Actual callback/D1, mounted regressions and nine native fixture voyages
+passed; see [verification](../research/catch-ack-ordering/README.md). This is not the
+live-aboard redesign, full S12-07 acceptance, or a visual change.
+
 ## S12-06 · Scene source leases and location lifetime (first slice)
 
 Late authored kit readers share bounded, verified source bytes; distinct native component generations

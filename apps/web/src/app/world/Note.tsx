@@ -3,6 +3,7 @@ import { type PointerEvent, useEffect, useId, useLayoutEffect, useRef, useState 
 import { api, type Job, useFit, WRITE_KEYS } from '@/api/api';
 import { ApiError } from '@/api/request';
 import { angleWords, FolioFindings, findingsStatus, folioAngle, WetFindings } from '../Brief';
+import { catchAuthority, ownsCatchAuthority } from './catchAuthority';
 import { GhostFinger } from './Ghost';
 import { useHints } from './hints';
 import { fitLine } from './scene';
@@ -192,14 +193,19 @@ function NoteDialog({
       catchOccurrence
         ? { kind: 'held' as const, data: await api.resolveCatch(job.id, catchOccurrence, action) }
         : { kind: 'direct' as const, data: await api.triage(job.id, action) },
-    onMutate: () => setError(null),
-    onSuccess: (result, action) => {
+    onMutate: () => {
+      setError(null);
+      return catchAuthority(client);
+    },
+    onSuccess: (result, action, authority) => {
       if (result.kind === 'held') {
         const data = result.data;
-        const conflict = data.currentStatus !== data.status || data.catches.some((c) => c.jobId === job.id);
+        const current = ownsCatchAuthority(client, authority);
+        const conflict =
+          !current || data.currentStatus !== data.status || data.catches.some((c) => c.jobId === job.id);
         if (!conflict && catchOccurrence)
           onHeldAcknowledged?.(job, catchOccurrence, action === 'shortlist' ? 'hold' : 'back');
-        client.setQueryData(['catch-box'], { ids: data.ids, catches: data.catches });
+        if (current) client.setQueryData(['catch-box'], { ids: data.ids, catches: data.catches });
         if (conflict) {
           for (const key of WRITE_KEYS) void client.invalidateQueries({ queryKey: [...key] });
           onCatchConflict?.();
@@ -230,8 +236,17 @@ function NoteDialog({
       if (generation === null) throw new Error('Could not check the haul.');
       return api.stowCatch(job.id, stowRequest.current, generation);
     },
-    onMutate: () => setError(null),
-    onSuccess: (data) => {
+    onMutate: () => {
+      setError(null);
+      return catchAuthority(client);
+    },
+    onSuccess: (data, _variables, authority) => {
+      if (!ownsCatchAuthority(client, authority)) {
+        for (const key of WRITE_KEYS) void client.invalidateQueries({ queryKey: [...key] });
+        onCatchConflict?.();
+        onClose();
+        return;
+      }
       client.setQueryData(['catch-box'], data);
       hints.done('note');
       onClose();
