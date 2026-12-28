@@ -1,5 +1,14 @@
 # Handoff
 
+## Renderer-loss focus recovery
+
+An inherited loading-cover race could focus Menu before the world becomes inert.
+Focus now follows the committed recovery/fallback controls, without stealing
+focus from another control or dialog. Recovery, failure, explicit fallback,
+and repeated loss pass 19 mounted tests, deliberate negative controls and
+the unchanged native Desktop Chrome WebGL loss voyage. No visual redesign or
+gate relaxation. Separate dock-weather sample-count flake remains unchanged.
+
 ## Catch acknowledgement ordering (S12-07 partial)
 
 Delayed valid ACKs can no longer overwrite newer catch-box reads or close a different

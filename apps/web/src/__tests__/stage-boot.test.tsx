@@ -550,52 +550,143 @@ it('a permanently stalled boot times out and rejects old callbacks after an expl
   }
 });
 
-it('renderer loss restores the cover and old frame callbacks cannot hide it', async () => {
-  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { gpu: {} }));
-  boot.start.mockClear();
-  let retry: (() => void) | undefined;
-  const realTimer = window.setTimeout.bind(window);
-  const timer = vi.spyOn(window, 'setTimeout').mockImplementation((handler, time, ...args) => {
-    const id = Reflect.apply(realTimer, window, [handler, time, ...args]);
-    if (time === 1500 && typeof handler === 'function')
-      retry = () => {
-        window.clearTimeout(id);
-        void handler(...args);
-      };
-    return id;
-  });
-  const first = loadingScene();
-  let finish = (_: unknown) => {};
-  boot.start.mockImplementationOnce(async (_host, opts) => {
-    opts.onShown();
-    return first;
-  });
-  boot.start.mockImplementationOnce(
-    () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-  );
-  try {
-    await openApp('/', { jobs: { jobs: [], total: 0 } });
-    const stage = document.querySelector('main.wl')!;
-    await waitFor(() => expect(stage.getAttribute('data-shown')).toBe('live'));
-    const old = boot.start.mock.calls[0][1];
-    act(old.onLost);
-    expect(stage.getAttribute('data-shown')).toBe('fallback');
-    expect(document.querySelector('.waterline-entry')?.getAttribute('data-state')).toBe('reconnecting');
-    expect(old.signal?.aborted).toBe(true);
-    expect(first.dispose).toHaveBeenCalledTimes(1);
-    act(old.onShown);
-    expect(stage.getAttribute('data-shown')).toBe('fallback');
-    expect(retry).toBeDefined();
-    act(() => retry?.());
-    await waitFor(() => expect(boot.start).toHaveBeenCalledTimes(2));
-    await act(async () => finish(loadingScene()));
-    expect(stage.getAttribute('data-shown')).toBe('fallback');
-    act(boot.start.mock.calls[1][1].onShown);
-    await waitFor(() => expect(stage.getAttribute('data-shown')).toBe('live'));
-  } finally {
-    timer.mockRestore();
-  }
-});
+it.each(['ready', 'failed', 'other-focus', 'other-dialog', 'fallback'] as const)(
+  'renderer loss focus follows committed controls even when RAF runs before the React commit (%s)',
+  async (outcome) => {
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { gpu: {} }));
+    boot.start.mockClear();
+    let retry: (() => void) | undefined;
+    const realTimer = window.setTimeout.bind(window);
+    const timer = vi.spyOn(window, 'setTimeout').mockImplementation((handler, time, ...args) => {
+      const id = Reflect.apply(realTimer, window, [handler, time, ...args]);
+      if (time === 1500 && typeof handler === 'function')
+        retry = () => {
+          window.clearTimeout(id);
+          void handler(...args);
+        };
+      return id;
+    });
+    const first = loadingScene();
+    let finish = (_: unknown) => {};
+    boot.start.mockImplementationOnce(async (_host, opts) => {
+      opts.onShown();
+      return first;
+    });
+    boot.start.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    try {
+      await openApp('/', { jobs: { jobs: [], total: 0 } });
+      await waitFor(() => expect(document.querySelector('main.wl')?.getAttribute('data-shown')).toBe('live'));
+      const stage = document.querySelector('main.wl')!;
+      const old = boot.start.mock.calls[0][1];
+      const spot = { x: 100, y: 100, visible: true };
+      act(() =>
+        old.onHudUpdate?.({
+          cabin: spot,
+          settingsTown: spot,
+          contentTown: spot,
+          openWater: spot,
+          buoys: {},
+          bottles: {},
+          dockStations: { boat: spot },
+        }),
+      );
+      const boat = document.querySelector<HTMLButtonElement>('button[data-station="boat"]');
+      if (!boat) throw new Error('No projected boat control');
+      expect(boat.hidden).toBe(false);
+      boat.focus();
+      expect(document.activeElement).toBe(boat);
+      // Force the scheduled focus attempt to execute before React commits the queued state.
+      // The real browser can interleave these; this test must not depend on frame pacing.
+      const beforeCommit = (callback: () => void) =>
+        act(() => {
+          const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => {
+            frame(performance.now());
+            return 1;
+          });
+          try {
+            callback();
+          } finally {
+            raf.mockRestore();
+          }
+        });
+      const independent = document.createElement('button');
+      independent.textContent = 'Independent control';
+      const dialog = document.createElement('dialog');
+      if (outcome === 'other-dialog') {
+        dialog.setAttribute('open', '');
+        dialog.append(independent);
+        document.body.append(dialog);
+      } else document.body.append(independent);
+      const independentlyFocused = outcome === 'other-focus' || outcome === 'other-dialog';
+      try {
+        beforeCommit(() => {
+          old.onLost();
+          if (independentlyFocused) independent.focus();
+        });
+        expect(stage.getAttribute('data-shown')).toBe('fallback');
+        expect(document.querySelector('.waterline-entry')?.getAttribute('data-state')).toBe('reconnecting');
+        expect(stage.hasAttribute('inert')).toBe(true);
+        expect(document.activeElement).toBe(
+          independentlyFocused ? independent : screen.getByRole('button', { name: 'Continue without 3D' }),
+        );
+        expect(old.signal?.aborted).toBe(true);
+        expect(first.dispose).toHaveBeenCalledTimes(1);
+        act(old.onShown);
+        expect(stage.getAttribute('data-shown')).toBe('fallback');
+        if (outcome === 'fallback') {
+          beforeCommit(() => fireEvent.click(screen.getByRole('button', { name: 'Continue without 3D' })));
+          expect(stage.hasAttribute('inert')).toBe(false);
+          expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Menu$/ }));
+          expect(screen.queryByRole('button', { name: 'Continue without 3D' })).toBeNull();
+        }
+        expect(retry).toBeDefined();
+        act(() => retry?.());
+        await waitFor(() => expect(boot.start).toHaveBeenCalledTimes(2));
+        await act(async () => finish(loadingScene()));
+        expect(stage.getAttribute('data-shown')).toBe('fallback');
+        const recovery = boot.start.mock.calls[1][1];
+        beforeCommit(outcome === 'failed' ? recovery.onLost : recovery.onShown);
+        await waitFor(() =>
+          expect(stage.getAttribute('data-shown')).toBe(outcome === 'failed' ? 'fallback' : 'live'),
+        );
+        expect(stage.hasAttribute('inert')).toBe(false);
+        expect(document.activeElement).toBe(
+          independentlyFocused ? independent : screen.getByRole('button', { name: /^Menu$/ }),
+        );
+        if (outcome === 'failed') expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+        if (outcome === 'ready') {
+          // The one automatic retry has now succeeded. A subsequent real loss changes
+          // ready to failed without toggling the world's inert flag.
+          act(() =>
+            recovery.onHudUpdate?.({
+              cabin: spot,
+              settingsTown: spot,
+              contentTown: spot,
+              openWater: spot,
+              buoys: {},
+              bottles: {},
+              dockStations: { boat: spot },
+            }),
+          );
+          boat.focus();
+          expect(document.activeElement).toBe(boat);
+          beforeCommit(recovery.onLost);
+          expect(stage.getAttribute('data-shown')).toBe('fallback');
+          expect(stage.hasAttribute('inert')).toBe(false);
+          expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+          expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Menu$/ }));
+        }
+      } finally {
+        dialog.remove();
+        independent.remove();
+      }
+    } finally {
+      timer.mockRestore();
+    }
+  },
+);
