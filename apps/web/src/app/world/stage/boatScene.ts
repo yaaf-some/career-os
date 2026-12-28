@@ -504,6 +504,7 @@ async function finishBoatScene(
     new URLSearchParams(location.search).get('lightning') === '1';
   const dockWeatherDebug =
     import.meta.env.VITE_DEMO_MODE === 'true' && new URLSearchParams(location.search).has('debug');
+  if (dockWeatherDebug) delete host.dataset.startupDrawReturns;
   const dockStrangePreview =
     typeof location !== 'undefined' && new URLSearchParams(location.search).get('strange') === '1';
   const camera = new PerspectiveCamera(44, 1, 0.25, testSail ? 520 : 175);
@@ -533,10 +534,10 @@ async function finishBoatScene(
   // for that batch so slow GPUs don't block input on a series of intermediate renders.
   let pendingFrame: number | null = null;
   const redraw = () => {
-    if (!frozen || !drawReady || pendingFrame !== null) return;
+    if (!frozen || !drawReady || !startupArtReady || pendingFrame !== null) return;
     pendingFrame = requestAnimationFrame(() => {
       pendingFrame = null;
-      if (drawReady) draw(frozenTime, 0);
+      if (drawReady) drawFrame(frozenTime, 0);
     });
   };
   let activeTuning: WorldTuning = opts.tuning ?? DEFAULT_WORLD_TUNING;
@@ -1508,7 +1509,9 @@ async function finishBoatScene(
   let ghostLevel = 0;
   let lastVisualTime = 0;
   const draw = (s: number, dt: number) => {
-    if (isLost()) return;
+    // Core assets are already loading independently; never compile/submit
+    // unseen partial scenes while those promises wait for main-thread work.
+    if (isLost() || !startupArtReady) return;
     applyCanvasSize(width, height, targetDpr);
 
     const targetDayMix = overrideDayMix ?? baseDayMix;
@@ -1879,6 +1882,7 @@ async function finishBoatScene(
 
     renderPipe.render();
     measureFrames++;
+    if (dockWeatherDebug) host.dataset.startupDrawReturns = String(measureFrames);
     if (measuring) {
       const canvas = renderer.domElement;
       measuredBacking = {
@@ -2097,15 +2101,21 @@ async function finishBoatScene(
       if (!dockMode || dockWharf) opts.onShown();
     }
   };
+  const drawFrame = (seconds: number, dt: number) => {
+    if (isLost() || sceneDisposed) return false;
+    try {
+      draw(seconds, dt);
+      return true;
+    } catch (error) {
+      if (shown) throw error;
+      if (isLost() || sceneDisposed) return false;
+      console.warn('Initial scene frame failed', error);
+      booted.stopLoop();
+      opts.onLost();
+      return false;
+    }
+  };
   drawReady = true;
-  // First GPU frames can warm up invisibly, but reveal only a frame after every core
-  // authored startup task has attached its model or settled on its established fallback.
-  void Promise.all([trawlerReady, arch?.initialArtReady]).then(() => {
-    if (isLost() || sceneDisposed) return;
-    startupArtReady = true;
-    opts.onBootProgress?.('assets');
-    redraw();
-  });
 
   if (lookdev?.scale) targetDpr = lookdev.scale;
   resize(host.clientWidth, host.clientHeight);
@@ -2188,9 +2198,13 @@ async function finishBoatScene(
         }
       : null;
 
-  if (frozen) {
-    draw(frozenTime, 0);
-  } else {
+  const startDrawing = () => {
+    if (frozen) {
+      redraw();
+      return;
+    }
+    timer.reset();
+    since = performance.now();
     booted.startLoop((nowMs: number) => {
       timer.update(nowMs);
       const rawDt = timer.getDelta();
@@ -2206,7 +2220,7 @@ async function finishBoatScene(
         if (nextDpr !== null) targetDpr = nextDpr;
       }
 
-      draw(timer.getElapsed(), dt);
+      if (!drawFrame(timer.getElapsed(), dt)) return;
       if (lookdev?.live) perf.sample(rawMs);
 
       frames++;
@@ -2218,7 +2232,22 @@ async function finishBoatScene(
         since = perfNow;
       }
     });
-  }
+  };
+  // The loaders never need a rendered frame to settle. Start rendering only
+  // after core authored geometry/fallbacks attach; no hidden partial shaders.
+  void Promise.all([trawlerReady, arch?.initialArtReady])
+    .then(() => {
+      if (isLost() || sceneDisposed) return;
+      startupArtReady = true;
+      opts.onBootProgress?.('assets');
+      startDrawing();
+    })
+    .catch((error) => {
+      if (isLost() || sceneDisposed) return;
+      console.warn('Initial scene readiness failed', error);
+      booted.stopLoop();
+      opts.onLost();
+    });
 
   return {
     backend,

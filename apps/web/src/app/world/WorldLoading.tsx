@@ -14,10 +14,12 @@ export function WorldLoading({
   phase,
   onFallback,
   onRetry,
+  onMenu,
 }: {
   phase: Exclude<WorldLoadingPhase, 'fallback'>;
   onFallback?: () => void;
   onRetry?: () => void;
+  onMenu?: () => void;
 }) {
   return (
     <section
@@ -28,6 +30,11 @@ export function WorldLoading({
       aria-label="WaterLine loading"
     >
       <h1 className="waterline-entry-title">WaterLine</h1>
+      {onMenu && (
+        <button className="waterline-entry-menu" type="button" aria-haspopup="dialog" onClick={onMenu}>
+          Menu
+        </button>
+      )}
       <div className="waterline-entry-footer">
         <EntryWinch />
         <p className="waterline-entry-status" role="status">

@@ -167,6 +167,8 @@ export default function Stage() {
   const [booting, setBooting] = useState(false);
   const [bootPhase, setBootPhase] = useState<WorldLoadingPhase>(() => (canDraw() ? 'preparing' : 'fallback'));
   const [loadingDismissed, setLoadingDismissed] = useState(false);
+  const [seaMenuOpen, setSeaMenuOpen] = useState(false);
+  const entryMenuOpened = useRef(false);
   const [backend, setBackend] = useState<Backend | 'none'>('none');
   const [fps, setFps] = useState(0);
   const [losses, setLosses] = useState(0);
@@ -432,6 +434,14 @@ export default function Stage() {
   const ringNeedleRef = useRef<SVGCircleElement>(null);
   const ringDialogRef = useRef<HTMLDialogElement>(null);
   const ringOpen = ring !== null;
+  // Ring/haul replace the helm; as with the old local Menu state, retiring the
+  // helm also retires an open Menu instead of resurrecting it on remount.
+  useLayoutEffect(() => {
+    if (ringOpen || haulView.open) {
+      setSeaMenuOpen(false);
+      entryMenuOpened.current = false;
+    }
+  }, [ringOpen, haulView.open]);
   useLayoutEffect(() => {
     const dialog = ringDialogRef.current;
     if (!ringOpen || !dialog || dialog.open) return;
@@ -1738,7 +1748,7 @@ export default function Stage() {
     requestAnimationFrame(() => {
       if (document.querySelector('dialog[open]')) return;
       if (origin?.isConnected && !origin.hidden) origin.focus({ preventScroll: true });
-      else document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true });
+      else focusWorldMenu();
     });
   };
 
@@ -2118,6 +2128,10 @@ export default function Stage() {
           {!ring && !haulView.open && (
             <div className="wl-helm">
               <SeaMenu
+                open={seaMenuOpen}
+                onOpenChange={setSeaMenuOpen}
+                buttonHidden={entryBlocking}
+                returnFocus={focusWorldMenu}
                 kept={hold}
                 onLogbook={() => {
                   cancelHomeRecovery();
@@ -2280,7 +2294,8 @@ export default function Stage() {
         onAutoCast={still ? undefined : setAutoCast}
         onClose={() => {
           setChart(false);
-          if (dockMode) restoreDockFocus();
+          if (dockMode || entryMenuOpened.current) restoreDockFocus();
+          entryMenuOpened.current = false;
         }}
         here={dockMode ? 'wheelhouse' : herePlace}
         accent={shell.accent}
@@ -2425,7 +2440,8 @@ export default function Stage() {
             if (haul.putBack()) syncHaul();
           } else {
             setDockLean(null);
-            if (dockMode) restoreDockFocus();
+            if (dockMode || entryMenuOpened.current) restoreDockFocus();
+            entryMenuOpened.current = false;
           }
           if (sealedRef.current) {
             sealedRef.current = false;
@@ -2452,6 +2468,14 @@ export default function Stage() {
         createPortal(
           <WorldLoading
             phase={entryPhase}
+            onMenu={
+              entryBlocking && !ring && !haulView.open
+                ? () => {
+                    entryMenuOpened.current = true;
+                    setSeaMenuOpen(true);
+                  }
+                : undefined
+            }
             onFallback={() => {
               setLoadingDismissed(true);
               requestAnimationFrame(() =>
@@ -2463,6 +2487,16 @@ export default function Stage() {
         )}
     </main>
   );
+}
+
+/** The loading affordance and the live button open the same native modal.
+ * The cover remains until real readiness or an explicit nonspatial continuation. */
+function focusWorldMenu() {
+  (
+    document.querySelector<HTMLButtonElement>(
+      '.waterline-entry:not([data-state=ready]) .waterline-entry-menu',
+    ) ?? document.querySelector<HTMLButtonElement>('.wl .h-menu')
+  )?.focus({ preventScroll: true });
 }
 
 function watchSize(el: HTMLElement, on: () => void): () => void {
