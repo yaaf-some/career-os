@@ -57,8 +57,13 @@ locked dependencies and matching browsers separately. Never point at another
 task's node_modules, a symlinked dependency tree, or a mutable shared donor.
 
 1. In an isolated cloud checkout at the agreed clean committed head, provision
-   the frozen toolchain and run the existing checks. Pack a fresh demo build
-   without installing anything inside the pack command. Use fresh paths outside
+   the frozen toolchain. Pack before tests/builds in the fresh checkout so no
+   ignored generated files or local environment inputs can enter the artifact.
+   The packer checks all tracked raw source bytes before/after the build and
+   rejects all other input paths except the Git metadata and explicitly owned
+   workspace dependency roots. Pack a fresh demo build without installing anything
+   inside the pack command (Corepack network disabled). Run existing checks
+   separately on the same committed source after the pack. Use fresh paths outside
    the repo on writable scratch:
    `python3 scripts/cloud/portable-demo.py pack --repo "$PWD" --head "$SHA" --scratch "$SCRATCH" --archive "$ARCHIVE"`.
    The receipt binds source tree, lock, capture fixtures, versions, exact file
@@ -68,9 +73,11 @@ task's node_modules, a symlinked dependency tree, or a mutable shared donor.
    installing its dependencies. Run:
    `node apps/web/scripts/shots.mjs --portable-demo "$ARCHIVE" --portable-sha256 "$VERIFIED_SHA256" --native-runner "$RUNNER" --out "$OUT"`.
    The archive is validated completely before extraction to a unique task-owned
-   output; wrong source/lock/digest, missing files or unsafe member types fail
-   closed. The capture serves only verified in-memory static bytes on loopback
-   with the same source CSP. It never builds or invokes Vite. The normal
+   output; wrong source/lock/digest, missing files, archive size/name/topology
+   conflicts or unsafe member types fail closed. The capture serves only verified in-memory static bytes on loopback
+   with the same source CSP. It never builds or invokes Vite. The trusted archive
+   digest binds the selected build, not an untrusted producer; keep both stages
+   task-exclusive. The normal
    `--ref`/checkout lane is unchanged. Do not mix the options.
 3. Inspect actual captures and the manifest. The portable receipt records full
    source identity and artifact digest; retain exact source, captures and

@@ -11,6 +11,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -19,6 +20,7 @@ import tempfile
 MAX_FILES = 256
 MAX_FILE_BYTES = 16 * 1024 * 1024
 MAX_TOTAL_BYTES = 32 * 1024 * 1024
+MAX_TAR_BYTES = MAX_TOTAL_BYTES + MAX_FILE_BYTES + (MAX_FILES + 1) * 1024 + 10240
 FIXTURES = (
     "apps/web/e2e/fixtures.ts",
     "apps/web/scripts/shots.mjs",
@@ -56,11 +58,106 @@ def identity(repo, head):
 
 
 def safe_relative(name):
+    # Restrict archive names to the actual static output alphabet. No hidden names,
+    # normalization aliases, Windows separators, dot traversal or trailing dots.
+    need(isinstance(name, str) and len(name) <= 255 and all(
+        re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", part) and not part.endswith(".")
+        for part in name.split("/")
+    ), "unsafe archive path")
     p = PurePosixPath(name)
-    need(name and not p.is_absolute() and ".." not in p.parts and str(p) == name
-         and "\\" not in name and all(part not in ("", ".") for part in p.parts),
-         "unsafe archive path")
+    need(not p.is_absolute() and str(p) == name, "unsafe archive path")
     return p
+
+
+def validate_topology(names):
+    """Reject file/dir conflicts and case aliases before any destination writes."""
+    files = set()
+    dirs = set()
+    spelling = {}
+    for name in names:
+        path = safe_relative(name)
+        parts = path.parts
+        for i in range(1, len(parts) + 1):
+            prefix = "/".join(parts[:i])
+            folded = prefix.casefold()
+            need(spelling.setdefault(folded, prefix) == prefix, "case-aliased archive path")
+            if i == len(parts):
+                need(folded not in dirs and folded not in files, "archive file/directory conflict")
+                files.add(folded)
+            else:
+                need(folded not in files, "archive file/directory conflict")
+                dirs.add(folded)
+
+
+def tracked_inputs(repo, head):
+    """Exact tracked input closure, apart from task-owned frozen dependency roots.
+
+    Git status omits ignored inputs, assume-unchanged files, and can normalize text.
+    Walk names first, never read an untracked/ignored file. Only the Git metadata
+    root and explicit workspace dependency roots are skipped. A fresh checkout
+    after install, before tests/builds, is required; generated outputs are denied.
+    """
+    tracked = {}
+    for line in git(repo, "ls-tree", "-r", "-z", head).split(b"\0"):
+        if not line:
+            continue
+        fields, path = line.split(b"\t", 1)
+        mode, kind, blob = fields.decode("ascii").split()
+        name = os.fsdecode(path)
+        basename = PurePosixPath(name).name
+        need(not basename.startswith(".env") or basename == ".env.example", "tracked runtime environment input denied")
+        need(kind == "blob" and mode in ("100644", "100755", "120000"), "unsupported tracked entry")
+        tracked[name] = (mode, blob)
+    dependency_roots = {"node_modules"}
+    for name in tracked:
+        if re.fullmatch(r"(?:apps|packages)/[^/]+/package\.json", name):
+            dependency_roots.add(name.removesuffix("package.json") + "node_modules")
+    allowed_dirs = {str(parent) for name in tracked for parent in PurePosixPath(name).parents if str(parent) != "."}
+    seen = set()
+
+    def inspect(directory):
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                rel = Path(entry.path).relative_to(repo).as_posix()
+                if rel == ".git":
+                    need(not entry.is_symlink(), "Git metadata must not be symlinked")
+                    continue
+                if rel in dependency_roots:
+                    need(entry.is_dir(follow_symlinks=False), "borrowed dependency tree")
+                    continue
+                if rel in tracked:
+                    seen.add(rel)
+                elif rel in allowed_dirs and entry.is_dir(follow_symlinks=False):
+                    inspect(entry.path)
+                else:
+                    raise ValueError("unexpected source input (including ignored files): " + rel)
+
+    inspect(repo)
+    need(seen == set(tracked), "missing tracked source input")
+    # Hash raw bytes against Git blob IDs, not Git's index stat cache.
+    for name, (mode, expected) in tracked.items():
+        path = repo / name
+        st = path.lstat()
+        if mode == "120000":
+            need(stat.S_ISLNK(st.st_mode) and name.startswith(".claude/skills/"),
+                 "unexpected tracked symlink")
+            content = os.fsencode(os.readlink(path))
+            need(path.resolve().is_relative_to(repo), "tracked symlink escapes source")
+            digest = hashlib.sha1(b"blob %d\0" % len(content) + content, usedforsecurity=False).hexdigest()
+        else:
+            need(stat.S_ISREG(st.st_mode) and bool(st.st_mode & stat.S_IXUSR) == (mode == "100755"),
+                 "tracked source type/mode differs")
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+            with os.fdopen(fd, "rb") as f:
+                current = os.fstat(f.fileno())
+                need(stat.S_ISREG(current.st_mode) and current.st_size == st.st_size, "source changed during validation")
+                h = hashlib.sha1(b"blob %d\0" % current.st_size, usedforsecurity=False)
+                for block in iter(lambda: f.read(1024 * 1024), b""):
+                    h.update(block)
+                need(f.tell() == current.st_size, "source changed during validation")
+                digest = h.hexdigest()
+        need(digest == expected, "tracked source bytes differ: " + name)
+    return sorted(dependency_roots)
 
 
 def inventory(root):
@@ -80,10 +177,12 @@ def inventory(root):
         blobs[name] = p.read_bytes()
     need("index.html" in blobs and 0 < len(blobs) <= MAX_FILES, "missing index or file limit")
     need(sum(map(len, blobs.values())) <= MAX_TOTAL_BYTES, "static byte limit")
+    validate_topology(blobs)
     return blobs
 
 
 def archive_bytes(blobs, source, versions):
+    validate_topology(blobs)
     manifest = {
         "schema": 1, "scope": "synthetic-demo", "source": source, "versions": versions,
         "command": "VITE_DEMO_MODE=true pnpm exec vite build --outDir <fresh-scratch>",
@@ -111,10 +210,15 @@ def verify(archive, expected_sha, source, dest):
     need(dest.parent.is_dir() and dest.parent.resolve() == dest.parent, "destination parent must be canonical")
     blobs = {}
     total = 0
-    with tarfile.open(fileobj=io.BytesIO(data), mode="r|gz") as t:
+    # Bound decompression before tarfile can consume extension metadata or padding.
+    with gzip.GzipFile(fileobj=io.BytesIO(data), mode="rb") as gz:
+        raw = gz.read(MAX_TAR_BYTES + 1)
+    need(len(raw) <= MAX_TAR_BYTES, "decompressed archive byte limit")
+    end = 0
+    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as t:
         for m in t:
             safe_relative(m.name)
-            need(m.type in (tarfile.REGTYPE, tarfile.AREGTYPE) and not m.issparse() and m.mode == 0o644 and not m.pax_headers,
+            need(m.type in (tarfile.REGTYPE, tarfile.AREGTYPE) and not m.issparse() and m.mode == 0o644 and not m.pax_headers and m.offset_data == m.offset + 512,
                  "unsafe member type/mode")
             need(m.name not in blobs and len(blobs) < MAX_FILES + 1, "duplicate/member limit")
             need(0 <= m.size <= MAX_FILE_BYTES, "member byte limit")
@@ -123,6 +227,10 @@ def verify(archive, expected_sha, source, dest):
             blob = t.extractfile(m).read()
             need(len(blob) == m.size, "truncated member")
             blobs[m.name] = blob
+            end = m.offset_data + ((m.size + 511) // 512) * 512
+    need(len(raw) % 512 == 0 and len(raw) - end >= 1024 and not any(raw[end:]),
+         "unexpected trailing tar content")
+    validate_topology(blobs)
     manifest = json.loads(blobs.get("manifest.json", b"null"))
     need(isinstance(manifest, dict) and manifest.get("schema") == 1
          and manifest.get("scope") == "synthetic-demo" and manifest.get("source") == source,
@@ -138,6 +246,7 @@ def verify(archive, expected_sha, source, dest):
     for path, row in expected.items():
         b = blobs["dist-demo/"+path]
         need(len(b) == row["size"] and sha(b) == row["sha256"], "manifest asset digest mismatch")
+    validate_topology(expected)
     # No writes before all checks. Destination must be exclusive and absent.
     dest.mkdir(mode=0o700)
     for name, blob in blobs.items():
@@ -176,9 +285,10 @@ def main():
          and archive.parent.resolve() == archive.parent and not archive.is_relative_to(repo)
          and not archive.exists() and not archive.is_symlink(), "pack requires outside-repo fresh archive and scratch")
     need(shutil.disk_usage(scratch).free >= 2 * 1024**3, "scratch headroom below 2GiB")
+    dependency_roots = tracked_inputs(repo, args.head)
     need((repo/"node_modules").is_dir() and not (repo/"node_modules").is_symlink(),
          "provision exact standalone frozen closure first")
-    for closure in [repo/"node_modules", *repo.glob("apps/*/node_modules"), *repo.glob("packages/*/node_modules")]:
+    for closure in (repo / name for name in dependency_roots):
         need(closure.is_dir() and not closure.is_symlink(), "borrowed dependency tree")
         for directory, dirs, files in os.walk(closure, followlinks=False):
             for name in dirs + files:
@@ -186,8 +296,8 @@ def main():
                 if q.is_symlink():
                     actual = q.resolve()
                     need(actual.is_relative_to(repo) and actual.exists(), "dependency link escapes or is broken")
-    env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "SYSTEMROOT")}
-    env["VITE_DEMO_MODE"] = "true"
+    env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "SYSTEMROOT", "COREPACK_HOME")}
+    env.update(VITE_DEMO_MODE="true", COREPACK_ENABLE_NETWORK="0", npm_config_offline="true")
     web = repo/"apps/web"
     def cmd(*argv):
         return subprocess.check_output(argv, cwd=web, env=env, text=True).strip()
@@ -200,6 +310,7 @@ def main():
     subprocess.run(["pnpm", "exec", "vite", "build", "--outDir", str(dest)], cwd=web,
                    env=env, check=True, stdout=sys.stderr)
     need(identity(repo, args.head) == source, "source changed during build")
+    need(tracked_inputs(repo, args.head) == dependency_roots, "source closure changed during build")
     packed = archive_bytes(inventory(dest), source, versions)
     with archive.open("xb") as f:
         f.write(packed)
@@ -210,6 +321,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, OSError, tarfile.TarError, subprocess.CalledProcessError, KeyError, TypeError) as exc:
+    except (ValueError, OSError, EOFError, tarfile.TarError, subprocess.CalledProcessError, KeyError, TypeError) as exc:
         print("portable-demo:", exc, file=sys.stderr)
         sys.exit(1)

@@ -2,6 +2,8 @@ import gzip
 import importlib.util
 import io
 import json
+import os
+import sys
 from pathlib import Path
 import tarfile
 import tempfile
@@ -110,6 +112,90 @@ class PortableTests(unittest.TestCase):
         (repo/"pnpm-lock.yaml").write_text("mutated")
         with self.assertRaisesRegex(ValueError,"checkout is not clean"):
             module.identity(repo,head)
+
+    def add_paths(self, additions):
+        def mutation(rows):
+            result = []
+            for m, body in rows:
+                if m.name == "manifest.json":
+                    manifest = json.loads(body)
+                    manifest["files"].extend(
+                        {"path": name, "size": len(data), "sha256": module.sha(data)}
+                        for name, data in additions.items()
+                    )
+                    body = json.dumps(manifest).encode()
+                result.append((m, body))
+            for name, data in additions.items():
+                m = tarfile.TarInfo("dist-demo/" + name)
+                m.mode = 0o644
+                result.append((m, data))
+            return result
+        return self.rewrite(mutation)
+
+    def test_prewrite_file_directory_conflict(self):
+        self.reject(self.add_paths({"foo": b"x", "foo/bar": b"y"}), "file/directory conflict")
+        self.reject(self.add_paths({"assets": b"x"}), "file/directory conflict")
+
+    def test_prewrite_case_and_dot_aliases(self):
+        self.reject(self.add_paths({"Foo/x": b"x", "foo/y": b"y"}), "case-aliased")
+        self.reject(self.add_paths({"INDEX.HTML": b"x"}), "case-aliased")
+        self.reject(self.add_paths({".": b"x"}), "unsafe archive path")
+
+    def test_bounded_decompression_before_tar_parse(self):
+        original = module.MAX_TAR_BYTES
+        try:
+            module.MAX_TAR_BYTES = len(gzip.decompress(self.good)) - 1
+            self.reject(self.good, "decompressed archive byte limit")
+        finally:
+            module.MAX_TAR_BYTES = original
+
+    def test_ignored_inputs_rejected_before_build_process(self):
+        repo = self.root/"inputs"
+        repo.mkdir()
+        subprocess.run(["git","init","-q",str(repo)],check=True)
+        for name in (*module.FIXTURES, "pnpm-lock.yaml", "apps/web/public/index.html", "apps/web/package.json", "package.json"):
+            p=repo/name
+            p.parent.mkdir(parents=True,exist_ok=True)
+            p.write_text(name if not name.endswith("package.json") else '{"packageManager":"pnpm@12.29.0"}')
+        (repo/".gitignore").write_text("node_modules/\n.env*\n*.key\napps/web/dist-demo/\n")
+        subprocess.run(["git","-C",str(repo),"add","."],check=True)
+        subprocess.run(["git","-C",str(repo),"-c","user.name=Fixture","-c","user.email=fixture@example.com","commit","-qm","fixture"],check=True)
+        head=module.git(repo,"rev-parse","HEAD").decode().strip()
+        for dep in ("node_modules", "apps/web/node_modules"):
+            (repo/dep).mkdir()
+        self.assertEqual(module.tracked_inputs(repo,head), ["apps/web/node_modules", "node_modules"])
+        marker = self.root/"pnpm-called"
+        fake = self.root/"pnpm"
+        fake.write_text(f'#!/bin/sh\n: > "{marker}"\nexit 17\n')
+        fake.chmod(0o755)
+        env = {**os.environ, "PATH": str(self.root)+os.pathsep+os.environ["PATH"]}
+        scratch = self.root/"scratch"
+        scratch.mkdir()
+        for name in ("apps/web/public/private.key", "apps/web/.env.production.local", "apps/web/dist-demo/ignored.js"):
+            with self.subTest(name=name):
+                unexpected = repo/name
+                unexpected.parent.mkdir(parents=True, exist_ok=True)
+                unexpected.write_text("SYNTHETIC_NOT_SECRET")
+                self.assertEqual(module.git(repo,"status","--porcelain"), b"")
+                with self.assertRaisesRegex(ValueError,"unexpected source input"):
+                    module.tracked_inputs(repo,head)
+                result = subprocess.run(
+                    [sys.executable, str(Path(module.__file__)), "pack", "--repo", str(repo), "--head", head,
+                     "--scratch", str(scratch), "--archive", str(self.archive)],
+                    env=env, capture_output=True, text=True,
+                )
+                self.assertNotEqual(result.returncode,0)
+                self.assertIn("unexpected source input", result.stderr)
+                self.assertFalse(self.archive.exists())
+                self.assertFalse(marker.exists())
+                unexpected.unlink()
+                if name.endswith("ignored.js"): unexpected.parent.rmdir()
+        # A Git assume-unchanged flag must not permit different tracked bytes.
+        module.git(repo, "update-index", "--assume-unchanged", "apps/web/public/index.html")
+        (repo/"apps/web/public/index.html").write_text("mutated tracked input")
+        self.assertEqual(module.git(repo, "status", "--porcelain"), b"")
+        with self.assertRaisesRegex(ValueError, "tracked source bytes differ"):
+            module.tracked_inputs(repo,head)
 
     def test_existing_destination(self):
         self.dest.mkdir()
