@@ -59,6 +59,7 @@ it('ignores a superseded dock boot when Cast off starts a new scene', async () =
   await openApp('/', { jobs: { jobs: [], total: 0 } });
   await waitFor(() => expect(boot.start).toHaveBeenCalledTimes(1));
   const old = boot.start.mock.calls[0][1];
+  fireEvent.click(screen.getByRole('button', { name: 'Continue without 3D' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));
   fireEvent.click(
     within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Cast off' }),
@@ -74,7 +75,16 @@ it('ignores a superseded dock boot when Cast off starts a new scene', async () =
   expect(stage.getAttribute('data-dock')).toBeNull();
   expect(stage.getAttribute('data-shown')).toBe('fallback');
   act(() => boot.start.mock.calls[1][1].onShown());
-  expect(stage.getAttribute('data-shown')).toBe('live');
+  expect(stage.getAttribute('data-shown')).toBe('fallback');
+  const current = new Proxy({ backend: 'webgl2' } as Record<string, unknown>, {
+    get(target, key: string) {
+      if (key === 'then') return undefined;
+      target[key] ??= vi.fn();
+      return target[key];
+    },
+  });
+  await act(async () => resolves[1](current));
+  await waitFor(() => expect(stage.getAttribute('data-shown')).toBe('live'));
 });
 
 it.each([false, true])(
@@ -448,5 +458,144 @@ it('a queued frame from an abandoned cast cannot advance a new cast of the same 
     request.mockRestore();
     cancel.mockRestore();
     clock.mockRestore();
+  }
+});
+
+function loadingScene() {
+  return new Proxy({ backend: 'webgl2', dockAvailable: true } as Record<string, unknown>, {
+    get(target, key: string) {
+      if (key === 'then') return undefined;
+      target[key] ??= vi.fn();
+      return target[key];
+    },
+  });
+}
+
+it.each([true, false])(
+  'the loading cover waits for scene installation AND an actual first frame (%s)',
+  async (early) => {
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { gpu: {} }));
+    boot.start.mockClear();
+    let resolveScene = (_: unknown) => {};
+    boot.start.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveScene = resolve;
+        }),
+    );
+    await openApp('/', { jobs: { jobs: [], total: 0 } });
+    await waitFor(() => expect(boot.start).toHaveBeenCalledTimes(1));
+    const stage = document.querySelector('main.wl')!;
+    const cover = document.querySelector('.waterline-entry')!;
+    expect(cover.getAttribute('data-state')).toBe('loading');
+    expect(stage.hasAttribute('inert')).toBe(true);
+    expect(stage.getAttribute('data-shown')).toBe('fallback');
+    const opts = boot.start.mock.calls[0][1];
+    act(() => opts.onBootProgress?.('renderer'));
+    expect(cover.getAttribute('data-state')).toBe('rigging');
+    act(() => opts.onBootProgress?.('assets'));
+    expect(cover.getAttribute('data-state')).toBe('frame');
+    if (early) act(opts.onShown);
+    expect(stage.getAttribute('data-shown')).toBe('fallback');
+    await act(async () => resolveScene(loadingScene()));
+    if (!early) {
+      expect(cover.getAttribute('data-state')).toBe('frame');
+      expect(stage.hasAttribute('inert')).toBe(true);
+      act(opts.onShown);
+    }
+    await waitFor(() => expect(stage.getAttribute('data-shown')).toBe('live'));
+    expect(cover.getAttribute('data-state')).toBe('ready');
+    expect(stage.hasAttribute('inert')).toBe(false);
+  },
+);
+
+it('a permanently stalled boot times out and rejects old callbacks after an explicit retry', async () => {
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { gpu: {} }));
+  boot.start.mockClear();
+  let expire: (() => void) | undefined;
+  const realTimer = window.setTimeout.bind(window);
+  const timer = vi.spyOn(window, 'setTimeout').mockImplementation((handler, time, ...args) => {
+    if (time === 60_000 && typeof handler === 'function') expire = () => handler(...args);
+    return Reflect.apply(realTimer, window, [handler, time, ...args]);
+  });
+  const finishes: Array<(scene: unknown) => void> = [];
+  boot.start.mockImplementation(() => new Promise((resolve) => finishes.push(resolve)));
+  try {
+    await openApp('/', { jobs: { jobs: [], total: 0 } });
+    await waitFor(() => expect(boot.start).toHaveBeenCalledTimes(1));
+    const old = boot.start.mock.calls[0][1];
+    const stage = document.querySelector('main.wl')!;
+    expect(expire).toBeDefined();
+    act(() => expire?.());
+    expect(old.signal?.aborted).toBe(true);
+    expect(stage.getAttribute('data-shown')).toBe('fallback');
+    expect(stage.hasAttribute('inert')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(boot.start).toHaveBeenCalledTimes(2));
+    const stale = loadingScene();
+    await act(async () => {
+      old.onBootProgress?.('renderer');
+      old.onShown();
+      finishes[0](stale);
+    });
+    expect(stale.dispose).toHaveBeenCalledTimes(1);
+    expect(stage.getAttribute('data-shown')).toBe('fallback');
+    await act(async () => finishes[1](loadingScene()));
+    expect(stage.getAttribute('data-shown')).toBe('fallback');
+    act(boot.start.mock.calls[1][1].onShown);
+    await waitFor(() => expect(stage.getAttribute('data-shown')).toBe('live'));
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  } finally {
+    timer.mockRestore();
+  }
+});
+
+it('renderer loss restores the cover and old frame callbacks cannot hide it', async () => {
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { gpu: {} }));
+  boot.start.mockClear();
+  let retry: (() => void) | undefined;
+  const realTimer = window.setTimeout.bind(window);
+  const timer = vi.spyOn(window, 'setTimeout').mockImplementation((handler, time, ...args) => {
+    const id = Reflect.apply(realTimer, window, [handler, time, ...args]);
+    if (time === 1500 && typeof handler === 'function')
+      retry = () => {
+        window.clearTimeout(id);
+        void handler(...args);
+      };
+    return id;
+  });
+  const first = loadingScene();
+  let finish = (_: unknown) => {};
+  boot.start.mockImplementationOnce(async (_host, opts) => {
+    opts.onShown();
+    return first;
+  });
+  boot.start.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  try {
+    await openApp('/', { jobs: { jobs: [], total: 0 } });
+    const stage = document.querySelector('main.wl')!;
+    await waitFor(() => expect(stage.getAttribute('data-shown')).toBe('live'));
+    const old = boot.start.mock.calls[0][1];
+    act(old.onLost);
+    expect(stage.getAttribute('data-shown')).toBe('fallback');
+    expect(document.querySelector('.waterline-entry')?.getAttribute('data-state')).toBe('reconnecting');
+    expect(old.signal?.aborted).toBe(true);
+    expect(first.dispose).toHaveBeenCalledTimes(1);
+    act(old.onShown);
+    expect(stage.getAttribute('data-shown')).toBe('fallback');
+    expect(retry).toBeDefined();
+    act(() => retry?.());
+    await waitFor(() => expect(boot.start).toHaveBeenCalledTimes(2));
+    await act(async () => finish(loadingScene()));
+    expect(stage.getAttribute('data-shown')).toBe('fallback');
+    act(boot.start.mock.calls[1][1].onShown);
+    await waitFor(() => expect(stage.getAttribute('data-shown')).toBe('live'));
+  } finally {
+    timer.mockRestore();
   }
 });

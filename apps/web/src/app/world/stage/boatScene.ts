@@ -213,6 +213,8 @@ export type SceneOptions = {
   harbourLit?: HarbourLitState;
   buoys?: readonly BayBuoy[];
   bottles?: readonly BayBottle[];
+  /** Observed boot milestones, not estimated progress. */
+  onBootProgress?: (phase: 'renderer' | 'assets') => void;
   onShown: () => void;
   onLost: () => void;
   onFps?: (fps: number) => void;
@@ -364,6 +366,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   opts.signal?.addEventListener('abort', abortBoot, { once: true });
   try {
     opts.signal?.throwIfAborted();
+    opts.onBootProgress?.('renderer');
     const live = await finishBoatScene(
       host,
       opts,
@@ -522,6 +525,7 @@ async function finishBoatScene(
   const frozenTime = lookdev?.timeSec ?? 0;
   // the model loads below can finish before `draw` exists; they only redraw once it does
   let drawReady = false;
+  let startupArtReady = false;
   let measureFrames = 0;
   let measuredBacking: MeasureCanvasReturn | null = null;
   const measureGl = backend === 'webgl2' ? renderer.domElement.getContext('webgl2') : null;
@@ -768,9 +772,12 @@ async function finishBoatScene(
   let glbTrawler: GlbTrawler | null = null;
   let sceneDisposed = false;
   host.dataset.trawler = 'loading';
-  swapInGlbTrawler(trawler, scene, { uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex }, [
-    dryMask.mesh,
-  ])
+  const trawlerReady = swapInGlbTrawler(
+    trawler,
+    scene,
+    { uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex },
+    [dryMask.mesh],
+  )
     .then((glb) => {
       geos.push(...glb.geos);
       mats.push(...glb.mats);
@@ -2085,12 +2092,20 @@ async function finishBoatScene(
       });
     }
 
-    if (!shown) {
+    if (!shown && startupArtReady) {
       shown = true;
       if (!dockMode || dockWharf) opts.onShown();
     }
   };
   drawReady = true;
+  // First GPU frames can warm up invisibly, but reveal only a frame after every core
+  // authored startup task has attached its model or settled on its established fallback.
+  void Promise.all([trawlerReady, arch?.initialArtReady]).then(() => {
+    if (isLost() || sceneDisposed) return;
+    startupArtReady = true;
+    opts.onBootProgress?.('assets');
+    redraw();
+  });
 
   if (lookdev?.scale) targetDpr = lookdev.scale;
   resize(host.clientWidth, host.clientHeight);

@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import {
   type Job,
   persistentCatchAvailable,
@@ -101,6 +102,7 @@ import {
 import { createFolioProjectionSignal } from './stage/engine/folioProjection';
 import type { HaulPresentation } from './stage/shaders/haulAuthored';
 import type { TestSailController } from './TestSailPanel';
+import { WorldLoadError, WorldLoading, type WorldLoadingPhase } from './WorldLoading';
 import './stage/stage.css';
 import './iron.css';
 
@@ -163,6 +165,8 @@ export default function Stage() {
   const pendingDestination = useRef<{ x: number; z: number } | null>(null);
   const [shown, setShown] = useState<Shown>('fallback');
   const [booting, setBooting] = useState(false);
+  const [bootPhase, setBootPhase] = useState<WorldLoadingPhase>(() => (canDraw() ? 'preparing' : 'fallback'));
+  const [loadingDismissed, setLoadingDismissed] = useState(false);
   const [backend, setBackend] = useState<Backend | 'none'>('none');
   const [fps, setFps] = useState(0);
   const [losses, setLosses] = useState(0);
@@ -852,24 +856,68 @@ export default function Stage() {
     let unwatch: (() => void) | null = null;
     let gone = false;
     let retried = false;
-    const bootAbort = new AbortController();
-
+    let bootAbort: AbortController | null = null;
+    let attempt = 0;
+    let timeout: number | undefined;
+    let retryTimer: number | undefined;
     const begin = async () => {
       if (gone) return;
-      let lostDuringBoot = false;
+      const currentAttempt = ++attempt;
+      const controller = new AbortController();
+      bootAbort = controller;
+      const active = () => !gone && attempt === currentAttempt && !controller.signal.aborted;
+      const stopTimeout = () => window.clearTimeout(timeout);
+      const retireLive = () => {
+        const scene = live;
+        live = null;
+        if (sceneRef.current === scene) sceneRef.current = null;
+        try {
+          scene?.dispose();
+        } catch (error) {
+          console.warn('Scene retirement failed', error);
+        }
+      };
+      const fail = () => {
+        if (!active()) return;
+        ++attempt;
+        stopTimeout();
+        controller.abort();
+        unwatch?.();
+        unwatch = null;
+        folioSignal.publish(null);
+        haulReadyRef.current = false;
+        setHaulInputReady(false);
+        setHaulOutcome(null);
+        retireLive();
+        setShown('fallback');
+        setBackend('none');
+        setBooting(false);
+        setBootPhase('failed');
+      };
       const recoveringHome = recoverHomeRef.current;
       let firstPaint = false;
       let recoveryInstalled = false;
+      let sceneInstalled = false;
       const markLive = () => {
-        if (!gone && firstPaint && (!recoveringHome || recoveryInstalled)) {
+        if (active() && firstPaint && sceneInstalled && (!recoveringHome || recoveryInstalled)) {
+          stopTimeout();
           setShown('live');
           setBooting(false);
+          setBootPhase('ready');
+          if (document.activeElement?.closest('.waterline-entry'))
+            requestAnimationFrame(() =>
+              document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true }),
+            );
         }
       };
+      setShown('fallback');
       setBooting(true);
+      setBootPhase('preparing');
+      timeout = window.setTimeout(fail, 60_000);
       try {
         const { startBoatScene } = await import('./stage/boatScene');
-        if (gone) return;
+        if (!active()) return;
+        setBootPhase('loading');
         const snap = initRef.current;
         const scene = await startBoatScene(el, {
           still: lookdev ? false : still,
@@ -880,14 +928,14 @@ export default function Stage() {
           skipWharf: skipWharfRef.current,
           initialBoat: boatPosRef.current,
           onReturnCancelled: () => {
-            if (gone) return;
+            if (!active()) return;
             returnRef.current = false;
             setReturning(false);
           },
           onDocked: () => {
-            if (!gone && returnRef.current) completeDock();
+            if (active() && returnRef.current) completeDock();
           },
-          signal: bootAbort.signal,
+          signal: controller.signal,
           lookdev,
           tuning: snap.tuning,
           lamp: snap.lamp,
@@ -901,21 +949,24 @@ export default function Stage() {
           buoys: snap.buoys,
           bottles: snap.bottles,
           onSighting: (kind) => {
-            if (!gone) setSightings((old) => (old.includes(kind) ? old : [...old, kind]));
+            if (active()) setSightings((old) => (old.includes(kind) ? old : [...old, kind]));
+          },
+          onBootProgress: (phase) => {
+            if (active() && !firstPaint) setBootPhase(phase === 'renderer' ? 'rigging' : 'frame');
           },
           onShown: () => {
-            if (gone) return;
+            if (!active()) return;
             firstPaint = true;
             markLive();
           },
           onFps: (next) => {
-            if (!gone) setFps(next);
+            if (active()) setFps(next);
           },
           onTelemetry: (next) => {
-            if (!gone) setTelemetry(next);
+            if (active()) setTelemetry(next);
           },
           onHaulOutcomeDone: () => {
-            if (!gone) {
+            if (active()) {
               setHaulOutcome(null);
               requestAnimationFrame(() =>
                 (
@@ -926,7 +977,7 @@ export default function Stage() {
             }
           },
           onHudUpdate: (spots) => {
-            if (gone) return;
+            if (!active()) return;
             const ready = spots.haulInputReady ?? false;
             if (ready !== haulReadyRef.current) {
               haulReadyRef.current = ready;
@@ -953,7 +1004,7 @@ export default function Stage() {
             if (dock === dockModeRef.current) applyHudRef.current(spots);
           },
           onBoatUpdate: (bState) => {
-            if (gone) return;
+            if (!active()) return;
             boatPosRef.current = bState;
             if (stats && stageRef.current) {
               stageRef.current.dataset.heading = String(bState.yaw);
@@ -1007,8 +1058,10 @@ export default function Stage() {
             }
           },
           onLost: () => {
-            if (gone) return;
-            lostDuringBoot = !live;
+            if (!active()) return;
+            ++attempt;
+            stopTimeout();
+            controller.abort();
             lastHudRef.current = null;
             folioSignal.publish(null);
             haulReadyRef.current = false;
@@ -1022,29 +1075,39 @@ export default function Stage() {
             setShown('fallback');
             setBackend('none');
             setBooting(false);
+            setLoadingDismissed(false);
+            setBootPhase('reconnecting');
+            let displacedFocus = false;
             for (const button of Object.values(dockBtnRefs.current)) {
               if (!button) continue;
-              if (document.activeElement === button)
-                document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true });
+              if (document.activeElement === button) displacedFocus = true;
               button.hidden = true;
             }
             setLosses((n) => n + 1);
-            live?.dispose();
-            live = null;
-            sceneRef.current = null;
+            retireLive();
             if (!retried && !gone) {
               retried = true;
-              window.setTimeout(begin, 1500);
+              retryTimer = window.setTimeout(begin, 1500);
+            } else {
+              setBootPhase('failed');
             }
+            if (displacedFocus)
+              requestAnimationFrame(() =>
+                (
+                  document.querySelector<HTMLButtonElement>(
+                    '.waterline-entry:not([data-state=ready]) .waterline-entry-alternate',
+                  ) ?? document.querySelector<HTMLButtonElement>('.wl .h-menu')
+                )?.focus({ preventScroll: true }),
+              );
           },
         });
-        if (gone || lostDuringBoot) {
+        if (!active()) {
           scene.dispose();
           return;
         }
         if (dockModeRef.current && !scene.dockAvailable) {
           scene.dispose();
-          setBooting(false);
+          fail();
           return;
         }
         live = scene;
@@ -1104,20 +1167,24 @@ export default function Stage() {
           scene.setAutoTarget(destination);
         }
         setBackend(scene.backend);
+        sceneInstalled = true;
+        markLive();
         unwatch?.();
         unwatch = watchSize(el, () => live?.resize(el.clientWidth, el.clientHeight));
       } catch (e) {
-        if (gone) return;
-        setBooting(false);
-        setBackend('none');
-        setShown('fallback');
+        if (!active()) return;
+        fail();
         console.warn('The Boat stays a still picture:', e);
       }
     };
+    setLoadingDismissed(false);
     begin();
     return () => {
       gone = true;
-      bootAbort.abort();
+      ++attempt;
+      window.clearTimeout(timeout);
+      window.clearTimeout(retryTimer);
+      bootAbort?.abort();
       folioSignal.publish(null);
       haulReadyRef.current = false;
       setHaulInputReady(false);
@@ -1168,7 +1235,8 @@ export default function Stage() {
   useEffect(() => {
     if (!dockMode) return;
     const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector('dialog[open]')) return;
+      if (stageRef.current?.closest('main')?.hasAttribute('inert') || document.querySelector('dialog[open]'))
+        return;
       if (haul.snapshot().open) {
         if (e.key === 'Escape' && haul.close()) {
           syncHaul();
@@ -1689,9 +1757,13 @@ export default function Stage() {
     '--w-lamp': lamp.lamp,
   } as CSSProperties;
 
+  const entryPhase = shown === 'live' ? 'ready' : bootPhase === 'ready' ? 'preparing' : bootPhase;
+  const entryBlocking =
+    entryPhase !== 'ready' && entryPhase !== 'failed' && entryPhase !== 'fallback' && !loadingDismissed;
   return (
     <main
       className="wl"
+      inert={entryBlocking}
       data-shown={shown}
       data-loading={booting ? 'true' : undefined}
       data-backend={backend}
@@ -2366,6 +2438,29 @@ export default function Stage() {
       />
 
       <AddJobSheet open={adding} onClose={() => setAdding(false)} initial={shared ?? undefined} />
+      {entryPhase === 'failed' && (
+        <WorldLoadError
+          onRetry={() => {
+            setBootPhase('preparing');
+            setSceneGeneration((n) => n + 1);
+          }}
+        />
+      )}
+      {entryPhase !== 'fallback' &&
+        entryPhase !== 'failed' &&
+        !loadingDismissed &&
+        createPortal(
+          <WorldLoading
+            phase={entryPhase}
+            onFallback={() => {
+              setLoadingDismissed(true);
+              requestAnimationFrame(() =>
+                document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true }),
+              );
+            }}
+          />,
+          document.body,
+        )}
     </main>
   );
 }

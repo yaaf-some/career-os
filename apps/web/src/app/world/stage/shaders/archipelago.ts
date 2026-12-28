@@ -616,6 +616,8 @@ export type ArchipelagoRig = {
   }) => void;
   geos: BufferGeometry[];
   mats: { dispose: () => void }[];
+  /** Near-field/skyline startup art settles to its existing authored geometry or fallback; distant sites stream independently. */
+  initialArtReady: Promise<void>;
   /** Frees what the painted landmarks loaded after the scene started. */
   disposeLandmarks: () => void;
 };
@@ -897,7 +899,7 @@ export function createArchipelago(
   // The studio-built pine replaces the generated tree once it loads; the generated one is the fallback.
   let pinesGone = false;
   const pineModel: { geo: BufferGeometry | null } = { geo: null };
-  loadPineGeometry()
+  const pineReady = loadPineGeometry()
     .then((geo) => {
       if (!geo) return;
       if (pinesGone) {
@@ -1210,7 +1212,7 @@ export function createArchipelago(
   contentGroup.add(dockPennant);
 
   // --- The painted landmarks (docs/design/model-style.md) ---
-  // Loaded after the scene starts, so the first frames never wait on them. Visual swap only:
+  // Build concurrently with renderer startup. Reveal waits for this visual swap to settle:
   // the island collision field, docks and milestones keep their places.
   const late: { geos: BufferGeometry[]; mats: { dispose: () => void }[]; groups: Group[] } = {
     geos: [],
@@ -1267,7 +1269,7 @@ export function createArchipelago(
   let gone = false;
   const assetPool = new SceneAssetPool();
   const locations = new SceneRegistry();
-  void import('./landmarks')
+  const paintedTownsReady = import('./landmarks')
     .then(({ loadLandmarks }) => loadLandmarks(assetPool))
     .then((models) => {
       if (gone) {
@@ -1605,7 +1607,13 @@ export function createArchipelago(
     .catch((err: unknown) => {
       if (!gone) console.warn('Detail locations did not load', err);
     });
-  void loadMarshKit(drapes, ledges.matrices, cliffMat, { uDay, uSunDir, uSkyHor, uTime, brushTex })
+  const marshReady = loadMarshKit(drapes, ledges.matrices, cliffMat, {
+    uDay,
+    uSunDir,
+    uSkyHor,
+    uTime,
+    brushTex,
+  })
     .then(({ meshes, material }) => {
       if (gone) {
         for (const mesh of meshes) {
@@ -1637,7 +1645,7 @@ export function createArchipelago(
     lastCam = { x: cam.x, y: cam.y, z: cam.z };
     for (const fn of lodUpdaters) fn(lastCam);
   };
-  void Promise.all([import('./landscapeGlb'), import('./kitMeshes')])
+  const landscapeReady = Promise.all([import('./landscapeGlb'), import('./kitMeshes')])
     .then(async ([{ loadLandscape }, { buildKitGroup }]) => {
       const plan = await loadLandscape(assetPool);
       if (gone) return;
@@ -1761,6 +1769,9 @@ export function createArchipelago(
   return {
     wheel,
     disposeLandmarks,
+    initialArtReady: Promise.all([pineReady, paintedTownsReady, marshReady, landscapeReady]).then(
+      () => undefined,
+    ),
     updatePlumes,
     updateLod,
     updateLandmarks: (x, y, z) => {

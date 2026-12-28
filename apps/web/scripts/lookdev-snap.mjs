@@ -87,6 +87,14 @@ async function waitForServer(url, timeoutMs = 30_000) {
   throw new Error(`Preview server did not respond at ${url} within ${timeoutMs}ms`);
 }
 
+/** DOM visibility, not a guessed transition duration. data-shown=live means the scene drew. */
+function entryCoversClear() {
+  return [...document.querySelectorAll('.waterline-entry, #waterline-entry-backdrop')].every((el) => {
+    const style = getComputedStyle(el);
+    return style.display === 'none' || style.visibility === 'hidden' || el.getClientRects().length === 0;
+  });
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   mkdirSync(opts.outDir, { recursive: true });
@@ -165,6 +173,7 @@ async function main() {
         if (state.landmarks !== 'ready') errors.push(`landmarks ${state.landmarks}`);
         if (state.pois !== 'ready') errors.push(`pois ${state.pois}`);
       }
+      await page.waitForFunction(entryCoversClear, null, { timeout: 20_000 });
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
       const backend = await page.getAttribute('main.wl', 'data-backend');
@@ -175,10 +184,21 @@ async function main() {
       }));
       const jpeg = opts.format === 'jpeg';
       const outPath = resolve(opts.outDir, `${preset}.${jpeg ? 'jpg' : 'png'}`);
+      const entryOverlayHidden = await page.evaluate(entryCoversClear);
+      if (!entryOverlayHidden) throw new Error(`Loading cover still visible before ${preset} capture`);
       await page.screenshot(jpeg ? { path: outPath, type: 'jpeg', quality: 80 } : { path: outPath });
       await page.close();
 
-      results.push({ preset, backend, drawCalls, triangles, landmarkTris, file: outPath, errors });
+      results.push({
+        preset,
+        backend,
+        drawCalls,
+        triangles,
+        landmarkTris,
+        entryOverlayHidden,
+        file: outPath,
+        errors,
+      });
       console.log(
         `Captured ${preset} (${backend}, ${drawCalls} draws) -> ${outPath}${errors.length ? ` [${errors.length} errors]` : ''}`,
       );
