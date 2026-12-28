@@ -252,16 +252,18 @@ async function shoot(context, base, preset, file, isPhone) {
       const d = document.documentElement.dataset;
       return d.landmarks === 'ready' && d.pois === 'ready' && Number(d.drawCalls) > 0;
     });
-    // The entry cover may still be visually fading after data-shown becomes live.
-    await page.locator('.waterline-entry, #waterline-entry-backdrop').first().waitFor({ state: 'hidden' });
-    await page.waitForFunction(() =>
-      [...document.querySelectorAll('.waterline-entry, #waterline-entry-backdrop')].every(
-        (el) =>
-          !el.getClientRects().length ||
-          getComputedStyle(el).visibility === 'hidden' ||
-          getComputedStyle(el).display === 'none',
-      ),
-    );
+    if (args['portable-demo']) {
+      // The entry cover may still be visually fading after data-shown becomes live.
+      await page.locator('.waterline-entry, #waterline-entry-backdrop').first().waitFor({ state: 'hidden' });
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll('.waterline-entry, #waterline-entry-backdrop')].every(
+          (el) =>
+            !el.getClientRects().length ||
+            getComputedStyle(el).visibility === 'hidden' ||
+            getComputedStyle(el).display === 'none',
+        ),
+      );
+    }
     // Let shadows and postprocessing settle for a few frames.
     await page.waitForTimeout(500);
     const info = await page.evaluate(() => {

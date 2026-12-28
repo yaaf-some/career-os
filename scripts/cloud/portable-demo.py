@@ -114,7 +114,7 @@ def verify(archive, expected_sha, source, dest):
     with tarfile.open(fileobj=io.BytesIO(data), mode="r|gz") as t:
         for m in t:
             safe_relative(m.name)
-            need(m.isfile() and not m.issparse() and m.mode == 0o644 and not m.pax_headers,
+            need(m.type in (tarfile.REGTYPE, tarfile.AREGTYPE) and not m.issparse() and m.mode == 0o644 and not m.pax_headers,
                  "unsafe member type/mode")
             need(m.name not in blobs and len(blobs) < MAX_FILES + 1, "duplicate/member limit")
             need(0 <= m.size <= MAX_FILE_BYTES, "member byte limit")
