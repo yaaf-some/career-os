@@ -341,3 +341,11 @@ or local-only career write. Stale visual owners, camera transitions, invalid ass
 digests and canceled renderer boot fail closed. Verified native WebKit portrait
 and Chrome desktop with synthetic local D1; not a physical iPhone gate or final
 Wheelhouse/world art approval.
+
+### S12 storm crest visual foundation
+
+The old broad white storm patch was a height/noise-contour mask, not boat wake.
+Thin physical wave ridges now use actual displaced-horizontal gradient/curvature
+with offshore admission, finite fade and two-scale breakup. Wake, shore, wave
+geometry, weather, and normals are unchanged. This is visual crest eligibility,
+not hydrodynamic breaking or an expanded-water/handset art acceptance.

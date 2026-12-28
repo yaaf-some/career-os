@@ -74,6 +74,10 @@ async function fromMenu(page: Page, name: RegExp | string) {
 }
 
 test('?measure runs every switch on one tap and offers p50 and p95 for each to copy', async ({ page }) => {
+  // This checks the quick report with real frames. Bound its software-rendered pixel work while
+  // keeping the desktop layout. The rest of the desktop suite still uses the configured viewport.
+  const viewport = page.viewportSize();
+  if (viewport && viewport.width > 960) await page.setViewportSize({ width: 960, height: 600 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/?measure=quick');
   if (!(await settle(page))) return;
@@ -85,7 +89,9 @@ test('?measure runs every switch on one tap and offers p50 and p95 for each to c
   await expect(report).toContainText('not GPU presentation');
   await expect(report).not.toContainText('INCOMPLETE');
   for (const label of ['Everything on', 'Sea detail off', 'Cliffs off', 'Everything on again']) {
-    await expect(report).toContainText(`${label}: `);
+    await expect(report).toContainText(
+      new RegExp(`${label}: \\d+\\.\\d / \\d+\\.\\d \\([1-9]\\d* observed intervals\\)`),
+    );
   }
   // The scene is still being drawn once every part is back.
   await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live');

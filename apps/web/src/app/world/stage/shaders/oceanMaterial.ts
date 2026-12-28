@@ -11,6 +11,7 @@ import {
   mrt,
   mx_noise_float,
   normalize,
+  positionGeometry,
   positionLocal,
   positionWorld,
   pow,
@@ -18,8 +19,10 @@ import {
   sin,
   smoothstep,
   sqrt,
+  step,
   texture,
   uniform,
+  varying,
   vec2,
   vec3,
 } from 'three/tsl';
@@ -33,6 +36,7 @@ import {
   Vector2,
 } from 'three/webgpu';
 import { BREAKER_Z, COVE_WALL_RADIUS, MOUTH_WIDTH, WATER_BANDS } from '../engine/sdf';
+import { STORM_CREST } from '../engine/stormCrestMath';
 import { NIGHT_WAVE_BOOST, WAVE_COMPONENTS } from '../engine/swells';
 import type { LampReflections } from './lampReflections';
 import { marshMask } from './marshZone';
@@ -47,6 +51,7 @@ import {
   SDF_LUT_SPAN_WORLD,
 } from './oceanLuts';
 import { worldWaterAxes } from './oceanOptics';
+import { stormCrestGeometryNode } from './stormCrestNode';
 
 /**
  * Crisp Stylized *Dredge* / *Wind Waker* Gerstner TSL Ocean (`ADR-049`, `ADR-050`, `exp/ocean-lut-gpu-opt`):
@@ -249,10 +254,6 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     .mul(vec2(1 / 17, 1 / 13))
     .add(vec2(nA.z.mul(0.28).add(u.uTime.mul(0.011)), nB.w.mul(0.32).sub(u.uTime.mul(0.014))));
   const rippleNoise = texture(seaNoise, chopUV);
-  // Broad wind patches: smooth, stretched by the warp, never round.
-  const wind = smoothstep(float(0.4), float(0.72), nB.x.mul(0.6).add(nA.y.mul(0.4)));
-  // Caustic / lace lines: iso-contours of the smooth field, so they curve and loop, never meet at hexagons.
-  const vorEdge = abs(nA.x.mul(0.55).add(nB.y.mul(0.45)).sub(0.5)).mul(0.62);
 
   // Optical micro-wavelets in a fixed world wind frame. Their displacement is
   // deliberately NOT applied to the mesh or CPU buoyancy. Differentiate the
@@ -286,10 +287,43 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const shoreMask = smoothstep(float(SHORE_FOAM.width), float(0.0), fragShoreSdf).mul(
     smoothstep(float(-0.2), float(0.08), fragShoreSdf),
   );
-  const stormCrest = smoothstep(float(0.42), float(0.95), u.uSwell)
-    .mul(smoothstep(float(0.1), float(0.5), positionWorld.y))
-    .mul(smoothstep(float(0.3), float(0.75), wind.mul(0.5).add(nA.x.mul(0.5))))
-    .mul(smoothstep(float(0.06), float(0.012), vorEdge).mul(0.8));
+  // Thin ridges on the actual five-wave surface, not bright patches at arbitrary elevation.
+  // The derivative helper assumes constant shelter and the unstretched grid; exclude the
+  // separate mouth breaker, sheltered coast, and distant rim rather than invent derivatives.
+  const crestParam = positionGeometry.xz.add(uOceanOrigin);
+  const crestScale = float(1).add(u.uSwell.mul(1.45)).mul(waveBoost);
+  const crestGeometry = stormCrestGeometryNode(crestParam, u.uTime, crestScale, u.uSwell);
+  // The LUT caps at 10.5u. Admit fully exposed vertices, interpolating a near-binary
+  // flag across the cell (mixed-shelter triangles fade out except the ≤0.1% full-edge limit).
+  const crestSdf = texture(sdfLut, clamp(crestParam.add(SDF_LUT_HALF_EXTENT).mul(invSdfSpan), 0, 1))
+    .x.mul(SDF_LUT_RANGE)
+    .add(SDF_LUT_MIN);
+  const crestFull = varying(step(float(8.5), crestSdf));
+  const crestOffshore = openSea
+    ? float(1)
+    : smoothstep(STORM_CREST.offshoreLow, STORM_CREST.offshoreHigh, fragSdf).mul(
+        smoothstep(STORM_CREST.vertexFullLow, STORM_CREST.vertexFullHigh, crestFull),
+      );
+  const crestBreakerClear = openSea
+    ? float(1)
+    : max(
+        smoothstep(MOUTH_WIDTH + 5, MOUTH_WIDTH + 7, abs(fragXZ.x)),
+        smoothstep(8, 10, abs(fragXZ.y.sub(BREAKER_Z))),
+      );
+  const crestLocal = abs(fragXZ.sub(uOceanOrigin));
+  const crestGrid = float(1).sub(smoothstep(48, 54, max(crestLocal.x, crestLocal.y)));
+  const crestDistanceFade = float(1).sub(smoothstep(22, 42, length(cameraPosition.xz.sub(fragXZ))));
+  // Reuse the existing fine world-space noise fetch; separate channel from wake breakup.
+  // The broad patch groups ridges, but fine gaps prevent a continuous bright rope at t24.
+  const wakeGrain = texture(seaNoise, fragXZ.mul(0.46).add(vec2(nA.x.mul(0.17), nB.y.mul(0.19))));
+  const stormCrest = crestGeometry
+    .mul(crestOffshore)
+    .mul(crestBreakerClear)
+    .mul(crestGrid)
+    .mul(crestDistanceFade)
+    .mul(smoothstep(STORM_CREST.breakupLow, STORM_CREST.breakupHigh, nB.z))
+    .mul(smoothstep(STORM_CREST.fineBreakupLow, STORM_CREST.fineBreakupHigh, wakeGrain.z))
+    .mul(STORM_CREST.maxStrength);
 
   // View vector & tight rippled sun/moon specular glint terms
   const viewDir = normalize(cameraPosition.sub(positionWorld));
@@ -445,7 +479,6 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   // Foam follows the advected wake field, not a solid thresholded white footprint.
   // World-space noise breaks the two shoulders while preserving a quieter center.
   // Sample a finer scale than the broad sea swells so the small wake has broken crests.
-  const wakeGrain = texture(seaNoise, fragXZ.mul(0.46).add(vec2(nA.x.mul(0.17), nB.y.mul(0.19))));
   const wakeBreak = smoothstep(float(0.32), float(0.72), wakeGrain.y);
   const cleanWake = smoothstep(float(0.1), float(0.66), wakeRaw)
     .mul(float(0.25).add(wakeBreak.mul(0.75)))
