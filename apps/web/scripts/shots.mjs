@@ -15,13 +15,17 @@
  */
 
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { platform, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { chromium, webkit } from '@playwright/test';
+import { servePortable, sourceCsp } from './portable-static.mjs';
+
+let chromium;
+let webkit;
 
 const HERE_WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PRESETS = [
@@ -53,6 +57,9 @@ const { values: args } = parseArgs({
   args: process.argv.slice(2).filter((a) => a !== '--'),
   options: {
     ref: { type: 'string' },
+    'portable-demo': { type: 'string' },
+    'portable-sha256': { type: 'string' },
+    'native-runner': { type: 'string' },
     out: { type: 'string' },
     presets: { type: 'string' },
     sizes: { type: 'string' },
@@ -135,6 +142,84 @@ async function serve(webDir) {
   throw new Error(`no preview server at ${url}`);
 }
 
+// Explicit isolated native capture closure, provisioned separately once. Never install or
+// borrow a dependency tree from the candidate. The browser module is loaded only after
+// the verified source/archive identity is accepted.
+async function loadPortableRunner(root) {
+  const canonical = realpathSync(root);
+  const pkg = JSON.parse(readFileSync(join(canonical, 'package.json'), 'utf8'));
+  const expected = JSON.parse(readFileSync(join(HERE_WEB, 'package.json'), 'utf8')).devDependencies[
+    '@playwright/test'
+  ];
+  if (
+    pkg.name !== 'waterline-native-capture' ||
+    pkg.private !== true ||
+    pkg.dependencies?.['@playwright/test'] !== expected
+  ) {
+    throw new Error(
+      'native runner must be a dedicated private capture closure with exact Playwright version',
+    );
+  }
+  if (realpathSync(join(canonical, 'node_modules')) !== join(canonical, 'node_modules')) {
+    throw new Error('native runner node_modules is not standalone');
+  }
+  const req = createRequire(join(canonical, 'package.json'));
+  const metadataPath = realpathSync(req.resolve('@playwright/test/package.json'));
+  const entry = realpathSync(req.resolve('@playwright/test'));
+  if (
+    ![metadataPath, entry].every((p) => p.startsWith(canonical + '/')) ||
+    JSON.parse(readFileSync(metadataPath, 'utf8')).version !== expected
+  ) {
+    throw new Error('native runner dependency escaped or version mismatch');
+  }
+  const runnerRequire = createRequire(metadataPath);
+  const playwright = realpathSync(runnerRequire.resolve('playwright/package.json'));
+  const playwrightCore = realpathSync(createRequire(playwright).resolve('playwright-core/package.json'));
+  for (const path of [playwright, playwrightCore]) {
+    if (!path.startsWith(canonical + '/') || JSON.parse(readFileSync(path, 'utf8')).version !== expected) {
+      throw new Error('native runner transitive browser package mismatch');
+    }
+  }
+  // CJS entry points expose browser types on default, ESM may expose named exports.
+  const module = await import(pathToFileURL(entry).href);
+  const runner = module.chromium && module.webkit ? module : module.default;
+  if (!runner?.chromium || !runner?.webkit) throw new Error('native runner exports missing');
+  return runner;
+}
+
+async function servePromoted(out) {
+  const repo = resolve(HERE_WEB, '../..');
+  const head = run('git', ['rev-parse', 'HEAD'], repo, 10_000);
+  const scratch = realpathSync(mkdtempSync(join(out, 'portable-')));
+  const dest = join(scratch, 'verified');
+  const receipt = JSON.parse(
+    run(
+      'python3',
+      [
+        join(repo, 'scripts/cloud/portable-demo.py'),
+        'verify',
+        '--repo',
+        repo,
+        '--head',
+        head,
+        '--archive',
+        resolve(args['portable-demo']),
+        '--sha256',
+        args['portable-sha256'],
+        '--dest',
+        dest,
+      ],
+      repo,
+      60_000,
+    ),
+  );
+  const csp = sourceCsp(readFileSync(join(repo, 'apps/worker/src/csp.ts'), 'utf8'));
+  const served = await servePortable(dest, csp, receipt.manifest_sha256);
+  cleanups.push(served.close);
+  ({ chromium, webkit } = await loadPortableRunner(args['native-runner']));
+  return { base: served.url, receipt };
+}
+
 async function launch(engine) {
   const mac = platform() === 'darwin';
   const browser =
@@ -167,6 +252,16 @@ async function shoot(context, base, preset, file, isPhone) {
       const d = document.documentElement.dataset;
       return d.landmarks === 'ready' && d.pois === 'ready' && Number(d.drawCalls) > 0;
     });
+    // The entry cover may still be visually fading after data-shown becomes live.
+    await page.locator('.waterline-entry, #waterline-entry-backdrop').first().waitFor({ state: 'hidden' });
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('.waterline-entry, #waterline-entry-backdrop')].every(
+        (el) =>
+          !el.getClientRects().length ||
+          getComputedStyle(el).visibility === 'hidden' ||
+          getComputedStyle(el).display === 'none',
+      ),
+    );
     // Let shadows and postprocessing settle for a few frames.
     await page.waitForTimeout(500);
     const info = await page.evaluate(() => {
@@ -217,11 +312,29 @@ async function contactSheet(browser, out, shots) {
 }
 
 async function main() {
+  const portable = Boolean(args['portable-demo']);
+  if (
+    portable
+      ? args.ref || !args['portable-sha256'] || !args['native-runner']
+      : args['portable-sha256'] || args['native-runner']
+  ) {
+    throw new Error(
+      'portable shots require --portable-demo, --portable-sha256, --native-runner together; no --ref',
+    );
+  }
   const webDir = args.ref ? checkoutRef(args.ref) : HERE_WEB;
   const commit = run('git', ['rev-parse', '--short', 'HEAD'], webDir, 10_000);
   const out = resolve(args.out ?? join(tmpdir(), 'career-os-shots', commit));
   mkdirSync(out, { recursive: true });
-  const base = await serve(webDir);
+  let promoted = null;
+  let base;
+  if (portable) {
+    promoted = await servePromoted(out);
+    base = promoted.base;
+  } else {
+    ({ chromium, webkit } = await import('@playwright/test'));
+    base = await serve(webDir);
+  }
   const ready = seconds();
 
   const shots = [];
@@ -246,7 +359,14 @@ async function main() {
   browsers.chromium ??= await launch('chromium');
   const sheet = await contactSheet(browsers.chromium, out, shots);
   const failed = shots.filter((s) => s.errors.length).length;
-  const manifest = { commit, ref: args.ref ?? null, setupSeconds: ready, totalSeconds: seconds(), shots };
+  const manifest = {
+    commit,
+    ref: args.ref ?? null,
+    ...(promoted ? { portable: promoted.receipt } : {}),
+    setupSeconds: ready,
+    totalSeconds: seconds(),
+    shots,
+  };
   writeFileSync(join(out, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(
     `\n${shots.length - failed}/${shots.length} shots ok in ${seconds()}s (${ready}s setup). Sheet: ${sheet}\nLook at them before you say anything works.`,
