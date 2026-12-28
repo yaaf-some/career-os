@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import './scraps.css';
 import './seamenu.css';
 
@@ -23,6 +23,10 @@ export function SeaMenu({
   onBoard,
   onHaul,
   onRetryHaul,
+  open,
+  onOpenChange,
+  buttonHidden,
+  returnFocus,
 }: {
   kept?: number;
   onLogbook: () => void;
@@ -34,10 +38,12 @@ export function SeaMenu({
   onBoard?: () => void;
   onHaul?: () => void;
   onRetryHaul?: () => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  buttonHidden?: boolean;
+  returnFocus: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const menu = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const el = dialog.current;
@@ -50,8 +56,8 @@ export function SeaMenu({
 
   const shut = () => {
     dialog.current?.close?.();
-    setOpen(false);
-    menu.current?.focus({ preventScroll: true });
+    onOpenChange(false);
+    returnFocus();
   };
   const pick = (go: () => void) => () => {
     shut();
@@ -73,15 +79,16 @@ export function SeaMenu({
 
   return (
     <>
-      <button
-        type="button"
-        ref={menu}
-        className="iron h-menu"
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        Menu
-      </button>
+      {!buttonHidden && (
+        <button
+          type="button"
+          className="iron h-menu"
+          aria-haspopup="dialog"
+          onClick={() => onOpenChange(true)}
+        >
+          Menu
+        </button>
+      )}
       {open && (
         // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it (onCancel); this click only catches a tap on the water around the tabs.
         <dialog

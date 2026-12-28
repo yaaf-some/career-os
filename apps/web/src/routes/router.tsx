@@ -1,17 +1,18 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
 import { Shell } from '@/app/Shell';
+import { WorldLoading } from '@/app/world/WorldLoading';
 
 /**
  * The world is its own chunk, with its own stylesheet, so the shell loads fast and the first-load
- * budget holds. The deep colour shows while it loads. Since W2 the world is the Boat drawn live
+ * budget holds. The document entry artwork stays present while it loads. Since W2 the world is the Boat drawn live
  * with three.js (`Stage.tsx`), which loads three.js as a further chunk asynchronously.
  */
 const World = lazy(() => import('@/app/world/Stage'));
 
 function WorldPage() {
   return (
-    <Suspense fallback={<div className="world-wait" role="status" aria-label="Loading the sea" />}>
+    <Suspense fallback={<WorldLoading phase="preparing" />}>
       <World />
     </Suspense>
   );
@@ -33,7 +34,12 @@ const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFou
 
 /** The sea is the app: one route, inside the shell that holds the accent. */
 const shellRoute = createRoute({ getParentRoute: () => rootRoute, id: 'shell', component: Shell });
-const worldRoute = createRoute({ getParentRoute: () => shellRoute, path: '/', component: WorldPage });
+const worldRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/',
+  component: WorldPage,
+  errorComponent: () => <WorldLoading phase="failed" onRetry={() => window.location.reload()} />,
+});
 
 /** The address the app was previewed at before it went live; the owner may have it saved. */
 const previewRoute = createRoute({

@@ -1,6 +1,7 @@
 import {
   type CSSProperties,
   lazy,
+  type ReactNode,
   type PointerEvent as ReactPointerEvent,
   Suspense,
   useCallback,
@@ -10,6 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import {
   type Job,
   persistentCatchAvailable,
@@ -101,6 +103,7 @@ import {
 import { createFolioProjectionSignal } from './stage/engine/folioProjection';
 import type { HaulPresentation } from './stage/shaders/haulAuthored';
 import type { TestSailController } from './TestSailPanel';
+import { WorldLoadError, WorldLoading, type WorldLoadingPhase } from './WorldLoading';
 import './stage/stage.css';
 import './iron.css';
 
@@ -163,6 +166,10 @@ export default function Stage() {
   const pendingDestination = useRef<{ x: number; z: number } | null>(null);
   const [shown, setShown] = useState<Shown>('fallback');
   const [booting, setBooting] = useState(false);
+  const [bootPhase, setBootPhase] = useState<WorldLoadingPhase>(() => (canDraw() ? 'preparing' : 'fallback'));
+  const [loadingDismissed, setLoadingDismissed] = useState(false);
+  const [seaMenuOpen, setSeaMenuOpen] = useState(false);
+  const entryMenuOpened = useRef(false);
   const [backend, setBackend] = useState<Backend | 'none'>('none');
   const [fps, setFps] = useState(0);
   const [losses, setLosses] = useState(0);
@@ -428,6 +435,14 @@ export default function Stage() {
   const ringNeedleRef = useRef<SVGCircleElement>(null);
   const ringDialogRef = useRef<HTMLDialogElement>(null);
   const ringOpen = ring !== null;
+  // Ring/haul replace the helm; as with the old local Menu state, retiring the
+  // helm also retires an open Menu instead of resurrecting it on remount.
+  useLayoutEffect(() => {
+    if (ringOpen || haulView.open) {
+      setSeaMenuOpen(false);
+      entryMenuOpened.current = false;
+    }
+  }, [ringOpen, haulView.open]);
   useLayoutEffect(() => {
     const dialog = ringDialogRef.current;
     if (!ringOpen || !dialog || dialog.open) return;
@@ -852,24 +867,68 @@ export default function Stage() {
     let unwatch: (() => void) | null = null;
     let gone = false;
     let retried = false;
-    const bootAbort = new AbortController();
-
+    let bootAbort: AbortController | null = null;
+    let attempt = 0;
+    let timeout: number | undefined;
+    let retryTimer: number | undefined;
     const begin = async () => {
       if (gone) return;
-      let lostDuringBoot = false;
+      const currentAttempt = ++attempt;
+      const controller = new AbortController();
+      bootAbort = controller;
+      const active = () => !gone && attempt === currentAttempt && !controller.signal.aborted;
+      const stopTimeout = () => window.clearTimeout(timeout);
+      const retireLive = () => {
+        const scene = live;
+        live = null;
+        if (sceneRef.current === scene) sceneRef.current = null;
+        try {
+          scene?.dispose();
+        } catch (error) {
+          console.warn('Scene retirement failed', error);
+        }
+      };
+      const fail = () => {
+        if (!active()) return;
+        ++attempt;
+        stopTimeout();
+        controller.abort();
+        unwatch?.();
+        unwatch = null;
+        folioSignal.publish(null);
+        haulReadyRef.current = false;
+        setHaulInputReady(false);
+        setHaulOutcome(null);
+        retireLive();
+        setShown('fallback');
+        setBackend('none');
+        setBooting(false);
+        setBootPhase('failed');
+      };
       const recoveringHome = recoverHomeRef.current;
       let firstPaint = false;
       let recoveryInstalled = false;
+      let sceneInstalled = false;
       const markLive = () => {
-        if (!gone && firstPaint && (!recoveringHome || recoveryInstalled)) {
+        if (active() && firstPaint && sceneInstalled && (!recoveringHome || recoveryInstalled)) {
+          stopTimeout();
           setShown('live');
           setBooting(false);
+          setBootPhase('ready');
+          if (document.activeElement?.closest('.waterline-entry'))
+            requestAnimationFrame(() =>
+              document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true }),
+            );
         }
       };
+      setShown('fallback');
       setBooting(true);
+      setBootPhase('preparing');
+      timeout = window.setTimeout(fail, 60_000);
       try {
         const { startBoatScene } = await import('./stage/boatScene');
-        if (gone) return;
+        if (!active()) return;
+        setBootPhase('loading');
         const snap = initRef.current;
         const scene = await startBoatScene(el, {
           still: lookdev ? false : still,
@@ -880,14 +939,14 @@ export default function Stage() {
           skipWharf: skipWharfRef.current,
           initialBoat: boatPosRef.current,
           onReturnCancelled: () => {
-            if (gone) return;
+            if (!active()) return;
             returnRef.current = false;
             setReturning(false);
           },
           onDocked: () => {
-            if (!gone && returnRef.current) completeDock();
+            if (active() && returnRef.current) completeDock();
           },
-          signal: bootAbort.signal,
+          signal: controller.signal,
           lookdev,
           tuning: snap.tuning,
           lamp: snap.lamp,
@@ -901,21 +960,24 @@ export default function Stage() {
           buoys: snap.buoys,
           bottles: snap.bottles,
           onSighting: (kind) => {
-            if (!gone) setSightings((old) => (old.includes(kind) ? old : [...old, kind]));
+            if (active()) setSightings((old) => (old.includes(kind) ? old : [...old, kind]));
+          },
+          onBootProgress: (phase) => {
+            if (active() && !firstPaint) setBootPhase(phase === 'renderer' ? 'rigging' : 'frame');
           },
           onShown: () => {
-            if (gone) return;
+            if (!active()) return;
             firstPaint = true;
             markLive();
           },
           onFps: (next) => {
-            if (!gone) setFps(next);
+            if (active()) setFps(next);
           },
           onTelemetry: (next) => {
-            if (!gone) setTelemetry(next);
+            if (active()) setTelemetry(next);
           },
           onHaulOutcomeDone: () => {
-            if (!gone) {
+            if (active()) {
               setHaulOutcome(null);
               requestAnimationFrame(() =>
                 (
@@ -926,7 +988,7 @@ export default function Stage() {
             }
           },
           onHudUpdate: (spots) => {
-            if (gone) return;
+            if (!active()) return;
             const ready = spots.haulInputReady ?? false;
             if (ready !== haulReadyRef.current) {
               haulReadyRef.current = ready;
@@ -953,7 +1015,7 @@ export default function Stage() {
             if (dock === dockModeRef.current) applyHudRef.current(spots);
           },
           onBoatUpdate: (bState) => {
-            if (gone) return;
+            if (!active()) return;
             boatPosRef.current = bState;
             if (stats && stageRef.current) {
               stageRef.current.dataset.heading = String(bState.yaw);
@@ -1007,8 +1069,10 @@ export default function Stage() {
             }
           },
           onLost: () => {
-            if (gone) return;
-            lostDuringBoot = !live;
+            if (!active()) return;
+            ++attempt;
+            stopTimeout();
+            controller.abort();
             lastHudRef.current = null;
             folioSignal.publish(null);
             haulReadyRef.current = false;
@@ -1022,29 +1086,39 @@ export default function Stage() {
             setShown('fallback');
             setBackend('none');
             setBooting(false);
+            setLoadingDismissed(false);
+            setBootPhase('reconnecting');
+            let displacedFocus = false;
             for (const button of Object.values(dockBtnRefs.current)) {
               if (!button) continue;
-              if (document.activeElement === button)
-                document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true });
+              if (document.activeElement === button) displacedFocus = true;
               button.hidden = true;
             }
             setLosses((n) => n + 1);
-            live?.dispose();
-            live = null;
-            sceneRef.current = null;
+            retireLive();
             if (!retried && !gone) {
               retried = true;
-              window.setTimeout(begin, 1500);
+              retryTimer = window.setTimeout(begin, 1500);
+            } else {
+              setBootPhase('failed');
             }
+            if (displacedFocus)
+              requestAnimationFrame(() =>
+                (
+                  document.querySelector<HTMLButtonElement>(
+                    '.waterline-entry:not([data-state=ready]) .waterline-entry-alternate',
+                  ) ?? document.querySelector<HTMLButtonElement>('.wl .h-menu')
+                )?.focus({ preventScroll: true }),
+              );
           },
         });
-        if (gone || lostDuringBoot) {
+        if (!active()) {
           scene.dispose();
           return;
         }
         if (dockModeRef.current && !scene.dockAvailable) {
           scene.dispose();
-          setBooting(false);
+          fail();
           return;
         }
         live = scene;
@@ -1104,20 +1178,24 @@ export default function Stage() {
           scene.setAutoTarget(destination);
         }
         setBackend(scene.backend);
+        sceneInstalled = true;
+        markLive();
         unwatch?.();
         unwatch = watchSize(el, () => live?.resize(el.clientWidth, el.clientHeight));
       } catch (e) {
-        if (gone) return;
-        setBooting(false);
-        setBackend('none');
-        setShown('fallback');
+        if (!active()) return;
+        fail();
         console.warn('The Boat stays a still picture:', e);
       }
     };
+    setLoadingDismissed(false);
     begin();
     return () => {
       gone = true;
-      bootAbort.abort();
+      ++attempt;
+      window.clearTimeout(timeout);
+      window.clearTimeout(retryTimer);
+      bootAbort?.abort();
       folioSignal.publish(null);
       haulReadyRef.current = false;
       setHaulInputReady(false);
@@ -1168,7 +1246,8 @@ export default function Stage() {
   useEffect(() => {
     if (!dockMode) return;
     const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector('dialog[open]')) return;
+      if (stageRef.current?.closest('main')?.hasAttribute('inert') || document.querySelector('dialog[open]'))
+        return;
       if (haul.snapshot().open) {
         if (e.key === 'Escape' && haul.close()) {
           syncHaul();
@@ -1670,7 +1749,7 @@ export default function Stage() {
     requestAnimationFrame(() => {
       if (document.querySelector('dialog[open]')) return;
       if (origin?.isConnected && !origin.hidden) origin.focus({ preventScroll: true });
-      else document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true });
+      else focusWorldMenu();
     });
   };
 
@@ -1689,9 +1768,13 @@ export default function Stage() {
     '--w-lamp': lamp.lamp,
   } as CSSProperties;
 
+  const entryPhase = shown === 'live' ? 'ready' : bootPhase === 'ready' ? 'preparing' : bootPhase;
+  const entryBlocking =
+    entryPhase !== 'ready' && entryPhase !== 'failed' && entryPhase !== 'fallback' && !loadingDismissed;
   return (
     <main
       className="wl"
+      inert={entryBlocking}
       data-shown={shown}
       data-loading={booting ? 'true' : undefined}
       data-backend={backend}
@@ -1981,71 +2064,88 @@ export default function Stage() {
               );
             })}
 
-          {dockMode &&
-            haulView.open &&
-            haulView.selection?.phase === 'inspect' &&
-            !caught &&
-            !logbook.open && (
-              <div className="wl-haul-controls">
-                <p role="status">
-                  {heldDetail.isError || catchBox.isError
-                    ? 'Could not check this catch.'
-                    : 'Checking the catch…'}
-                </p>
+          <EntryHaulFrame
+            active={entryBlocking && dockMode && haulView.open && !caught && !logbook.open && !haulOutcome}
+            resumeLive={
+              !entryBlocking && dockMode && haulView.open && !caught && !logbook.open && !haulOutcome
+            }
+            onClose={() => {
+              if (haulView.selection || haulOutcome) return;
+              if (haul.close()) syncHaul();
+              setDockLean(null);
+              restoreDockFocus();
+            }}
+          >
+            {dockMode &&
+              haulView.open &&
+              haulView.selection?.phase === 'inspect' &&
+              !caught &&
+              !logbook.open && (
+                <div className="wl-haul-controls">
+                  <p role="status">
+                    {heldDetail.isError || catchBox.isError
+                      ? 'Could not check this catch.'
+                      : 'Checking the catch…'}
+                  </p>
+                  <button
+                    className="iron"
+                    type="button"
+                    onClick={() => {
+                      if (haul.putBack()) syncHaul();
+                    }}
+                  >
+                    Put back
+                  </button>
+                </div>
+              )}
+            {dockMode && haulView.open && !haulView.selection && !haulOutcome && (
+              <div
+                className="wl-haul-controls"
+                data-virtual={shown !== 'live' ? 'true' : undefined}
+                data-haul-settling={shown === 'live' && !haulInputReady ? 'true' : undefined}
+              >
                 <button
-                  className="iron"
                   type="button"
+                  className="iron"
                   onClick={() => {
-                    if (haul.putBack()) syncHaul();
+                    if (haul.close()) syncHaul();
+                    setDockLean(null);
+                    restoreDockFocus();
                   }}
                 >
-                  Put back
+                  Back to dock
                 </button>
+                <div role="group" aria-label="Held catches">
+                  {haulView.slots.map(
+                    (row, slot) =>
+                      row && (
+                        <button
+                          key={row.occurrence}
+                          type="button"
+                          className="iron wl-haul-key"
+                          aria-disabled={shown === 'live' && !haulInputReady}
+                          onClick={() => {
+                            if (shown === 'live' && !sceneRef.current?.haulInputReady()) return;
+                            if (haul.select(slot, haulView.revision)) syncHaul();
+                          }}
+                          data-haul-slot={slot}
+                        >
+                          Inspect {all.find((j) => j.id === row.jobId)?.title ?? 'catch'} ·{' '}
+                          {all.find((j) => j.id === row.jobId)?.company ?? slot + 1}
+                        </button>
+                      ),
+                  )}
+                </div>
               </div>
             )}
-          {dockMode && haulView.open && !haulView.selection && !haulOutcome && (
-            <div
-              className="wl-haul-controls"
-              data-virtual={shown !== 'live' ? 'true' : undefined}
-              data-haul-settling={shown === 'live' && !haulInputReady ? 'true' : undefined}
-            >
-              <button
-                type="button"
-                className="iron"
-                onClick={() => {
-                  if (haul.close()) syncHaul();
-                  setDockLean(null);
-                  restoreDockFocus();
-                }}
-              >
-                Back to dock
-              </button>
-              <div role="group" aria-label="Held catches">
-                {haulView.slots.map(
-                  (row, slot) =>
-                    row && (
-                      <button
-                        key={row.occurrence}
-                        type="button"
-                        className="iron wl-haul-key"
-                        aria-disabled={shown === 'live' && !haulInputReady}
-                        onClick={() => {
-                          if (shown === 'live' && !sceneRef.current?.haulInputReady()) return;
-                          if (haul.select(slot, haulView.revision)) syncHaul();
-                        }}
-                        data-haul-slot={slot}
-                      >
-                        Inspect {all.find((j) => j.id === row.jobId)?.title ?? 'catch'} ·{' '}
-                        {all.find((j) => j.id === row.jobId)?.company ?? slot + 1}
-                      </button>
-                    ),
-                )}
-              </div>
-            </div>
-          )}
+          </EntryHaulFrame>
           {!ring && !haulView.open && (
             <div className="wl-helm">
               <SeaMenu
+                open={seaMenuOpen}
+                onOpenChange={setSeaMenuOpen}
+                buttonHidden={entryBlocking}
+                returnFocus={focusWorldMenu}
                 kept={hold}
                 onLogbook={() => {
                   cancelHomeRecovery();
@@ -2208,7 +2308,8 @@ export default function Stage() {
         onAutoCast={still ? undefined : setAutoCast}
         onClose={() => {
           setChart(false);
-          if (dockMode) restoreDockFocus();
+          if (dockMode || entryMenuOpened.current) restoreDockFocus();
+          entryMenuOpened.current = false;
         }}
         here={dockMode ? 'wheelhouse' : herePlace}
         accent={shell.accent}
@@ -2353,7 +2454,8 @@ export default function Stage() {
             if (haul.putBack()) syncHaul();
           } else {
             setDockLean(null);
-            if (dockMode) restoreDockFocus();
+            if (dockMode || entryMenuOpened.current) restoreDockFocus();
+            entryMenuOpened.current = false;
           }
           if (sealedRef.current) {
             sealedRef.current = false;
@@ -2366,8 +2468,98 @@ export default function Stage() {
       />
 
       <AddJobSheet open={adding} onClose={() => setAdding(false)} initial={shared ?? undefined} />
+      {entryPhase === 'failed' && (
+        <WorldLoadError
+          onRetry={() => {
+            setBootPhase('preparing');
+            setSceneGeneration((n) => n + 1);
+          }}
+        />
+      )}
+      {entryPhase !== 'fallback' &&
+        entryPhase !== 'failed' &&
+        !loadingDismissed &&
+        createPortal(
+          <WorldLoading
+            phase={entryPhase}
+            onMenu={
+              entryBlocking && !ring && !haulView.open
+                ? () => {
+                    entryMenuOpened.current = true;
+                    setSeaMenuOpen(true);
+                  }
+                : undefined
+            }
+            onFallback={() => {
+              setLoadingDismissed(true);
+              requestAnimationFrame(() =>
+                document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true }),
+              );
+            }}
+          />,
+          document.body,
+        )}
     </main>
   );
+}
+
+/** During boot the actual virtual haul uses the top layer, just like Menu
+ * and the nested Wet Note. Never un-inert the unfinished physical scene. */
+function EntryHaulFrame({
+  active,
+  resumeLive,
+  onClose,
+  children,
+}: {
+  active: boolean;
+  resumeLive: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const wasActive = useRef(false);
+  useLayoutEffect(() => {
+    const previouslyActive = wasActive.current;
+    wasActive.current = active;
+    if (previouslyActive && resumeLive) {
+      const frame = requestAnimationFrame(() => {
+        if (!document.querySelector('dialog[open]'))
+          document
+            .querySelector<HTMLButtonElement>('.wl .wl-haul-controls button')
+            ?.focus({ preventScroll: true });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    const dialog = ref.current;
+    if (!active || !dialog || dialog.open) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  }, [active, resumeLive]);
+  return active ? (
+    <dialog
+      ref={ref}
+      className="wl-entry-haul"
+      aria-label="Haul"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      {children}
+    </dialog>
+  ) : (
+    children
+  );
+}
+
+/** The loading affordance and the live button open the same native modal.
+ * The cover remains until real readiness or an explicit nonspatial continuation. */
+function focusWorldMenu() {
+  (
+    document.querySelector<HTMLButtonElement>(
+      '.waterline-entry:not([data-state=ready]) .waterline-entry-menu',
+    ) ?? document.querySelector<HTMLButtonElement>('.wl .h-menu')
+  )?.focus({ preventScroll: true });
 }
 
 function watchSize(el: HTMLElement, on: () => void): () => void {

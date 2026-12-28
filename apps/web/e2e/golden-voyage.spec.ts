@@ -246,8 +246,10 @@ test('a real dock WebGL context loss returns focused projected action to Menu', 
     ext.loseContext();
   });
   await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'fallback');
-  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Continue without 3D' })).toBeFocused();
   await expect(page.locator('.wl-dock-hit:visible')).toHaveCount(0);
+  await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live', { timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeFocused();
 });
 
 test('abandoned held wharf loads abort before allocating a graphics context', async ({ page }) => {
@@ -309,6 +311,7 @@ test('abandoned held wharf loads abort before allocating a graphics context', as
     await expect.poll(async () => (await probe()).started).toBe(1);
     expect((await probe()).contexts).toBe(0);
     for (let n = 1; n <= 2; n++) {
+      await page.getByRole('button', { name: 'Continue without 3D' }).press('Enter');
       await menu('Cast off');
       await expect.poll(async () => (await probe()).aborted).toBe(n);
       await expect(page.locator('main.wl:not([data-dock])')).toHaveAttribute('data-shown', 'live', {

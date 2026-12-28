@@ -1280,3 +1280,20 @@ html:has(.app .wl) { background: oklch(0.16 0.022 240); }
 .app .wl .wl-haul-controls[data-haul-settling='true'] .wl-haul-key[aria-disabled='true'] {opacity:.55;cursor:wait;}
 .app .wl .w-folio-veil .w-note.w-folio-paper {padding-bottom:52px;}
 .app .wl .w-folio-read {position:absolute;left:4px;bottom:5px;}
+
+/* During the loading cover, the real virtual haul is a native modal so its
+   controls escape main's inertness without revealing the 3D scene. */
+.app .wl .wl-entry-haul {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--chalk);
+}
+.app .wl .wl-entry-haul::backdrop { background: transparent; }
+.app .wl .wl-entry-haul .wl-haul-controls { bottom: max(185px, calc(env(safe-area-inset-bottom) + 165px)); }

@@ -349,3 +349,11 @@ Thin physical wave ridges now use actual displaced-horizontal gradient/curvature
 with offshore admission, finite fade and two-scale breakup. Wake, shore, wave
 geometry, weather, and normals are unchanged. This is visual crest eligibility,
 not hydrodynamic breaking or an expanded-water/handset art acceptance.
+
+### Loading cover (S9-16 / S12 recovery)
+
+Approved Field Notes dusk bay now supplies the cold document and React loading cover. A brass winch visibly winds, with line length tied to actual renderer/asset/frame events, not a timer percentage. Current generation readiness requires first draw and installed world; timeout/retry/context loss and explicit non-3D access preserve existing fallback. Loading cover only; not final world art or a physical iPhone benchmark.
+
+Loading CI recovery (#787): restored real Menu access during the cover without exposing an incomplete scene, and deferred hidden partial-world submissions until core art settles. Held-wharf keyboard Board/Inventory and autonomous-cast Menu retirement have explicit regressions; the original startup timeout and acceptance gates remain unchanged.
+
+Preboot Haul uses the actual virtual controls in the top layer; exact held occurrence Keep/Put back, focus on close and live readiness during Haul pass the synthetic Worker fixture.

@@ -934,6 +934,7 @@ test('a chart selection made while models load survives the first rendered frame
   });
   try {
     await page.goto('/?wheelhouse=sea');
+    await page.getByRole('button', { name: 'Continue without 3D' }).click();
     await fromMenu(page, /^Chart/);
     await page
       .getByRole('dialog', { name: 'Your chart' })
