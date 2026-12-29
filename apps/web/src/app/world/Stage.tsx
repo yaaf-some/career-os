@@ -168,6 +168,7 @@ export default function Stage() {
   const [booting, setBooting] = useState(false);
   const [bootPhase, setBootPhase] = useState<WorldLoadingPhase>(() => (canDraw() ? 'preparing' : 'fallback'));
   const [loadingDismissed, setLoadingDismissed] = useState(false);
+  const entryFocus = useRef<{ target: 'recovery' | 'world'; origin: Element | null } | null>(null);
   const [seaMenuOpen, setSeaMenuOpen] = useState(false);
   const entryMenuOpened = useRef(false);
   const [backend, setBackend] = useState<Backend | 'none'>('none');
@@ -903,6 +904,8 @@ export default function Stage() {
         setShown('fallback');
         setBackend('none');
         setBooting(false);
+        if (document.activeElement?.closest('.waterline-entry'))
+          entryFocus.current = { target: 'world', origin: document.activeElement };
         setBootPhase('failed');
       };
       const recoveringHome = recoverHomeRef.current;
@@ -916,9 +919,7 @@ export default function Stage() {
           setBooting(false);
           setBootPhase('ready');
           if (document.activeElement?.closest('.waterline-entry'))
-            requestAnimationFrame(() =>
-              document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true }),
-            );
+            entryFocus.current = { target: 'world', origin: document.activeElement };
         }
       };
       setShown('fallback');
@@ -1088,10 +1089,10 @@ export default function Stage() {
             setBooting(false);
             setLoadingDismissed(false);
             setBootPhase('reconnecting');
-            let displacedFocus = false;
+            let displacedFocus: HTMLButtonElement | null = null;
             for (const button of Object.values(dockBtnRefs.current)) {
               if (!button) continue;
-              if (document.activeElement === button) displacedFocus = true;
+              if (document.activeElement === button) displacedFocus = button;
               button.hidden = true;
             }
             setLosses((n) => n + 1);
@@ -1100,16 +1101,11 @@ export default function Stage() {
               retried = true;
               retryTimer = window.setTimeout(begin, 1500);
             } else {
+              if (document.activeElement?.closest('.waterline-entry'))
+                entryFocus.current = { target: 'world', origin: document.activeElement };
               setBootPhase('failed');
             }
-            if (displacedFocus)
-              requestAnimationFrame(() =>
-                (
-                  document.querySelector<HTMLButtonElement>(
-                    '.waterline-entry:not([data-state=ready]) .waterline-entry-alternate',
-                  ) ?? document.querySelector<HTMLButtonElement>('.wl .h-menu')
-                )?.focus({ preventScroll: true }),
-              );
+            if (displacedFocus) entryFocus.current = { target: 'recovery', origin: displacedFocus };
           },
         });
         if (!active()) {
@@ -1771,6 +1767,25 @@ export default function Stage() {
   const entryPhase = shown === 'live' ? 'ready' : bootPhase === 'ready' ? 'preparing' : bootPhase;
   const entryBlocking =
     entryPhase !== 'ready' && entryPhase !== 'failed' && entryPhase !== 'fallback' && !loadingDismissed;
+  // Renderer callbacks can run before React commits the loading portal and main.inert.
+  // Transfer displaced focus only after both controls have reached their committed state.
+  useLayoutEffect(() => {
+    const pending = entryFocus.current;
+    if (!pending || (pending.target === 'world' && entryBlocking)) return;
+    entryFocus.current = null;
+    if (document.querySelector('dialog[open]')) return;
+    const focused = document.activeElement;
+    if (
+      focused &&
+      focused !== pending.origin &&
+      focused !== document.body &&
+      focused !== document.documentElement
+    )
+      return; // A different, still-focused control has taken ownership.
+    document
+      .querySelector<HTMLButtonElement>(entryBlocking ? '.waterline-entry-alternate' : '.wl .h-menu')
+      ?.focus({ preventScroll: true });
+  });
   return (
     <main
       className="wl"
@@ -2491,10 +2506,8 @@ export default function Stage() {
                 : undefined
             }
             onFallback={() => {
+              entryFocus.current = { target: 'world', origin: document.activeElement };
               setLoadingDismissed(true);
-              requestAnimationFrame(() =>
-                document.querySelector<HTMLButtonElement>('.wl .h-menu')?.focus({ preventScroll: true }),
-              );
             }}
           />,
           document.body,

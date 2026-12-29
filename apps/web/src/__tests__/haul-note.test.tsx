@@ -1,6 +1,8 @@
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api } from '@/api/api';
+import { api, type CatchBox } from '@/api/api';
 import { WetNote } from '@/app/world/Note';
 import { job, mount } from './harness';
 
@@ -119,4 +121,124 @@ it('re-stowed generation in durable response cannot animate the stale note', asy
   await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
   expect(ack).not.toHaveBeenCalled();
   expect(decided).not.toHaveBeenCalled();
+});
+
+function CaptureClient({ onClient }: { onClient: (client: QueryClient) => void }) {
+  const client = useQueryClient();
+  useEffect(() => onClient(client), [client, onClient]);
+  return null;
+}
+
+it('a real newer catch query after a delayed matching resolve receipt keeps fresh unrelated catches and never animates', async () => {
+  const b = job({ id: 'role-b', title: 'Platform Engineer' });
+  const old = { ids: [b.id], catches: [{ jobId: b.id, occurrence: 'old-b' }] };
+  const fresh = {
+    ids: [b.id, 'unrelated'],
+    catches: [
+      { jobId: b.id, occurrence: 'new-b' },
+      { jobId: 'unrelated', occurrence: 'new-c' },
+    ],
+  };
+  const stale = { ids: [], catches: [], status: 'shortlisted', currentStatus: 'shortlisted' } as const;
+  type Reply = Awaited<ReturnType<typeof api.resolveCatch>>;
+  let settle = (_: Reply) => {};
+  const response = new Promise<Reply>((resolve) => {
+    settle = resolve;
+  });
+  const resolve = vi.spyOn(api, 'resolveCatch').mockImplementation(() => response);
+  const ref: { current?: QueryClient } = {};
+  const capture = (value: QueryClient) => {
+    ref.current = value;
+  };
+  const acknowledge = vi.fn(),
+    decided = vi.fn(),
+    close = vi.fn(),
+    conflict = vi.fn();
+  mount(
+    <>
+      <CaptureClient onClient={capture} />
+      <WetNote
+        job={b}
+        catchOccurrence="old-b"
+        haulInspection
+        onHeldAcknowledged={acknowledge}
+        onDecided={decided}
+        onCatchConflict={conflict}
+        onClose={close}
+        onRead={vi.fn()}
+      />
+    </>,
+  );
+  await waitFor(() => expect(ref.current).toBeDefined());
+  if (!ref.current) throw new Error('missing query client');
+  const c = ref.current;
+  act(() => {
+    c.setQueryData(['catch-box'], old);
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Keep it in the logbook' }));
+  await waitFor(() => expect(resolve).toHaveBeenCalledTimes(1));
+  await act(async () => {
+    await c.fetchQuery<CatchBox>({ queryKey: ['catch-box'], queryFn: async () => fresh, staleTime: 0 });
+  });
+  await act(async () => settle({ ...stale, ids: [], catches: [] }));
+  await waitFor(() => expect(conflict).toHaveBeenCalledTimes(1));
+  expect(c.getQueryData(['catch-box'])).toEqual(fresh);
+  expect(acknowledge).not.toHaveBeenCalled();
+  expect(decided).not.toHaveBeenCalled();
+  expect(close).toHaveBeenCalledTimes(1);
+  expect(resolve).toHaveBeenCalledTimes(1);
+});
+
+it('a delayed stow receipt cannot resurrect an old occurrence or erase an unrelated newly read catch', async () => {
+  const b = job({ id: 'role-b', title: 'Platform Engineer' });
+  const stale: CatchBox = { ids: [b.id], catches: [{ jobId: b.id, occurrence: 'old-b' }] };
+  const fresh: CatchBox = {
+    ids: [b.id, 'unrelated'],
+    catches: [
+      { jobId: b.id, occurrence: 'new-b' },
+      { jobId: 'unrelated', occurrence: 'new-c' },
+    ],
+  };
+  let settle = (_: CatchBox) => {};
+  const response = new Promise<CatchBox>((resolve) => {
+    settle = resolve;
+  });
+  vi.spyOn(api, 'catchIntent').mockResolvedValue({ generation: 0 });
+  const stow = vi.spyOn(api, 'stowCatch').mockImplementation(() => response);
+  const ref: { current?: QueryClient } = {};
+  const capture = (value: QueryClient) => {
+    ref.current = value;
+  };
+  const close = vi.fn(),
+    conflict = vi.fn();
+  mount(
+    <>
+      <CaptureClient onClient={capture} />
+      <WetNote
+        job={b}
+        canStow
+        onCatchConflict={conflict}
+        onClose={close}
+        onDecided={vi.fn()}
+        onRead={vi.fn()}
+      />
+    </>,
+  );
+  const button = await screen.findByRole('button', { name: 'Stow aboard' });
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+  if (!ref.current) throw new Error('missing query client');
+  const c = ref.current;
+  act(() => {
+    c.setQueryData<CatchBox>(['catch-box'], { ids: [], catches: [] });
+  });
+  fireEvent.click(button);
+  await waitFor(() => expect(stow).toHaveBeenCalledTimes(1));
+  await act(async () => {
+    await c.fetchQuery<CatchBox>({ queryKey: ['catch-box'], queryFn: async () => fresh, staleTime: 0 });
+  });
+  await act(async () => settle(stale));
+  await waitFor(() => expect(conflict).toHaveBeenCalledTimes(1));
+  expect(c.getQueryData(['catch-box'])).toEqual(fresh);
+  expect(close).toHaveBeenCalledTimes(1);
+  expect(stow).toHaveBeenCalledTimes(1);
 });
