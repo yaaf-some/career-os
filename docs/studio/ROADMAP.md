@@ -233,13 +233,15 @@ usual shots at 390 portrait, 1440 and 1920.
 ## S12 · Architecture and living cove rebuild (active)
 
 Owner approved the long-term direction in project chat on 27 December 2026.
-Retain Three.js; separate deterministic gameplay and career truth from scene
-services, adopt linked Blender Projects, expand the physical world, and add
-optional portable native/runtime development gates. S5/S9 game work is parked,
-not erased or counted done; their applicable design, UX and performance
-requirements carry into S12. S10 remains the approved expanded-world backlog,
-with its core geography work prioritized here. S4 career work continues.
-See [Architecture rebuild contract](../design/waterline-architecture-rebuild.md).
+The current priorities are the existing-world experience and the one live-aboard boat
+(exterior sailing + first-person aboard): S12-07/10/11 partial work, S4 career truth,
+current art/interaction and deterministic verification. These are localized slices,
+not completion of any dependent roadmap row. S5/S9 remain parked, not erased; older
+home-hub concepts are superseded by the live-aboard direction. S10 and expanded-world
+portions of S12-03/08/09 are paused until existing priorities are complete, not dropped.
+Keep Three.js as the shipping baseline; linked Blender, portable tools and other
+native/browser engines remain exploratory. See the [current priorities](../design/waterline-roadmap.md)
+and [architecture rebuild contract](../design/waterline-architecture-rebuild.md).
 No production switch based on a lab or blockout.
 
 | ID | Task | Pool | Needs | Status | Done when |
@@ -260,10 +262,10 @@ No production switch based on a lab or blockout.
 
 ## S10 · The Broken Coast (backlog)
 
-The owner chose this map on December 23, 2026. The stage starts after S9-35 and uses the
-distances the owner accepted in S9-05. Same places, more water between them. Findings on what
-assumes a round bay are in `end-goal/planning-notes.md` in the project files. Cliffs reuse today's kit; the
-costly cliff trial ([#699](https://github.com/yaaf-some/career-os/pull/699)) is not part of it.
+The owner chose this map on December 23, 2026. Same places, more water between them,
+with distinct environments and discoveries later. Expansion is now paused pending the
+existing-world experience; the rows and dependencies below remain future planning.
+The costly cliff trial ([#699](https://github.com/yaaf-some/career-os/pull/699)) is not part of it.
 
 | ID | Task | Pool | Needs | Status | Done when |
 |----|------|------|-------|--------|-----------|

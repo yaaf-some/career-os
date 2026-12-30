@@ -4,8 +4,8 @@ PR-only and linear. GitHub is the whole workflow: checks, review, merge, deploy.
 
 1. **Never push to `main`, never force-push.** Branch, open a PR, add follow-up commits.
 2. **`CI Gate` is the required check,** plus the owner's review on CODEOWNERS paths.
-3. **GitHub does the merging.** The one exception is in the [operating model](docs/studio/OPERATING-MODEL.md#merging). Agents open PRs through the Agent PR workflow and mark them ready; the Auto-merge sweep arms squash auto-merge and GitHub merges when the `main` ruleset is satisfied ([change control](docs/runbooks/change-control.md)).
-4. **Merging to `main` releases** (`.github/workflows/release.yml`): Deploy runs D1 migrations, then the Worker, when runtime code changed.
+3. **GitHub does the merging.** No agents merge directly. Follow the [cloud workflow](docs/runbooks/cloud-sessions.md) for verified ready PRs through Agent PR; the Auto-merge sweep arms squash auto-merge and GitHub merges when the `main` ruleset is satisfied ([change control](docs/runbooks/change-control.md)).
+4. **Runtime changes release** (`.github/workflows/release.yml`): Deploy validates the credentialless build handoff, acquires reviewed configuration/migrations independently, migrates D1 and promotes the Worker. Docs/tests-only changes skip production.
 
 Agents take work from [`docs/studio/ROADMAP.md`](docs/studio/ROADMAP.md) as the [operating model](docs/studio/OPERATING-MODEL.md) describes.
 
@@ -20,7 +20,8 @@ CI runs in lanes picked from the PR's paths; a lane that doesn't apply is skippe
 | Lint | code Biome reads changed | Biome |
 | Web | game code changed | `pnpm audit`, typecheck, tests, build |
 | Web (WebKit on iPhone sizes) | game code changed | Playwright end-to-end tests, including the owner-locked acceptance tests |
-| Worker | API or shared code changed | `pnpm audit`, typecheck, tests, bundle dry run |
+| Worker | API or shared code changed | `pnpm audit`, typecheck, tests, actual local D1, bundle dry run |
+| Stateful voyage | Web or Worker changes | Complete real WebKit voyage with exact pass receipt, not skipped/expected failure |
 | Assets | 3D assets changed | manifest, exports, loaders |
 
 Markdown never starts a code lane. Godot engine experiments build only on `waterline/godot-*` branches or by hand.
