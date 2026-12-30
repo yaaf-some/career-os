@@ -1,6 +1,6 @@
 # WaterLine Wheelhouse
 
-Published as a Claude artifact.
+Historical standalone studio-status/painting prototype, previously published as a Claude artifact. This is not the normal game at `apps/web/` or the current one live-aboard boat design. Its old three-level and classic views are retained as experiments, not active development scope; see [current product contract](../../docs/design/waterline-spec.md).
 
 - **The normal view (default): three levels in one tall picture.** Drag or scroll to climb, use the
   ladder buttons or the arrow keys, tap a thing to lean in, Back (or Escape) to lean out.

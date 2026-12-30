@@ -1,8 +1,8 @@
 # Design Brief
 
-Before WaterLine work, read the [owner-approved A/B/C hybrid](art-style.md), inspect the [relevant boards](art-references/README.md) and check the [roadmap](waterline-roadmap.md). The hybrid governs conflicts with earlier briefs.
+The approved concept books and Field Notes govern visual direction. Read the [supporting A/B/C art guide](art-style.md), [public reference boards](art-references/README.md) and [current priorities](waterline-roadmap.md) first.
 
-See [UI rules](../ui-contract.md), [current status](../status.md) and [the game roadmap](https://github.com/yaaf-some/career-os/issues/547). The [grill](waterline-grill.md), [redesign plan](redesign-plan.md) and [nine-place specification](waterline-spec.md) record earlier decisions.
+See the [current product specification](waterline-spec.md), [UI rules](../ui-contract.md), [current status](../status.md) and [architecture rebuild](waterline-architecture-rebuild.md). The [grill](waterline-grill.md), [redesign plan](redesign-plan.md), [stack survey](stack-survey.md), [early renderer research](waterline-stack-research.md) and [notes/menu studies](notes-menus/README.md) are historical decision/design evidence, not current scope.
 
 ## Audience & Voice
 

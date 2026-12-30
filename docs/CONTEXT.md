@@ -1,18 +1,16 @@
-# Documentation Index (`docs/`)
+# Documentation index
 
-Before WaterLine work, read the [owner-approved A/B/C hybrid](design/art-style.md), inspect the [relevant boards](design/art-references/README.md) and check the [roadmap](design/waterline-roadmap.md). The hybrid governs conflicts with earlier briefs.
+Read [AGENTS.md](../AGENTS.md) first. This index routes to current technical and product documentation; dated research, old plans and ADRs record decisions and evidence, not current scope.
 
-## Job
-Level 3 deep technical documentation — read on demand only when routed from `AGENTS.md` or a domain `CONTEXT.md`.
+| Topic | Start here |
+|---|---|
+| Current release, priorities and handover | [Status](status.md), [Handoff](studio/HANDOFF.md), [Studio roadmap](studio/ROADMAP.md) |
+| Product and art | [WaterLine specification](design/waterline-spec.md), [active priorities](design/waterline-roadmap.md), [art guide and references](design/README.md), [UI contract](ui-contract.md) |
+| System | [Charter](charter.md), [architecture](architecture.md), [trust](trust.md), [costs](costs.md), [glossary](glossary.md) |
+| Development and operations | [Runbooks](runbooks/README.md), [cloud-first workflow](runbooks/cloud-sessions.md), [change control](runbooks/change-control.md) |
+| Studio | [Operating model](studio/OPERATING-MODEL.md), [architecture rebuild](design/waterline-architecture-rebuild.md), [asset pipeline](studio/asset-pipeline.md) |
+| Research and historical decisions | `docs/research/`, `docs/adr/` (ADR-017–053; read status in each ADR), `docs/adr/archive/` (ADR-001–016), `experiments/` |
 
-## Read Scope (By Topic)
-- **Live state:** `docs/status.md`
-- **System & security:** `docs/charter.md`, `docs/architecture.md`, `docs/trust.md`, `docs/costs.md`, `docs/glossary.md`
-- **Design & UI:** `docs/ui-contract.md`, `docs/design/waterline-spec.md`, `docs/design/README.md`
-- **Decisions (ADRs):** `docs/adr/` (`ADR-017`–`046`, `ADR-048` active; `ADR-047` superseded; `docs/adr/archive/` holds `ADR-001`–`016`)
-- **Operations:** `docs/runbooks/README.md` (deploy, secrets, cloud-sessions, change-control, tailoring, discovery, free-plan, golden-set, widget)
-- **Research:** `docs/research/` (the one-time import of the earlier app's data: `docs/runbooks/import.md`)
+Approved concept books and Field Notes govern visual direction; the public A/B/C studies are supporting references. Earlier 2D, [standalone Wheelhouse](../apps/wheelhouse/README.md) and expanded-map plans are historical or inactive where they conflict with the [current product contract](design/waterline-spec.md). Older vendor-specific studio setup and point-in-time tooling surveys are historical references; use the current cloud runbook for operational context without changing governed rules.
 
-## Invariants
-- Zero PII, zero real hostnames/emails, zero live tokens or secrets (`AGENTS.md` rule 1).
-- Update docs in the same PR whenever behavior, architecture, costs, or operational workflows change.
+Keep documentation true in the same PR as behavior changes. The repository is public: no PII, live hostnames, private evidence links, tokens or secrets.

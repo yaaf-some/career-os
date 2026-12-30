@@ -1,6 +1,6 @@
 # Change control: CODEOWNERS, CI Gate and the main ruleset
 
-Status: VERIFIED 2026-12-13 for the gate itself: PR #380 (authored by the agent App, on `.github/` paths) stayed `blocked` and unmerged with `CI Gate` green and auto-merge armed, so code-owner review holds with zero required approvals.
+The authoritative protected-path list is [CODEOWNERS](../../.github/CODEOWNERS). Check the live main ruleset and exact PR state before relying on a release.
 
 **When:** approving a protected-path PR, changing what needs the owner, or reading why a PR or release did not move.
 
@@ -9,18 +9,13 @@ Status: VERIFIED 2026-12-13 for the gate itself: PR #380 (authored by the agent 
 Every PR branches off `main` and merges alone (squash, no stacks). Two GitHub-native gates decide whether it lands, and neither is a custom check:
 
 1. **`CI Gate`** (`.github/workflows/ci.yml`) is the only required status check. It always reports, and passes when every job that ran passed.
-2. **Code-owner review.** `.github/CODEOWNERS` lists the protected paths. A PR that touches one shows GitHub's "Review required from code owner" and merges the moment the owner approves. A PR that touches none needs no review.
+2. **Code-owner review.** `.github/CODEOWNERS` lists the protected paths. A PR that touches one requires the code owner’s review; all other rules must still be satisfied. A non-protected path still requires the existing CI, evidence and independent review process.
 
-Agent PR (`.github/workflows/agent-pr.yml`) opens the PR as the `career-os-agent-ys[bot]` App. Opened ready, it arms squash auto-merge in the same step; opened as a draft (the studio loop's default, `docs/studio/OPERATING-MODEL.md`), the auto-merge sweep arms it once the session marks it ready. So a non-protected PR merges itself when `CI Gate` turns green, and a protected one merges itself when the owner approves. Sessions never switch auto-merge. The one case where a Project thread merges is in the [operating model](../studio/OPERATING-MODEL.md#merging); the guard refuses merges in sessions that run the hooks (ADR-041).
+Agent PR (`.github/workflows/agent-pr.yml`) opens the PR as the repository App and arms squash auto-merge when ready. The current owner-directed lane completes verification and fresh review before opening a ready PR; the workflow also supports drafts, but an unpublished candidate is not a reason to lower a gate. Sessions do not switch auto-merge or merge directly. GitHub merges only when the live ruleset is satisfied.
 
-### What needs the owner (`.github/CODEOWNERS`, the one list)
+### What needs the owner
 
-- How code reaches production: `.github/`.
-- Trust boundaries: `apps/worker/src/{access,env,security,csrf,app}.ts`, `apps/worker/src/guard/`, `apps/worker/migrations/`, `apps/web/cloudflare.config.ts`, `docs/trust.md`.
-- The root `package.json` (the scripts CI runs) and the change gate (`gate/`, `scripts/gate.test.mjs`).
-- Agent safety rails that software enforces (the `#! rails` section): `REVIEW.md`, `.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`, `.codex/`, and the gates agents must pass: `scripts/check.sh` and `apps/web/e2e/acceptance/`.
-
-Everything else auto-merges on `CI Gate`, the written rules and the roadmap included (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/studio/`, ADR-052): `apps/web/` outside the acceptance tests, Worker routes and domain modules, `widget/`, `docs/` except `trust.md`, every `CONTEXT.md`, `.agents/skills/`, `.claude/skills/`, other tests, `biome.json`, `pnpm-workspace.yaml`, app `package.json` files and `pnpm-lock.yaml`.
+Read the exact [CODEOWNERS](../../.github/CODEOWNERS) for every candidate. It includes trust boundaries, deployment/configuration, agent instruction/rail files, mandatory verification scripts, acceptance tests and key build settings. All matching paths require the owner's review; file extension or the label “docs-only” is not an exemption. Avoid copying a second list here.
 
 The edit hook (`.claude/hooks/protected-paths.sh`) reads this file through `.github/scripts/codeowners.sh`: the hook asks before an agent edits a rail, and notes the owner review for any other listed path. There is no second list to keep in step.
 
@@ -58,13 +53,13 @@ From a Mac, `npx wrangler deploy -c gate/wrangler.jsonc` does step 2 and most of
 
 Open the PR in GitHub and approve. Auto-merge does the rest. A new push dismisses the approval (`dismiss_stale_reviews_on_push`). So ask only when the review is done and CI is green, and push nothing afterwards, not even a merge of `main` unless there is a conflict.
 
-### Owner-authored PRs on a protected path
+### Owner-authored PRs on a protected path (historical behavior)
 
 GitHub does not hold a PR for code-owner review when its author is the code owner (nobody else is left to ask): a PR the owner opens under their own account merges once `CI Gate` is green, even on a protected path (observed 2026-12-13). Agent work is different, and it always goes through **Agent PR** (the dispatch in [cloud-sessions.md](cloud-sessions.md)), so the App is the author and the owner's review is required.
 
 ### Agent PRs
 
-Agents open PRs only through Agent PR (ADR-030), always from a branch off `main`. There are no stacked PRs (ADR-040): a second step is a second branch off `main` once the first merges, or part of the same PR. The guard refuses a merge or turning auto-merge on from a session that runs the hooks; Project threads don't run them and follow the [operating model](../studio/OPERATING-MODEL.md#merging).
+Agents open PRs only through Agent PR (ADR-030), always from a branch off `main`. There are no stacked PRs (ADR-040): a second step is a second branch off `main` once the first merges, or part of the same PR. The guard refuses a merge or toggling auto-merge from sessions that run hooks; sessions without hooks must follow the same [operating model](../studio/OPERATING-MODEL.md#merging).
 
 GitHub's closing keywords ("Closes #n") leave the issue open when the App's auto-merge merges the PR, so **Close linked issues** (`close-linked.yml`) closes them on merge: every open issue in this repository that the PR body names after close, fix or resolve (`.github/scripts/close-linked.sh`). It holds no secret and never closes a pull request. If an issue stays open after a merge, check that run.
 

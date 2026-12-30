@@ -1,14 +1,12 @@
 # Web App (`apps/web/`)
 
 ## Job
-Phone-first React 19 + Vite 8 + TanStack Router/Query PWA serving one screen at `/`: since W2–W3b the Boat sits in a sculpted 3D continuous bay (`three/webgpu` + TSL Gerstner ocean over a sea gradient, `src/app/world/Stage.tsx`, ADR-044, ADR-048, #448, #526), with a split-screen floating joystick and full horizontal camera orbit, Bellwatch lighthouse, Millhaven shipyard, southern breakers and chart sightings, 10-segment deep abyssal leviathan, diegetic buoy tags & *Dredge* catch timing ring into the wet-note catch and unified logbook job page (zero `RowSheet`), `Chart` (`places="four"`, four warm lamp colours, solar `light.ts` day↔night tones), and Reduce Motion opacity crossfade. There are no list screens, no bottom bar and no You sheet (`/today`, `/search`, `/session` show "Not here."; `/next` redirects to `/`).
+Phone-first React 19 + Vite 8 + TanStack Router/Query PWA serving one screen at `/`: a continuous Three.js WaterLine cove with sailing, fishing, real job reports, Logbook, Chart and Inventory. The released foreman's wharf is provisional; the current design target is one live-aboard boat, exterior sailing and first-person aboard. New biomes/map expansion remain paused. Keep direct job access even if the renderer fails; `/today`, `/search`, `/session` are retired, `/next` redirects to `/`.
 
 ## Read Scope
-- Before WaterLine work, read the [owner-approved A/B/C hybrid](../../docs/design/art-style.md), inspect the [relevant boards](../../docs/design/art-references/README.md) and check the [roadmap](../../docs/design/waterline-roadmap.md). The hybrid governs conflicts with earlier briefs.
-- `docs/ui-contract.md` (tokens, type, depth, touch targets, a11y)
-- `docs/design/redesign-plan.md` and `docs/design/art-style.md` (the painted world being built, W2 onward)
-- `docs/design/waterline-spec.md` (the old 9-place specification & Safari target)
-- `apps/web/src/app/world/CONTEXT.md` before editing anything under `world/`
+- Before WaterLine work, read [current product specification](../../docs/design/waterline-spec.md), [priorities](../../docs/design/waterline-roadmap.md) and [supporting art guide](../../docs/design/art-style.md). Approved concept books and Field Notes govern visual direction.
+- [UI contract](../../docs/ui-contract.md) (tokens, type, depth, touch targets, accessibility).
+- [World context](src/app/world/CONTEXT.md) before editing anything under `world/`.
 
 ## Invariants
 - Every style lives in `app.css` or lazy `world/world.css` under `.app` (`oklch` tokens only, no CSS frameworks).
@@ -30,3 +28,5 @@ For any PR modifying `src/app/world/stage/`, also run `pnpm lookdev:snap` and vi
 The real fit response's optional `brief.findings` supplies compact report provenance (Worker CONTEXT). The catch/Logbook fit line must not call an unread, unknown, stale or partial report a strong match, even if its stored score is high. Existing report art/layout and demo routing are unchanged.
 
 Optional real-mode Haul uses `useCatchBox`: the sea Wet Note offers Stow beside direct Read/Keep/Let go; four persistent occurrences maximum. Stow is enabled after a single fresh decision-generation read and retries use the same generation and request token. Only confirmed pending holds appear on the actual catch table or Menu Haul. Keep/Let go from held notes/report resolves the exact occurrence; normal Board/Inventory remain available without fishing. Demo and lookdev never simulate durable stow.
+
+Delayed catch acknowledgements (#790) may not overwrite a newer haul read or close a different report. Confirm Keep against fresh authoritative catch/tracker and job status, fetching exact job detail only if the refreshed Jobs list omits it.

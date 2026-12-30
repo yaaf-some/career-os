@@ -1,45 +1,55 @@
 # career-os
 
-A single-user job-search operating system running entirely on Cloudflare's Free Tier (`$0/mo`), built as a reference for cloud-native architecture, zero-trust security, and agentic SDLC practice.
+A single-user job-search operating system, delivered as a cozy-horror fishing game called **WaterLine**. It is also a reference implementation for cloud-native architecture, zero-trust access and an evidence-driven agentic SDLC. Designed to stay within Cloudflare's free tier.
 
-```
- browser ─► Cloudflare edge ─► WAF rate limit ─► Access (owner passkey / service token)
-                                                        │ signed JWT
-                                                        ▼
-                                  Worker (Hono 5, TS)  ─┴─ re-verifies JWT (fail closed)
-                                    │        │         │
-                               React PWA   D1 (SQLite) Workers AI + Discovery Crons
+The app discovers and evaluates real opportunities, prepares grounded application documents and tracks progress. WaterLine turns that workflow into a living coastal world: the boat is a refuge, discovery is optional, and the player decides every consequential career action.
+
+```text
+Browser → Cloudflare WAF → Access → Worker (Hono / TypeScript)
+                                      ├─ React PWA / WaterLine
+                                      ├─ D1 (SQLite)
+                                      └─ Discovery, scoring and Workers AI
 ```
 
-| Concern | Choice |
+The Worker independently verifies Access for every request, including static assets; writes have the additional client-header guard. Public source never contains private job data or credentials.
+
+| Area | Current implementation |
 |---|---|
-| Compute | Cloudflare Workers (`apps/worker/`: Hono 5, TypeScript, standard Web APIs) |
-| Frontend | `apps/web/`: React 19, Vite 8, TanStack Router/Query, plain `oklch` CSS, WaterLine PWA |
-| Data | Cloudflare D1 (plain parameterized SQLite, forward-only migrations `0001`–`0019`) |
-| Identity | Cloudflare Access (passkey + named service tokens) + in-Worker RS256 JWT verification |
-| Edge security | WAF rate limiting, strict no-inline CSP, HSTS, DNSSEC, `workers.dev` disabled |
-| CI/CD | GitHub Actions: Biome lint, path-filtered cached `CI Gate` (`pnpm`, Playwright), `gitleaks`, `zizmor`, staged `Release -> Deploy` |
-| Agent Routing | 3-level progressive disclosure: [`AGENTS.md`](AGENTS.md) -> domain `CONTEXT.md` -> [`docs/CONTEXT.md`](docs/CONTEXT.md) |
+| Web | React 19, Vite 8, TanStack Router/Query, Three.js WebGPU/TSL with WebGL2 fallback |
+| API | Hono 5, TypeScript, standard Web APIs; parameterized SQL and forward-only D1 migrations |
+| Delivery | GitHub Actions CI Gate, scoped CODEOWNERS, reviewed release provenance and isolated deploy; docs-only merges do not deploy |
+| Development | Cloud-first deterministic checks; Mac GPU and physical iPhone testing at appropriate milestones |
+| Assets | Linked Blender source experiments and verified optimized GLBs in `packages/assets/` |
+
+## Start here
+
+- [Current status](docs/status.md) and [handoff](docs/studio/HANDOFF.md): what is shipped, what remains unaccepted, and current priorities.
+- [Product specification](docs/design/waterline-spec.md), [roadmap](docs/design/waterline-roadmap.md) and [art guide](docs/design/art-style.md): design and acceptance.
+- [Architecture](docs/architecture.md), [trust](docs/trust.md), [costs](docs/costs.md), and [runbooks](docs/runbooks/README.md).
+- [AGENTS.md](AGENTS.md): the repository's rules and domain documentation routing. [Documentation index](docs/CONTEXT.md).
 
 ## Repository layout
 
 ```text
-AGENTS.md          Level 1 routing catalog & 10 hard rules
-apps/web/          React 19 PWA + WaterLine living sea (`apps/web/CONTEXT.md`)
-apps/worker/       Hono 5 API + D1 migrations + Crons (`apps/worker/CONTEXT.md`)
-widget/            Scriptable iOS widget (`widget/CONTEXT.md`)
-.agents/           Shared agent skills (`docs/studio/OPERATING-MODEL.md`)
-.github/           CI/CD, code-owner gates, Agent App PR/auto-merge (`.github/CONTEXT.md`)
-docs/              Architecture, ADRs, design specs, runbooks (`docs/CONTEXT.md`)
+apps/web/          React PWA and WaterLine
+apps/worker/       Worker API, D1 migrations and crons
+packages/assets/   Authored 3D assets and build tools
+widget/            Scriptable iOS widget
+experiments/       Isolated research and verification, not shipping dependencies
+docs/              Specifications, architecture, ADRs, runbooks and studio roadmap
+.agents/ .github/  Agent guidance and release/check gates
 ```
 
 ## Develop
 
+Use Node >=22 and the pinned pnpm version in `package.json`. In an isolated checkout:
+
 ```sh
 pnpm install --frozen-lockfile
-pnpm dev          # unified React 19 + local Worker + D1 dev server (@cloudflare/vite-plugin)
-pnpm lint         # Biome v2 check across TS, TSX, JSON, and CSS
+pnpm dev
+pnpm lint
 pnpm typecheck && pnpm test && pnpm build
+bash scripts/check.sh             # full repository checks; --full adds build and e2e
 ```
 
-Live operational state: [`docs/status.md`](docs/status.md) · Design specification: [`docs/design/waterline-spec.md`](docs/design/waterline-spec.md) · Architecture: [`docs/architecture.md`](docs/architecture.md) · Costs: [`docs/costs.md`](docs/costs.md).
+The dev server includes the local Worker and D1. Use fictional fixtures; no production credentials or data are needed for verification. See the [cloud workflow](docs/runbooks/cloud-sessions.md) and [native visual checks](docs/runbooks/shots.md).
