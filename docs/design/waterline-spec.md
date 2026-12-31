@@ -1,8 +1,8 @@
-# WaterLine specification
+# Waterline specification
 
 ## Current product contract
 
-WaterLine is a cozy-horror fishing game set in a living coastal cove, with a serious single-owner job-search system underneath. Dredge is the main inspiration, not a design or asset to reproduce. A recognizable grounded maritime world offers shelter and curiosity; strange discoveries and growing subtle dread are revealed through play rather than explanatory captions.
+Waterline is a cozy-horror fishing game set in a living coastal cove, with a serious single-owner job-search system underneath. Dredge is the main inspiration, not a design or asset to reproduce. A recognizable grounded maritime world offers shelter and curiosity; strange discoveries and growing subtle dread are revealed through play rather than explanatory captions.
 
 The owner-approved concept books and Field Notes govern visual decisions. The [public art guide](art-style.md) is supporting reference; [current priorities](waterline-roadmap.md) and [S12 roadmap](../studio/ROADMAP.md) govern work order. The shipped game is the [current status](../status.md), not the design target or any technical preview.
 

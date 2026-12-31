@@ -64,6 +64,9 @@ describe('clientFetch', () => {
     const err = await clientFetch('/api/today').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).code).toBe('NETWORK_ERROR');
+    expect((err as ApiError).message).toBe(
+      'Cannot reach Waterline. Check your connection, or sign in again.',
+    );
   });
 });
 

@@ -5,7 +5,7 @@ Read [AGENTS.md](../AGENTS.md) first. This index routes to current technical and
 | Topic | Start here |
 |---|---|
 | Current release, priorities and handover | [Status](status.md), [Handoff](studio/HANDOFF.md), [Studio roadmap](studio/ROADMAP.md) |
-| Product and art | [WaterLine specification](design/waterline-spec.md), [active priorities](design/waterline-roadmap.md), [art guide and references](design/README.md), [UI contract](ui-contract.md) |
+| Product and art | [Waterline specification](design/waterline-spec.md), [active priorities](design/waterline-roadmap.md), [art guide and references](design/README.md), [UI contract](ui-contract.md) |
 | System | [Charter](charter.md), [architecture](architecture.md), [trust](trust.md), [costs](costs.md), [glossary](glossary.md) |
 | Development and operations | [Runbooks](runbooks/README.md), [cloud-first workflow](runbooks/cloud-sessions.md), [change control](runbooks/change-control.md) |
 | Studio | [Operating model](studio/OPERATING-MODEL.md), [architecture rebuild](design/waterline-architecture-rebuild.md), [asset pipeline](studio/asset-pipeline.md) |

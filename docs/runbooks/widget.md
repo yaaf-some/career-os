@@ -15,7 +15,7 @@ It is the widget role: it may only `GET /api/today` (and `/healthz`). It cannot 
 ## Steps
 
 ### 1. Paste the script
-1. Open Scriptable and tap **+** to make a script. Name it `Career OS`.
+1. Open Scriptable and tap **+** to make a script. Name it `Waterline`. If you already have the script named `Career OS`, keep that name and update the script contents in place.
 2. Delete the default text. Paste the whole content of `widget/today.js` from the repository.
 3. Tap **Done**.
 
@@ -36,7 +36,7 @@ Keychain.set("careeros.clientSecret", "<client secret from the token file>");
 ### 3. Add the widget
 1. Long-press the home screen, tap **+**, search **Scriptable**.
 2. Pick a size: **Small** or **Medium**. Tap **Add Widget**.
-3. Long-press the new widget, **Edit Widget**, and set **Script** to `Career OS`. Leave **When Interacting** as **Run Script**.
+3. Long-press the new widget, **Edit Widget**, and set **Script** to `Waterline` (or the existing `Career OS` script). Leave **When Interacting** as **Run Script**.
 4. For the lock screen: long-press the lock screen, **Customize**, the widget area, and add Scriptable. Circular, rectangular and inline sizes are supported.
 
 Tapping the widget opens the web app at your host.

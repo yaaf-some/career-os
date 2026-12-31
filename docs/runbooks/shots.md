@@ -1,4 +1,4 @@
-# WaterLine screenshots (on the Mac)
+# Waterline screenshots (on the Mac)
 
 Game screenshots come from the owner's Mac, which has a real GPU (owner, 2026-12-22). Cloud
 machines draw in software, which drops shadows and postprocessing, so don't use their pictures to

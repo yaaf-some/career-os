@@ -1,4 +1,4 @@
-# WaterLine architecture and living cove rebuild
+# Waterline architecture and living cove rebuild
 
 Track implementation in S12 of the [roadmap](../studio/ROADMAP.md), with the [existing-world priorities](waterline-roadmap.md) first. Three.js remains the shipped web renderer; prioritize a renderer-independent Rust/WASM simulation kernel. Godot is deferred, and other native or web engines remain future options. Compare the same actual authored world, interactions, asset/scene lifecycles, performance, code complexity and agent-native workflows; isolated small-scene tests do not choose the engine.
 

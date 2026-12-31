@@ -1,10 +1,10 @@
 # Web App (`apps/web/`)
 
 ## Job
-Phone-first React 19 + Vite 8 + TanStack Router/Query PWA serving one screen at `/`: a continuous Three.js WaterLine cove with sailing, fishing, real job reports, Logbook, Chart and Inventory. The released foreman's wharf is provisional; the current design target is one live-aboard boat, exterior sailing and first-person aboard. New biomes/map expansion remain paused. Keep direct job access even if the renderer fails; `/today`, `/search`, `/session` are retired, `/next` redirects to `/`.
+Phone-first React 19 + Vite 8 + TanStack Router/Query PWA serving one screen at `/`: a continuous Three.js Waterline cove with sailing, fishing, real job reports, Logbook, Chart and Inventory. The released foreman's wharf is provisional; the current design target is one live-aboard boat, exterior sailing and first-person aboard. New biomes/map expansion remain paused. Keep direct job access even if the renderer fails; `/today`, `/search`, `/session` are retired, `/next` redirects to `/`.
 
 ## Read Scope
-- Before WaterLine work, read [current product specification](../../docs/design/waterline-spec.md), [priorities](../../docs/design/waterline-roadmap.md) and [supporting art guide](../../docs/design/art-style.md). Approved concept books and Field Notes govern visual direction.
+- Before Waterline work, read [current product specification](../../docs/design/waterline-spec.md), [priorities](../../docs/design/waterline-roadmap.md) and [supporting art guide](../../docs/design/art-style.md). Approved concept books and Field Notes govern visual direction.
 - [UI contract](../../docs/ui-contract.md) (tokens, type, depth, touch targets, accessibility).
 - [World context](src/app/world/CONTEXT.md) before editing anything under `world/`.
 

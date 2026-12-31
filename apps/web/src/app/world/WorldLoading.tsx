@@ -27,9 +27,9 @@ export function WorldLoading({
       data-state={phase}
       aria-hidden={phase === 'ready' || undefined}
       inert={phase === 'ready'}
-      aria-label="WaterLine loading"
+      aria-label="Waterline loading"
     >
-      <h1 className="waterline-entry-title">WaterLine</h1>
+      <h1 className="waterline-entry-title">Waterline</h1>
       {onMenu && (
         <button className="waterline-entry-menu" type="button" aria-haspopup="dialog" onClick={onMenu}>
           Menu

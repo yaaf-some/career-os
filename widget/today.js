@@ -1,4 +1,4 @@
-// Career OS widget for Scriptable (iOS). Plain JavaScript, no build step.
+// Waterline widget for Scriptable (iOS). Plain JavaScript, no build step.
 // Reads GET /api/today with a Cloudflare Access service token kept in the Keychain.
 // Keychain keys: careeros.host, careeros.clientId, careeros.clientSecret.
 // Job-posting text is shown as text, never run. Setup: docs/runbooks/widget.md.
@@ -116,7 +116,7 @@ function build(family, result, host) {
   w.setPadding(12, 14, 12, 14);
 
   if (result.error) {
-    line(w, "Career OS", 13, true);
+    line(w, "Waterline", 13, true);
     w.addSpacer(4);
     line(w, result.error, 12, false);
     return w;
@@ -143,7 +143,7 @@ function build(family, result, host) {
   }
 
   if (family === "small") {
-    line(w, "Career OS", 12, true);
+    line(w, "Waterline", 12, true);
     w.addSpacer(2);
     const n = w.addText(String(s.openings));
     n.font = Font.boldSystemFont(34);
@@ -155,7 +155,7 @@ function build(family, result, host) {
   }
 
   // medium (and large, which shows the same lines)
-  line(w, "Career OS", 12, true);
+  line(w, "Waterline", 12, true);
   w.addSpacer(2);
   line(w, `${s.openings} openings waiting`, 15, true);
   line(w, dueText(s), 12, false);
@@ -195,7 +195,7 @@ async function main() {
 // Scriptable runs classic scripts (no top-level await), so the entry point is a promise.
 main().catch((e) => {
   const w = new ListWidget();
-  line(w, "Career OS", 13, true);
+  line(w, "Waterline", 13, true);
   w.addSpacer(4);
   line(w, "Widget failed to draw. Open the script to see why.", 12, false);
   if (config.runsInWidget) Script.setWidget(w);

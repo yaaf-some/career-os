@@ -28,7 +28,7 @@ export async function clientFetch(input: RequestInfo | URL, init: RequestInit = 
     res = await fetch(input, { ...init, headers });
   } catch {
     throw new ApiError(
-      'Cannot reach Career OS. Check your connection, or sign in again.',
+      'Cannot reach Waterline. Check your connection, or sign in again.',
       0,
       'NETWORK_ERROR',
     );

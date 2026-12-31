@@ -245,7 +245,7 @@ function formatRows(rows: MeasureRow[]) {
 /** Plain text for the Copy button. */
 export function formatMeasureReport(rows: MeasureRow[], context: string) {
   return [
-    'WaterLine speed test',
+    'Waterline speed test',
     context,
     ...appliedBackingLine(rows),
     'p50 / p95 ms between browser callbacks observing new renderer returns, not GPU presentation',
@@ -257,7 +257,7 @@ export function formatMeasureReport(rows: MeasureRow[], context: string) {
 export function formatMeasureFailure(failure: MeasureFailure, context: string) {
   const label = MEASURE_STEPS[failure.step]?.label ?? 'Unknown step';
   return [
-    'WaterLine speed test — INCOMPLETE (invalid benchmark)',
+    'Waterline speed test — INCOMPLETE (invalid benchmark)',
     context,
     `Step ${failure.step + 1}: ${label} · ${failure.phase}`,
     `Reason: ${failure.reason}`,
