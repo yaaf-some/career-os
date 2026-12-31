@@ -1,15 +1,17 @@
-# career-os
+# Waterline
 
-A single-user job-search operating system, delivered as a cozy-horror fishing game called **WaterLine**. It is also a reference implementation for cloud-native architecture, zero-trust access and an evidence-driven agentic SDLC. Designed to stay within Cloudflare's free tier.
+Waterline is a single-user job-search operating system delivered as a cozy-horror fishing game. It is also a reference implementation for cloud-native architecture, zero-trust access and an evidence-driven agentic SDLC. Designed to stay within Cloudflare's free tier.
 
-The app discovers and evaluates real opportunities, prepares grounded application documents and tracks progress. WaterLine turns that workflow into a living coastal world: the boat is a refuge, discovery is optional, and the player decides every consequential career action.
+The app discovers and evaluates real opportunities, prepares grounded application documents and tracks progress. Waterline turns that workflow into a living coastal world: the boat is a refuge, discovery is optional, and the player decides every consequential career action.
 
 ```text
 Browser → Cloudflare WAF → Access → Worker (Hono / TypeScript)
-                                      ├─ React PWA / WaterLine
+                                      ├─ Waterline React PWA
                                       ├─ D1 (SQLite)
                                       └─ Discovery, scoring and Workers AI
 ```
+
+The repository, package names and deployed technical identifiers still use `career-os`; the product is Waterline.
 
 The Worker independently verifies Access for every request, including static assets; writes have the additional client-header guard. Public source never contains private job data or credentials.
 
@@ -31,7 +33,7 @@ The Worker independently verifies Access for every request, including static ass
 ## Repository layout
 
 ```text
-apps/web/          React PWA and WaterLine
+apps/web/          Waterline React PWA
 apps/worker/       Worker API, D1 migrations and crons
 packages/assets/   Authored 3D assets and build tools
 widget/            Scriptable iOS widget

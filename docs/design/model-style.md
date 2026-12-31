@@ -1,4 +1,4 @@
-# WaterLine model style (shared by every 3D model)
+# Waterline model style (shared by every 3D model)
 
 Status: working note, Dec 20 2026. The owner decides the final look; this note only keeps the
 models consistent with each other while he judges them. Read with

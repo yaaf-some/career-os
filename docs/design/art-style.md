@@ -1,4 +1,4 @@
-# WaterLine art direction · The A/B/C hybrid
+# Waterline art direction · The A/B/C hybrid
 
 **Supporting A/B/C studies · updated December 20, 2026** · [Roadmap](waterline-roadmap.md) · [GitHub #547](https://github.com/yaaf-some/career-os/issues/547)
 

@@ -20,7 +20,7 @@ One Worker, one database, one hostname. `run_worker_first` routes every request,
 | Discovery | `apps/worker/src/discovery` | Cron-driven board scans of public job-board APIs (ADR-025); queue in `fetch_tasks`; see "Discovery" below |
 | Scoring engine | `apps/worker/src/scoring` | Pure: gates, then a three-part integer rubric (stack, level, logistics), `ENGINE_VERSION` pinned by a golden-set test (`apps/worker/test/scoring`, synthetic data only). Runs after each extraction and on `POST /api/score/run` |
 | Schema | `apps/worker/migrations` | Numbered, forward-only SQL: 0001 baseline, 0002-0005 for the ADR-024 model (signals, fit results, fact bank, documents, collection and operations), then one file per change. Tests include a drill that migrates a database already holding data |
-| Web app | `apps/web/` | React 19 PWA, typed API, TanStack Router/Query and Three.js WaterLine; direct accessible career access without 3D |
+| Web app | `apps/web/` | React 19 PWA, typed API, TanStack Router/Query and Three.js Waterline; direct accessible career access without 3D |
 | Cloudflare edge | Dashboard / `cf` CLI | Access app + policy, WAF rate limit, zone hardening (TLS 1.2 floor, 0-RTT off, HTTPS redirect, HSTS, DNSSEC, null SPF, reject DMARC), AI Gateway |
 | Delivery | `.github/workflows` | `ci.yml` (gate), `deploy.yml` (reusable), `release.yml` (main: Deploy when runtime code changed) |
 

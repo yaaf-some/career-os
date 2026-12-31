@@ -1,4 +1,4 @@
-# WaterLine roadmap · the existing playable world first
+# Waterline roadmap · the existing playable world first
 
 The owner-approved concept books and Field Notes are the visual baseline. The [current specification](waterline-spec.md#current-product-contract) defines the experience; the [studio roadmap](../studio/ROADMAP.md) carries ticket IDs and acceptance criteria. [#547](https://github.com/yaaf-some/career-os/issues/547) records the established voyage gate.
 

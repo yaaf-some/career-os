@@ -1,4 +1,4 @@
-# WaterLine assets
+# Waterline assets
 
 One place for every 3D model the game uses. Sources live here or in R2, Blender exports each model
 once, and one optimizer makes the single file the game ships. The manifest records exactly which bytes

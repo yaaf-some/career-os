@@ -215,7 +215,7 @@ export function formatTestSailReport(
   completed: readonly CompletedCrossing[],
   topSpeed = DEFAULT_WORLD_TUNING.boat.topSpeed,
 ): string {
-  const header = `WaterLine Broken Coast test sail (boat speed ${topSpeed.toFixed(1)} u/s)`;
+  const header = `Waterline Broken Coast test sail (boat speed ${topSpeed.toFixed(1)} u/s)`;
   if (completed.length === 0) {
     return `${header}\nNo crossings recorded yet.`;
   }

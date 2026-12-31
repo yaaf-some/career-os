@@ -1,6 +1,6 @@
 # Charter
 
-`career-os` is a single-user job-search operating system that runs on Cloudflare's free tier. It doubles as a reference implementation for cloud-native architecture, zero-trust access and DevOps practice.
+Waterline is a single-user job-search operating system that runs on Cloudflare's free tier. It doubles as a reference implementation for cloud-native architecture, zero-trust access and DevOps practice.
 
 ## Mission
 

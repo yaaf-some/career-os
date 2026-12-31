@@ -15,7 +15,7 @@ LinkedIn does not allow its pages to be read by a program, and the app never fet
 
 ### Sharing straight to the app
 
-- **Android and desktop Chrome** (installed app): the app is a share target (`share_target` in `apps/web/public/manifest.webmanifest`). Share a page or text to Career OS and Add a job opens with it.
+- **Android and desktop Chrome** (installed app): the app is a share target (`share_target` in `apps/web/public/manifest.webmanifest`). Share a page or text to Waterline and Add a job opens with it.
 - **iPhone:** Safari does not support share targets for installed web apps (WebKit bug 194593, open since 2019). Copy and Paste is the quick way. Optionally, a Shortcut can open the app's address with what was shared: in Shortcuts, make one that "Receives URLs and Text from the Share Sheet", URL-encodes the Shortcut Input, and opens `https://career.example.com/?add=1&text=<encoded input>` (the real host in place of the placeholder). It opens in Safari, which needs its own Access sign-in, so Paste in the installed app is usually faster.
 
 `/?add=1&url=…&text=…&title=…` on Today opens the sheet with those values and then takes them off the address.
